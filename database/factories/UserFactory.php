@@ -22,6 +22,7 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'username' => fake()->unique()->userName(),
             'pin' => '123456',
+            'is_active' => true,
             'remember_token' => Str::random(10),
         ];
     }

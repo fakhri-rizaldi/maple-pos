@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,6 +35,9 @@ class PinLoginController extends Controller
             $user = User::where('username', $credentials['username'])->lockForUpdate()->first();
 
             if (! $user) {
+                // Same bcrypt cost as a wrong PIN, so response time does not reveal which usernames exist.
+                Hash::make($credentials['pin']);
+
                 return null;
             }
             if ($user->locked_at) {

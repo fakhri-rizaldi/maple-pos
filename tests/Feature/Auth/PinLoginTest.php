@@ -88,3 +88,21 @@ it('signs out', function () {
 it('renders the login page', function () {
     $this->get('/login')->assertOk();
 });
+
+it('signs out a signed-in user who gets locked', function () {
+    $user = staff();
+    $this->actingAs($user);
+    $user->forceFill(['locked_at' => now()])->save();
+
+    $this->get('/dashboard')->assertRedirect('/login')->assertSessionHasErrors('pin');
+    $this->assertGuest();
+});
+
+it('signs out a signed-in user who gets deactivated', function () {
+    $user = staff();
+    $this->actingAs($user);
+    $user->update(['is_active' => false]);
+
+    $this->get('/dashboard')->assertRedirect('/login')->assertSessionHasErrors('pin');
+    $this->assertGuest();
+});

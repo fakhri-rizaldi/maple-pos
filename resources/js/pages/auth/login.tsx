@@ -32,6 +32,11 @@ export default function Login() {
                     <p className="max-w-sm text-body-lg text-muted-foreground">
                         Take orders, run the kitchen and close the till from one screen.
                     </p>
+                    <img
+                        src="/images/hero-food.png"
+                        alt="A bowl of spiced rice with grilled chicken"
+                        className="mt-auto w-full rounded-[20px] object-cover shadow-md"
+                    />
                 </aside>
 
                 <main className="flex w-full max-w-[400px] flex-col gap-5 rounded-[28px] bg-card p-8 shadow-lg lg:max-w-none lg:items-center lg:bg-transparent lg:p-0 lg:shadow-none">
