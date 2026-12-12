@@ -14,12 +14,14 @@ Create the app from the GitHub repo with build type **Dockerfile**, then add the
 | queue | `/entrypoint.sh queue` | – | `queue:work --tries=3` |
 | scheduler | `/entrypoint.sh scheduler` | – | `schedule:work` |
 
+Health check: the image has a built-in HEALTHCHECK on `http://127.0.0.1:8080/up`; it only fits `web`. For reverb/queue/scheduler disable the health check in Dokploy (or they show unhealthy).
+
 Deploy `web` first so migrations exist before `queue`/`reverb` start (they restart on failure until then).
 
 ## Domains (Traefik)
 
 - `pos.example.com` -> web, port 8080, HTTPS.
-- Reverb: a domain (e.g. `ws.example.com`) -> reverb, port 8081, HTTPS. Traefik terminates TLS and proxies websockets automatically, so the browser connects with `wss://ws.example.com:443`.
+- Reverb: a domain (e.g. `ws.example.com`) -> reverb, port 8081, HTTPS. Traefik terminates TLS and proxies websockets automatically, so the browser connects with `wss://ws.example.com:443`. The PHP side publishes through the same ws domain (`/apps/{id}/events`), protected by `REVERB_APP_SECRET`.
 
 ## Environment (all services)
 
@@ -30,7 +32,9 @@ APP_DEBUG=false
 APP_KEY=base64:...            # php artisan key:generate --show
 APP_URL=https://pos.example.com
 APP_TIMEZONE=Asia/Jakarta
-TRUSTED_PROXIES=*             # default; Traefik is the only way in (port 8080 is not published). Or a comma list of the docker network CIDR.
+# TRUSTED_PROXIES defaults to the private ranges 10/8,172.16/12,192.168/16 (Docker networks); set a comma list to narrow it, or `*` to trust any caller (only if 8080 is never published).
+SESSION_SECURE_COOKIE=true
+LOG_CHANNEL=stderr
 DB_CONNECTION=pgsql
 DB_HOST=<dokploy postgres internal host>
 DB_PORT=5432
@@ -72,7 +76,7 @@ The build downloads the Poppins font from Bunny, so the build host needs interne
 After `web` is up (migrations ran), once, in the web container terminal:
 
 ```
-php artisan db:seed --force
+su-exec www-data php artisan db:seed --force
 ```
 
 It seeds permissions, units, categories and the Owner from `OWNER_USERNAME` / `OWNER_PIN` (idempotent).

@@ -2,10 +2,18 @@
 
 use Illuminate\Support\Facades\Route;
 
-it('honours X-Forwarded-For and X-Forwarded-Proto from the proxy', function () {
+beforeEach(function () {
     Route::middleware('web')->get('/_proxy', fn () => response()->json(['ip' => request()->ip(), 'url' => url('/x')]));
+});
 
-    $this->withHeaders(['X-Forwarded-For' => '203.0.113.9', 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'pos.example.com'])
-        ->getJson('/_proxy')
+$headers = ['X-Forwarded-For' => '203.0.113.9', 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'pos.example.com'];
+
+it('honours X-Forwarded-* from a private-network proxy', function () use ($headers) {
+    $this->withServerVariables(['REMOTE_ADDR' => '172.18.0.2'])->withHeaders($headers)->getJson('/_proxy')
         ->assertJson(['ip' => '203.0.113.9', 'url' => 'https://pos.example.com/x']);
+});
+
+it('ignores X-Forwarded-* from a public-IP caller', function () use ($headers) {
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->withHeaders($headers)->getJson('/_proxy')
+        ->assertJson(['ip' => '198.51.100.7'])->assertJsonMissing(['url' => 'https://pos.example.com/x']);
 });

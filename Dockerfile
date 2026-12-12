@@ -28,8 +28,11 @@ RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=5000 && npm run build
 FROM php:8.4-fpm-alpine
 COPY --from=ghcr.io/mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 RUN apk add --no-cache nginx su-exec \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && install-php-extensions pdo_pgsql intl gd pcntl opcache zip
 COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY docker/fpm-pool.conf /usr/local/etc/php-fpm.d/zzz-listen.conf
 COPY docker/entrypoint.sh /entrypoint.sh
 WORKDIR /var/www/html
 COPY --from=vendor /app .
@@ -40,5 +43,7 @@ RUN rm -rf docs tests .superpowers \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod +x /entrypoint.sh
 EXPOSE 8080 8081
+# Web role only; reverb/queue/scheduler services must disable it (Dokploy: no health check) or it reports unhealthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD wget -q -O /dev/null http://127.0.0.1:8080/up || exit 1
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["web"]

@@ -19,8 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
     // Channel auth runs behind the same sign-in checks as staff pages.
     ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['web', 'auth', EnsureUserCanSignIn::class]])
     ->withMiddleware(function (Middleware $middleware): void {
-        // Behind Dokploy/Traefik: honour X-Forwarded-* so client IPs (rate limits) and https URLs are right.
-        $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*') === '*' ? '*' : explode(',', env('TRUSTED_PROXIES')));
+        // Behind Dokploy/Traefik: honour X-Forwarded-* from Docker (private) networks only; TRUSTED_PROXIES=* is an explicit opt-in.
+        $proxies = env('TRUSTED_PROXIES') ?: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16';
+        $middleware->trustProxies(at: $proxies === '*' ? '*' : array_filter(explode(',', $proxies)));
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
