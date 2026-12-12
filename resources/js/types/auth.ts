@@ -3,8 +3,8 @@ export type User = {
     name: string;
     username: string;
     avatar?: string;
-    created_at: string;
-    updated_at: string;
+    role: string | null;
+    permissions: string[];
     [key: string]: unknown;
 };
 

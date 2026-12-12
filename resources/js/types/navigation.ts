@@ -12,3 +12,11 @@ export type NavItem = {
     icon?: LucideIcon | null;
     isActive?: boolean;
 };
+
+/** Sidebar tree shared by the server: only routes that exist and the user may open. */
+export type ServerNavItem = {
+    title: string;
+    icon: string;
+    href?: string;
+    children?: ServerNavItem[];
+};
