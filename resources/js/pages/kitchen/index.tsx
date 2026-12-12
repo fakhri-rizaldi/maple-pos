@@ -18,6 +18,7 @@ export default function Kitchen({ orders, late_minutes }: { orders: Ticket[]; la
     const [busy, setBusy] = useState<number | null>(null);
     const [fresh, setFresh] = useState<number[]>([]);
     // Browsers keep audio silent until the first tap; the tap itself unlocks it.
+    // The banner hides on click, not pointerdown: collapsing it mid-tap would move the button under the finger and lose that tap.
     const [muted, setMuted] = useState(!navigator.userActivation?.hasBeenActive);
     const seen = useRef<Set<number> | null>(null);
 
@@ -51,7 +52,7 @@ export default function Kitchen({ orders, late_minutes }: { orders: Ticket[]; la
         <>
             <Head title="Kitchen" />
             {echoIsConfigured() && <Live />}
-            <div className="flex flex-col gap-4 p-4 md:p-6" onPointerDown={() => muted && setMuted(false)}>
+            <div className="flex flex-col gap-4 p-4 md:p-6" onClick={() => muted && setMuted(false)}>
                 {muted && (
                     <button type="button" className="flex items-center justify-center gap-2 rounded-xl bg-warning-soft p-3 text-body-strong text-warning" onClick={() => { chime(); setMuted(false); }}>
                         <Volume2 className="size-5" /> Tap to enable sound for new orders
