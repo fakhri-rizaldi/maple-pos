@@ -27,6 +27,8 @@ return new class extends Migration
             $table->integer('received');
             $table->integer('change')->default(0);
             $table->timestamp('refunded_at')->nullable();
+            // The shift open (and locked) when the refund was paid out: its drawer loses the cash.
+            $table->foreignId('refund_shift_id')->nullable()->constrained('shifts')->restrictOnDelete();
             $table->foreignId('refunded_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('refund_approved_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->string('refund_reason')->nullable();

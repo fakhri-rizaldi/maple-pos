@@ -67,7 +67,7 @@ it('rejects a negative or absurd opening cash and a bad key', function () {
 it('computes expected cash from opening, cash payments and refunds', function () {
     $shift = ShiftService::open($this->kasir, 500000, (string) Str::uuid());
     payment($shift, 102800);
-    payment($shift, 60000, extra: ['refunded_at' => now(), 'refunded_by' => $this->kasir->id]);
+    payment($shift, 60000, extra: ['refunded_at' => now(), 'refunded_by' => $this->kasir->id, 'refund_shift_id' => $shift->id]);
     payment($shift, 999000, 'QRIS'); // non-cash methods never touch the drawer
 
     // 500.000 + (102.800 + 60.000) − 60.000
@@ -81,7 +81,7 @@ it('counts a refund against the shift it was paid out in', function () {
     ShiftService::close($first, $this->kasir, 150000, null);
     $second = ShiftService::open($this->kasir, 200000, (string) Str::uuid());
     $this->travel(1)->hours();
-    DB::table('payments')->where('shift_id', $first->id)->update(['refunded_at' => now(), 'refunded_by' => $this->kasir->id]);
+    DB::table('payments')->where('shift_id', $first->id)->update(['refunded_at' => now(), 'refunded_by' => $this->kasir->id, 'refund_shift_id' => $second->id]);
 
     expect(ShiftService::expectedCash($first->fresh()))->toBe(150000)->and(ShiftService::expectedCash($second))->toBe(150000);
 });
@@ -133,7 +133,7 @@ it('shows today\'s orders, sales and kitchen counts on the dashboard by business
     $shift = ShiftService::open($this->kasir, 0, (string) Str::uuid());
     payment($shift, 162800, extra: ['created_at' => now()]);
     payment($shift, 40000, extra: ['created_at' => CarbonImmutable::parse('2026-12-12 03:00', 'Asia/Jakarta')]); // yesterday's trading day
-    payment($shift, 25000, extra: ['refunded_at' => now()]); // refunded: not revenue
+    payment($shift, 25000, extra: ['refunded_at' => now(), 'refund_shift_id' => $shift->id]); // refunded: not revenue
 
     $this->actingAs($this->kasir)->get('/dashboard')->assertOk()->assertInertia(fn ($p) => $p
         ->component('dashboard')

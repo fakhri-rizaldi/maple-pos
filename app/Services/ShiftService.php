@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * One open cash shift per outlet; every payment belongs to the shift open when it is taken.
  * PaymentService must lock the open shift row (lockForUpdate) so a payment cannot slip in while close() counts.
+ * Task 15's refund must set payments.refund_shift_id to the currently open shift, while holding that shift row's lock.
  */
 class ShiftService
 {
@@ -44,15 +45,13 @@ class ShiftService
         }
     }
 
-    /** Cash payments taken in the shift, and cash paid back out during it (a refund leaves the drawer when it happens). */
+    /** Cash payments taken in the shift, and cash refunds paid out of its drawer (by refund_shift_id, not by payment shift). */
     public static function cashTotals(Shift $s): array
     {
         $cash = DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->where('payment_methods.is_cash', true);
-        $end = $s->closed_at ?? now()->addDay(); // an open shift has no end yet
-
         return [
             'sales' => (int) (clone $cash)->where('payments.shift_id', $s->id)->sum('payments.total'),
-            'refunds' => (int) (clone $cash)->whereBetween('payments.refunded_at', [$s->opened_at, $end])->sum('payments.total'),
+            'refunds' => (int) (clone $cash)->where('payments.refund_shift_id', $s->id)->sum('payments.total'),
         ];
     }
 
