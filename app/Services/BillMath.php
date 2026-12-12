@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Services;
+
+use InvalidArgumentException;
+
+/** Integer-rupiah bill arithmetic; the only place totals are computed. */
+class BillMath
+{
+    /** percent: floor(amount × value / 100); amount: value. Never more than 100% or the amount, never negative. */
+    public static function lineDiscount(int $lineAmount, ?string $type, int $value): int
+    {
+        if ($value < 0) {
+            throw new InvalidArgumentException('A discount cannot be negative');
+        }
+
+        return match ($type) {
+            null => $value === 0 ? 0 : throw new InvalidArgumentException('Pick percent or amount for the discount'),
+            'percent' => $value <= 100 ? intdiv($lineAmount * $value, 100) : throw new InvalidArgumentException('A discount cannot be more than 100%'),
+            'amount' => $value <= $lineAmount ? $value : throw new InvalidArgumentException('A discount cannot be more than the amount'),
+            default => throw new InvalidArgumentException('Unknown discount type'),
+        };
+    }
+
+    /**
+     * Σ(amount − discount) → − bill discount → + service → + tax on (that + service) → round half up to $rounding.
+     *
+     * @param  list<array{amount: int, discount: int}>  $lines
+     * @return array{subtotal: int, bill_discount: int, service: int, tax: int, rounding: int, total: int}
+     */
+    public static function quote(array $lines, ?string $billType, int $billValue, int $taxRate, int $serviceRate, int $rounding): array
+    {
+        $subtotal = array_sum(array_map(fn ($l) => $l['amount'] - $l['discount'], $lines));
+        $billDiscount = self::lineDiscount($subtotal, $billType, $billValue);
+        $after = $subtotal - $billDiscount;
+        $service = intdiv($after * $serviceRate, 100);
+        $tax = intdiv(($after + $service) * $taxRate, 100);
+        $raw = $after + $service + $tax;
+        $total = max(0, $rounding > 1 ? intdiv($raw + intdiv($rounding, 2), $rounding) * $rounding : $raw);
+
+        return ['subtotal' => $subtotal, 'bill_discount' => $billDiscount, 'service' => $service, 'tax' => $tax, 'rounding' => $total - $raw, 'total' => $total];
+    }
+}

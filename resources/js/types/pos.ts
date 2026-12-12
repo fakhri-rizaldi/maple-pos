@@ -1,4 +1,4 @@
-export type OrderCardLine = { id: number; name: string; qty: number; unit_price: number; note: string | null; options: string[] };
+export type OrderCardLine = { id: number; name: string; qty: number; unit_price: number; note: string | null; options: string[]; paid?: boolean };
 
 export type OrderCard = {
     id: number;
@@ -15,7 +15,9 @@ export type OrderCard = {
     new_table?: boolean;
 };
 
-export type OpenBill = { id: number; table: string | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number };
+export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number };
+
+export type Rates = { tax: number; service: number; rounding: number };
 
 export type PosTable = { id: number; name: string; area: string };
 

@@ -14,7 +14,7 @@ import type { PosTable } from '@/types/pos';
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
 /** Cart, order type and guest details. Prices shown here are a preview: the server prices every line again. */
-export function OrderSummary({ cart, onChange, tables }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[] }) {
+export function OrderSummary({ cart, onChange, tables, onPay }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; onPay: (billId: number) => void }) {
     const [type, setType] = useState<'dine_in' | 'takeaway'>('dine_in');
     const [tableId, setTableId] = useState('');
     const [name, setName] = useState('');
@@ -40,7 +40,8 @@ export function OrderSummary({ cart, onChange, tables }: { cart: CartLine[]; onC
         setErrors([]);
     };
 
-    const send = () => {
+    /** thenPay: save/send the order, then open the payment for its bill (the server flashes the bill id). */
+    const send = (thenPay = false) => {
         key.current ??= uuid();
         setSending(true);
         setErrors([]);
@@ -54,7 +55,7 @@ export function OrderSummary({ cart, onChange, tables }: { cart: CartLine[]; onC
                 guest_phone: type === 'takeaway' && phone ? phone : null,
                 lines: cart.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, choice_ids: l.choiceIds, note: l.item.allow_notes && l.note.trim() ? l.note.trim() : null })),
             },
-            { preserveScroll: true, onSuccess: clear, onError: (e) => setErrors(Object.values(e)), onFinish: () => setSending(false) },
+            { preserveScroll: true, onSuccess: (page) => { clear(); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setSending(false) },
         );
     };
 
@@ -147,9 +148,8 @@ export function OrderSummary({ cart, onChange, tables }: { cart: CartLine[]; onC
                 <p className="text-body-sm text-muted-foreground">Tax and total are worked out at payment.</p>
             </div>
             <div className="flex gap-2">
-                {/* shortcut: payment arrives with Task 15; until then Pay stays disabled */}
-                <Button variant="secondary" size="lg" disabled>Pay</Button>
-                <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={send}>
+                <Button variant="secondary" size="lg" disabled={!canSend} onClick={() => send(true)}>Pay</Button>
+                <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send()}>
                     {type === 'dine_in' ? 'Send to kitchen' : 'Save order'}
                 </Button>
             </div>

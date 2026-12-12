@@ -18,3 +18,23 @@ export function parseDiscount(input: string): { type: 'percent' | 'amount'; valu
     }
     return null
 }
+
+export type Discount = { type: 'percent' | 'amount'; value: number } | null
+
+/** Preview mirror of App\Services\BillMath (the server recomputes; this is display only). Null when a discount is over its limit. */
+export function lineDiscount(amount: number, d: Discount): number | null {
+    if (!d) return 0
+    if (d.type === 'percent') return Number.isInteger(d.value) && d.value <= 100 ? Math.floor((amount * d.value) / 100) : null
+    return d.value <= amount ? d.value : null
+}
+
+export function quote(lines: { amount: number; discount: number }[], bill: Discount, rates: { tax: number; service: number; rounding: number }) {
+    const subtotal = lines.reduce((n, l) => n + l.amount - l.discount, 0)
+    const billDiscount = lineDiscount(subtotal, bill)
+    const after = subtotal - (billDiscount ?? 0)
+    const service = Math.floor((after * rates.service) / 100)
+    const tax = Math.floor(((after + service) * rates.tax) / 100)
+    const raw = after + service + tax
+    const total = Math.max(0, rates.rounding > 1 ? Math.floor((raw + Math.floor(rates.rounding / 2)) / rates.rounding) * rates.rounding : raw)
+    return { subtotal, billDiscount, service, tax, rounding: total - raw, total }
+}

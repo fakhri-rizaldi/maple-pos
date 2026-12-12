@@ -1,0 +1,235 @@
+<?php
+
+use App\Events\OrderUpdated;
+use App\Models\Bill;
+use App\Models\Order;
+use App\Models\OrderLine;
+use App\Models\Payment;
+use App\Models\StockMovement;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\OrderService;
+use App\Services\PaymentService;
+use App\Services\ShiftService;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    $this->kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $this->shift = ShiftService::open($this->kasir, 0, (string) Str::uuid());
+    $this->bun = stocked('Bun', 20);
+    $price = fn ($item, int $p) => tap($item)->update(['price' => $p]);
+    $this->burger = $price(dish('Cheese Burger', [$this->bun->id => 1]), 35000);
+    $this->orange = $price(dish('Iced Orange', []), 25000);
+    $this->cupcake = $price(dish('Strawberry Cupcake', []), 28000);
+    $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+});
+
+/** The design bill: 2 × burger (70.000), 2 × orange (50.000), 1 × cupcake (28.000), already in the kitchen. */
+function designOrder(string $type = 'dine_in', ?User $by = null): Order
+{
+    $lines = [[test()->burger, 2], [test()->orange, 2], [test()->cupcake, 1]];
+
+    return OrderService::place([
+        'type' => $type, 'table_id' => $type === 'dine_in' ? test()->table->id : null, 'guest_name' => 'Dimas',
+        'lines' => array_map(fn ($l) => ['menu_item_id' => $l[0]->id, 'qty' => $l[1], 'choice_ids' => []], $lines),
+    ], $by ?? test()->kasir, (string) Str::uuid());
+}
+
+function payPost(Order $order, array $over = [], ?User $as = null)
+{
+    return test()->actingAs($as ?? test()->kasir)->postJson("/bills/{$order->bill_id}/payments", [
+        'idempotency_key' => (string) Str::uuid(),
+        'line_ids' => $order->lines->modelKeys(),
+        'line_discounts' => [],
+        'bill_discount' => null,
+        'received' => 200000,
+        ...$over,
+    ]);
+}
+
+/** 10% on the burger line and 10% on the whole bill, as in the design. */
+function designDiscounts(Order $order): array
+{
+    return [
+        'line_discounts' => [['line_id' => $order->lines[0]->id, 'type' => 'percent', 'value' => 10]],
+        'bill_discount' => ['type' => 'percent', 'value' => 10],
+    ];
+}
+
+it('pays the whole bill in cash and returns change', function () {
+    $order = designOrder();
+    payPost($order, [...designDiscounts($order), 'received' => 150000])->assertRedirect();
+
+    $p = Payment::sole();
+    expect($p->only('subtotal', 'bill_discount_type', 'bill_discount_value', 'bill_discount_amount', 'tax', 'service', 'rounding', 'total', 'received', 'change'))
+        ->toBe(['subtotal' => 141000, 'bill_discount_type' => 'percent', 'bill_discount_value' => 10, 'bill_discount_amount' => 14100, 'tax' => 12690, 'service' => 0, 'rounding' => 10, 'total' => 139600, 'received' => 150000, 'change' => 10400])
+        ->and($p->shift_id)->toBe($this->shift->id)
+        ->and($order->bill->fresh())->status->toBe('paid')->closed_at->not->toBeNull()
+        ->and($order->lines[0]->fresh()->only('discount_type', 'discount_value', 'discount_amount', 'payment_id'))->toBe(['discount_type' => 'percent', 'discount_value' => 10, 'discount_amount' => 7000, 'payment_id' => $p->id])
+        ->and(OrderLine::where('payment_id', $p->id)->count())->toBe(3)
+        ->and(ShiftService::expectedCash($this->shift))->toBe(139600);
+});
+
+it('splits by item: first payment leaves the bill open, last closes it', function () {
+    $order = designOrder();
+    [$burger, $orange, $cupcake] = $order->lines;
+
+    payPost($order, ['line_ids' => [$burger->id]])->assertRedirect();
+    expect(Payment::sole()->total)->toBe(77000)->and($order->bill->fresh()->status)->toBe('open');
+
+    // The whole-bill discount applies only to the lines in this payment: (50.000 + 28.000) − 10% = 70.200, + 10% tax = 77.220 → 77.200.
+    payPost($order, ['line_ids' => [$orange->id, $cupcake->id], 'bill_discount' => ['type' => 'percent', 'value' => 10]])->assertRedirect();
+    expect(Payment::latest('id')->first())->bill_discount_amount->toBe(7800)->total->toBe(77200)
+        ->and($order->bill->fresh()->status)->toBe('paid');
+});
+
+it('ignores discount amounts sent by the browser and recomputes', function () {
+    $order = designOrder();
+    $d = designDiscounts($order);
+    $d['line_discounts'][0]['discount_amount'] = 69999;
+    payPost($order, [...$d, 'total' => 1, 'subtotal' => 1, 'bill_discount_amount' => 1, 'change' => 1, 'received' => 150000])->assertRedirect();
+
+    expect(Payment::sole())->total->toBe(139600)->change->toBe(10400)
+        ->and($order->lines[0]->fresh()->discount_amount)->toBe(7000);
+});
+
+it('rejects a payment without an open shift', function () {
+    $order = designOrder();
+    ShiftService::close($this->shift, $this->kasir, 0, null);
+
+    payPost($order)->assertStatus(422)->assertJsonValidationErrors(['shift' => 'Open a shift first']);
+    expect(Payment::count())->toBe(0);
+});
+
+it('rejects received below total', function () {
+    $order = designOrder();
+
+    payPost($order, ['received' => 162799])->assertStatus(422)->assertJsonValidationErrors('received'); // total 162.800
+    payPost($order, ['received' => -1])->assertStatus(422)->assertJsonValidationErrors('received');
+    expect(Payment::count())->toBe(0)->and($order->bill->fresh()->status)->toBe('open');
+});
+
+it('records one payment for the same idempotency key', function () {
+    $order = designOrder();
+    $key = (string) Str::uuid();
+
+    payPost($order, ['idempotency_key' => $key])->assertRedirect();
+    payPost($order, ['idempotency_key' => $key])->assertRedirect();
+    $again = PaymentService::pay($order->bill->fresh(), $order->lines->modelKeys(), [], null, 200000, $key, $this->kasir);
+
+    expect(Payment::count())->toBe(1)->and($again->id)->toBe(Payment::sole()->id);
+
+    // A key may not replay a payment of another bill.
+    $other = designOrder('takeaway');
+    payPost($other, ['idempotency_key' => $key])->assertStatus(409);
+});
+
+it('needs pos.discount to apply any discount', function () {
+    $waiter = tap(User::factory()->create(), fn ($u) => $u->assignRole(Role::create(['name' => 'Waiter'])->givePermissionTo('pos.order')));
+    $order = designOrder();
+
+    payPost($order, ['bill_discount' => ['type' => 'amount', 'value' => 1000]], $waiter)->assertForbidden();
+    payPost($order, ['line_discounts' => [['line_id' => $order->lines[0]->id, 'type' => 'percent', 'value' => 5]]], $waiter)->assertForbidden();
+    expect(Payment::count())->toBe(0);
+
+    payPost($order, ['bill_discount' => ['type' => 'amount', 'value' => 0]], $waiter)->assertRedirect();
+    expect(Payment::sole()->total)->toBe(162800);
+
+    $nobody = User::factory()->create();
+    payPost(designOrder('takeaway'), [], $nobody)->assertForbidden();
+});
+
+it('rejects a discount above 100% or above the line', function () {
+    $order = designOrder();
+    $line = $order->lines[1]->id; // 50.000
+
+    payPost($order, ['line_discounts' => [['line_id' => $line, 'type' => 'percent', 'value' => 101]]])->assertStatus(422);
+    payPost($order, ['line_discounts' => [['line_id' => $line, 'type' => 'amount', 'value' => 50001]]])->assertStatus(422);
+    payPost($order, ['line_discounts' => [['line_id' => $line, 'type' => 'amount', 'value' => -1]]])->assertStatus(422);
+    payPost($order, ['bill_discount' => ['type' => 'amount', 'value' => 148001]])->assertStatus(422);
+    expect(Payment::count())->toBe(0);
+
+    // 100% everywhere: total 0, nothing below zero.
+    $all = array_map(fn ($id) => ['line_id' => $id, 'type' => 'percent', 'value' => 100], $order->lines->modelKeys());
+    payPost($order, ['line_discounts' => $all, 'bill_discount' => ['type' => 'percent', 'value' => 100], 'received' => 0])->assertRedirect();
+    expect(Payment::sole())->total->toBe(0)->tax->toBe(0)->change->toBe(0);
+});
+
+it('pays a takeaway first, then sends it to the kitchen with T-001', function () {
+    Event::fake([OrderUpdated::class]);
+    $order = designOrder('takeaway');
+    expect($order->status)->toBe('waiting')->and(StockMovement::count())->toBe(0);
+
+    payPost($order)->assertRedirect();
+
+    expect($order->fresh()->status)->toBe('pending')
+        ->and($order->bill->fresh())->pickup_number->toBe('T-001')->status->toBe('paid')
+        ->and((float) $this->bun->fresh()->stock_qty)->toBe(18.0)
+        ->and(StockMovement::where('type', 'sale')->count())->toBe(1);
+    Event::assertDispatched(OrderUpdated::class, fn ($e) => $e->forQueue && $e->order->bill->pickup_number === 'T-001' && $e->order->status === 'pending');
+});
+
+it('refuses a takeaway when stock ran out before payment, and a partly paid takeaway', function () {
+    $order = designOrder('takeaway');
+    $this->bun->forceFill(['stock_qty' => 1])->save();
+
+    payPost($order)->assertStatus(422)->assertJsonValidationErrors('lines');
+    payPost($order, ['line_ids' => [$order->lines[1]->id]])->assertStatus(422)->assertJsonValidationErrors('lines');
+    expect(Payment::count())->toBe(0)->and($order->fresh()->status)->toBe('waiting')->and($order->bill->fresh()->pickup_number)->toBeNull();
+});
+
+it('rejects lines from another bill, paid or voided lines', function () {
+    $order = designOrder();
+    [$burger, $orange, $cupcake] = $order->lines;
+    $other = designOrder('takeaway');
+    OrderService::voidLines($order, [$cupcake->id], 'Wrong item', $this->kasir);
+    payPost($order, ['line_ids' => [$burger->id]])->assertRedirect();
+
+    payPost($order, ['line_ids' => [$orange->id, $other->lines[0]->id]])->assertStatus(422)->assertJsonValidationErrors('lines');
+    payPost($order, ['line_ids' => [$orange->id, $burger->id]])->assertStatus(422)->assertJsonValidationErrors('lines');
+    payPost($order, ['line_ids' => [$orange->id, $cupcake->id]])->assertStatus(422)->assertJsonValidationErrors('lines');
+    payPost($order, ['line_ids' => [$orange->id], 'line_discounts' => [['line_id' => $burger->id, 'type' => 'amount', 'value' => 1]]])->assertStatus(422);
+    expect(Payment::count())->toBe(1);
+
+    // A guest QR order not yet accepted cannot be paid.
+    $qr = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Rafi', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+    payPost($qr, ['line_ids' => [$qr->lines[0]->id]])->assertStatus(422)->assertJsonValidationErrors('lines');
+});
+
+it('closes a bill once every order is rejected or voided, freeing the table', function () {
+    $qr = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Rafi', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+    OrderService::reject($qr, $this->kasir, 'Out of oranges');
+    expect($qr->bill->fresh())->status->toBe('cancelled')->closed_at->not->toBeNull();
+
+    $order = designOrder();
+    expect($order->bill_id)->not->toBe($qr->bill_id);
+    OrderService::voidLines($order, $order->lines->modelKeys(), 'Guest left', $this->kasir);
+    expect($order->bill->fresh()->status)->toBe('cancelled')
+        ->and(Bill::where('table_id', $this->table->id)->where('status', 'open')->exists())->toBeFalse();
+
+    // Paid part plus the rest voided: the bill is paid, not cancelled.
+    $order = designOrder();
+    payPost($order, ['line_ids' => [$order->lines[0]->id]])->assertRedirect();
+    OrderService::voidLines($order, [$order->lines[1]->id, $order->lines[2]->id], 'Guest left', $this->kasir);
+    expect($order->bill->fresh()->status)->toBe('paid');
+});
+
+it('lists an unpaid takeaway and part-paid lines in open bills, with the rates', function () {
+    $order = designOrder();
+    payPost($order, ['line_ids' => [$order->lines[0]->id]])->assertRedirect();
+    $takeaway = designOrder('takeaway');
+
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
+        ->where('rates', ['tax' => 10, 'service' => 0, 'rounding' => 100])
+        ->where('open_bills.0.id', $order->bill_id)
+        ->where('open_bills.0.orders.0.lines.0.paid', true)
+        ->where('open_bills.0.orders.0.lines.1.paid', false)
+        ->where('open_bills.1.id', $takeaway->bill_id)
+        ->where('open_bills.1.type', 'takeaway'));
+});

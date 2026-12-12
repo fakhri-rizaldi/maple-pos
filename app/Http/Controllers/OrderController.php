@@ -22,6 +22,7 @@ class OrderController extends Controller
         ]);
         // The service validates the rest and prices every line from the database.
         $order = OrderService::place($request->only('type', 'table_id', 'guest_name', 'guest_phone', 'lines'), $request->user(), $request->input('idempotency_key'));
+        Inertia::flash('bill_id', $order->bill_id); // the cashier's Pay opens the payment for this bill
 
         return $this->done($order->status === 'pending' ? "Order {$order->number} sent to the kitchen" : "Order {$order->number} saved, waiting for payment");
     }

@@ -7,6 +7,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
 use Illuminate\Support\Facades\Storage;
@@ -40,17 +41,20 @@ class PosController extends Controller
             'incoming' => fn () => Order::where('status', 'waiting')->where('source', 'qr')->oldest()
                 ->with(['bill' => fn ($q) => $q->withCount(['orders as orders_on_bill' => fn ($o) => $o->whereIn('status', self::ON_BILL)])], 'bill.diningTable', 'lines')
                 ->get()->map(fn (Order $o) => $this->card($o) + ['new_table' => $o->bill->orders_on_bill === 0]),
-            'open_bills' => fn () => Bill::where('status', 'open')->where('type', 'dine_in')->oldest('opened_at')
-                ->whereHas('orders', fn ($q) => $q->whereIn('status', self::ON_BILL))
-                ->with(['diningTable', 'orders' => fn ($q) => $q->whereIn('status', self::ON_BILL)->with('bill.diningTable', 'lines')])->get()
+            // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
+            'open_bills' => fn () => Bill::where('status', 'open')->oldest('opened_at')
+                ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
+                ->with(['diningTable', 'orders' => fn ($q) => $payable($q)->with('bill.diningTable', 'lines')])->get()
                 ->map(fn (Bill $b) => [
                     'id' => $b->id,
+                    'type' => $b->type,
                     'table' => $b->diningTable?->name,
                     'guest_name' => $b->guest_name,
                     'opened_at' => $b->opened_at->toIso8601String(),
                     'orders' => $orders = $b->orders->map($this->card(...)),
                     'total' => $orders->sum('total'),
                 ]),
+            'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding')],
             'ready' => fn () => Order::where('status', 'ready')->oldest('ready_at')->with('bill.diningTable', 'lines')->get()->map($this->card(...)),
         ]);
     }
@@ -66,7 +70,7 @@ class PosController extends Controller
             'guest_name' => $o->bill->guest_name,
             'pickup_number' => $o->bill->pickup_number,
             'created_at' => $o->created_at->toIso8601String(),
-            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'name', 'qty', 'unit_price', 'note'), 'options' => array_column($l->options, 'choice')]),
+            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'name', 'qty', 'unit_price', 'note'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
             'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
         ];
     }

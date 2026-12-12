@@ -12,6 +12,7 @@ use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -52,11 +53,8 @@ class OrderService
 
                 // Lock order everywhere: table → ingredients (id order), so this never deadlocks with accept/void.
                 $bill = $data['type'] === 'dine_in' ? self::openBillFor($data) : self::newBill($data);
-                if ($cashierDineIn) {
-                    // Stock leaves now: hold the rows through the check so two cashier orders cannot both take the last portion.
-                    Ingredient::whereKey(array_keys($needs))->orderBy('id')->lockForUpdate()->get();
-                }
-                Availability::assertCovers($needs);
+                // Stock leaves now for a cashier dine-in, so it holds the rows; others only check.
+                $cashierDineIn ? self::holdStock($needs) : Availability::assertCovers($needs);
                 $order = Order::forceCreate([
                     'bill_id' => $bill->id,
                     'number' => Numbers::order(),
@@ -115,6 +113,7 @@ class OrderService
     public static function reject(Order $order, User $by, string $reason): Order
     {
         return DB::transaction(function () use ($order, $by, $reason) {
+            $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
             if ($order->status !== 'waiting') {
                 throw ValidationException::withMessages(['status' => 'Only a waiting order can be rejected']);
@@ -123,6 +122,7 @@ class OrderService
                 throw ValidationException::withMessages(['reason' => 'Give a reason']);
             }
             $order->forceFill(['status' => 'rejected', 'reject_reason' => $reason])->save();
+            PaymentService::closeIfDone($bill);
             Audit::log('order.reject', $order, ['reason' => $reason, 'by' => $by->id]);
             OrderUpdated::send($order);
 
@@ -158,6 +158,7 @@ class OrderService
     public static function voidLines(Order $order, array $lineIds, string $reason, User $by, ?User $approver = null): void
     {
         DB::transaction(function () use ($order, $lineIds, $reason, $by, $approver) {
+            $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
             $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
             if (! $beforeKitchen && ! in_array($order->status, ['cooking', 'ready', 'served', 'picked_up'], true)) {
@@ -195,9 +196,34 @@ class OrderService
             if (! $order->lines()->whereNull('voided_at')->exists()) {
                 $order->forceFill(['status' => 'voided'])->save();
             }
+            PaymentService::closeIfDone($bill);
             Audit::log('order.void', $order, ['lines' => $lines->modelKeys(), 'reason' => $reason, 'approved_by' => $beforeKitchen ? null : $approver->id]);
             OrderUpdated::send($order);
         });
+    }
+
+    /**
+     * A paid takeaway goes to the kitchen: waiting → pending, stock checked and deducted as for a cashier dine-in order.
+     * Caller holds the transaction and the bill lock.
+     *
+     * @param  Collection<int, Order>  $orders
+     */
+    public static function release(Collection $orders, User $by): void
+    {
+        $orders->load('lines.menuItem');
+        self::holdStock(self::sumNeeds($orders->flatMap->lines->whereNull('voided_at')->map(fn (OrderLine $l) => [$l->menuItem, $l->choice_ids, $l->qty])->values()->all()));
+        foreach ($orders as $order) {
+            $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
+            self::deduct($order);
+            OrderUpdated::send($order);
+        }
+    }
+
+    /** Hold the ingredient rows (id order) through the check so two sales cannot both take the last portion. */
+    private static function holdStock(array $needs): void
+    {
+        Ingredient::whereKey(array_keys($needs))->orderBy('id')->lockForUpdate()->get();
+        Availability::assertCovers($needs);
     }
 
     /** Price and snapshot one requested line from the database; request prices are never read. */
@@ -257,7 +283,8 @@ class OrderService
             throw ValidationException::withMessages(['table_id' => 'This table is not taking orders']);
         }
 
-        return Bill::where('table_id', $table->id)->where('status', 'open')->first() ?? self::newBill($data, $table);
+        // Locked so an order cannot land on a bill a payment is closing (that payment holds the bill row).
+        return Bill::where('table_id', $table->id)->where('status', 'open')->lockForUpdate()->first() ?? self::newBill($data, $table);
     }
 
     private static function newBill(array $data, ?Table $table = null): Bill

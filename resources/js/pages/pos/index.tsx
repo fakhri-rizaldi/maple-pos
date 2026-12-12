@@ -9,11 +9,12 @@ import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
 import { OpenBills } from '@/components/pos/open-bills';
 import { OrderSummary } from '@/components/pos/order-summary';
+import { PaymentDialog } from '@/components/pos/payment-dialog';
 import { ReadyToServe } from '@/components/pos/ready-to-serve';
 import { Button } from '@/components/ui/button';
 import { chime } from '@/lib/chime';
 import { cn } from '@/lib/utils';
-import type { OpenBill, OrderCard, PosTable } from '@/types/pos';
+import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
 
 type Props = {
     categories: Category[];
@@ -22,14 +23,17 @@ type Props = {
     disabled_choice_ids: number[];
     incoming: OrderCard[];
     open_bills: OpenBill[];
+    rates: Rates;
     ready: OrderCard[];
 };
 type Panel = 'incoming' | 'bills' | 'ready' | null;
 
-export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, ready }: Props) {
+export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
     const [picked, setPicked] = useState<Item | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
+    const [payingId, setPayingId] = useState<number | null>(null);
+    const paying = open_bills.find((b) => b.id === payingId);
 
     // Live availability is merged in here so the grid and option sheet share one shape with the guest menu.
     const menu = categories.map((c) => ({
@@ -65,12 +69,13 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
             {echoIsConfigured() && <Live onOpen={setPanel} />}
             <div className="flex flex-col gap-4 p-4 md:p-6 lg:flex-row lg:items-start">
                 <MenuGrid categories={menu} onAdd={add} toolbar={toolbar} />
-                <OrderSummary cart={cart} onChange={setCart} tables={tables} />
+                <OrderSummary cart={cart} onChange={setCart} tables={tables} onPay={setPayingId} />
             </div>
 
             {picked && <ItemSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
             <IncomingOrders orders={incoming} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
-            <OpenBills bills={open_bills} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} />
+            <OpenBills bills={open_bills} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); setPayingId(b.id); }} />
+            {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} />}
             <ReadyToServe orders={ready} open={panel === 'ready'} onOpenChange={(o) => setPanel(o ? 'ready' : null)} />
         </>
     );
