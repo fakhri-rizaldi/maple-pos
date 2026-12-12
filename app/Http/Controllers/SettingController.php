@@ -38,7 +38,7 @@ class SettingController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_if($request->hasAny([...self::OUTLET, 'logo']) && $user->cannot('settings.outlet'), 403);
+        abort_if(($request->hasAny(self::OUTLET) || $request->hasFile('logo')) && $user->cannot('settings.outlet'), 403);
         abort_if($request->hasAny(self::PRINTER) && $user->cannot('settings.printer'), 403);
 
         $data = $request->validate([
@@ -54,7 +54,7 @@ class SettingController extends Controller
             'paper_width' => ['sometimes', 'required', Rule::in([58, 80])],
             'receipt_footer' => ['sometimes', 'nullable', 'string', 'max:200'],
             // SVG is rejected on purpose: it can carry scripts and there is no sanitiser installed.
-            'logo' => ['sometimes', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
         ]);
 
         foreach (['rounding', 'paper_width', 'kitchen_late_minutes'] as $k) {

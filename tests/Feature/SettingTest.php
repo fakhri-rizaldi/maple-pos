@@ -34,6 +34,13 @@ it('lets only settings.outlet / settings.printer holders save their fields', fun
     $this->put('/settings', ['paper_width' => 80])->assertForbidden();
 });
 
+it('lets Kasir save the printer section when the form sends an empty logo', function () {
+    ($this->as)('Kasir');
+
+    $this->put('/settings', ['paper_width' => 58, 'logo' => ''])->assertRedirect()->assertSessionHasNoErrors();
+    expect(Setting::get('paper_width'))->toBe(58);
+});
+
 it('shows a printer-only user just the printer section', function () {
     ($this->as)('Kasir');
 
