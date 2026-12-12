@@ -13,7 +13,7 @@ import { PinInput } from '@/components/maple/pin-input';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { SearchBar } from '@/components/maple/search-bar';
 import { StatCard } from '@/components/maple/stat-card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -109,7 +109,6 @@ export default function Kit() {
                     <Section title="Avatar">
                         {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((s) => (
                             <Avatar key={s} size={s}>
-                                <AvatarImage src="/none.png" alt="" />
                                 <AvatarFallback>AB</AvatarFallback>
                             </Avatar>
                         ))}
@@ -165,6 +164,7 @@ export default function Kit() {
 
                     <Section title="PIN input">
                         <PinInput label="Staff PIN" value={pin} onChange={setPin} helper="Enter your 6-digit PIN" />
+                        <p className="text-body">PIN value: {pin}</p>
                         <PinInput label="Wrong PIN" value="123" onChange={() => {}} error helper="Incorrect PIN. Try again." />
                     </Section>
 

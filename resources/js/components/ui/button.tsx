@@ -45,7 +45,7 @@ function Button({
     <Comp
       data-slot="button"
       aria-busy={loading || undefined}
-      disabled={asChild ? undefined : disabled}
+      disabled={asChild ? undefined : disabled || loading}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     >

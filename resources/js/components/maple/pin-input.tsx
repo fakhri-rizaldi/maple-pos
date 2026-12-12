@@ -3,8 +3,8 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Staff PIN: `length` single-digit cells (digits shown as dots). Typing advances, Backspace clears
- * and goes back, arrows move, a pasted PIN fills the cells. `value` is the digit string.
+ * Staff PIN: `length` single-digit cells (digits shown as dots). Digits come from `onChange` so soft
+ * keyboards, IME and autofill work; keydown only handles Backspace and arrows; paste fills the cells. `value` is the digit string.
  */
 export function PinInput({
     length = 6,
@@ -32,21 +32,37 @@ export function PinInput({
     const id = React.useId()
     const refs = React.useRef<Array<HTMLInputElement | null>>([])
     const pin = value.slice(0, length)
+    // Handlers read the latest digits: focus moves before React re-renders with the new value.
+    const latest = React.useRef(pin)
+    latest.current = pin
 
     const commit = (next: string) => {
         const clean = next.replace(/\D/g, '').slice(0, length)
+        latest.current = clean
         onChange(clean)
         if (clean.length === length) onComplete?.(clean)
         return clean
     }
     const focusCell = (i: number) => refs.current[Math.max(0, Math.min(length - 1, i))]?.focus()
 
+    // Takes whatever digits landed in cell i (one key, an IME commit or an autofill burst).
+    const onCellChange = (i: number) => (e: React.ChangeEvent<HTMLInputElement>) => {
+        const digits = e.target.value.replace(/\D/g, '')
+        if (!digits) return
+        const old = latest.current[i] ?? ''
+        // Cell already held a digit and the cursor sat after it: keep only what was added.
+        const typed = old && digits.length > 1 ? digits.replace(old, '').slice(-1) || old : digits
+        const at = Math.min(i, latest.current.length)
+        const next = commit(latest.current.slice(0, at) + typed + latest.current.slice(at + (old ? 1 : 0)))
+        focusCell(Math.min(at + typed.length, next.length))
+    }
+
     const onKeyDown = (i: number) => (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Backspace') {
             e.preventDefault()
-            if (pin[i]) commit(pin.slice(0, i) + pin.slice(i + 1))
+            if (latest.current[i]) commit(latest.current.slice(0, i) + latest.current.slice(i + 1))
             else if (i > 0) {
-                commit(pin.slice(0, i - 1) + pin.slice(i))
+                commit(latest.current.slice(0, i - 1) + latest.current.slice(i))
                 focusCell(i - 1)
             }
         } else if (e.key === 'ArrowLeft') {
@@ -55,11 +71,6 @@ export function PinInput({
         } else if (e.key === 'ArrowRight') {
             e.preventDefault()
             focusCell(i + 1)
-        } else if (/^\d$/.test(e.key)) {
-            e.preventDefault()
-            const at = Math.min(i, pin.length)
-            const next = commit(pin.slice(0, at) + e.key + pin.slice(at + 1))
-            focusCell(Math.min(at + 1, next.length))
         }
     }
 
@@ -87,19 +98,18 @@ export function PinInput({
                         type="password"
                         inputMode="numeric"
                         autoComplete="off"
-                        maxLength={1}
                         autoFocus={autoFocus && i === 0}
                         aria-label={`Digit ${i + 1} of ${length}`}
                         aria-invalid={error || undefined}
                         aria-describedby={helper ? `${id}-helper` : undefined}
                         disabled={disabled}
                         value={pin[i] ?? ''}
-                        onChange={() => {}}
+                        onChange={onCellChange(i)}
                         onKeyDown={onKeyDown(i)}
                         onPaste={onPaste}
                         onFocus={(e) => {
                             // Never leave a gap: focus jumps to the first empty cell.
-                            if (i > pin.length) focusCell(pin.length)
+                            if (i > latest.current.length) focusCell(latest.current.length)
                             else e.currentTarget.select()
                         }}
                         className={cn(

@@ -14,4 +14,10 @@ it('is not available outside local', function () {
     Route::getRoutes()->refreshNameLookups();
 
     $this->get('/dev/kit')->assertNotFound();
+
+    // Restore: later tests in this process share the router and the environment.
+    $this->app->detectEnvironment(fn () => 'testing');
+    Route::setRoutes(new Illuminate\Routing\RouteCollection);
+    require base_path('routes/web.php');
+    Route::getRoutes()->refreshNameLookups();
 });

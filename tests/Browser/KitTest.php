@@ -18,3 +18,12 @@ it('formats rupiah and parses discounts in the browser', function () {
         ->assertSee("parseDiscount('abc') = invalid")
         ->assertNoJavascriptErrors();
 });
+
+it('takes PIN digits typed key by key and filled in one go', function () {
+    $page = visit('/dev/kit')->typeSlowly('input[aria-label="Digit 1 of 6"]:not([aria-invalid])', '1234');
+    $page->assertSee('PIN value: 1234');
+
+    visit('/dev/kit')->type('input[aria-label="Digit 1 of 6"]:not([aria-invalid])', '123456')
+        ->assertSee('PIN value: 123456')
+        ->assertNoJavascriptErrors();
+});
