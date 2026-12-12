@@ -177,29 +177,41 @@ class OrderService
             if ($lines->whereNotNull('payment_id')->isNotEmpty()) {
                 throw ValidationException::withMessages(['lines' => 'A paid line cannot be voided']);
             }
-
-            // Reverse exactly what each line's sale moved (none while waiting), in ingredient-id order to avoid deadlocks.
-            $sales = StockMovement::where('type', 'sale')->where('reference_type', (new OrderLine)->getMorphClass())
-                ->whereIn('reference_id', $lines->modelKeys())->orderBy('ingredient_id')->get();
-            $ingredients = Ingredient::whereKey($sales->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            foreach ($sales as $sale) {
-                $line = $lines->find($sale->reference_id);
-                $what = "{$line->qty} × {$line->name}";
-                $beforeKitchen
-                    ? StockLedger::move($ingredients[$sale->ingredient_id], -$sale->qty_change, 'return_void', $line, "Return (void) · {$what}", $sale->unit_cost)
-                    : StockLedger::move($ingredients[$sale->ingredient_id], 0, 'waste_void', $line, "Waste (void) · {$what}", $sale->unit_cost);
-            }
-
-            OrderLine::whereKey($lines->modelKeys())->update([
-                'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $beforeKitchen ? null : $approver->id,
-            ]);
-            if (! $order->lines()->whereNull('voided_at')->exists()) {
-                $order->forceFill(['status' => 'voided'])->save();
-            }
-            PaymentService::closeIfDone($bill);
-            Audit::log('order.void', $order, ['lines' => $lines->modelKeys(), 'reason' => $reason, 'approved_by' => $beforeKitchen ? null : $approver->id]);
-            OrderUpdated::send($order);
+            self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver);
         });
+    }
+
+    /**
+     * Void lines and move their stock: return_void before the kitchen started, waste_void after.
+     * Caller holds the transaction and the bill, order and line locks, and has checked who may do it.
+     *
+     * @param  Collection<int, OrderLine>  $lines  with menuItem
+     */
+    public static function voidLocked(Bill $bill, Order $order, Collection $lines, string $reason, User $by, ?User $approver): void
+    {
+        $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
+
+        // Reverse exactly what each line's sale moved (none while waiting), in ingredient-id order to avoid deadlocks.
+        $sales = StockMovement::where('type', 'sale')->where('reference_type', (new OrderLine)->getMorphClass())
+            ->whereIn('reference_id', $lines->modelKeys())->orderBy('ingredient_id')->get();
+        $ingredients = Ingredient::whereKey($sales->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        foreach ($sales as $sale) {
+            $line = $lines->find($sale->reference_id);
+            $what = "{$line->qty} × {$line->name}";
+            $beforeKitchen
+                ? StockLedger::move($ingredients[$sale->ingredient_id], -$sale->qty_change, 'return_void', $line, "Return (void) · {$what}", $sale->unit_cost)
+                : StockLedger::move($ingredients[$sale->ingredient_id], 0, 'waste_void', $line, "Waste (void) · {$what}", $sale->unit_cost);
+        }
+
+        OrderLine::whereKey($lines->modelKeys())->update([
+            'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $approver?->id,
+        ]);
+        if (! $order->lines()->whereNull('voided_at')->exists()) {
+            $order->forceFill(['status' => 'voided'])->save();
+        }
+        PaymentService::closeIfDone($bill);
+        Audit::log('order.void', $order, ['lines' => $lines->modelKeys(), 'reason' => $reason, 'approved_by' => $approver?->id]);
+        OrderUpdated::send($order);
     }
 
     /**

@@ -130,6 +130,49 @@ class PaymentService
         }
     }
 
+    /**
+     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), pay the cash back from the open shift, bill → cancelled.
+     * Lock order as pay(): bill → payment → orders → lines → open shift → ingredients (in voidLocked).
+     * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
+     *
+     * @throws AuthorizationException
+     */
+    public static function cancelTakeaway(Payment $p, string $reason, User $by, User $approver): void
+    {
+        if (! $by->can('pos.order') || ! $approver->can('pos.approve_refund')) {
+            throw new AuthorizationException('A PIN from a user who can approve refunds is needed');
+        }
+        if (trim($reason) === '') {
+            throw ValidationException::withMessages(['reason' => 'Give a reason']);
+        }
+
+        DB::transaction(function () use ($p, $reason, $by, $approver) {
+            $bill = Bill::lockForUpdate()->findOrFail($p->bill_id);
+            $p = Payment::lockForUpdate()->findOrFail($p->id);
+            if ($p->refunded_at !== null) {
+                throw ValidationException::withMessages(['payment' => 'Already refunded']);
+            }
+            if ($bill->type !== 'takeaway' || $bill->status !== 'paid') {
+                throw ValidationException::withMessages(['payment' => 'Only a paid takeaway can be cancelled']);
+            }
+            $orders = $bill->orders()->whereNotIn('status', ['rejected', 'voided'])->orderBy('id')->lockForUpdate()->get();
+            if ($orders->contains(fn (Order $o) => $o->status !== 'pending')) {
+                throw ValidationException::withMessages(['order' => 'The kitchen already started this order']);
+            }
+            $lines = OrderLine::with('menuItem')->whereIn('order_id', $orders->modelKeys())->whereNull('voided_at')->orderBy('id')->lockForUpdate()->get();
+            $shift = Shift::whereNull('closed_at')->lockForUpdate()->first()
+                ?? throw ValidationException::withMessages(['shift' => 'Open a shift first']);
+
+            foreach ($orders as $order) {
+                $order->setRelation('bill', $bill);
+                OrderService::voidLocked($bill, $order, $lines->where('order_id', $order->id), $reason, $by, $approver);
+            }
+            $p->forceFill(['refunded_at' => now(), 'refunded_by' => $by->id, 'refund_approved_by' => $approver->id, 'refund_reason' => $reason, 'refund_shift_id' => $shift->id])->save();
+            $bill->forceFill(['status' => 'cancelled'])->save();
+            Audit::log('payment.refunded', $p, ['bill' => $bill->number, 'total' => $p->total, 'reason' => $reason, 'approved_by' => $approver->id]);
+        });
+    }
+
     /** Close an open bill once nothing is left to pay or waiting: paid if anything was paid, else cancelled (frees the table). Caller holds the bill lock. */
     public static function closeIfDone(Bill $bill): void
     {

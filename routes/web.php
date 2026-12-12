@@ -12,6 +12,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\QueueController;
+use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\StockHistoryController;
@@ -58,6 +59,10 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
     Route::post('bills/{bill}/payments', [PaymentController::class, 'store'])->middleware('can:pos.order')->name('payments.store');
+    Route::middleware('can:pos.order')->group(function () {
+        Route::get('payments/{payment}/receipt', ReceiptController::class)->name('payments.receipt');
+        Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->name('payments.refund');
+    });
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
         Route::post('/', 'store')->middleware('can:pos.order')->name('store');
         Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');

@@ -1,0 +1,94 @@
+<?php
+
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\OrderService;
+use App\Services\PaymentService;
+use App\Services\ShiftService;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    $this->kasir = tap(User::factory()->create(['name' => 'Nadia']), fn ($u) => $u->assignRole('Kasir'));
+    ShiftService::open($this->kasir, 0, (string) Str::uuid());
+    $this->burger = tap(dish('Cheese Burger', []))->update(['price' => 35000]);
+    $this->extra = $this->burger->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        ->choices()->create(['name' => 'Extra cheese', 'price_delta' => 5000, 'sort' => 0, 'is_active' => true]);
+    $this->orange = tap(dish('Iced Orange', []))->update(['price' => 25000]);
+    $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+});
+
+it('renders the receipt with outlet info, lines, discounts, tax, rounding, total, cash and change', function () {
+    Setting::put('outlet_address', 'Jl. Taman Kemang No. 12');
+    Setting::put('outlet_phone', '021 7180 2233');
+    Setting::put('outlet_instagram', '@themaple.bgc');
+    Setting::put('paper_width', 58);
+    Carbon::setTestNow('2026-12-10 06:05:00 UTC'); // 13:05 in Jakarta
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Tazrin', 'lines' => [
+        ['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$this->extra->id]],
+        ['menu_item_id' => $this->orange->id, 'qty' => 2, 'choice_ids' => []],
+    ]], $this->kasir, (string) Str::uuid());
+    // 40.000 − 10% = 36.000; + 50.000 = 86.000; − 6.000 = 80.000; tax 8.000 → 88.000.
+    $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [$order->lines[0]->id => ['type' => 'percent', 'value' => 10]],
+        ['type' => 'amount', 'value' => 6000], 100000, (string) Str::uuid(), $this->kasir);
+
+    $this->actingAs($this->kasir)->get("/payments/{$p->id}/receipt")->assertOk()->assertInertia(fn ($page) => $page
+        ->component('receipts/show')
+        ->where('paper_width', 58)
+        ->where('outlet.name', 'The Maple Board Game Cafe')
+        ->where('outlet.address', 'Jl. Taman Kemang No. 12')
+        ->where('outlet.phone', '021 7180 2233')
+        ->where('outlet.instagram', '@themaple.bgc')
+        ->where('footer', 'Thank you for playing with us! · See you next game.')
+        ->where('receipt.orders', [$order->number])
+        ->where('receipt.date', '10 Dec 2026 · 13:05')
+        ->where('receipt.cashier', 'Nadia')
+        ->where('receipt.table', 'T4')
+        ->where('receipt.guest_name', 'Tazrin')
+        ->where('receipt.pickup_number', null)
+        ->where('receipt.lines.0', ['name' => 'Cheese Burger', 'qty' => 1, 'unit_price' => 40000, 'options' => ['Extra cheese'], 'discount' => 4000, 'total' => 36000])
+        ->where('receipt.lines.1', ['name' => 'Iced Orange', 'qty' => 2, 'unit_price' => 25000, 'options' => [], 'discount' => 0, 'total' => 50000])
+        ->where('receipt.subtotal', 86000)
+        ->where('receipt.bill_discount', 6000)
+        ->where('receipt.service', 0)
+        ->where('receipt.tax', 8000)
+        ->where('receipt.rounding', 0)
+        ->where('receipt.total', 88000)
+        ->where('receipt.received', 100000)
+        ->where('receipt.change', 12000)
+        ->where('receipt.refunded', false)
+        ->where('can_cancel', false));
+});
+
+it('shows a takeaway pickup number, offers the cancel while pending and marks a refund', function () {
+    $approver = tap(User::factory()->create(), fn ($u) => $u->assignRole(Role::create(['name' => 'Supervisor'])->givePermissionTo('pos.approve_refund')));
+    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Sari', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 27500, (string) Str::uuid(), $this->kasir);
+    $get = fn () => $this->actingAs($this->kasir)->get("/payments/{$p->id}/receipt");
+
+    $get()->assertInertia(fn ($page) => $page->where('receipt.table', null)->where('receipt.pickup_number', 'T-001')->where('can_cancel', true));
+
+    PaymentService::cancelTakeaway($p, 'Wrong order', $this->kasir, $approver);
+    $get()->assertInertia(fn ($page) => $page->where('receipt.refunded', true)->where('can_cancel', false));
+});
+
+it('needs pos.order to see a receipt', function () {
+    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Sari', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 27500, (string) Str::uuid(), $this->kasir);
+
+    $this->actingAs(User::factory()->create())->get("/payments/{$p->id}/receipt")->assertForbidden();
+});
+
+it('opens the receipt for printing after a payment', function () {
+    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Sari', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+
+    $this->actingAs($this->kasir)->post("/bills/{$order->bill_id}/payments", ['idempotency_key' => (string) Str::uuid(), 'line_ids' => $order->lines->modelKeys(), 'line_discounts' => [], 'bill_discount' => null, 'received' => 30000])
+        ->assertRedirect('/payments/'.Payment::sole()->id.'/receipt?print=1');
+});
