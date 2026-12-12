@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
+import { Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { KitchenTicket } from '@/components/maple/kitchen-ticket';
@@ -16,6 +17,8 @@ export default function Kitchen({ orders, late_minutes }: { orders: Ticket[]; la
     const [now, setNow] = useState(Date.now());
     const [busy, setBusy] = useState<number | null>(null);
     const [fresh, setFresh] = useState<number[]>([]);
+    // Browsers keep audio silent until the first tap; the tap itself unlocks it.
+    const [muted, setMuted] = useState(!navigator.userActivation?.hasBeenActive);
     const seen = useRef<Set<number> | null>(null);
 
     // Minute counters tick locally; without Echo the list is polled instead.
@@ -48,7 +51,12 @@ export default function Kitchen({ orders, late_minutes }: { orders: Ticket[]; la
         <>
             <Head title="Kitchen" />
             {echoIsConfigured() && <Live />}
-            <div className="flex flex-col gap-4 p-4 md:p-6">
+            <div className="flex flex-col gap-4 p-4 md:p-6" onPointerDown={() => muted && setMuted(false)}>
+                {muted && (
+                    <button type="button" className="flex items-center justify-center gap-2 rounded-xl bg-warning-soft p-3 text-body-strong text-warning" onClick={() => { chime(); setMuted(false); }}>
+                        <Volume2 className="size-5" /> Tap to enable sound for new orders
+                    </button>
+                )}
                 <PageHeader title="Kitchen display" subtitle="Start an order when you begin cooking, mark it Ready when it is plated."
                     actions={<Tabs label="Order type" value={filter} onValueChange={setFilter}
                         items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />} />

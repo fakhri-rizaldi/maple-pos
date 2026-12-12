@@ -65,7 +65,7 @@ class HandleInertiaRequests extends Middleware
             ['POS', 'pos', [
                 ['POS Menu', 'pos', 'pos.index', 'pos.order'],
                 ['Menu List', 'menu', 'menu.index', 'master.menu'],
-                ['Order TV Display', 'tv', 'queue.index', 'pos.order'],
+                ['Order TV Display', 'tv', 'queue.index', 'settings.outlet'],
                 ['Kitchen Display', 'kitchen', 'kitchen.index', 'kitchen.view'],
             ]],
             ['Master Data', 'data', [

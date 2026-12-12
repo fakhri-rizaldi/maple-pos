@@ -9,8 +9,8 @@ const reload = () => router.reload({ only: ['preparing', 'ready'] });
 /** Public 1920×1080 TV board: pickup numbers only. Live over the public 'queue' channel, polling every 10 s without Echo. */
 export default function Queue({ outlet, preparing, ready }: Props) {
     useEffect(() => {
-        if (echoIsConfigured()) return;
-        const id = setInterval(reload, 10_000);
+        // Without Echo poll every 10 s; with it a slow 60 s poll recovers an unattended TV after a silent websocket drop.
+        const id = setInterval(reload, echoIsConfigured() ? 60_000 : 10_000);
         return () => clearInterval(id);
     }, []);
 
