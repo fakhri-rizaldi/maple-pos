@@ -12,7 +12,7 @@ Create the app from the GitHub repo with build type **Dockerfile**, then add the
 | web | `/entrypoint.sh web` (default) | 8080 | health check `GET /up`; the only role that runs migrations, keep it at **1 replica** |
 | reverb | `/entrypoint.sh reverb` | 8081 | websocket server |
 | queue | `/entrypoint.sh queue` | – | `queue:work --tries=3` |
-| scheduler | `/entrypoint.sh scheduler` | – | `schedule:work` |
+| scheduler | `/entrypoint.sh scheduler` | – | `schedule:work`. Reserved: nothing is scheduled in Phase 1, safe to skip creating this service for now |
 
 Health check: the image has a built-in HEALTHCHECK on `http://127.0.0.1:8080/up`; it only fits `web`. For reverb/queue/scheduler disable the health check in Dokploy (or they show unhealthy).
 
@@ -31,7 +31,7 @@ APP_ENV=production
 APP_DEBUG=false
 APP_KEY=base64:...            # php artisan key:generate --show
 APP_URL=https://pos.example.com
-APP_TIMEZONE=Asia/Jakarta
+APP_TIMEZONE=Asia/Jakarta     # default is Asia/Jakarta too; business-day logic depends on it
 # TRUSTED_PROXIES defaults to the private ranges 10/8,172.16/12,192.168/16 (Docker networks); set a comma list to narrow it, or `*` to trust any caller (only if 8080 is never published).
 SESSION_SECURE_COOKIE=true
 LOG_CHANNEL=stderr
@@ -80,6 +80,16 @@ su-exec www-data php artisan db:seed --force
 ```
 
 It seeds permissions, units, categories and the Owner from `OWNER_USERNAME` / `OWNER_PIN` (idempotent).
+
+## Locked out?
+
+Five wrong PINs lock an account, and only an Owner can reset PINs, so a locked Owner needs the CLI. In the web container terminal:
+
+```
+su-exec www-data php artisan maple:unlock <username>
+```
+
+It clears the lock and the failed-attempt counter and writes a `user.unlocked` audit entry. Create two Owner accounts so one can reset the other.
 
 ## Volumes and backups
 
