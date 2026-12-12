@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class MenuItem extends Model
+{
+    protected $fillable = ['menu_category_id', 'name', 'description', 'price', 'is_available', 'show_in_qr', 'allow_notes'];
+
+    protected $casts = ['price' => 'int', 'is_available' => 'boolean', 'show_in_qr' => 'boolean', 'allow_notes' => 'boolean'];
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(MenuCategory::class, 'menu_category_id');
+    }
+
+    public function recipeLines(): HasMany
+    {
+        return $this->hasMany(RecipeLine::class);
+    }
+
+    public function optionGroups(): HasMany
+    {
+        return $this->hasMany(OptionGroup::class)->orderBy('sort');
+    }
+
+    /** Cost of one portion without options, in whole rupiah. */
+    public function portionCost(): int
+    {
+        return (int) round($this->loadMissing('recipeLines.ingredient')->recipeLines
+            ->sum(fn (RecipeLine $l) => $l->base_qty * $l->ingredient->recipeCostPerBase()));
+    }
+
+    /**
+     * Base units each ingredient needs for one portion with the chosen options.
+     * Choices of other items are ignored; an ingredient never needs less than 0.
+     *
+     * @param  list<int>  $choiceIds
+     * @return array<int, float>
+     */
+    public function ingredientNeeds(array $choiceIds = []): array
+    {
+        $needs = $this->loadMissing('recipeLines')->recipeLines->groupBy('ingredient_id')->map(fn ($lines) => $lines->sum('base_qty'))->all();
+
+        $adjust = OptionRecipeLine::whereHas('choice.group', fn ($q) => $q->where('menu_item_id', $this->id))
+            ->whereIn('option_choice_id', $choiceIds)->get();
+        foreach ($adjust as $line) {
+            $needs[$line->ingredient_id] = ($needs[$line->ingredient_id] ?? 0) + $line->base_qty;
+        }
+
+        return array_map(fn ($qty) => max(0.0, round((float) $qty, 3)), $needs);
+    }
+}

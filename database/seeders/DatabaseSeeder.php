@@ -15,8 +15,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([PermissionSeeder::class, UnitSeeder::class]);
+        $this->call([PermissionSeeder::class, UnitSeeder::class, MenuCategorySeeder::class]);
 
         User::factory()->create(['name' => 'Owner', 'username' => 'owner'])->assignRole('Owner');
+
+        // Sample menu and ingredients: local development only, never in production.
+        app()->isLocal() && $this->call(DemoSeeder::class);
     }
 }

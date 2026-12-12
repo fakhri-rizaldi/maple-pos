@@ -29,7 +29,7 @@ export function ImageUpload({
 
     const accept = (file?: File) => {
         if (!file) return
-        if (!/^image\/(jpeg|png)$/.test(file.type)) return setLocalError(`${file.name} is not a JPG or PNG image.`)
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setLocalError(`${file.name} is not a JPG, PNG or WebP image.`)
         if (file.size > maxSizeMb * 1024 * 1024) return setLocalError(`${file.name} is ${(file.size / 1024 / 1024).toFixed(1)} MB. Use a file up to ${maxSizeMb} MB.`)
         setLocalError(undefined)
         onFile(file)
@@ -53,7 +53,7 @@ export function ImageUpload({
                     value ? 'bg-secondary' : cn('border-[1.5px] border-dashed', dragging ? 'border-primary bg-accent' : message ? 'border-destructive bg-card' : 'border-input bg-secondary'),
                 )}
             >
-                <input ref={input} type="file" accept="image/png,image/jpeg" className="sr-only" aria-label="Upload photo" onChange={(e) => accept(e.target.files?.[0])} />
+                <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Upload photo" onChange={(e) => accept(e.target.files?.[0])} />
                 {value ? (
                     <>
                         <img src={value} alt="Uploaded photo" className="absolute inset-0 size-full object-cover" />
@@ -73,7 +73,7 @@ export function ImageUpload({
                             {dragging ? <Upload className={cn('size-[22px]', 'text-primary')} /> : <ImageIcon className={cn('size-[22px]', message ? 'text-destructive' : 'text-primary')} />}
                         </span>
                         <span className={cn('text-body-strong', dragging ? 'text-link' : 'text-foreground')}>{dragging ? 'Drop to upload' : 'Drop a photo here or browse'}</span>
-                        <span className="text-caption text-muted-foreground">JPG or PNG, square, up to {maxSizeMb} MB</span>
+                        <span className="text-caption text-muted-foreground">JPG, PNG or WebP, square, up to {maxSizeMb} MB</span>
                     </button>
                 )}
             </div>

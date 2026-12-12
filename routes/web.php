@@ -4,6 +4,7 @@ use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\IngredientController;
+use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
@@ -34,6 +35,13 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::post('users/{user}/reset-pin', [UserController::class, 'resetPin'])->name('users.reset-pin');
         Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
+
+    Route::middleware('can:master.menu')->group(function () {
+        Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index');
+        Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
+        // Multipart forms reach this as POST with _method=put.
+        Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');
     });
 
     Route::middleware('can:master.ingredients')->group(function () {
