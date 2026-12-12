@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\SettingController;
@@ -11,7 +12,6 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserCanSignIn;
-use App\Models\Table;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login')->name('home');
@@ -26,8 +26,15 @@ Route::middleware('guest')->group(function () {
     Route::post('login', [PinLoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
 });
 
-// Placeholder until Task 11 builds the guest menu; an unknown or inactive token is a 404.
-Route::get('t/{token}', fn (string $token) => 'Menu for '.Table::where('qr_token', $token)->where('is_active', true)->firstOrFail()->name.' coming soon')->name('guest.menu');
+// Guest QR ordering: the table token is the only identity; unknown or inactive tokens are 404.
+Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(function () {
+    Route::middleware('throttle:guest-view')->group(function () {
+        Route::get('/', 'menu')->name('guest.menu');
+        Route::get('orders/{order}', 'show')->name('guest.order');
+        Route::get('bill', 'bill')->name('guest.bill');
+    });
+    Route::post('orders', 'store')->middleware('throttle:guest-order')->name('guest.orders.store');
+});
 
 Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
 

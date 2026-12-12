@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** Every order status change and every stock movement for orders goes through here. */
 class OrderService
@@ -27,7 +28,7 @@ class OrderService
     public static function place(array $data, ?User $by, string $idempotencyKey): Order
     {
         if ($existing = Order::firstWhere('idempotency_key', $idempotencyKey)) {
-            return $existing;
+            return self::sameRequest($existing, $data, $by);
         }
 
         $data = Validator::make($data, [
@@ -72,8 +73,20 @@ class OrderService
             });
         } catch (UniqueConstraintViolationException $e) {
             // A concurrent retry with the same key won the insert: hand back its order.
-            return Order::firstWhere('idempotency_key', $idempotencyKey) ?? throw $e;
+            $existing = Order::firstWhere('idempotency_key', $idempotencyKey) ?? throw $e;
+
+            return self::sameRequest($existing, $data, $by);
         }
+    }
+
+    /** A key may only replay its own order: same source and table, never someone else's order. */
+    private static function sameRequest(Order $existing, array $data, ?User $by): Order
+    {
+        if ($existing->source !== ($by ? 'cashier' : 'qr') || (int) $existing->bill->table_id !== (int) ($data['table_id'] ?? 0)) {
+            throw new ConflictHttpException('This idempotency key belongs to another order');
+        }
+
+        return $existing;
     }
 
     /** waiting → pending and deduct stock; a repeat (or a later status) is a no-op. */
@@ -204,7 +217,7 @@ class OrderService
             'menu_item_id' => $item->id,
             'name' => $item->name,
             'qty' => $req['qty'],
-            'unit_price' => $item->price + (int) $choices->sum('price_delta'),
+            'unit_price' => max(0, $item->price + (int) $choices->sum('price_delta')),
             'options' => $choices->map(fn ($c) => ['group' => $item->optionGroups->find($c->option_group_id)->name, 'choice' => $c->name, 'delta' => $c->price_delta])->values()->all(),
             'choice_ids' => $choiceIds,
             'note' => $item->allow_notes ? ($req['note'] ?? null) : null,

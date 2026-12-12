@@ -29,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
 
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        // Guests share the café wifi (one IP): budgets are per table token + IP, with a looser per-IP ceiling against token guessing.
+        RateLimiter::for('guest-order', fn (Request $request) => Limit::perMinute(10)->by($request->route('token').'|'.$request->ip()));
+        RateLimiter::for('guest-view', fn (Request $request) => [
+            Limit::perMinute(60)->by($request->route('token').'|'.$request->ip()),
+            Limit::perMinute(300)->by('guest-ip|'.$request->ip()),
+        ]);
     }
 
     /**
