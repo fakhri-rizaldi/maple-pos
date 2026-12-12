@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Printer, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Logo } from '@/components/maple/logo';
@@ -54,7 +54,10 @@ const Rule = () => <hr className="my-2 border-dashed border-black" />;
 export default function ReceiptShow({ outlet, paper_width, footer, receipt: r, can_cancel }: Props) {
     const [cancelling, setCancelling] = useState(false);
     useEffect(() => {
-        if (new URLSearchParams(window.location.search).has('print')) window.print();
+        if (!new URLSearchParams(window.location.search).has('print')) return;
+        // Drop ?print=1 from the URL and Inertia's page so Back or a reload does not print again.
+        router.replace({ url: window.location.pathname, preserveScroll: true, preserveState: true });
+        window.print();
     }, []);
 
     return (

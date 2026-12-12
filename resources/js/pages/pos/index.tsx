@@ -1,6 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
-import { CircleCheck, LayoutGrid, QrCode, Volume2 } from 'lucide-react';
+import { CircleCheck, LayoutGrid, QrCode, ShoppingBag, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ItemSheet } from '@/components/item-sheet';
@@ -9,12 +9,13 @@ import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
 import { OpenBills } from '@/components/pos/open-bills';
 import { OrderSummary } from '@/components/pos/order-summary';
+import { PaidTakeaways } from '@/components/pos/paid-takeaways';
 import { PaymentDialog } from '@/components/pos/payment-dialog';
 import { ReadyToServe } from '@/components/pos/ready-to-serve';
 import { Button } from '@/components/ui/button';
 import { chime } from '@/lib/chime';
 import { cn } from '@/lib/utils';
-import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
+import type { OpenBill, OrderCard, PaidTakeaway, PosTable, Rates } from '@/types/pos';
 
 type Props = {
     categories: Category[];
@@ -25,10 +26,11 @@ type Props = {
     open_bills: OpenBill[];
     rates: Rates;
     ready: OrderCard[];
+    takeaways: PaidTakeaway[];
 };
-type Panel = 'incoming' | 'bills' | 'ready' | null;
+type Panel = 'incoming' | 'bills' | 'ready' | 'takeaways' | null;
 
-export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready }: Props) {
+export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
     const [picked, setPicked] = useState<Item | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
@@ -54,6 +56,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     const toolbar = (
         <>
             <Button variant="outline" onClick={() => setPanel('bills')}><LayoutGrid /> Open bills</Button>
+            <Button variant="outline" onClick={() => setPanel('takeaways')}><ShoppingBag /> Takeaway</Button>
             <Button variant="outline" onClick={() => setPanel('ready')}>
                 <CircleCheck /> Ready <Count n={ready.length} className="bg-success-700" />
             </Button>
@@ -76,6 +79,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
             <IncomingOrders orders={incoming} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
             <OpenBills bills={open_bills} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); setPayingId(b.id); }} />
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} />}
+            <PaidTakeaways takeaways={takeaways} open={panel === 'takeaways'} onOpenChange={(o) => setPanel(o ? 'takeaways' : null)} />
             <ReadyToServe orders={ready} open={panel === 'ready'} onOpenChange={(o) => setPanel(o ? 'ready' : null)} />
         </>
     );
@@ -90,7 +94,7 @@ type OrderEvent = Pick<OrderCard, 'id' | 'number' | 'status' | 'source' | 'type'
 /** Private 'cashier' channel: refresh the live props and pop up (with a chime) on a new QR order or an order turning Ready. */
 function Live({ onOpen }: { onOpen: (panel: Panel) => void }) {
     useEcho<OrderEvent>('cashier', 'OrderUpdated', (e) => {
-        router.reload({ only: ['incoming', 'open_bills', 'ready', 'sold_out_ids', 'disabled_choice_ids'] });
+        router.reload({ only: ['incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids'] });
         if (e.status === 'waiting' && e.source === 'qr') {
             chime();
             popup('qr', `New QR order · ${e.table}`, `${e.lines.reduce((n, l) => n + l.qty, 0)} items · just now`, 'View', () => onOpen('incoming'));

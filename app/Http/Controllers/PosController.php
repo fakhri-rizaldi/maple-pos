@@ -7,9 +7,11 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
+use App\Services\BusinessDay;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,6 +57,18 @@ class PosController extends Controller
                     'total' => $orders->sum('total'),
                 ]),
             'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding')],
+            // Today's paid takeaways still in the kitchen or at the counter; each links to its receipt (cancel lives there).
+            'takeaways' => fn () => Payment::whereNull('refunded_at')
+                ->whereHas('bill', fn ($q) => $q->where('type', 'takeaway')->whereDate('business_date', BusinessDay::date())
+                    ->whereHas('orders', fn ($o) => $o->whereIn('status', ['pending', 'cooking', 'ready'])))
+                ->with(['bill.orders' => fn ($q) => $q->whereIn('status', ['pending', 'cooking', 'ready'])])->latest('id')->get()
+                ->map(fn (Payment $p) => [
+                    'payment_id' => $p->id,
+                    'pickup_number' => $p->bill->pickup_number,
+                    'guest_name' => $p->bill->guest_name,
+                    'total' => $p->total,
+                    'status' => $p->bill->orders->first()->status,
+                ]),
             'ready' => fn () => Order::where('status', 'ready')->oldest('ready_at')->with('bill.diningTable', 'lines')->get()->map($this->card(...)),
         ]);
     }

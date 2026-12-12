@@ -25,3 +25,5 @@ export type PosTable = { id: number; name: string; area: string };
 export const placeOf = (o: OrderCard) => (o.type === 'dine_in' ? (o.table ?? 'Table') : `Takeaway${o.pickup_number ? ` ${o.pickup_number}` : ''} · ${o.guest_name}`);
 
 export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+export type PaidTakeaway = { payment_id: number; pickup_number: string; guest_name: string; total: number; status: 'pending' | 'cooking' | 'ready' };

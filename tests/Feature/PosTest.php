@@ -6,6 +6,8 @@ use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\PaymentService;
+use App\Services\ShiftService;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -175,4 +177,20 @@ it('authorises private channels by permission', function () {
     $auth($this->dapur, 'kitchen')->assertOk();
     $auth($this->kasir, 'cashier')->assertOk();
     $auth($this->dapur, 'cashier')->assertForbidden();
+});
+
+it('lists today\'s paid takeaways in the kitchen with their payment, for the receipt and cancel', function () {
+    ShiftService::open($this->kasir, 0, (string) Str::uuid());
+    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Sari', 'lines' => posLines()], $this->kasir, (string) Str::uuid());
+    $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
+    OrderService::place(['type' => 'takeaway', 'guest_name' => 'Unpaid', 'lines' => posLines()], $this->kasir, (string) Str::uuid());
+
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($page) => $page
+        ->has('takeaways', 1)
+        ->where('takeaways.0', ['payment_id' => $p->id, 'pickup_number' => 'T-001', 'guest_name' => 'Sari', 'total' => $p->total, 'status' => 'pending']));
+
+    OrderService::advance($order, 'cooking', $this->kasir);
+    OrderService::advance($order, 'ready', $this->kasir);
+    OrderService::advance($order, 'picked_up', $this->kasir);
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($page) => $page->has('takeaways', 0));
 });
