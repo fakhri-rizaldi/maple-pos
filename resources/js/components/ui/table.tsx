@@ -2,7 +2,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-/** Wrapper scrolls horizontally below tablet width. */
+/** Cells keep money and units on one line; when the columns do not fit, the wrapper scrolls sideways instead of the page. */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div className="w-full overflow-x-auto">
@@ -39,11 +39,11 @@ function TableRow({
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  return <th data-slot="table-head" scope="col" className={cn("h-10 text-left text-caption font-medium text-muted-foreground", className)} {...props} />
+  return <th data-slot="table-head" scope="col" className={cn("h-10 text-left text-caption font-medium whitespace-nowrap text-muted-foreground", className)} {...props} />
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
-  return <td data-slot="table-cell" className={cn("align-middle", className)} {...props} />
+  return <td data-slot="table-cell" className={cn("align-middle whitespace-nowrap", className)} {...props} />
 }
 
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell }
