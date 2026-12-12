@@ -49,9 +49,21 @@ it('refuses to deactivate or delete a table with an open bill', function () {
     $this->deleteJson("/tables/{$table->id}")->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 has an open bill']);
     expect($table->fresh())->is_active->toBeTrue();
 
+    // Paid history still blocks delete: deactivate instead.
     DB::table('bills')->update(['status' => 'paid']);
-    $this->delete("/tables/{$table->id}")->assertRedirect();
-    expect(Table::count())->toBe(0);
+    $this->deleteJson("/tables/{$table->id}")->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 has bills. Deactivate it instead.']);
+    $this->put("/tables/{$table->id}", ['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => false])->assertRedirect();
+    expect($table->fresh()->is_active)->toBeFalse();
+
+    $free = Table::create(['name' => 'T9', 'area' => 'Main hall', 'seats' => 2]);
+    $this->delete("/tables/{$free->id}")->assertRedirect();
+    expect(Table::where('name', 'T9')->exists())->toBeFalse();
+});
+
+it('keeps is_active when an update omits it', function () {
+    $table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => false]);
+    $this->put("/tables/{$table->id}", ['name' => 'T4', 'area' => 'Terrace', 'seats' => 6])->assertRedirect();
+    expect($table->fresh())->is_active->toBeFalse()->area->toBe('Terrace');
 });
 
 it('blocks tables pages without master.tables', function () {

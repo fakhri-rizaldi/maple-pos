@@ -30,7 +30,7 @@ class TableController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $table = Table::create($this->validated($request));
+        $table = Table::create($this->validated($request) + ['is_active' => true]);
         Audit::log('table.saved', $table);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Table added']);
 
@@ -40,7 +40,8 @@ class TableController extends Controller
     public function update(Request $request, Table $table): RedirectResponse
     {
         $data = $this->validated($request, $table);
-        if (! $data['is_active']) {
+        // An omitted is_active keeps the current value (never silently reactivates).
+        if (! ($data['is_active'] ?? $table->is_active)) {
             $this->assertNoOpenBill($table);
         }
         $table->update($data);
@@ -53,6 +54,10 @@ class TableController extends Controller
     public function destroy(Table $table): RedirectResponse
     {
         $this->assertNoOpenBill($table);
+        // Bill history must keep its table, so a referenced table can only be deactivated.
+        if (DB::table('bills')->where('table_id', $table->id)->exists()) {
+            throw ValidationException::withMessages(['table' => "Table {$table->name} has bills. Deactivate it instead."]);
+        }
         $table->delete();
         Audit::log('table.deleted', null, ['name' => $table->name]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Table deleted']);
@@ -90,6 +95,6 @@ class TableController extends Controller
             'area' => ['required', 'string', 'max:100'],
             'seats' => ['required', 'integer', 'min:1', 'max:50'],
             'is_active' => ['boolean'],
-        ]) + ['is_active' => true];
+        ]);
     }
 }
