@@ -36,9 +36,9 @@ type Shift = {
     expected_cash: number;
 };
 type Props = {
-    stats: { orders: number; revenue: number };
+    stats: { orders: number; revenue?: number };
     kitchen: { pending: number; cooking: number; ready: number };
-    sales_by_hour: { hour: number; total: number }[];
+    sales_by_hour?: { hour: number; total: number }[];
     shift: Shift | null;
 };
 
@@ -90,7 +90,7 @@ export default function Dashboard({
     const canShift =
         usePage().props.auth.user.permissions.includes("pos.shift");
     const [dialog, setDialog] = useState<"open" | "close" | null>(null);
-    const peak = Math.max(1, ...sales_by_hour.map((h) => h.total));
+    const peak = Math.max(1, ...(sales_by_hour ?? []).map((h) => h.total));
 
     return (
         <>
@@ -134,12 +134,14 @@ export default function Dashboard({
                         value={stats.orders}
                         icon={<ShoppingBag />}
                     />
-                    <StatCard
-                        label="Revenue today"
-                        value={<Money amount={stats.revenue} />}
-                        tone="orange"
-                        icon={<Wallet />}
-                    />
+                    {stats.revenue !== undefined && (
+                        <StatCard
+                            label="Revenue today"
+                            value={<Money amount={stats.revenue} />}
+                            tone="orange"
+                            icon={<Wallet />}
+                        />
+                    )}
                     <StatCard
                         label="Pending"
                         value={kitchen.pending}
@@ -163,6 +165,7 @@ export default function Dashboard({
                     />
                 </div>
 
+                {sales_by_hour && (
                 <div className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <h3 className="text-h4">Sales by hour</h3>
                     {sales_by_hour.length === 0 ? (
@@ -199,6 +202,7 @@ export default function Dashboard({
                         </ul>
                     )}
                 </div>
+                )}
             </div>
 
             {dialog === "open" && (

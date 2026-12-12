@@ -20,18 +20,20 @@ class DashboardController extends Controller
         $start = BusinessDay::date()->setTimeFromTimeString(Setting::get('business_day_start'));
         $end = $start->addDay();
         // Refunded payments are not revenue.
+        $user = $request->user();
+        $canSales = $user->can('reports.sales');
         $sales = DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $start)->where('created_at', '<', $end)->get(['created_at', 'total']);
-        $shift = $request->user()->can('pos.shift') ? ShiftService::current() : null;
+        $shift = $user->can('pos.shift') ? ShiftService::current() : null;
 
         return Inertia::render('dashboard', [
             'stats' => [
                 'orders' => Order::whereNotIn('status', ['waiting', 'rejected', 'voided'])->where('created_at', '>=', $start)->where('created_at', '<', $end)->count(),
-                'revenue' => (int) $sales->sum('total'),
+                ...($canSales ? ['revenue' => (int) $sales->sum('total')] : []),
             ],
             'kitchen' => collect(['pending', 'cooking', 'ready'])->mapWithKeys(fn ($s) => [$s => Order::where('status', $s)->count()]),
             // App timezone is Asia/Jakarta, so created_at hours are shop clock hours; trading order puts 00:00 after 23:00.
-            'sales_by_hour' => $sales->groupBy(fn ($p) => CarbonImmutable::parse($p->created_at)->startOfHour()->timestamp)->sortKeys()
-                ->map(fn ($g, $ts) => ['hour' => CarbonImmutable::createFromTimestamp($ts, 'Asia/Jakarta')->hour, 'total' => (int) $g->sum('total')])->values(),
+            ...($canSales ? ['sales_by_hour' => $sales->groupBy(fn ($p) => CarbonImmutable::parse($p->created_at)->startOfHour()->timestamp)->sortKeys()
+                ->map(fn ($g, $ts) => ['hour' => CarbonImmutable::createFromTimestamp($ts, 'Asia/Jakarta')->hour, 'total' => (int) $g->sum('total')])->values()] : []),
             'shift' => $shift ? [
                 ...$shift->only('id', 'opening_cash'),
                 'opened_by' => $shift->opener->name,

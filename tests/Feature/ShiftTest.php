@@ -135,6 +135,7 @@ it('shows today\'s orders, sales and kitchen counts on the dashboard by business
     payment($shift, 40000, extra: ['created_at' => CarbonImmutable::parse('2026-12-12 03:00', 'Asia/Jakarta')]); // yesterday's trading day
     payment($shift, 25000, extra: ['refunded_at' => now(), 'refund_shift_id' => $shift->id]); // refunded: not revenue
 
+    $this->kasir->givePermissionTo('reports.sales');
     $this->actingAs($this->kasir)->get('/dashboard')->assertOk()->assertInertia(fn ($p) => $p
         ->component('dashboard')
         ->where('stats.orders', 2)
