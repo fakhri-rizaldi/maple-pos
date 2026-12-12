@@ -1,0 +1,271 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\OrderUpdated;
+use App\Models\Bill;
+use App\Models\Ingredient;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\OrderLine;
+use App\Models\StockMovement;
+use App\Models\Table;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/** Every order status change and every stock movement for orders goes through here. */
+class OrderService
+{
+    private const NEXT = ['pending' => 'cooking', 'cooking' => 'ready'];
+
+    /** @param array{type: string, table_id?: int, guest_name: string, guest_phone?: string, lines: list<array{menu_item_id: int, qty: int, choice_ids?: list<int>, note?: string}>} $data */
+    public static function place(array $data, ?User $by, string $idempotencyKey): Order
+    {
+        if ($existing = Order::firstWhere('idempotency_key', $idempotencyKey)) {
+            return $existing;
+        }
+
+        $data = Validator::make($data, [
+            'type' => ['required', Rule::in(['dine_in', 'takeaway'])],
+            'table_id' => ['required_if:type,dine_in', 'prohibited_if:type,takeaway', 'nullable', 'integer'],
+            'guest_name' => ['required', 'string', 'max:100'],
+            'guest_phone' => ['nullable', 'string', 'max:30'],
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
+            'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+            'lines.*.choice_ids' => ['array'],
+            'lines.*.choice_ids.*' => ['integer', 'distinct'],
+            'lines.*.note' => ['nullable', 'string', 'max:200'],
+        ])->validate();
+
+        try {
+            return DB::transaction(function () use ($data, $by, $idempotencyKey) {
+                $lines = array_map(self::priceLine(...), $data['lines'], array_keys($data['lines']));
+                Availability::assertCovers(self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines)));
+
+                $bill = $data['type'] === 'dine_in' ? self::openBillFor($data) : self::newBill($data);
+                $cashierDineIn = $by && $data['type'] === 'dine_in';
+                $order = Order::forceCreate([
+                    'bill_id' => $bill->id,
+                    'number' => Numbers::order(),
+                    'source' => $by ? 'cashier' : 'qr',
+                    'status' => $cashierDineIn ? 'pending' : 'waiting',
+                    'idempotency_key' => $idempotencyKey,
+                    'created_by' => $by?->id,
+                    'accepted_by' => $cashierDineIn ? $by->id : null,
+                    'accepted_at' => $cashierDineIn ? now() : null,
+                ]);
+                foreach ($lines as $line) {
+                    $order->lines()->forceCreate(collect($line)->except('item')->all());
+                }
+                if ($cashierDineIn) {
+                    self::deduct($order);
+                }
+                OrderUpdated::send($order);
+
+                return $order;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // A concurrent retry with the same key won the insert: hand back its order.
+            return Order::firstWhere('idempotency_key', $idempotencyKey) ?? throw $e;
+        }
+    }
+
+    /** waiting → pending and deduct stock; a repeat (or a later status) is a no-op. */
+    public static function accept(Order $order, User $by): Order
+    {
+        return DB::transaction(function () use ($order, $by) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            if ($order->status !== 'waiting') {
+                return $order;
+            }
+            $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
+            // No stock check: an accept may push stock negative (race for the last portion); the kitchen is never blocked.
+            self::deduct($order);
+            OrderUpdated::send($order);
+
+            return $order;
+        });
+    }
+
+    public static function reject(Order $order, User $by, string $reason): Order
+    {
+        return DB::transaction(function () use ($order, $by, $reason) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            if ($order->status !== 'waiting') {
+                throw ValidationException::withMessages(['status' => 'Only a waiting order can be rejected']);
+            }
+            if (trim($reason) === '') {
+                throw ValidationException::withMessages(['reason' => 'Give a reason']);
+            }
+            $order->forceFill(['status' => 'rejected', 'reject_reason' => $reason])->save();
+            Audit::log('order.reject', $order, ['reason' => $reason, 'by' => $by->id]);
+            OrderUpdated::send($order);
+
+            return $order;
+        });
+    }
+
+    /** pending → cooking → ready → served (dine-in) | picked_up (takeaway); nothing else. */
+    public static function advance(Order $order, string $to, User $by): Order
+    {
+        return DB::transaction(function () use ($order, $to) {
+            $order = Order::with('bill')->lockForUpdate()->findOrFail($order->id);
+            $next = $order->status === 'ready' ? ($order->bill->type === 'dine_in' ? 'served' : 'picked_up') : (self::NEXT[$order->status] ?? null);
+            if ($to !== $next) {
+                throw ValidationException::withMessages(['status' => "Cannot move order from {$order->status} to {$to}"]);
+            }
+            $stamp = ['cooking' => 'cooking_at', 'ready' => 'ready_at'][$to] ?? 'done_at';
+            $order->forceFill(['status' => $to, $stamp => now()])->save();
+            OrderUpdated::send($order);
+
+            return $order;
+        });
+    }
+
+    /**
+     * @param  list<int>  $lineIds
+     *
+     * @throws AuthorizationException
+     */
+    public static function voidLines(Order $order, array $lineIds, string $reason, User $by, ?User $approver = null): void
+    {
+        DB::transaction(function () use ($order, $lineIds, $reason, $by, $approver) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
+            if (! $beforeKitchen && ! in_array($order->status, ['cooking', 'ready', 'served', 'picked_up'], true)) {
+                throw ValidationException::withMessages(['status' => "A {$order->status} order cannot be voided"]);
+            }
+            if ($beforeKitchen ? ! $by->can('pos.void_before_kitchen') : ! $approver?->can('pos.approve_void')) {
+                throw new AuthorizationException($beforeKitchen ? 'You cannot void orders' : 'A PIN from a user who can approve voids is needed');
+            }
+            if (trim($reason) === '') {
+                throw ValidationException::withMessages(['reason' => 'Give a reason']);
+            }
+            $lines = $order->lines()->with('menuItem')->whereKey($lineIds)->whereNull('voided_at')->lockForUpdate()->get();
+            if ($lineIds === [] || $lines->count() !== count(array_unique($lineIds))) {
+                throw ValidationException::withMessages(['lines' => 'Pick open lines of this order']);
+            }
+            if ($lines->whereNotNull('payment_id')->isNotEmpty()) {
+                throw ValidationException::withMessages(['lines' => 'A paid line cannot be voided']);
+            }
+
+            // Reverse exactly what each line's sale moved (none while waiting), in ingredient-id order to avoid deadlocks.
+            $sales = StockMovement::where('type', 'sale')->where('reference_type', (new OrderLine)->getMorphClass())
+                ->whereIn('reference_id', $lines->modelKeys())->orderBy('ingredient_id')->get();
+            $ingredients = Ingredient::whereKey($sales->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            foreach ($sales as $sale) {
+                $line = $lines->find($sale->reference_id);
+                $what = "{$line->qty} × {$line->name}";
+                $beforeKitchen
+                    ? StockLedger::move($ingredients[$sale->ingredient_id], -$sale->qty_change, 'return_void', $line, "Return (void) · {$what}", $sale->unit_cost)
+                    : StockLedger::move($ingredients[$sale->ingredient_id], 0, 'waste_void', $line, "Waste (void) · {$what}", $sale->unit_cost);
+            }
+
+            OrderLine::whereKey($lines->modelKeys())->update([
+                'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $beforeKitchen ? null : $approver->id,
+            ]);
+            if (! $order->lines()->whereNull('voided_at')->exists()) {
+                $order->forceFill(['status' => 'voided'])->save();
+            }
+            Audit::log('order.void', $order, ['lines' => $lines->modelKeys(), 'reason' => $reason, 'approved_by' => $beforeKitchen ? null : $approver->id]);
+            OrderUpdated::send($order);
+        });
+    }
+
+    /** Price and snapshot one requested line from the database; request prices are never read. */
+    private static function priceLine(array $req, int $i): array
+    {
+        $item = MenuItem::with('optionGroups.choices')->findOrFail($req['menu_item_id']);
+        $choiceIds = array_values(array_unique($req['choice_ids'] ?? []));
+        $choices = $item->optionGroups->flatMap->choices->whereIn('id', $choiceIds);
+        if ($choices->count() !== count($choiceIds)) {
+            throw ValidationException::withMessages(["lines.{$i}.choice_ids" => "A chosen option is not an option of {$item->name}"]);
+        }
+        foreach ($item->optionGroups as $group) {
+            $n = $choices->where('option_group_id', $group->id)->count();
+            if ($group->isRequired() && $n < $group->min_select) {
+                throw ValidationException::withMessages(["lines.{$i}.choice_ids" => "Choose {$group->name} for {$item->name}"]);
+            }
+            if ($n > $group->max_select) {
+                throw ValidationException::withMessages(["lines.{$i}.choice_ids" => "Choose at most {$group->max_select} {$group->name} for {$item->name}"]);
+            }
+        }
+        // Sold out, inactive or out-of-stock choices, and stock for this line alone.
+        Availability::assertOrderable($item, $choiceIds, $req['qty']);
+
+        return [
+            'item' => $item,
+            'menu_item_id' => $item->id,
+            'name' => $item->name,
+            'qty' => $req['qty'],
+            'unit_price' => $item->price + (int) $choices->sum('price_delta'),
+            'options' => $choices->map(fn ($c) => ['group' => $item->optionGroups->find($c->option_group_id)->name, 'choice' => $c->name, 'delta' => $c->price_delta])->values()->all(),
+            'choice_ids' => $choiceIds,
+            'note' => $item->allow_notes ? ($req['note'] ?? null) : null,
+        ];
+    }
+
+    /**
+     * @param  list<array{0: MenuItem, 1: list<int>, 2: int}>  $lines  [item, choice ids, qty]
+     * @return array<int, float>
+     */
+    private static function sumNeeds(array $lines): array
+    {
+        $needs = [];
+        foreach ($lines as [$item, $choiceIds, $qty]) {
+            foreach ($item->ingredientNeeds($choiceIds) as $id => $need) {
+                $needs[$id] = ($needs[$id] ?? 0) + $need * $qty;
+            }
+        }
+
+        return $needs;
+    }
+
+    /** Locks the table row so two first orders for one table end on one bill. */
+    private static function openBillFor(array $data): Bill
+    {
+        $table = Table::lockForUpdate()->find($data['table_id']);
+        if (! $table?->is_active) {
+            throw ValidationException::withMessages(['table_id' => 'This table is not taking orders']);
+        }
+
+        return Bill::where('table_id', $table->id)->where('status', 'open')->first() ?? self::newBill($data, $table);
+    }
+
+    private static function newBill(array $data, ?Table $table = null): Bill
+    {
+        return Bill::create([
+            'number' => Numbers::bill(),
+            'type' => $data['type'],
+            'table_id' => $table?->id,
+            'guest_name' => $data['guest_name'],
+            'guest_phone' => $data['guest_phone'] ?? null,
+            'business_date' => BusinessDay::date()->toDateString(),
+            'is_new_table' => $table !== null,
+            'opened_at' => now(),
+        ]);
+    }
+
+    /** One sale movement per ingredient per line, from the line's own snapshot (deleted choices just drop out). */
+    private static function deduct(Order $order): void
+    {
+        $lines = $order->lines()->with('menuItem')->whereNull('voided_at')->get();
+        $moves = [];
+        foreach ($lines as $line) {
+            foreach ($line->menuItem->ingredientNeeds($line->choice_ids) as $id => $need) {
+                $need > 0 && $moves[] = [$id, $line, $need * $line->qty];
+            }
+        }
+        usort($moves, fn ($a, $b) => $a[0] <=> $b[0]);
+        $ingredients = Ingredient::whereKey(array_column($moves, 0))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        foreach ($moves as [$id, $line, $qty]) {
+            StockLedger::move($ingredients[$id], -$qty, 'sale', $line, "{$order->number} · {$line->qty} × {$line->name}");
+        }
+    }
+}

@@ -56,6 +56,18 @@ class Availability
         }
     }
 
+    /**
+     * Whole-order check: per-line checks alone let two lines of one order share the last portion.
+     *
+     * @param  array<int, float>  $needs  base qty per ingredient id, summed over all lines × qty
+     */
+    public static function assertCovers(array $needs): void
+    {
+        if (! self::covers($needs, Ingredient::whereKey(array_keys($needs))->pluck('stock_qty', 'id'))) {
+            throw ValidationException::withMessages(['lines' => 'Not enough stock for this order']);
+        }
+    }
+
     /** @return array<int, float> */
     private static function recipeNeeds(MenuItem $item): array
     {

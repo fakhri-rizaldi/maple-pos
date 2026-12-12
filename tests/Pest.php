@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\Ingredient;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +48,22 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/** Ingredient in pcs with a stock level (needs UnitSeeder). */
+function stocked(string $name, float $stock): Ingredient
 {
-    // ..
+    $i = Ingredient::create(['name' => $name, 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);
+
+    $i->forceFill(['stock_qty' => $stock])->save();
+
+    return $i;
+}
+
+function dish(string $name, array $recipe): MenuItem
+{
+    $item = MenuItem::create(['menu_category_id' => MenuCategory::where('name', 'Food')->value('id'), 'name' => $name, 'price' => 35000, 'is_available' => true, 'show_in_qr' => true, 'allow_notes' => false]);
+    foreach ($recipe as $ingredient => $qty) {
+        $item->recipeLines()->create(['ingredient_id' => $ingredient, 'qty' => $qty, 'unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'base_qty' => $qty]);
+    }
+
+    return $item;
 }

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Services\Audit;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Table extends Model
@@ -31,6 +30,6 @@ class Table extends Model
 
     public function hasOpenBill(): bool
     {
-        return DB::table('bills')->where('table_id', $this->id)->where('status', 'open')->exists();
+        return Bill::where('table_id', $this->id)->where('status', 'open')->exists();
     }
 }

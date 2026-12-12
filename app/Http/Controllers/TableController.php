@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bill;
 use App\Models\Table;
 use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
@@ -40,12 +41,16 @@ class TableController extends Controller
     public function update(Request $request, Table $table): RedirectResponse
     {
         $data = $this->validated($request, $table);
-        // An omitted is_active keeps the current value (never silently reactivates).
-        if (! ($data['is_active'] ?? $table->is_active)) {
-            $this->assertNoOpenBill($table);
-        }
-        $table->update($data);
-        Audit::log('table.saved', $table);
+        DB::transaction(function () use ($data, $table) {
+            // Same row lock OrderService::place takes, so no bill can open while the table is deactivated.
+            $table = Table::lockForUpdate()->findOrFail($table->id);
+            // An omitted is_active keeps the current value (never silently reactivates).
+            if (! ($data['is_active'] ?? $table->is_active)) {
+                $this->assertNoOpenBill($table);
+            }
+            $table->update($data);
+            Audit::log('table.saved', $table);
+        });
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Table saved']);
 
         return back();
@@ -55,7 +60,7 @@ class TableController extends Controller
     {
         $this->assertNoOpenBill($table);
         // Bill history must keep its table, so a referenced table can only be deactivated.
-        if (DB::table('bills')->where('table_id', $table->id)->exists()) {
+        if (Bill::where('table_id', $table->id)->exists()) {
             throw ValidationException::withMessages(['table' => "Table {$table->name} has bills. Deactivate it instead."]);
         }
         $table->delete();
@@ -75,7 +80,7 @@ class TableController extends Controller
 
     private function rows()
     {
-        $open = DB::table('bills')->where('status', 'open')->pluck('table_id')->all();
+        $open = Bill::where('status', 'open')->pluck('table_id')->all();
 
         return Table::orderByRaw("nullif(regexp_replace(name, '\D', '', 'g'), '')::int nulls last, name")->get()
             ->map(fn (Table $t) => [...$t->only('id', 'name', 'area', 'seats', 'is_active'), 'has_open_bill' => in_array($t->id, $open), 'qr_url' => $t->guestUrl()]);
@@ -90,6 +95,11 @@ class TableController extends Controller
 
     private function validated(Request $request, ?Table $table = null): array
     {
+        // Form posts send "true"/"false" strings; read them as booleans instead of rejecting or trusting them.
+        if (in_array($request->input('is_active'), ['true', 'false'], true)) {
+            $request->merge(['is_active' => $request->boolean('is_active')]);
+        }
+
         return $request->validate([
             'name' => ['required', 'string', 'max:50', Rule::unique('tables', 'name')->ignore($table)],
             'area' => ['required', 'string', 'max:100'],

@@ -24,6 +24,11 @@ class Numbers
         return 'T-'.str_pad((string) self::next('pickup'), 3, '0', STR_PAD_LEFT);
     }
 
+    public static function bill(): string
+    {
+        return 'B'.self::next('bill', '2000-01-01', 10001);
+    }
+
     public static function order(): string
     {
         return '#MK'.self::next('order', '2000-01-01', 10001);

@@ -1,9 +1,5 @@
 <?php
 
-use App\Models\Ingredient;
-use App\Models\MenuCategory;
-use App\Models\MenuItem;
-use App\Models\Unit;
 use App\Services\Availability;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\UnitSeeder;
@@ -12,25 +8,6 @@ use Illuminate\Validation\ValidationException;
 beforeEach(function () {
     $this->seed([UnitSeeder::class, MenuCategorySeeder::class]);
 });
-
-function stocked(string $name, float $stock): Ingredient
-{
-    $i = Ingredient::create(['name' => $name, 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);
-
-    $i->forceFill(['stock_qty' => $stock])->save();
-
-    return $i;
-}
-
-function dish(string $name, array $recipe): MenuItem
-{
-    $item = MenuItem::create(['menu_category_id' => MenuCategory::where('name', 'Food')->value('id'), 'name' => $name, 'price' => 35000, 'is_available' => true, 'show_in_qr' => true, 'allow_notes' => false]);
-    foreach ($recipe as $ingredient => $qty) {
-        $item->recipeLines()->create(['ingredient_id' => $ingredient, 'qty' => $qty, 'unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'base_qty' => $qty]);
-    }
-
-    return $item;
-}
 
 it('marks an item sold out when one ingredient cannot cover one portion', function () {
     $pizza = dish('Margherita', [stocked('Dough', 10)->id => 1, stocked('Mozzarella', 0)->id => 1]);

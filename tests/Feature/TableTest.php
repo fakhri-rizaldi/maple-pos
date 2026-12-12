@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AuditLog;
+use App\Models\Bill;
 use App\Models\Table;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -13,7 +14,7 @@ beforeEach(function () {
 
 function openBill(Table $table): void
 {
-    DB::table('bills')->insert(['table_id' => $table->id, 'status' => 'open']);
+    Bill::forceCreate(['number' => "B-{$table->id}", 'type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => 'Guest', 'business_date' => today(), 'opened_at' => now()]);
 }
 
 it('creates a table with a random 32-char token', function () {
@@ -58,6 +59,16 @@ it('refuses to deactivate or delete a table with an open bill', function () {
     $free = Table::create(['name' => 'T9', 'area' => 'Main hall', 'seats' => 2]);
     $this->delete("/tables/{$free->id}")->assertRedirect();
     expect(Table::where('name', 'T9')->exists())->toBeFalse();
+});
+
+it('reads a form-encoded is_active=false as false and refuses it with an open bill', function () {
+    $table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => true]);
+    openBill($table);
+
+    // Form-encoded (not JSON): the string "false" must not count as truthy.
+    $this->put("/tables/{$table->id}", ['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => 'false'], ['Accept' => 'application/json'])
+        ->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 has an open bill']);
+    expect($table->fresh()->is_active)->toBeTrue();
 });
 
 it('keeps is_active when an update omits it', function () {
