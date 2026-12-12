@@ -21,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Behind Dokploy/Traefik: honour X-Forwarded-* from Docker (private) networks only; TRUSTED_PROXIES=* is an explicit opt-in.
         $proxies = env('TRUSTED_PROXIES') ?: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16';
-        $middleware->trustProxies(at: $proxies === '*' ? '*' : array_filter(explode(',', $proxies)));
+        $middleware->trustProxies(at: $proxies === '*' ? '*' : array_filter(array_map('trim', explode(',', $proxies))));
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
