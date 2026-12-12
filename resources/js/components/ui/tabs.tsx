@@ -1,3 +1,4 @@
+import * as TabsPrimitive from "@radix-ui/react-tabs"
 import { cva } from "class-variance-authority"
 import * as React from "react"
 
@@ -17,8 +18,8 @@ const triggerVariants = cva(
   {
     variants: {
       variant: {
-        segmented: "h-8 rounded-full px-4 hover:bg-accent hover:text-accent-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-e1",
-        underline: "-mb-px h-10 border-b-2 border-transparent px-1 hover:text-foreground aria-selected:border-primary aria-selected:text-foreground",
+        segmented: "h-8 rounded-full px-4 hover:bg-accent hover:text-accent-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-e1",
+        underline: "-mb-px h-10 border-b-2 border-transparent px-1 hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground",
       },
     },
   }
@@ -48,49 +49,29 @@ function Tabs({
   label?: string
   className?: string
 }) {
-  const id = React.useId()
-  const [inner, setInner] = React.useState(defaultValue ?? items[0]?.value)
-  const current = value ?? inner
-  const select = (next: string) => {
-    setInner(next)
-    onValueChange?.(next)
-  }
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
-    if (!step) return
-    const enabled = items.filter((item) => !item.disabled)
-    const next = enabled[(enabled.findIndex((item) => item.value === current) + step + enabled.length) % enabled.length]
-    select(next.value)
-    document.getElementById(`${id}-tab-${next.value}`)?.focus()
-    event.preventDefault()
-  }
-  const panel = items.find((item) => item.value === current)
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={listVariants({ variant })}>
+    <TabsPrimitive.Root
+      value={value}
+      defaultValue={value === undefined ? (defaultValue ?? items[0]?.value) : undefined}
+      onValueChange={onValueChange}
+      className={cn("flex flex-col gap-4", className)}
+    >
+      <TabsPrimitive.List aria-label={label} className={listVariants({ variant })}>
         {items.map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            id={`${id}-tab-${item.value}`}
-            aria-selected={item.value === current}
-            aria-controls={`${id}-panel`}
-            tabIndex={item.value === current ? 0 : -1}
-            disabled={item.disabled}
-            onClick={() => select(item.value)}
-            className={triggerVariants({ variant })}
-          >
+          <TabsPrimitive.Trigger key={item.value} value={item.value} disabled={item.disabled} className={triggerVariants({ variant })}>
             {item.label}
-          </button>
+          </TabsPrimitive.Trigger>
         ))}
-      </div>
-      {panel?.content !== undefined && (
-        <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${current}`} className="outline-none">
-          {panel.content}
-        </div>
+      </TabsPrimitive.List>
+      {items.map(
+        (item) =>
+          item.content !== undefined && (
+            <TabsPrimitive.Content key={item.value} value={item.value} className="outline-none">
+              {item.content}
+            </TabsPrimitive.Content>
+          )
       )}
-    </div>
+    </TabsPrimitive.Root>
   )
 }
 
