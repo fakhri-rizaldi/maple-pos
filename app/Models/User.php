@@ -9,18 +9,22 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * @property int $id
  * @property string $name
- * @property string $email
- * @property string $password
+ * @property string $username
+ * @property string $pin
+ * @property bool $is_active
+ * @property int $failed_pin_attempts
+ * @property Carbon|null $locked_at
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'username', 'pin', 'is_active'])]
+#[Hidden(['pin', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -34,7 +38,14 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',
+            'pin' => 'hashed',
+            'is_active' => 'boolean',
+            'locked_at' => 'datetime',
         ];
+    }
+
+    public function verifyPin(string $pin): bool
+    {
+        return Hash::check($pin, $this->pin);
     }
 }

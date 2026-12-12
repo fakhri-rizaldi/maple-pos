@@ -27,3 +27,11 @@ it('takes PIN digits typed key by key and filled in one go', function () {
         ->assertSee('PIN value: 123456')
         ->assertNoJavascriptErrors();
 });
+
+it('clears a filled PIN cell when the key press is not reported as Backspace', function () {
+    // Filling the cell with '' fires only an input event, like an IME that sends key "Unidentified".
+    visit('/dev/kit')->type('input[aria-label="Digit 1 of 6"]:not([aria-invalid])', '123456')
+        ->type('input[aria-label="Digit 3 of 6"]:not([aria-invalid])', '')
+        ->assertSee('PIN value: 12456')
+        ->assertNoJavascriptErrors();
+});

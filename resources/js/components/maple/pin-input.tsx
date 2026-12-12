@@ -48,8 +48,12 @@ export function PinInput({
     // Takes whatever digits landed in cell i (one key, an IME commit or an autofill burst).
     const onCellChange = (i: number) => (e: React.ChangeEvent<HTMLInputElement>) => {
         const digits = e.target.value.replace(/\D/g, '')
-        if (!digits) return
         const old = latest.current[i] ?? ''
+        if (!digits) {
+            // Some Android IMEs send Backspace as key "Unidentified": the cleared cell only shows up here.
+            if (old && e.target.value === '') commit(latest.current.slice(0, i) + latest.current.slice(i + 1))
+            return
+        }
         // Cell already held a digit and the cursor sat after it: keep only what was added.
         const typed = old && digits.length > 1 ? digits.replace(old, '').slice(-1) || old : digits
         const at = Math.min(i, latest.current.length)
