@@ -1,0 +1,35 @@
+<?php
+
+use App\Models\Setting;
+use Database\Seeders\DemoSeeder;
+
+it('pays a takeaway and follows its pickup number on the TV until it is picked up', function () {
+    $this->seed(DemoSeeder::class);
+    actingAsDemo('tazrin');
+
+    $page = visit('/dashboard')->resize(1024, 768)
+        ->click('Clock In')->click('Rp 500.000')->click('[role=dialog] button:has-text("Clock In")')->assertSee('Shift active');
+
+    $page->navigate('/pos')
+        ->click('internal:role=radio[name="Takeaway"s]')
+        ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
+        ->fill('internal:label="Name for pickup"i', 'Dimas')
+        ->click('internal:role=button[name="Pay"s]')
+        ->click('Exact')->click('button:has-text("Pay Rp")')
+        ->assertSee('T-001 · Dimas')->assertSee('PAID');
+
+    $tv = visit('/queue?token='.Setting::get('queue_display_token'))->resize(1920, 1080)
+        ->assertSeeIn('[aria-label="Preparing"]', 'T-001');
+
+    actingAsDemo('budi');
+    visit('/kitchen')->click('button:has-text("Start")')->click('[aria-label="Cooking"] button:has-text("Ready")')
+        ->assertSeeIn('[aria-label="Ready"]', 'Dimas');
+
+    $tv->refresh()->assertSeeIn('[aria-label="Ready for pickup"]', 'T-001')->assertDontSeeIn('[aria-label="Preparing"]', 'T-001');
+
+    actingAsDemo('tazrin');
+    $page->navigate('/pos')->click('button:has-text("Ready")')->assertSee('Call "T-001, Dimas" at the counter')
+        ->click('Picked up')->assertSee('Nothing ready');
+
+    $tv->refresh()->assertDontSee('T-001')->assertNoJavaScriptErrors();
+});

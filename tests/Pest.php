@@ -4,6 +4,7 @@ use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Unit;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -66,4 +67,12 @@ function dish(string $name, array $recipe): MenuItem
     }
 
     return $item;
+}
+
+/** Browser tests: every page visited from now on is seen as this demo user. */
+function actingAsDemo(string $username): User
+{
+    test()->actingAs($user = User::firstWhere('username', $username));
+
+    return $user;
 }
