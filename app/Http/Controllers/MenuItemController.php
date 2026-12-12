@@ -19,6 +19,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class MenuItemController extends Controller
 {
@@ -73,7 +74,7 @@ class MenuItemController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
-        $item = DB::transaction(fn () => $this->save(new MenuItem, $data, $request));
+        $item = $this->persist(new MenuItem, $data, $request);
         Audit::log('menu.item_saved', $item, ['name' => $item->name, 'price' => $item->price, 'created' => true]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item added']);
 
@@ -84,7 +85,7 @@ class MenuItemController extends Controller
     {
         $data = $this->validated($request);
         $old = $menuItem->price;
-        DB::transaction(fn () => $this->save($menuItem, $data, $request));
+        $this->persist($menuItem, $data, $request);
         Audit::log('menu.item_saved', $menuItem, ['name' => $menuItem->name, 'price' => $menuItem->price, 'old_price' => $old]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item saved']);
 
@@ -108,12 +109,12 @@ class MenuItemController extends Controller
             'allow_notes' => ['required', 'boolean'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_photo' => ['sometimes', 'boolean'],
-            // 'sometimes': multipart bodies (photo upload) drop empty arrays.
-            'recipe' => ['sometimes', 'array', 'max:50'],
+            // Absent key = leave untouched; null/[] = clear (the form sends '' for an empty list because multipart drops empty arrays).
+            'recipe' => ['sometimes', 'nullable', 'array', 'max:50'],
             'recipe.*.ingredient_id' => ['required', Rule::exists('ingredients', 'id'), 'distinct'],
             'recipe.*.qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'recipe.*.unit_id' => $line('')['unit_id'],
-            'option_groups' => ['sometimes', 'array', 'max:20'],
+            'option_groups' => ['sometimes', 'nullable', 'array', 'max:20'],
             'option_groups.*.id' => ['nullable', 'integer'],
             'option_groups.*.name' => ['required', 'string', 'max:100'],
             'option_groups.*.min_select' => ['required', 'integer', 'min:0', 'max:50'],
@@ -123,7 +124,7 @@ class MenuItemController extends Controller
             'option_groups.*.choices.*.name' => ['required', 'string', 'max:100'],
             'option_groups.*.choices.*.price_delta' => ['required', 'integer', 'between:-100000000,100000000'],
             'option_groups.*.choices.*.is_active' => ['sometimes', 'boolean'],
-            'option_groups.*.choices.*.recipe' => ['sometimes', 'array', 'max:50'],
+            'option_groups.*.choices.*.recipe' => ['sometimes', 'nullable', 'array', 'max:50'],
             'option_groups.*.choices.*.recipe.*.ingredient_id' => $line('')['ingredient_id'],
             // A negative adjustment removes an ingredient ("No cheese"); zero would do nothing.
             'option_groups.*.choices.*.recipe.*.qty' => ['required', 'numeric', 'not_in:0', 'between:-99999999,99999999'],
@@ -169,26 +170,44 @@ class MenuItemController extends Controller
         }
     }
 
-    private function save(MenuItem $item, array $data, Request $request): MenuItem
+    /** Saves in one transaction; photo files change only around the commit so a rollback never loses or orphans one. */
+    private function persist(MenuItem $item, array $data, Request $request): MenuItem
+    {
+        $newPhoto = $request->hasFile('photo') ? $request->file('photo')->store('menu', 'public') : null;
+        $oldPhoto = $item->photo_path;
+        $changePhoto = $newPhoto || ($data['remove_photo'] ?? false);
+
+        try {
+            DB::transaction(function () use ($item, $data, $newPhoto, $changePhoto) {
+                $this->save($item, $data);
+                $changePhoto && $item->forceFill(['photo_path' => $newPhoto])->save();
+            });
+        } catch (Throwable $e) {
+            $newPhoto && Storage::disk('public')->delete($newPhoto);
+            throw $e;
+        }
+        $changePhoto && $oldPhoto && Storage::disk('public')->delete($oldPhoto);
+
+        return $item;
+    }
+
+    private function save(MenuItem $item, array $data): MenuItem
     {
         $item->fill($data)->save();
-
-        if ($request->hasFile('photo') || ($data['remove_photo'] ?? false)) {
-            $item->photo_path && Storage::disk('public')->delete($item->photo_path);
-            $item->update(['photo_path' => $request->hasFile('photo') ? $request->file('photo')->store('menu', 'public') : null]);
-        }
 
         $units = Unit::all()->keyBy('id');
         $base = fn (array $l) => round($units[$l['unit_id']]->toBase((float) $l['qty']), 3);
 
-        $item->recipeLines()->delete();
-        foreach ($data['recipe'] ?? [] as $l) {
-            $item->recipeLines()->create($l + ['base_qty' => $base($l)]);
+        if (array_key_exists('recipe', $data)) {
+            $item->recipeLines()->delete();
+            foreach ($data['recipe'] ?? [] as $l) {
+                $item->recipeLines()->create($l + ['base_qty' => $base($l)]);
+            }
         }
 
         // Groups and choices keep their ids across saves so later order lines can point at them.
         $keptGroups = [];
-        foreach ($data['option_groups'] ?? [] as $g => $groupData) {
+        foreach (array_key_exists('option_groups', $data) ? $data['option_groups'] ?? [] : [] as $g => $groupData) {
             $group = $item->optionGroups()->find($groupData['id'] ?? null) ?? $item->optionGroups()->make();
             $group->fill($groupData + ['sort' => $g])->save();
             $keptGroups[] = $group->id;
@@ -198,14 +217,16 @@ class MenuItemController extends Controller
                 $choice = $group->choices()->find($choiceData['id'] ?? null) ?? $group->choices()->make();
                 $choice->fill($choiceData + ['sort' => $c, 'is_active' => true])->save();
                 $keptChoices[] = $choice->id;
-                $choice->recipeLines()->delete();
-                foreach ($choiceData['recipe'] ?? [] as $l) {
-                    $choice->recipeLines()->create(['ingredient_id' => $l['ingredient_id'], 'base_qty' => $base($l)]);
+                if (array_key_exists('recipe', $choiceData)) {
+                    $choice->recipeLines()->delete();
+                    foreach ($choiceData['recipe'] ?? [] as $l) {
+                        $choice->recipeLines()->create(['ingredient_id' => $l['ingredient_id'], 'base_qty' => $base($l)]);
+                    }
                 }
             }
             $group->choices()->whereNotIn('id', $keptChoices)->delete();
         }
-        $item->optionGroups()->whereNotIn('id', $keptGroups)->delete();
+        array_key_exists('option_groups', $data) && $item->optionGroups()->whereNotIn('id', $keptGroups)->delete();
 
         return $item;
     }

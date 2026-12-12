@@ -199,7 +199,15 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: onClose, onError: (e: Record<string, string>) => setTab(tabOf(e)) };
         // A file needs multipart, and PHP only reads multipart on POST; the _method field turns it into the PUT route.
-        form.transform((d) => (item ? { ...d, _method: 'put' } : d));
+        // An empty list is sent as '' because multipart drops empty arrays; the server reads '' as "cleared", a missing key as "unchanged".
+        form.transform((d) => ({
+            ...d,
+            ...(item && { _method: 'put' }),
+            recipe: d.recipe.length ? d.recipe : '',
+            option_groups: d.option_groups.length
+                ? d.option_groups.map((g) => ({ ...g, choices: g.choices.map((c) => ({ ...c, recipe: c.recipe.length ? c.recipe : '' })) }))
+                : '',
+        }));
         form.post(item ? `/menu/${item.id}` : '/menu', { ...options, forceFormData: !!form.data.photo });
     };
 

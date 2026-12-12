@@ -119,7 +119,13 @@ it('uploads a photo up to 2 MB, jpg/png/webp only', function () {
     Storage::fake('public');
 
     $this->post('/menu', itemPayload(['photo' => UploadedFile::fake()->image('b.webp')]))->assertSessionHasNoErrors();
-    Storage::disk('public')->assertExists(MenuItem::firstOrFail()->photo_path);
+    $path = MenuItem::firstOrFail()->photo_path;
+    expect($path)->not->toBeNull();
+    Storage::disk('public')->assertExists($path);
+
+    // Replacing the photo removes the old file only after a successful save.
+    $this->put('/menu/'.MenuItem::firstOrFail()->id, itemPayload(['photo' => UploadedFile::fake()->image('c.png')]))->assertSessionHasNoErrors();
+    Storage::disk('public')->assertMissing($path);
 
     $this->post('/menu', itemPayload(['name' => 'Big', 'photo' => UploadedFile::fake()->image('big.png')->size(2049)]))->assertSessionHasErrors('photo');
     $this->post('/menu', itemPayload(['name' => 'Svg', 'photo' => UploadedFile::fake()->create('x.svg', 1, 'image/svg+xml')]))->assertSessionHasErrors('photo');
@@ -131,4 +137,28 @@ it('blocks menu pages without master.menu', function () {
 
     $this->actingAs($kasir)->get('/menu')->assertForbidden();
     $this->actingAs($kasir)->post('/menu', itemPayload())->assertForbidden();
+});
+
+it('leaves recipe and options alone when a save does not send them', function () {
+    $this->post('/menu', itemPayload(['recipe' => burgerRecipe(), 'option_groups' => [group()]]));
+    $item = MenuItem::firstOrFail();
+    $scalars = fn (int $price) => array_diff_key(itemPayload(['price' => $price]), ['recipe' => 1, 'option_groups' => 1]);
+
+    $this->put("/menu/{$item->id}", $scalars(36000))->assertSessionHasNoErrors();
+    expect($item->fresh()->price)->toBe(36000)->and($item->recipeLines()->count())->toBe(7)->and($item->optionGroups()->count())->toBe(1);
+
+    // The form sends '' for an empty list (multipart drops empty arrays): that clears them.
+    $this->put("/menu/{$item->id}", $scalars(36000) + ['recipe' => '', 'option_groups' => ''])->assertSessionHasNoErrors();
+    expect($item->recipeLines()->count())->toBe(0)->and($item->optionGroups()->count())->toBe(0);
+});
+
+it('keeps the old photo file when the save fails', function () {
+    Storage::fake('public');
+    $this->post('/menu', itemPayload(['photo' => UploadedFile::fake()->image('a.png')]));
+    $item = MenuItem::firstOrFail();
+    $old = $item->photo_path;
+
+    $this->put("/menu/{$item->id}", itemPayload(['name' => '', 'photo' => UploadedFile::fake()->image('b.png')]))->assertSessionHasErrors('name');
+    Storage::disk('public')->assertExists($old);
+    expect(Storage::disk('public')->allFiles('menu'))->toHaveCount(1);
 });
