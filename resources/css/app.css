@@ -1,0 +1,351 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@source '../views';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Colour ramps: 12 OKLCH steps each, seed pinned exactly (scripts/color.py), spec overrides applied. */
+@theme static {
+  /* maple: seed #B5381C (observed L16). Brand maple red: primary pills, active category tile, chart line, links (700), active nav tint (100). */
+  --color-maple-25: oklch(0.9911 0.0043 17.2); /* #FFFBFB */
+  --color-maple-50: oklch(0.9807 0.0117 59.6); /* #FFF7F1 override, observed in sample :root */
+  --color-maple-100: oklch(0.9507 0.0271 60.4); /* #FDEBDD override, observed in sample :root */
+  --color-maple-200: oklch(0.8925 0.0511 52.6); /* #F8D3BD override, observed in sample :root */
+  --color-maple-300: oklch(0.8049 0.0905 48.3); /* #F0AE8C override, observed in sample :root */
+  --color-maple-400: oklch(0.7141 0.1409 33.9); /* #ED7F66 */
+  --color-maple-500: oklch(0.6042 0.1732 36.5); /* #D4512B override, observed in sample :root */
+  --color-maple-600: oklch(0.5219 0.1661 33.9); /* #B5381C seed */
+  --color-maple-700: oklch(0.4480 0.1423 33.9); /* #932C15 override, observed in sample :root */
+  --color-maple-800: oklch(0.3655 0.1136 33.4); /* #6E2010 override, observed in sample :root */
+  --color-maple-900: oklch(0.2495 0.0905 33.7); /* #430800 */
+  --color-maple-950: oklch(0.1610 0.0589 33.3); /* #210200 */
+  /* orange: seed #E06A2B (observed L23). Accent: revenue icon, popular-items flame, chart-2. Never a button fill. */
+  --color-orange-25: oklch(0.9928 0.0042 56.4); /* #FFFCFA */
+  --color-orange-50: oklch(0.9768 0.0120 43.3); /* #FFF5F1 */
+  --color-orange-100: oklch(0.9412 0.0331 60.1); /* #FDE7D6 override, observed in sample :root */
+  --color-orange-200: oklch(0.8971 0.0583 46.4); /* #FFD2BD */
+  --color-orange-300: oklch(0.8288 0.1021 45.3); /* #FFB28F */
+  --color-orange-400: oklch(0.7435 0.1568 45.3); /* #FB8850 */
+  --color-orange-500: oklch(0.6568 0.1646 45.3); /* #E06A2B seed */
+  --color-orange-600: oklch(0.5495 0.1569 45.1); /* #B84B00 */
+  --color-orange-700: oklch(0.4474 0.1275 45.2); /* #8B3700 */
+  --color-orange-800: oklch(0.3512 0.1000 45.2); /* #632500 */
+  --color-orange-900: oklch(0.2552 0.0731 44.9); /* #3E1400 */
+  --color-orange-950: oklch(0.1596 0.0478 42.4); /* #1D0500 */
+  /* crimson: seed #C4283F (observed L27). Second accent: rating stat, chart-4. Small marks only. */
+  --color-crimson-25: oklch(0.9911 0.0043 17.2); /* #FFFBFB */
+  --color-crimson-50: oklch(0.9757 0.0118 17.4); /* #FFF4F4 */
+  --color-crimson-100: oklch(0.9213 0.0312 10.4); /* #F9DDE0 override, observed in sample :root */
+  --color-crimson-200: oklch(0.8894 0.0580 19.6); /* #FFCCCB */
+  --color-crimson-300: oklch(0.8169 0.1032 19.5); /* #FFA8A8 */
+  --color-crimson-400: oklch(0.7240 0.1627 19.3); /* #FB767C */
+  --color-crimson-500: oklch(0.6305 0.1800 19.2); /* #E1505C */
+  --color-crimson-600: oklch(0.5381 0.1900 19.2); /* #C4283F seed */
+  --color-crimson-700: oklch(0.4386 0.1759 19.1); /* #9C0028 */
+  --color-crimson-800: oklch(0.3473 0.1393 19.2); /* #71001A */
+  --color-crimson-900: oklch(0.2543 0.1020 19.3); /* #48000D */
+  --color-crimson-950: oklch(0.1620 0.0651 20.4); /* #230003 */
+  /* neutral: seed #7D6A61 (observed L32). Bark-and-cream warm neutrals: canvas, tiles, muted text, ink. */
+  --color-neutral-25: oklch(0.9844 0.0059 59.7); /* #FDF9F6 override, observed in sample :root */
+  --color-neutral-50: oklch(0.9684 0.0127 63.9); /* #FBF3EC override, observed in sample :root */
+  --color-neutral-100: oklch(0.9432 0.0170 62.0); /* #F5EAE1 override, observed in sample :root */
+  --color-neutral-200: oklch(0.8885 0.0182 48.5); /* #E5D7D0 */
+  --color-neutral-300: oklch(0.8160 0.0207 45.2); /* #CFBFB8 */
+  --color-neutral-400: oklch(0.7508 0.0198 51.9); /* #B9ABA3 override, observed in sample :root */
+  --color-neutral-500: oklch(0.6313 0.0268 47.0); /* #98857C */
+  --color-neutral-600: oklch(0.5398 0.0279 46.9); /* #7D6A61 seed */
+  --color-neutral-700: oklch(0.4399 0.0276 45.3); /* #604E46 */
+  --color-neutral-800: oklch(0.3446 0.0383 46.6); /* #4A3328 override, observed in sample :root */
+  --color-neutral-900: oklch(0.2532 0.0232 45.9); /* #2C1F19 */
+  --color-neutral-950: oklch(0.2376 0.0310 46.0); /* #2B1A12 override, observed in sample :root */
+  /* success: seed #4F6B1F (observed L29). Summer-maple leaf green: Delivered status and positive trends only. */
+  --color-success-25: oklch(0.9920 0.0182 127.1); /* #F9FFF2 */
+  --color-success-50: oklch(0.9771 0.0472 126.7); /* #EFFEDC */
+  --color-success-100: oklch(0.9475 0.0310 118.9); /* #EBF1DA override, observed in sample :root */
+  --color-success-200: oklch(0.8957 0.0623 127.5); /* #D1E5B9 */
+  --color-success-300: oklch(0.8283 0.0715 127.2); /* #BAD09E */
+  --color-success-400: oklch(0.7427 0.0841 127.3); /* #9DB67C */
+  --color-success-500: oklch(0.6563 0.0939 127.4); /* #819C5C */
+  --color-success-600: oklch(0.5716 0.1034 127.2); /* #67833C */
+  --color-success-700: oklch(0.4892 0.1076 127.4); /* #4F6B1F seed */
+  --color-success-800: oklch(0.3787 0.0985 127.6); /* #334B00 */
+  --color-success-900: oklch(0.2694 0.0695 127.0); /* #1D2C00 */
+  --color-success-950: oklch(0.1587 0.0413 127.6); /* #081000 */
+  /* warning: seed #E8962E (observed L20). Amber: Preparing status, rating stars, revenue KPI tint. */
+  --color-warning-25: oklch(0.9925 0.0051 67.8); /* #FFFCF9 */
+  --color-warning-50: oklch(0.9777 0.0154 67.6); /* #FFF6ED */
+  --color-warning-100: oklch(0.9594 0.0333 82.0); /* #FDF0D9 override, observed in sample :root */
+  --color-warning-200: oklch(0.8942 0.0757 66.6); /* #FFD3A7 */
+  --color-warning-300: oklch(0.8273 0.1307 67.1); /* #FFB563 */
+  --color-warning-400: oklch(0.7401 0.1482 67.1); /* #E8962E seed */
+  --color-warning-500: oklch(0.6367 0.1410 66.7); /* #C37700 */
+  --color-warning-600: oklch(0.5598 0.1253 60.7); /* #A8600F override, observed in sample :root */
+  --color-warning-700: oklch(0.4360 0.0964 66.9); /* #744500 */
+  --color-warning-800: oklch(0.3451 0.0762 67.0); /* #533000 */
+  --color-warning-900: oklch(0.2532 0.0561 66.7); /* #341C00 */
+  --color-warning-950: oklch(0.1606 0.0352 68.4); /* #170A00 */
+  /* error: seed #E03A2B (observed L39). Order count badge, notification dot, destructive actions. */
+  --color-error-25: oklch(0.9911 0.0043 17.2); /* #FFFBFB */
+  --color-error-50: oklch(0.9752 0.0122 29.9); /* #FFF4F2 */
+  --color-error-100: oklch(0.9352 0.0328 29.4); /* #FFE2DD */
+  --color-error-200: oklch(0.8790 0.0643 29.1); /* #FFC8BF */
+  --color-error-300: oklch(0.8019 0.1135 29.7); /* #FFA293 */
+  --color-error-400: oklch(0.7002 0.1912 29.4); /* #FF6553 */
+  --color-error-500: oklch(0.5995 0.2048 29.6); /* #E03A2B seed */
+  --color-error-600: oklch(0.5051 0.1993 29.6); /* #BC1208 */
+  --color-error-700: oklch(0.4136 0.1681 29.6); /* #910300 */
+  --color-error-800: oklch(0.3299 0.1345 29.4); /* #6A0100 */
+  --color-error-900: oklch(0.2452 0.1006 29.2); /* #450000 */
+  --color-error-950: oklch(0.1609 0.0660 29.2); /* #230000 */
+  /* info: seed #7B2D4F (observed L25). Japanese-maple plum: On the way status, customers stat, chart-3. */
+  --color-info-25: oklch(0.9914 0.0044 360.0); /* #FFFBFC */
+  --color-info-50: oklch(0.9766 0.0124 358.8); /* #FFF4F7 */
+  --color-info-100: oklch(0.9347 0.0212 347.3); /* #F5E4EC override, observed in sample :root */
+  --color-info-200: oklch(0.8833 0.0558 355.5); /* #F8CADA */
+  --color-info-300: oklch(0.8066 0.0685 356.2); /* #E5AEC1 */
+  --color-info-400: oklch(0.7085 0.0847 355.7); /* #CC8BA3 */
+  --color-info-500: oklch(0.6114 0.0975 356.4); /* #B26A85 */
+  --color-info-600: oklch(0.5127 0.1078 355.8); /* #964A69 */
+  --color-info-700: oklch(0.4202 0.1145 356.1); /* #7B2D4F seed */
+  --color-info-800: oklch(0.3329 0.1122 355.9); /* #5F1438 */
+  --color-info-900: oklch(0.2469 0.1010 356.4); /* #420022 */
+  --color-info-950: oklch(0.1613 0.0659 356.8); /* #21000E */
+
+
+  /* Type scale (spec.type): size, line-height, weight, tracking per style. */
+  --text-display: 46px; /* Display 46/700, observed L118 "Good Food, Good Mood!" */
+  --text-display--line-height: 1.16;
+  --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.022em;
+  --text-h1: 32px; /* H1 32/700, invented: Page titles for POS screens; the step between the 46 hero and the 28 brand, same Bold weight. */
+  --text-h1--line-height: 1.2;
+  --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -0.015em;
+  --text-brand: 28px; /* Brand 28/700, observed L78 "Maple" */
+  --text-brand--line-height: 1.0;
+  --text-brand--font-weight: 700;
+  --text-brand--letter-spacing: -0.018em;
+  --text-h2: 20px; /* H2 20/600, observed L197 "12.5K" */
+  --text-h2--line-height: 1.3;
+  --text-h2--font-weight: 600;
+  --text-h3: 18px; /* H3 18/600, observed L132 "Explore Categories" */
+  --text-h3--line-height: 1.3;
+  --text-h3--font-weight: 600;
+  --text-h4: 16px; /* H4 16/600, observed L163 "Today's Overview" */
+  --text-h4--line-height: 1.35;
+  --text-h4--font-weight: 600;
+  --text-body-lg: 15px; /* Body LG 15/400, observed L121 "Delicious meals, delivered with love." */
+  --text-body-lg--line-height: 1.5;
+  --text-body-lg--font-weight: 400;
+  --text-label: 15px; /* Label 15/500, observed L81 "Dashboard" */
+  --text-label--line-height: 1.4;
+  --text-label--font-weight: 500;
+  --text-price: 15px; /* Price 15/600, observed L155 "$14.99" */
+  --text-price--line-height: 1.3;
+  --text-price--font-weight: 600;
+  --text-body-strong: 14px; /* Body Strong 14/500, observed L150 "Chicken Biryani" */
+  --text-body-strong--line-height: 1.45;
+  --text-body-strong--font-weight: 500;
+  --text-body: 13px; /* Body 13/400, observed L182 "#MK10248" */
+  --text-body--line-height: 1.5;
+  --text-body--font-weight: 400;
+  --text-button: 13px; /* Button 13/600, observed L122 "View Menu" */
+  --text-button--line-height: 1.3;
+  --text-button--font-weight: 600;
+  --text-body-sm: 12px; /* Body SM 12/400, observed L99 "Search for food, orders, or customers..." */
+  --text-body-sm--line-height: 1.5;
+  --text-body-sm--font-weight: 400;
+  --text-caption: 11px; /* Caption 11/400, observed L151 "Aromatic & Delicious" */
+  --text-caption--line-height: 1.4;
+  --text-caption--font-weight: 400;
+  --text-overline: 10px; /* Overline 10/500, observed L79 "Food • Faster • Fresh" */
+  --text-overline--line-height: 1.3;
+  --text-overline--font-weight: 500;
+  --text-numeric: 20px; /* Numeric 20/700, observed L171 "$2,480" */
+  --text-numeric--line-height: 1.25;
+  --text-numeric--font-weight: 700;
+
+  /* Radius: exactly the sample's steps (S10). */
+  --radius-xs: 6px; /* observed L100 kbd */
+  --radius-sm: 8px; /* observed L164 Today select */
+  --radius-md: 12px; /* derived: form fields and menus, between select 8 and tile 16 */
+  --radius-lg: 16px; /* observed L81 nav item, L138 category tile, L144 product card */
+  --radius-xl: 20px; /* observed L76 sidebar, L87 promo, L116 hero, L160 card */
+  --radius-2xl: 28px; /* observed L73 app frame */
+
+  /* Elevation (spec.elevation). Shadow ink #783C1E is unmapped (not a palette colour). */
+  --shadow-e0: none; /* Elevation 0: derived L138 Inner tiles, rows and chips are flat; only cards lift. */
+  --shadow-e1: 0px 6px 24px 0px #783C1E0F; /* Elevation 1: observed L65  */
+  --shadow-e2: 0px 12px 32px -8px #783C1E1F; /* Elevation 2: invented  Menus, combobox lists, popovers: the card shadow, closer and denser. */
+  --shadow-e3: 0px 16px 40px -8px #783C1E29; /* Elevation 3: invented  Toasts. */
+  --shadow-e4: 0px 24px 64px -12px #2B1A1240; /* Elevation 4: invented  Dialogs over the scrim. */
+  --shadow-glow: 0px 4px 10px 0px #B5381C47; /* Elevation Brand glow: observed L66 Primary pill and active category tile only. */
+
+  /* Motifs (spec.motifs): identity gradients, each with a use rule. */
+  --gradient-hero-warm: linear-gradient(101deg, #FCEFE2 0%, #FBF1E6 45%, #F7E5D3 100%); /* motif observed L116. Use: Hero Banner background only, one per screen. */
+  --gradient-promo-glow: linear-gradient(180deg, #FDF9F6 0%, #FDEBDD 100%); /* motif observed L87. Use: Promo Card (sidebar upsell) only. */
+  --gradient-maple-leaf: linear-gradient(135deg, #F0A040 0%, #D4512B 55%, #932C15 100%); /* motif observed L212. Use: The brand leaf mark and decorative maple leaves. Never a button or card fill. */
+  --gradient-chart-area: linear-gradient(180deg, #D4512B38 0%, #D4512B00 100%); /* motif observed L325. Use: Area under line charts and the Pattern fill of Chart Bar and Chart Legend. */
+}
+
+@theme inline {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif; /* observed L63 */
+  --font-heading: "Poppins", ui-sans-serif, system-ui, sans-serif; /* same family as --font-sans (one font) */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-canvas: var(--canvas);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-hero: var(--hero);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-link: var(--link);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+}
+
+:root {
+  --canvas: oklch(0.9355 0.0052 67.8); /* #ECE9E6 observed L38: Outer page behind the rounded app frame. Dark is derived: the sample is light only; dark surfaces are tinted toward the bark hue (46) instead of grey. */
+  --background: var(--color-neutral-25); /* observed L35: App frame surface (--bg-app). */
+  --foreground: var(--color-neutral-950); /* observed L30 */
+  --subtle-foreground: var(--color-neutral-800); /* observed L31: Secondary copy: nav icons, ratings, stat labels (--text-2). */
+  --card: oklch(1 0 0); /* #FFFFFF observed L34 */
+  --card-foreground: var(--color-neutral-950); /* observed L30 */
+  --popover: oklch(1 0 0); /* #FFFFFF derived: Menus and lists sit on the card surface; dark lifts one step above the card. */
+  --popover-foreground: var(--color-neutral-950); /* derived: Same as card-foreground. */
+  --hero: oklch(0.9591 0.0213 65.3); /* #FCEFE3 observed L46: Hero banner base under the hero-warm motif. */
+  --primary: var(--color-maple-600); /* observed L16: Dark keeps 600: 500 would drop white labels under 4.5:1. */
+  --primary-foreground: oklch(1 0 0); /* #FFFFFF observed L55 */
+  --primary-hover: var(--color-maple-700); /* observed L17: btn-primary:hover. */
+  --primary-soft: var(--color-maple-100); /* observed L12: Active nav pill, brand icon tints. */
+  --link: var(--color-maple-700); /* observed L17: See All links and the Mood! highlight (--primary-strong). */
+  --secondary: var(--color-neutral-50); /* observed L36: Category tiles, kbd, search hint (--surface-muted). */
+  --secondary-foreground: var(--color-neutral-950); /* observed L30 */
+  --muted: var(--color-neutral-50); /* observed L36 */
+  --muted-foreground: var(--color-neutral-600); /* observed L32: Descriptions, timestamps, placeholders. */
+  --accent: var(--color-maple-100); /* derived L12: Hover tint for ghost controls and menu rows: the active-nav peach. */
+  --accent-foreground: var(--color-maple-700); /* derived L17: Maple ink on the peach tint. */
+  --inverse: var(--color-neutral-950); /* observed L61: Upgrade Plan pill, tooltips. Dark flips to cream. */
+  --inverse-foreground: oklch(1 0 0); /* #FFFFFF observed L91 */
+  --destructive-foreground: var(--destructive); /* the starter's alert and menu components colour text with it */
+  --destructive: var(--color-error-500); /* observed L39: Order count badge and notification dot. Dark: one step lighter. */
+  --success: var(--color-success-700); /* observed L29: Delivered text and up-trend arrows. */
+  --success-soft: var(--color-success-100); /* observed L28: Delivered chip fill. */
+  --warning: var(--color-warning-700); /* derived L21: The sample amber-700 (#A8600F) reaches only 4.3:1 on the chip tint; one step darker passes 4.5. */
+  --warning-soft: var(--color-warning-100); /* observed L19: Preparing chip fill. */
+  --info: var(--color-info-700); /* observed L25: On the way text. */
+  --info-soft: var(--color-info-100); /* observed L24: On the way chip fill. */
+  --border: oklch(0.9312 0.0170 61.9); /* #F1E6DD observed L47: Dividers, tile hairlines, select outline. */
+  --input: var(--color-neutral-200); /* derived L47: Form control borders: one neutral step darker than the hairline so fields read as fields. */
+  --ring: var(--color-maple-600); /* derived L51: No focus style in the sample; the brand colour is the ring, applied at 30%. */
+  --chart-1: var(--color-maple-600); /* observed L327: Today's Overview line, Total Orders spark. */
+  --chart-2: var(--color-orange-500); /* observed L346: Total Revenue spark. */
+  --chart-3: var(--color-info-700); /* observed L348: Active Customers spark. */
+  --chart-4: var(--color-crimson-600); /* observed L350: Average Rating spark. */
+  --chart-5: var(--color-warning-400); /* derived L20: Fifth series uses the amber status ramp (palette lock). */
+  --sidebar: oklch(1 0 0); /* #FFFFFF observed L76: White sidebar card on the cream frame. */
+  --sidebar-foreground: var(--color-neutral-950); /* observed L81 */
+  --sidebar-primary: var(--color-maple-100); /* observed L83: Active nav is a peach pill, not a solid fill. */
+  --sidebar-primary-foreground: var(--color-neutral-950); /* observed L81: Label stays ink; only the icon turns maple. */
+  --sidebar-accent: var(--color-neutral-50); /* observed L85: nav-item hover (surface-muted). */
+  --sidebar-accent-foreground: var(--color-neutral-950); /* derived L81: Same as sidebar-foreground. */
+  --sidebar-border: oklch(0.9312 0.0170 61.9); /* #F1E6DD derived L47: Same hairline as border. */
+  --sidebar-ring: var(--color-maple-600); /* derived L51: Same focus ring as every control. */
+  --radius: 16px;
+}
+
+.dark {
+  --canvas: oklch(0.1443 0.0087 51.3); /* #0D0907 dark: derived from the light role, bark-tinted surface */
+  --background: oklch(0.1807 0.0143 51.2); /* #17100C dark: derived from the light role, bark-tinted surface */
+  --foreground: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --subtle-foreground: var(--color-neutral-200); /* dark: derived from the light role, bark-tinted surface */
+  --card: oklch(0.2198 0.0188 47.8); /* #221813 dark: derived from the light role, bark-tinted surface */
+  --card-foreground: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --popover: oklch(0.2474 0.0228 51.6); /* #2A1E17 dark: derived from the light role, bark-tinted surface */
+  --popover-foreground: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --hero: oklch(0.2443 0.0252 52.8); /* #2A1D15 dark: derived from the light role, bark-tinted surface */
+  --primary: var(--color-maple-600); /* dark: same as light */
+  --primary-foreground: oklch(1 0 0); /* #FFFFFF dark: same as light */
+  --primary-hover: var(--color-maple-700); /* dark: same as light */
+  --primary-soft: oklch(0.2729 0.0459 40.9); /* #3A1F15 dark: derived from the light role, bark-tinted surface */
+  --link: var(--color-maple-300); /* dark: derived from the light role, bark-tinted surface */
+  --secondary: oklch(0.2640 0.0224 51.7); /* #2E221B dark: derived from the light role, bark-tinted surface */
+  --secondary-foreground: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --muted: oklch(0.2640 0.0224 51.7); /* #2E221B dark: derived from the light role, bark-tinted surface */
+  --muted-foreground: var(--color-neutral-400); /* dark: derived from the light role, bark-tinted surface */
+  --accent: oklch(0.2729 0.0459 40.9); /* #3A1F15 dark: derived from the light role, bark-tinted surface */
+  --accent-foreground: var(--color-maple-200); /* dark: derived from the light role, bark-tinted surface */
+  --inverse: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --inverse-foreground: var(--color-neutral-950); /* dark: derived from the light role, bark-tinted surface */
+  --destructive: var(--color-error-400); /* dark: derived from the light role, bark-tinted surface */
+  --success: var(--color-success-300); /* dark: derived from the light role, bark-tinted surface */
+  --success-soft: oklch(0.2931 0.0401 128.5); /* #26301A dark: derived from the light role, bark-tinted surface */
+  --warning: var(--color-warning-300); /* dark: derived from the light role, bark-tinted surface */
+  --warning-soft: oklch(0.2780 0.0412 80.0); /* #33260F dark: derived from the light role, bark-tinted surface */
+  --info: var(--color-info-300); /* dark: derived from the light role, bark-tinted surface */
+  --info-soft: oklch(0.2714 0.0336 346.7); /* #33202A dark: derived from the light role, bark-tinted surface */
+  --border: oklch(0.3036 0.0273 52.3); /* #3A2B22 dark: derived from the light role, bark-tinted surface */
+  --input: oklch(0.3550 0.0321 49.0); /* #4A372D dark: derived from the light role, bark-tinted surface */
+  --ring: var(--color-maple-400); /* dark: derived from the light role, bark-tinted surface */
+  --chart-1: var(--color-maple-400); /* dark: derived from the light role, bark-tinted surface */
+  --chart-2: var(--color-orange-400); /* dark: derived from the light role, bark-tinted surface */
+  --chart-3: var(--color-info-400); /* dark: derived from the light role, bark-tinted surface */
+  --chart-4: var(--color-crimson-400); /* dark: derived from the light role, bark-tinted surface */
+  --chart-5: var(--color-warning-300); /* dark: derived from the light role, bark-tinted surface */
+  --sidebar: oklch(0.2040 0.0163 53.6); /* #1D1510 dark: derived from the light role, bark-tinted surface */
+  --sidebar-foreground: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --sidebar-primary: oklch(0.2729 0.0459 40.9); /* #3A1F15 dark: derived from the light role, bark-tinted surface */
+  --sidebar-primary-foreground: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --sidebar-accent: oklch(0.2640 0.0224 51.7); /* #2E221B dark: derived from the light role, bark-tinted surface */
+  --sidebar-accent-foreground: oklch(0.9545 0.0126 56.3); /* #F7EEE8 dark: derived from the light role, bark-tinted surface */
+  --sidebar-border: oklch(0.3036 0.0273 52.3); /* #3A2B22 dark: derived from the light role, bark-tinted surface */
+  --sidebar-ring: var(--color-maple-400); /* dark: derived from the light role, bark-tinted surface */
+  /* Motifs in dark: same direction and use, stops moved onto the bark-tinted hero/card surfaces (derived). */
+  --gradient-hero-warm: linear-gradient(101deg, #2A1D15 0%, #2E2018 45%, #3A2519 100%);
+  --gradient-promo-glow: linear-gradient(180deg, #221813 0%, #3A1F15 100%);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+}
