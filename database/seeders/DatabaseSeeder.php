@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(PermissionSeeder::class);
+        $this->call([PermissionSeeder::class, UnitSeeder::class]);
 
         User::factory()->create(['name' => 'Owner', 'username' => 'owner'])->assignRole('Owner');
     }

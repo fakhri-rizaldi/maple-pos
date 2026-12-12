@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Ingredient extends Model
+{
+    // stock_qty and avg_cost are deliberately not fillable: only the stock ledger changes them.
+    protected $fillable = ['name', 'category', 'base_unit_id', 'yield_pct', 'min_stock', 'supplier_id', 'lead_time_days', 'is_active'];
+
+    protected $casts = ['stock_qty' => 'float', 'avg_cost' => 'float', 'min_stock' => 'float', 'is_active' => 'boolean'];
+
+    public function baseUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'base_unit_id');
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function purchaseUnits(): HasMany
+    {
+        return $this->hasMany(PurchaseUnit::class);
+    }
+
+    /** Cost of one usable base unit: average cost spread over the yield. */
+    public function recipeCostPerBase(): float
+    {
+        return $this->avg_cost / ($this->yield_pct / 100);
+    }
+
+    public function lowStock(): bool
+    {
+        return $this->stock_qty < $this->min_stock;
+    }
+
+    public function effectiveLeadTime(): int
+    {
+        return $this->lead_time_days ?? $this->supplier?->lead_time_days ?? 1;
+    }
+}

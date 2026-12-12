@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Ingredient;
+use App\Models\PurchaseUnit;
+use App\Models\Supplier;
+use App\Models\Unit;
+use App\Services\Audit;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class IngredientController extends Controller
+{
+    public function index(): Response
+    {
+        return Inertia::render('ingredients/index', [
+            'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier'])->orderBy('name')->get()->map(fn (Ingredient $i) => [
+                'id' => $i->id,
+                'name' => $i->name,
+                'category' => $i->category,
+                'base_unit_id' => $i->base_unit_id,
+                'unit' => $i->baseUnit->symbol,
+                'stock_qty' => $i->stock_qty,
+                'min_stock' => $i->min_stock,
+                'avg_cost' => $i->avg_cost,
+                'recipe_cost' => round($i->recipeCostPerBase(), 4),
+                'yield_pct' => $i->yield_pct,
+                'low_stock' => $i->lowStock(),
+                'supplier_id' => $i->supplier_id,
+                'lead_time_days' => $i->lead_time_days,
+                'effective_lead_time' => $i->effectiveLeadTime(),
+                'is_active' => $i->is_active,
+                'purchase_units' => $i->purchaseUnits->map(fn (PurchaseUnit $p) => $p->only('id', 'name', 'contains_qty', 'last_price')),
+            ]),
+            'units' => Unit::where('is_active', true)->orderBy('id')->get(['id', 'name', 'symbol', 'type', 'factor', 'is_base']),
+            'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'lead_time_days']),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validated($request);
+        $ingredient = DB::transaction(fn () => $this->save(new Ingredient, $data));
+        Audit::log('ingredient.created', $ingredient);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient added']);
+
+        return back();
+    }
+
+    public function update(Request $request, Ingredient $ingredient): RedirectResponse
+    {
+        $data = $this->validated($request);
+        DB::transaction(fn () => $this->save($ingredient, $data));
+        Audit::log('ingredient.updated', $ingredient);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient saved']);
+
+        return back();
+    }
+
+    public function destroy(Ingredient $ingredient): RedirectResponse
+    {
+        $ingredient->update(['is_active' => false]);
+        Audit::log('ingredient.deactivated', $ingredient);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient deactivated']);
+
+        return back();
+    }
+
+    private function validated(Request $request): array
+    {
+        $activeSupplier = Rule::exists('suppliers', 'id')->where('is_active', true);
+
+        $validator = validator($request->all(), [
+            'name' => ['required', 'string', 'max:255'],
+            'category' => ['nullable', 'string', 'max:100'],
+            'base_unit_id' => ['required', Rule::exists('units', 'id')->where('is_base', true)],
+            'yield_pct' => ['required', 'integer', 'min:1', 'max:100'],
+            'min_stock' => ['required', 'numeric', 'min:0', 'max:99999999'],
+            'supplier_id' => ['nullable', $activeSupplier],
+            'lead_time_days' => ['nullable', 'integer', 'min:0', 'max:60'],
+            'is_active' => ['required', 'boolean'],
+            'purchase_units' => ['present', 'array'],
+            'purchase_units.*.id' => ['nullable', 'integer'],
+            'purchase_units.*.name' => ['required', 'string', 'max:100'],
+            'purchase_units.*.contains_qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'purchase_units.*.unit_id' => ['required', Rule::exists('units', 'id')],
+        ]);
+
+        // A purchase unit is counted in units of the base unit's type (weight never turns into volume).
+        $validator->after(function (Validator $v) {
+            $base = Unit::find($v->getData()['base_unit_id'] ?? null);
+            if (! $base) {
+                return;
+            }
+            $units = Unit::whereIn('id', collect($v->getData()['purchase_units'] ?? [])->pluck('unit_id')->filter()->all())->get()->keyBy('id');
+            foreach ($v->getData()['purchase_units'] ?? [] as $n => $line) {
+                $unit = $units[$line['unit_id'] ?? null] ?? null;
+                if ($unit && ! $unit->sameTypeAs($base)) {
+                    $v->errors()->add("purchase_units.$n.unit_id", "Unit must be a {$base->type} unit");
+                }
+            }
+        });
+
+        return $validator->validate();
+    }
+
+    private function save(Ingredient $ingredient, array $data): Ingredient
+    {
+        $ingredient->fill($data)->save();
+
+        $units = Unit::whereIn('id', collect($data['purchase_units'])->pluck('unit_id'))->get()->keyBy('id');
+        $kept = [];
+        foreach ($data['purchase_units'] as $line) {
+            $attrs = ['name' => $line['name'], 'contains_qty' => $units[$line['unit_id']]->toBase((float) $line['contains_qty'])];
+            // Only ids that belong to this ingredient are reused, so another ingredient's row can't be hijacked.
+            $unit = $ingredient->purchaseUnits()->find($line['id'] ?? null);
+            $kept[] = $unit ? tap($unit)->update($attrs)->id : $ingredient->purchaseUnits()->create($attrs)->id;
+        }
+        $ingredient->purchaseUnits()->whereNotIn('id', $kept)->delete();
+
+        return $ingredient;
+    }
+}

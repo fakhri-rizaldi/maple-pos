@@ -1,0 +1,76 @@
+<?php
+
+use App\Models\Ingredient;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+
+beforeEach(function () {
+    $this->seed([PermissionSeeder::class, UnitSeeder::class]);
+    $this->owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    $this->actingAs($this->owner);
+    $this->g = Unit::where('symbol', 'g')->first();
+    $this->kg = Unit::where('symbol', 'kg')->first();
+    $this->ml = Unit::where('symbol', 'ml')->first();
+});
+
+function ingredientPayload(array $over = []): array
+{
+    return $over + [
+        'name' => 'Lettuce', 'category' => 'Vegetables', 'base_unit_id' => test()->g->id,
+        'yield_pct' => 80, 'min_stock' => 1000, 'supplier_id' => null, 'lead_time_days' => null, 'is_active' => true,
+        'purchase_units' => [['name' => 'Bag 5 kg', 'contains_qty' => 5, 'unit_id' => test()->kg->id]],
+    ];
+}
+
+it('lists ingredients and creates one with purchase units in base units', function () {
+    $this->post('/ingredients', ingredientPayload())->assertRedirect();
+    $this->get('/ingredients')->assertOk();
+
+    $i = Ingredient::firstOrFail();
+    expect($i->purchaseUnits->first()->contains_qty)->toBe(5000.0);
+});
+
+it('refuses a unit of another type for an ingredient line', function () {
+    $this->post('/ingredients', ingredientPayload([
+        'purchase_units' => [['name' => 'Bottle', 'contains_qty' => 1, 'unit_id' => $this->ml->id]],
+    ]))->assertSessionHasErrors(['purchase_units.0.unit_id' => 'Unit must be a weight unit']);
+
+    expect(Ingredient::count())->toBe(0);
+});
+
+it('rejects a non-base unit as the base unit', function () {
+    $this->post('/ingredients', ingredientPayload(['base_unit_id' => $this->kg->id]))->assertSessionHasErrors('base_unit_id');
+});
+
+it('never accepts stock_qty or avg_cost from the form', function () {
+    $this->post('/ingredients', ingredientPayload(['stock_qty' => 999, 'avg_cost' => 999]))->assertRedirect();
+    $i = Ingredient::firstOrFail();
+    expect($i->stock_qty)->toBe(0.0)->and($i->avg_cost)->toBe(0.0);
+
+    $this->put("/ingredients/{$i->id}", ingredientPayload(['stock_qty' => 999, 'avg_cost' => 999]))->assertRedirect();
+    expect($i->fresh()->stock_qty)->toBe(0.0)->and($i->fresh()->avg_cost)->toBe(0.0);
+});
+
+it('updates purchase units keeping the last price and deactivates instead of deleting', function () {
+    $this->post('/ingredients', ingredientPayload());
+    $i = Ingredient::firstOrFail();
+    $pu = $i->purchaseUnits->first();
+    $pu->forceFill(['last_price' => 75000])->save();
+
+    $this->put("/ingredients/{$i->id}", ingredientPayload([
+        'purchase_units' => [['id' => $pu->id, 'name' => 'Sack', 'contains_qty' => 6, 'unit_id' => $this->kg->id]],
+    ]))->assertRedirect();
+    expect($pu->fresh())->name->toBe('Sack')->last_price->toBe(75000);
+
+    $this->delete("/ingredients/{$i->id}")->assertRedirect();
+    expect($i->fresh()->is_active)->toBeFalse();
+});
+
+it('blocks ingredient pages without master.ingredients', function () {
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+
+    $this->actingAs($kasir)->get('/ingredients')->assertForbidden();
+    $this->actingAs($kasir)->post('/ingredients', ingredientPayload())->assertForbidden();
+});

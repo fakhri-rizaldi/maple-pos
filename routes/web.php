@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserCanSignIn;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +32,20 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::post('users/{user}/reset-pin', [UserController::class, 'resetPin'])->name('users.reset-pin');
         Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
+
+    Route::middleware('can:master.ingredients')->group(function () {
+        Route::get('ingredients', [IngredientController::class, 'index'])->name('ingredients.index');
+        Route::post('ingredients', [IngredientController::class, 'store'])->name('ingredients.store');
+        Route::put('ingredients/{ingredient}', [IngredientController::class, 'update'])->name('ingredients.update');
+        Route::delete('ingredients/{ingredient}', [IngredientController::class, 'destroy'])->name('ingredients.destroy');
+    });
+
+    Route::middleware('can:master.suppliers')->group(function () {
+        Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+        Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+        Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+        Route::delete('suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
     });
 
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).
