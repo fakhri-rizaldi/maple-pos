@@ -99,12 +99,38 @@ tests/Feature/...  tests/Unit/...  tests/Browser/...
 - [ ] **Step 7:** Run `php artisan test` → all green; `npm run build` → no TypeScript errors.
 - [ ] **Step 8:** Commit `chore: scaffold Laravel React app with Maple theme and test tooling`.
 
+### Task 1b: Maple base components and dev kit page
+
+Port the generic Maple components once, so every later task composes them instead of re-making them. Domain pieces (sidebar, kitchen ticket, product card, order line) stay in their own tasks.
+
+Design: `docs/design/components/<name>.png` (one PNG per FigCraft component set, every variant shown) and `docs/design/*` screens for context. Source to copy from: `~/Project/maple-design-system/packages/ui/src/components/*.tsx` (shadcn base) and `packages/components/src/{atoms,molecules}/*App.tsx` (Maple variants); exact sizes, radii and tones per variant are in `build_figcraft.py` renderers `r_button`, `r_icon_button`, `r_badge`, `r_avatar`, `r_checkbox`, `r_radio`, `r_switch`, `r_input`, `r_textarea`, `r_select`, `r_search`, `r_pin`, `r_stepper`, `r_upload`, `r_tab`, `r_page_item`, `r_table_row`, `r_stat`, `r_card`, `r_page_header`, `r_empty`, `r_toast`, `r_dialog`, `r_logo`.
+
+**Files:**
+- Create/replace in `resources/js/components/ui/`: button (variants Primary, Secondary, Outline, Ghost, Destructive, Link; sizes SM/MD/LG; loading state), badge (tones Neutral, Primary, Success, Warning, Danger, Info × Soft/Solid/Outline), avatar (initials/image, XS–XL), checkbox, radio-group, switch, input (label, helper, error), textarea, select, tabs (Segmented and Underline styles), pagination, table, dialog, sheet (side panel 480–600 px), sonner toast themed with Maple tokens
+- Create in `resources/js/components/maple/`: `icon-button.tsx`, `search-bar.tsx`, `pin-input.tsx` (6 boxes, error state; Task 2 consumes it), `quantity-stepper.tsx`, `image-upload.tsx` (empty/filled/dragging/error), `stat-card.tsx`, `page-header.tsx`, `empty-state.tsx`, `logo.tsx` (Full/Mark, Transparent/Tile), `money.tsx` + `resources/js/lib/money.ts` (`formatRupiah(n: number): string` → 'Rp 162.800'; `parseDiscount(input: string): {type:'percent'|'amount', value:number} | null` → '10%' → percent 10, '7.000' → amount 7000)
+- Create: `resources/js/pages/dev/kit.tsx` + route `GET /dev/kit` registered only when `app()->isLocal()`
+- Test: `resources/js/lib/money.test.ts` is NOT added (no JS test runner); instead `tests/Browser/KitTest.php`
+
+**Interfaces:**
+- Produces: the components above with props named after the design's variant axes (e.g. `<Button variant="outline" size="sm" loading>`, `<Badge tone="warning" appearance="soft">`, `<PinInput length={6} value onChange error />`, `<StatCard label value helper tone />`, `<PageHeader title subtitle actions />`), `formatRupiah`, `parseDiscount`.
+
+- [ ] **Step 1: Write the failing browser test** `tests/Browser/KitTest.php`:
+```php
+it('renders every base component on the dev kit page')   // visit('/dev/kit') → assertSee 'Button', 'Badge', 'PIN input', 'Stat card', 'Rp 162.800'; assertNoJavascriptErrors()
+it('formats rupiah and parses discounts in the browser')  // the kit page shows formatRupiah(162800) = 'Rp 162.800', parseDiscount('10%') = percent 10, parseDiscount('7.000') = amount 7000, parseDiscount('abc') = invalid
+it('is not available outside local')                     // app env production → GET /dev/kit 404 (feature test)
+```
+- [ ] **Step 2:** Run `php artisan test --filter=KitTest` → FAIL.
+- [ ] **Step 3:** Implement the components and the kit page (one section per component, every variant from its PNG, light and dark).
+- [ ] **Step 4:** Run → PASS. Take screenshots of `/dev/kit` at 1440 and 1024 (`->screenshot()`), compare by eye with `docs/design/components/*.png` and fix visible differences (colour, radius, size, weight).
+- [ ] **Step 5:** `npm run build` clean. Commit `feat: Maple base components and dev kit page`.
+
 ### Task 2: Username + PIN login, lockout, audit log
 
 Design: `10-login-desktop-default.png`, `10-login-desktop-error.png`, `10-login-tablet-default.png` (logo option A, transparent); recipe `login_form()` in build_figcraft.py.
 
 **Files:**
-- Create: migration altering `users` (add `username` unique, `pin` string, `is_active` bool default true, `failed_pin_attempts` smallint default 0, `locked_at` timestamp nullable; drop `email`, `email_verified_at`, `password`), migration `audit_logs` (id, user_id nullable, action string, subject_type/subject_id nullable morph, data jsonb, created_at), `app/Services/Audit.php`, `app/Models/AuditLog.php`, `app/Http/Controllers/Auth/PinLoginController.php`, `resources/js/pages/auth/login.tsx`, `resources/js/components/maple/pin-input.tsx`
+- Create: migration altering `users` (add `username` unique, `pin` string, `is_active` bool default true, `failed_pin_attempts` smallint default 0, `locked_at` timestamp nullable; drop `email`, `email_verified_at`, `password`), migration `audit_logs` (id, user_id nullable, action string, subject_type/subject_id nullable morph, data jsonb, created_at), `app/Services/Audit.php`, `app/Models/AuditLog.php`, `app/Http/Controllers/Auth/PinLoginController.php`, `resources/js/pages/auth/login.tsx` (uses `PinInput` from Task 1b)
 - Test: `tests/Feature/Auth/PinLoginTest.php`
 
 **Interfaces:**

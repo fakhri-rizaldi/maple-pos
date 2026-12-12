@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Ingredient;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\OptionChoice;
+use App\Models\OptionGroup;
+use App\Models\OptionRecipeLine;
+use App\Models\RecipeLine;
+use App\Models\Unit;
+use App\Services\Audit;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+use Inertia\Inertia;
+use Inertia\Response;
+use Throwable;
+
+class MenuItemController extends Controller
+{
+    public function index(): Response
+    {
+        $items = MenuItem::with(['category', 'recipeLines.ingredient', 'optionGroups.choices.recipeLines'])->orderBy('sort')->orderBy('name')->get();
+        // Option adjustments are stored in base units; the form edits them in each ingredient's base unit.
+        $baseUnit = Ingredient::pluck('base_unit_id', 'id');
+
+        return Inertia::render('menu/index', [
+            'items' => $items->map(function (MenuItem $m) use ($baseUnit) {
+                $cost = $m->portionCost();
+
+                return [
+                    'id' => $m->id,
+                    'menu_category_id' => $m->menu_category_id,
+                    'category' => $m->category->name,
+                    'name' => $m->name,
+                    'description' => $m->description,
+                    'price' => $m->price,
+                    'photo_url' => $m->photo_path ? Storage::disk('public')->url($m->photo_path) : null,
+                    'is_available' => $m->is_available,
+                    'show_in_qr' => $m->show_in_qr,
+                    'allow_notes' => $m->allow_notes,
+                    'updated_at' => $m->updated_at->toIso8601String(),
+                    'cost' => $cost,
+                    'margin' => $m->recipeLines->isNotEmpty() && $m->price > 0 ? (int) round(($m->price - $cost) / $m->price * 100) : null,
+                    'recipe' => $m->recipeLines->map(fn (RecipeLine $l) => $l->only('ingredient_id', 'qty', 'unit_id'))->values(),
+                    'option_groups' => $m->optionGroups->map(fn (OptionGroup $g) => $g->only('id', 'name', 'min_select', 'max_select') + [
+                        'choices' => $g->choices->map(fn (OptionChoice $c) => $c->only('id', 'name', 'price_delta', 'is_active') + [
+                            'recipe' => $c->recipeLines->map(fn (OptionRecipeLine $l) => [
+                                'ingredient_id' => $l->ingredient_id, 'qty' => $l->base_qty, 'unit_id' => $baseUnit[$l->ingredient_id],
+                            ])->values(),
+                        ])->values(),
+                    ])->values(),
+                ];
+            }),
+            'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
+            'ingredients' => Ingredient::with('baseUnit')->where('is_active', true)->orderBy('name')->get()->map(fn (Ingredient $i) => [
+                'id' => $i->id,
+                'name' => $i->name,
+                'base_unit_id' => $i->base_unit_id,
+                'unit' => $i->baseUnit->symbol,
+                'stock_qty' => $i->stock_qty,
+                'low_stock' => $i->lowStock(),
+                'recipe_cost' => round($i->recipeCostPerBase(), 4),
+            ]),
+            'units' => Unit::where('is_active', true)->orderBy('id')->get(['id', 'symbol', 'type', 'factor']),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validated($request);
+        $item = $this->persist(new MenuItem, $data, $request);
+        Audit::log('menu.item_saved', $item, ['name' => $item->name, 'price' => $item->price, 'created' => true]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item added']);
+
+        return back();
+    }
+
+    public function update(Request $request, MenuItem $menuItem): RedirectResponse
+    {
+        $data = $this->validated($request);
+        $old = $menuItem->price;
+        $this->persist($menuItem, $data, $request);
+        Audit::log('menu.item_saved', $menuItem, ['name' => $menuItem->name, 'price' => $menuItem->price, 'old_price' => $old]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item saved']);
+
+        return back();
+    }
+
+    private function validated(Request $request): array
+    {
+        $line = fn (string $qty) => [
+            'ingredient_id' => ['required', Rule::exists('ingredients', 'id')],
+            'qty' => $qty,
+            'unit_id' => ['required', Rule::exists('units', 'id')],
+        ];
+        $validator = validator($request->all(), [
+            'menu_category_id' => ['required', Rule::exists('menu_categories', 'id')->where('is_active', true)],
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'price' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'is_available' => ['required', 'boolean'],
+            'show_in_qr' => ['required', 'boolean'],
+            'allow_notes' => ['required', 'boolean'],
+            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_photo' => ['sometimes', 'boolean'],
+            // Absent key = leave untouched; null/[] = clear (the form sends '' for an empty list because multipart drops empty arrays).
+            'recipe' => ['sometimes', 'nullable', 'array', 'max:50'],
+            'recipe.*.ingredient_id' => ['required', Rule::exists('ingredients', 'id'), 'distinct'],
+            'recipe.*.qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'recipe.*.unit_id' => $line('')['unit_id'],
+            'option_groups' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'option_groups.*.id' => ['nullable', 'integer'],
+            'option_groups.*.name' => ['required', 'string', 'max:100'],
+            'option_groups.*.min_select' => ['required', 'integer', 'min:0', 'max:50'],
+            'option_groups.*.max_select' => ['required', 'integer', 'min:1', 'max:50'],
+            'option_groups.*.choices' => ['required', 'array', 'min:1', 'max:50'],
+            'option_groups.*.choices.*.id' => ['nullable', 'integer'],
+            'option_groups.*.choices.*.name' => ['required', 'string', 'max:100'],
+            'option_groups.*.choices.*.price_delta' => ['required', 'integer', 'between:-100000000,100000000'],
+            'option_groups.*.choices.*.is_active' => ['sometimes', 'boolean'],
+            'option_groups.*.choices.*.recipe' => ['sometimes', 'nullable', 'array', 'max:50'],
+            'option_groups.*.choices.*.recipe.*.ingredient_id' => $line('')['ingredient_id'],
+            // A negative adjustment removes an ingredient ("No cheese"); zero would do nothing.
+            'option_groups.*.choices.*.recipe.*.qty' => ['required', 'numeric', 'not_in:0', 'between:-99999999,99999999'],
+            'option_groups.*.choices.*.recipe.*.unit_id' => $line('')['unit_id'],
+        ]);
+
+        $validator->after(function (Validator $v) {
+            $data = $v->getData();
+            $this->checkUnits($v, $data['recipe'] ?? [], 'recipe');
+            foreach ($data['option_groups'] ?? [] as $g => $group) {
+                $count = count($group['choices'] ?? []);
+                if (is_numeric($group['min_select'] ?? null) && is_numeric($group['max_select'] ?? null) && $group['min_select'] > $group['max_select']) {
+                    $v->errors()->add("option_groups.$g.min_select", 'Minimum cannot be more than the maximum.');
+                }
+                if (is_numeric($group['max_select'] ?? null) && $group['max_select'] > $count) {
+                    $v->errors()->add("option_groups.$g.max_select", 'Maximum cannot be more than the number of choices.');
+                }
+                foreach ($group['choices'] ?? [] as $c => $choice) {
+                    $this->checkUnits($v, $choice['recipe'] ?? [], "option_groups.$g.choices.$c.recipe");
+                }
+            }
+        });
+
+        return $validator->validate();
+    }
+
+    /** Each line's unit must measure the same thing as the ingredient's base unit, and must not round away to nothing. */
+    private function checkUnits(Validator $v, array $lines, string $prefix): void
+    {
+        $units = Unit::whereIn('id', collect($lines)->pluck('unit_id')->filter()->all())->get()->keyBy('id');
+        $ingredients = Ingredient::with('baseUnit')->whereIn('id', collect($lines)->pluck('ingredient_id')->filter()->all())->get()->keyBy('id');
+        foreach ($lines as $n => $l) {
+            $unit = $units[$l['unit_id'] ?? null] ?? null;
+            $base = ($ingredients[$l['ingredient_id'] ?? null] ?? null)?->baseUnit;
+            if (! $unit || ! $base || ! is_numeric($l['qty'] ?? null)) {
+                continue;
+            }
+            if (! $unit->sameTypeAs($base)) {
+                $v->errors()->add("$prefix.$n.unit_id", "Unit must be a {$base->type} unit");
+            } elseif (round($unit->toBase((float) $l['qty']), 3) == 0) {
+                $v->errors()->add("$prefix.$n.qty", 'Quantity is too small for the base unit.');
+            }
+        }
+    }
+
+    /** Saves in one transaction; photo files change only around the commit so a rollback never loses or orphans one. */
+    private function persist(MenuItem $item, array $data, Request $request): MenuItem
+    {
+        $newPhoto = $request->hasFile('photo') ? $request->file('photo')->store('menu', 'public') : null;
+        $oldPhoto = $item->photo_path;
+        $changePhoto = $newPhoto || ($data['remove_photo'] ?? false);
+
+        try {
+            DB::transaction(function () use ($item, $data, $newPhoto, $changePhoto) {
+                $this->save($item, $data);
+                $changePhoto && $item->forceFill(['photo_path' => $newPhoto])->save();
+            });
+        } catch (Throwable $e) {
+            $newPhoto && Storage::disk('public')->delete($newPhoto);
+            throw $e;
+        }
+        $changePhoto && $oldPhoto && Storage::disk('public')->delete($oldPhoto);
+
+        return $item;
+    }
+
+    private function save(MenuItem $item, array $data): MenuItem
+    {
+        $item->fill($data)->save();
+
+        $units = Unit::all()->keyBy('id');
+        $base = fn (array $l) => round($units[$l['unit_id']]->toBase((float) $l['qty']), 3);
+
+        if (array_key_exists('recipe', $data)) {
+            $item->recipeLines()->delete();
+            foreach ($data['recipe'] ?? [] as $l) {
+                $item->recipeLines()->create($l + ['base_qty' => $base($l)]);
+            }
+        }
+
+        // Groups and choices keep their ids across saves so later order lines can point at them.
+        $keptGroups = [];
+        foreach (array_key_exists('option_groups', $data) ? $data['option_groups'] ?? [] : [] as $g => $groupData) {
+            $group = $item->optionGroups()->find($groupData['id'] ?? null) ?? $item->optionGroups()->make();
+            $group->fill($groupData + ['sort' => $g])->save();
+            $keptGroups[] = $group->id;
+
+            $keptChoices = [];
+            foreach ($groupData['choices'] as $c => $choiceData) {
+                $choice = $group->choices()->find($choiceData['id'] ?? null) ?? $group->choices()->make();
+                $choice->fill($choiceData + ['sort' => $c, 'is_active' => true])->save();
+                $keptChoices[] = $choice->id;
+                if (array_key_exists('recipe', $choiceData)) {
+                    $choice->recipeLines()->delete();
+                    foreach ($choiceData['recipe'] ?? [] as $l) {
+                        $choice->recipeLines()->create(['ingredient_id' => $l['ingredient_id'], 'base_qty' => $base($l)]);
+                    }
+                }
+            }
+            $group->choices()->whereNotIn('id', $keptChoices)->delete();
+        }
+        array_key_exists('option_groups', $data) && $item->optionGroups()->whereNotIn('id', $keptGroups)->delete();
+
+        return $item;
+    }
+}

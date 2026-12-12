@@ -1,0 +1,93 @@
+import { Head, router, usePage } from '@inertiajs/react';
+import { Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BillSheet } from '@/components/guest/bill-sheet';
+import { Money } from '@/components/maple/money';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+type Line = { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null };
+type Order = { id: number; number: string; status: string; reject_reason: string | null; lines: Line[] };
+
+const STEPS = [
+    ['waiting', 'Waiting', 'Sent to the cashier, waiting to be accepted'],
+    ['pending', 'Accepted', 'The kitchen has your order'],
+    ['cooking', 'Cooking', 'Being prepared now'],
+    ['ready', 'Ready', 'Ready, a server is bringing it'],
+    ['served', 'Served', 'Enjoy!'],
+] as const;
+const FINAL = ['served', 'picked_up', 'rejected', 'voided'];
+
+export default function Status({ order }: { order: Order }) {
+    const token = usePage().url.split('/')[2];
+    const [bill, setBill] = useState(false);
+    const [gone, setGone] = useState(false);
+    const final = FINAL.includes(order.status);
+
+    // Guests poll every 10 s (no websocket for guests). A 404 means the QR token changed or the table closed: stop for good.
+    useEffect(() => {
+        if (final || gone) return;
+        const onHttpException = (r: { status: number }) => (r.status === 404 ? (setGone(true), false) : undefined);
+        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order'], onHttpException }), 10_000);
+        return () => clearInterval(id);
+    }, [final, gone]);
+
+    if (gone) {
+        return (
+            <div role="alert" className="m-4 rounded-xl bg-warning-soft p-4 text-body-strong text-warning">
+                This table's QR code changed. Please ask the staff.
+            </div>
+        );
+    }
+
+    const at = STEPS.findIndex(([s]) => s === order.status);
+    return (
+        <>
+            <Head title={`Order ${order.number}`} />
+            <div className="flex flex-col gap-4 p-4 pb-8">
+                <div>
+                    <h1 className="text-h3">Order {order.number}</h1>
+                    <p className="text-body text-muted-foreground">This page updates by itself.</p>
+                </div>
+
+                {order.status === 'rejected' || order.status === 'voided' ? (
+                    <div role="alert" className="rounded-xl bg-destructive/10 p-4 text-destructive">
+                        <p className="text-body-strong">{order.status === 'rejected' ? 'Sorry, we could not take this order' : 'This order was cancelled'}</p>
+                        {order.reject_reason && <p className="text-body">{order.reject_reason}</p>}
+                    </div>
+                ) : (
+                    <ol className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-e1" aria-label="Order progress">
+                        {STEPS.map(([s, label, hint], i) => (
+                            <li key={s} aria-current={i === at ? 'step' : undefined} className={cn('flex items-center gap-3', i > at && 'opacity-40')}>
+                                <span className={cn('flex size-6 items-center justify-center rounded-full text-caption', i <= at ? 'bg-primary text-primary-foreground' : 'bg-secondary')}>
+                                    {i < at || (i === at && final) ? <Check className="size-3.5" /> : i + 1}
+                                </span>
+                                <span>
+                                    <span className="block text-body-strong">{label}</span>
+                                    {i === at && <span className="block text-body-sm text-muted-foreground">{hint}</span>}
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+
+                <div className="flex flex-col gap-2 rounded-xl bg-card p-4 shadow-e1">
+                    {order.lines.map((l, i) => (
+                        <div key={i} className="flex justify-between gap-3 text-body">
+                            <div className="min-w-0">
+                                <p>{l.qty} × {l.name}</p>
+                                {l.options.length > 0 && <p className="text-body-sm text-muted-foreground">{l.options.map((o) => o.choice).join(', ')}</p>}
+                                {l.note && <p className="text-body-sm text-muted-foreground">Note: {l.note}</p>}
+                            </div>
+                            <Money amount={l.qty * l.unit_price} />
+                        </div>
+                    ))}
+                </div>
+
+                <Button variant="outline" onClick={() => setBill(true)}>My table's bill</Button>
+                <Button variant="ghost" onClick={() => router.visit(`/t/${token}`)}>Order more</Button>
+            </div>
+            <BillSheet token={token} open={bill} onOpenChange={setBill} />
+        </>
+    );
+}

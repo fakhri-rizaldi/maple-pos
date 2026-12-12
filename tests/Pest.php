@@ -1,0 +1,78 @@
+<?php
+
+use App\Models\Ingredient;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Unit;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/*
+|--------------------------------------------------------------------------
+| Test Case
+|--------------------------------------------------------------------------
+|
+| The closure you provide to your test functions is always bound to a specific PHPUnit test
+| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
+| need to change it using the "pest()" function to bind different classes or traits.
+|
+*/
+
+pest()->extend(TestCase::class)
+    ->use(RefreshDatabase::class)
+    ->in('Feature', 'Browser');
+
+/*
+|--------------------------------------------------------------------------
+| Expectations
+|--------------------------------------------------------------------------
+|
+| When you're writing tests, you often need to check that values meet certain conditions. The
+| "expect()" function gives you access to a set of "expectations" methods that you can use
+| to assert different things. Of course, you may extend the Expectation API at any time.
+|
+*/
+
+expect()->extend('toBeOne', function () {
+    return $this->toBe(1);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Functions
+|--------------------------------------------------------------------------
+|
+| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
+| project that you don't want to repeat in every file. Here you can also expose helpers as
+| global functions to help you to reduce the number of lines of code in your test files.
+|
+*/
+
+/** Ingredient in pcs with a stock level (needs UnitSeeder). */
+function stocked(string $name, float $stock): Ingredient
+{
+    $i = Ingredient::create(['name' => $name, 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);
+
+    $i->forceFill(['stock_qty' => $stock])->save();
+
+    return $i;
+}
+
+function dish(string $name, array $recipe): MenuItem
+{
+    $item = MenuItem::create(['menu_category_id' => MenuCategory::where('name', 'Food')->value('id'), 'name' => $name, 'price' => 35000, 'is_available' => true, 'show_in_qr' => true, 'allow_notes' => false]);
+    foreach ($recipe as $ingredient => $qty) {
+        $item->recipeLines()->create(['ingredient_id' => $ingredient, 'qty' => $qty, 'unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'base_qty' => $qty]);
+    }
+
+    return $item;
+}
+
+/** Browser tests: every page visited from now on is seen as this demo user. */
+function actingAsDemo(string $username): User
+{
+    test()->actingAs($user = User::firstWhere('username', $username));
+
+    return $user;
+}

@@ -1,0 +1,58 @@
+<?php
+
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptLine;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\Table;
+use App\Services\BusinessDay;
+use App\Services\Numbers;
+use App\Services\OrderService;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Support\Str;
+
+const NO_SIDEWAYS_SCROLL = 'document.documentElement.scrollWidth <= window.innerWidth';
+
+beforeEach(fn () => $this->seed(DemoSeeder::class));
+
+it('lays out the staff screens without sideways scrolling', function (int $width, int $height) {
+    $size = "{$width}x{$height}";
+    visit('/login')->resize($width, $height)->assertSee('Welcome back')->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(true, "login-$size");
+
+    $hendra = actingAsDemo('hendra');
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'lines' => [
+        ['menu_item_id' => MenuItem::firstWhere('name', 'Cheese Burger')->id, 'qty' => 2],
+        ['menu_item_id' => MenuItem::firstWhere('name', 'Iced Orange')->id, 'qty' => 1, 'choice_ids' => [MenuItem::firstWhere('name', 'Iced Orange')->optionGroups->first()->choices->first()->id]],
+    ]], $hendra, (string) Str::uuid());
+    // A draft receipt with one line, like a delivery being typed in.
+    $draft = GoodsReceipt::create(['number' => sprintf('GR-%04d', Numbers::next('goods_receipt', '2000-01-01')), 'received_on' => BusinessDay::date()->toDateString(), 'user_id' => $hendra->id]);
+    $draft->lines()->create(GoodsReceiptLine::first()->only('ingredient_id', 'purchase_unit_id', 'qty', 'price', 'line_total', 'base_qty'));
+
+    $page = visit('/dashboard')->resize($width, $height);
+    foreach ([['dashboard', 'dashboard', 'Dashboard'], ['pos', 'pos', 'Order Summary'], ['kitchen', 'kitchen', 'Kitchen display'], ['menu', 'menu', 'Cheese Burger'],
+        ['ingredients', 'ingredients', 'Cheddar slice'], ["goods-receipts/{$draft->id}", 'goods-receipt-form', $draft->number], ['tables', 'tables', 'T12'], ['users', 'users', 'Tazrin Nahar']] as [$path, $name, $text]) {
+        $page->navigate("/$path")->assertSee($text)->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(true, "$name-$size");
+    }
+
+    $page->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+        ->assertSee('Discount (whole bill)')->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(false, "payment-$size")
+        ->assertNoJavaScriptErrors();
+})->with([[1024, 768], [768, 1024], [1440, 900]]);
+
+it('fits the guest menu and order status on a phone', function () {
+    $page = visit('/t/'.Table::firstWhere('name', 'T4')->qr_token)->resize(390, 844)
+        ->assertSee('Cheese Burger')->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(true, 'guest-menu-390x844')
+        ->assertScript("document.querySelector('img[src^=\"/storage/menu/\"]').naturalWidth > 0")
+        // Scrolled to the end, the last card clears the fixed cart bar.
+        ->assertScript("(scrollTo(0, document.body.scrollHeight), document.querySelector('[aria-label=\"Add Strawberry Cupcake\"]').getBoundingClientRect().bottom <= document.querySelector('[data-test=cart-bar]').getBoundingClientRect().top)")
+        ->screenshot(false, 'guest-menu-end-390x844')
+        ->click('[aria-label="Add Cheese Burger"]')->click('Extra cheese')->click('[role=dialog] button:has-text("Add ·")')
+        ->click('button:has-text("Cart · 1")')->fill('internal:label="Your name"i', 'Rina')->screenshot(false, 'guest-cart-390x844')
+        ->click('Send order')->assertSee('Sent to the cashier, waiting to be accepted')
+        ->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(true, 'guest-status-390x844');
+
+    // The table's bill lists accepted orders, before tax: its total is labelled Subtotal.
+    OrderService::accept(Order::first(), actingAsDemo('tazrin'));
+    $page->click("My table's bill")->assertSee('Subtotal')->assertSee('Rp 40.000')->screenshot(false, 'guest-bill-390x844')
+        ->assertNoJavaScriptErrors();
+});

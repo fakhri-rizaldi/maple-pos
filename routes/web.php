@@ -1,0 +1,133 @@
+<?php
+
+use App\Http\Controllers\AccessController;
+use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\Guest\GuestOrderController;
+use App\Http\Controllers\IngredientController;
+use App\Http\Controllers\KitchenController;
+use App\Http\Controllers\MenuItemController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PosController;
+use App\Http\Controllers\QueueController;
+use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\SettingController;
+use App\Http\Controllers\ShiftController;
+use App\Http\Controllers\StockHistoryController;
+use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TableController;
+use App\Http\Controllers\UserController;
+use App\Http\Middleware\EnsureUserCanSignIn;
+use Illuminate\Support\Facades\Route;
+
+Route::redirect('/', '/login')->name('home');
+
+// Component catalog for developers; never exposed in production.
+if (app()->environment(['local', 'testing'])) {
+    Route::inertia('dev/kit', 'dev/kit')->name('dev.kit');
+}
+
+Route::middleware('guest')->group(function () {
+    Route::get('login', [PinLoginController::class, 'create'])->name('login');
+    Route::post('login', [PinLoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
+});
+
+// Order TV: no login, the shared token in the URL is the only key (wrong or missing = 404).
+Route::get('queue', QueueController::class)->middleware('throttle:60,1')->name('queue.index');
+
+// Guest QR ordering: the table token is the only identity; unknown or inactive tokens are 404.
+Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(function () {
+    Route::middleware('throttle:guest-view')->group(function () {
+        Route::get('/', 'menu')->name('guest.menu');
+        Route::get('orders/{order}', 'show')->name('guest.order');
+        Route::get('bill', 'bill')->name('guest.bill');
+    });
+    Route::post('orders', 'store')->middleware('throttle:guest-order')->name('guest.orders.store');
+});
+
+Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
+
+Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::middleware('can:pos.shift')->group(function () {
+        Route::post('shifts', [ShiftController::class, 'store'])->name('shifts.store');
+        Route::post('shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
+    });
+
+    Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
+    Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
+    Route::post('bills/{bill}/payments', [PaymentController::class, 'store'])->middleware('can:pos.order')->name('payments.store');
+    Route::middleware('can:pos.order')->group(function () {
+        Route::get('payments/{payment}/receipt', ReceiptController::class)->name('payments.receipt');
+        Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->name('payments.refund');
+    });
+    Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
+        Route::post('/', 'store')->middleware('can:pos.order')->name('store');
+        Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');
+        Route::post('{order}/reject', 'reject')->middleware('can:pos.accept_qr')->name('reject');
+        // pos.mark_served or kitchen.update, by target status: checked in the controller.
+        Route::post('{order}/status', 'status')->name('status');
+        Route::post('{order}/void', 'void')->middleware('can:pos.void_before_kitchen')->name('void');
+    });
+
+    Route::middleware('can:master.users')->group(function () {
+        Route::get('users', [UserController::class, 'index'])->name('users.index');
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::post('users/{user}/reset-pin', [UserController::class, 'resetPin'])->name('users.reset-pin');
+        Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
+
+    Route::middleware('can:master.menu')->group(function () {
+        Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index');
+        Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
+        // Multipart forms reach this as POST with _method=put.
+        Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');
+    });
+
+    Route::middleware('can:master.ingredients')->group(function () {
+        Route::get('ingredients', [IngredientController::class, 'index'])->name('ingredients.index');
+        Route::post('ingredients', [IngredientController::class, 'store'])->name('ingredients.store');
+        Route::put('ingredients/{ingredient}', [IngredientController::class, 'update'])->name('ingredients.update');
+        Route::delete('ingredients/{ingredient}', [IngredientController::class, 'destroy'])->name('ingredients.destroy');
+    });
+
+    Route::middleware('can:master.suppliers')->group(function () {
+        Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+        Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+        Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+        Route::delete('suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
+    });
+
+    Route::middleware('can:stock.receive')->group(function () {
+        Route::get('goods-receipts', [GoodsReceiptController::class, 'index'])->name('goods-receipts.index');
+        Route::post('goods-receipts', [GoodsReceiptController::class, 'store'])->name('goods-receipts.store');
+        Route::get('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'show'])->name('goods-receipts.show');
+        Route::put('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'update'])->name('goods-receipts.update');
+        Route::post('goods-receipts/{goodsReceipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
+    });
+
+    Route::middleware('can:master.tables')->group(function () {
+        Route::get('tables', [TableController::class, 'index'])->name('tables.index');
+        Route::get('tables/print', [TableController::class, 'print'])->name('tables.print');
+        Route::post('tables', [TableController::class, 'store'])->name('tables.store');
+        Route::put('tables/{table}', [TableController::class, 'update'])->name('tables.update');
+        Route::delete('tables/{table}', [TableController::class, 'destroy'])->name('tables.destroy');
+        Route::post('tables/{table}/regenerate', [TableController::class, 'regenerate'])->name('tables.regenerate');
+    });
+
+    Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');
+
+    // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).
+    Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
+    Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+    Route::post('settings/queue-token', [SettingController::class, 'regenerateToken'])->middleware('can:settings.outlet')->name('settings.queue-token');
+
+    Route::middleware('can:settings.access')->group(function () {
+        Route::get('access', [AccessController::class, 'index'])->name('access.index');
+        Route::put('access', [AccessController::class, 'update'])->name('access.update');
+        Route::post('access/roles', [AccessController::class, 'storeRole'])->name('access.roles.store');
+    });
+});

@@ -1,0 +1,17 @@
+.git
+.superpowers
+.env
+.env.*
+!.env.example
+node_modules
+vendor
+tests/Browser/Screenshots
+docs
+public/build
+public/hot
+storage/logs/*
+storage/framework/*/*
+**/.DS_Store
+bootstrap/cache/*
+!bootstrap/cache/.gitignore
+public/storage

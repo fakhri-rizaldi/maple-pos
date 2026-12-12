@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\OrderLine;
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Printable receipt of one payment; every figure is the stored payment, never recomputed. */
+class ReceiptController extends Controller
+{
+    public function __invoke(Payment $payment): Response
+    {
+        $bill = $payment->bill->load('diningTable', 'orders');
+        $lines = $payment->lines()->with('order:id,number')->get();
+        $logo = Setting::get('logo_path');
+
+        return Inertia::render('receipts/show', [
+            'outlet' => [
+                'name' => Setting::get('outlet_name'),
+                'address' => Setting::get('outlet_address'),
+                'phone' => Setting::get('outlet_phone'),
+                'instagram' => Setting::get('outlet_instagram'),
+                'logo_url' => $logo ? Storage::disk('public')->url($logo) : null,
+            ],
+            'paper_width' => (int) Setting::get('paper_width'),
+            'footer' => Setting::get('receipt_footer'),
+            'receipt' => [
+                'id' => $payment->id,
+                'bill_number' => $bill->number,
+                'orders' => $lines->pluck('order.number')->unique()->values(),
+                'date' => $payment->created_at->setTimezone('Asia/Jakarta')->format('d M Y · H:i'),
+                'cashier' => User::whereKey($payment->user_id)->value('name'),
+                'table' => $bill->diningTable?->name,
+                'guest_name' => $bill->guest_name,
+                'pickup_number' => $bill->pickup_number,
+                'lines' => $lines->map(fn (OrderLine $l) => [
+                    ...$l->only('name', 'qty', 'unit_price'),
+                    'options' => array_column($l->options, 'choice'),
+                    'discount' => (int) $l->discount_amount,
+                    'total' => $l->qty * $l->unit_price - (int) $l->discount_amount,
+                ]),
+                ...$payment->only('subtotal', 'service', 'tax', 'rounding', 'total', 'received', 'change'),
+                'bill_discount' => $payment->bill_discount_amount,
+                'refunded' => $payment->refunded_at !== null,
+            ],
+            // Same rule as PaymentService::cancelTakeaway; the server checks again on submit.
+            'can_cancel' => $bill->type === 'takeaway' && $payment->refunded_at === null && $bill->status === 'paid'
+                && $bill->orders->whereNotIn('status', ['rejected', 'voided'])->every(fn ($o) => $o->status === 'pending'),
+        ]);
+    }
+}

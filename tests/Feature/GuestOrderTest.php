@@ -1,0 +1,148 @@
+<?php
+
+use App\Models\Bill;
+use App\Models\Order;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\OrderService;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    $this->bun = stocked('Bun', 10);
+    $this->burger = dish('Cheese Burger', [$this->bun->id => 1]);
+    $this->extra = $this->burger->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        ->choices()->create(['name' => 'Extra cheese', 'price_delta' => 5000, 'sort' => 0, 'is_active' => true]);
+    $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    $this->other = Table::create(['name' => 'T5', 'area' => 'Main hall', 'seats' => 4]);
+});
+
+function guestPost(Table $table, array $over = [], ?string $key = null)
+{
+    return test()->postJson("/t/{$table->qr_token}/orders", $over + [
+        'idempotency_key' => $key ?? (string) Str::uuid(),
+        'guest_name' => 'Budi',
+        'lines' => [['menu_item_id' => test()->burger->id, 'qty' => 2, 'choice_ids' => []]],
+    ]);
+}
+
+it('shows the menu for an active table token and 404 for unknown or inactive', function () {
+    $this->get("/t/{$this->table->qr_token}")->assertOk()
+        ->assertInertia(fn ($p) => $p->component('guest/menu')->where('table.name', 'T4')->has('categories'));
+    $this->get('/t/nope')->assertNotFound();
+    $this->table->update(['is_active' => false]);
+    $this->get("/t/{$this->table->qr_token}")->assertNotFound();
+});
+
+it('lists only show_in_qr items and flags sold out ones', function () {
+    $hidden = dish('Staff Meal', []);
+    $hidden->update(['show_in_qr' => false]);
+    $this->burger->update(['is_available' => false]);
+
+    $this->get("/t/{$this->table->qr_token}")->assertInertia(function ($p) use ($hidden) {
+        $items = collect($p->toArray()['props']['categories'])->flatMap(fn ($c) => $c['items']);
+        expect($items->pluck('id'))->toContain($this->burger->id)->not->toContain($hidden->id)
+            ->and($items->firstWhere('id', $this->burger->id)['sold_out'])->toBeTrue();
+    });
+});
+
+it('places a waiting QR order on that table', function () {
+    $key = (string) Str::uuid();
+    $res = guestPost($this->table, ['guest_phone' => '+6281234567890', 'price' => 1, 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 2, 'choice_ids' => [$this->extra->id], 'unit_price' => 1]]], $key);
+    $order = Order::firstWhere('idempotency_key', $key);
+
+    $res->assertRedirect("/t/{$this->table->qr_token}/orders/{$order->id}");
+    expect($order)->source->toBe('qr')->status->toBe('waiting')
+        ->and($order->bill->table_id)->toBe($this->table->id)->and($order->bill->guest_phone)->toBe('+6281234567890')
+        ->and($order->lines->first()->unit_price)->toBe(40000);
+    // the same key twice on the same table: one order
+    guestPost($this->table, [], $key)->assertRedirect();
+    expect(Order::count())->toBe(1);
+});
+
+it('validates name, phone, qty, note and line count', function (array $over, string $field) {
+    guestPost($this->table, $over)->assertUnprocessable()->assertJsonValidationErrors($field);
+    expect(Order::count())->toBe(0);
+})->with([
+    'no name' => [['guest_name' => '  '], 'guest_name'],
+    'long name' => [['guest_name' => str_repeat('a', 41)], 'guest_name'],
+    'bad phone' => [['guest_phone' => '12345'], 'guest_phone'],
+    'short phone' => [['guest_phone' => '0812345'], 'guest_phone'],
+    'long phone' => [['guest_phone' => '0812345678901234'], 'guest_phone'],
+    'letters phone' => [['guest_phone' => '08123abc456'], 'guest_phone'],
+    'qty 0' => [['lines' => [['menu_item_id' => 1, 'qty' => 0]]], 'lines.0.qty'],
+    'qty 21' => [['lines' => [['menu_item_id' => 1, 'qty' => 21]]], 'lines.0.qty'],
+    'long note' => [['lines' => [['menu_item_id' => 1, 'qty' => 1, 'note' => str_repeat('x', 141)]]], 'lines.0.note'],
+    'no key' => [['idempotency_key' => 'abc'], 'idempotency_key'],
+    '31 lines' => [['lines' => array_fill(0, 31, ['menu_item_id' => 1, 'qty' => 1])], 'lines'],
+]);
+
+it('rejects a sold-out item and an option id from another item', function () {
+    $this->burger->update(['is_available' => false]);
+    guestPost($this->table)->assertUnprocessable();
+
+    $this->burger->update(['is_available' => true]);
+    $fries = dish('Fries', []);
+    $foreign = $fries->optionGroups()->create(['name' => 'Salt', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        ->choices()->create(['name' => 'Extra salt', 'price_delta' => 0, 'sort' => 0, 'is_active' => true]);
+    guestPost($this->table, ['lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$foreign->id]]]])->assertUnprocessable();
+
+    expect(Order::count())->toBe(0)->and(Bill::count())->toBe(0);
+});
+
+it('rejects an item hidden from QR', function () {
+    $this->burger->update(['show_in_qr' => false]);
+    guestPost($this->table)->assertUnprocessable()->assertJsonValidationErrors('lines.0.menu_item_id');
+    expect(Order::count())->toBe(0);
+});
+
+it('answers 409 when the key belongs to another table or a cashier order', function () {
+    $key = (string) Str::uuid();
+    guestPost($this->table, [], $key)->assertRedirect();
+    guestPost($this->other, [], $key)->assertConflict();
+
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $cashierKey = (string) Str::uuid();
+    OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'X', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1]]], $kasir, $cashierKey);
+    guestPost($this->table, [], $cashierKey)->assertConflict();
+    expect(Order::count())->toBe(2);
+});
+
+it('floors the unit price at zero for a large negative option delta', function () {
+    $this->extra->update(['price_delta' => -999999]);
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'X', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$this->extra->id]]]], null, (string) Str::uuid());
+    expect($order->lines->first()->unit_price)->toBe(0);
+});
+
+it('does not show another table\'s order or bill', function () {
+    $key = (string) Str::uuid();
+    guestPost($this->other, [], $key);
+    $order = Order::firstWhere('idempotency_key', $key);
+
+    $this->get("/t/{$this->table->qr_token}/orders/{$order->id}")->assertNotFound();
+    $this->get("/t/{$this->other->qr_token}/orders/{$order->id}")->assertOk()
+        ->assertInertia(fn ($p) => $p->component('guest/status')->where('order.status', 'waiting'));
+    $this->getJson("/t/{$this->table->qr_token}/bill")->assertOk()->assertJsonPath('lines', []);
+});
+
+it('shows the table bill without any phone number', function () {
+    guestPost($this->table, ['guest_phone' => '081234567890']);
+    guestPost($this->table, ['guest_name' => 'Ani', 'guest_phone' => '089999999999']);
+
+    $res = $this->getJson("/t/{$this->table->qr_token}/bill")->assertOk()->assertJsonPath('total', 140000);
+    expect($res->getContent())->not->toContain('phone')->not->toContain('0812345')->not->toContain('0899999');
+    $this->get("/t/{$this->table->qr_token}/orders/".Order::first()->id)->assertOk();
+    expect(json_encode(test()->get("/t/{$this->table->qr_token}/orders/".Order::first()->id)->viewData('page')))->not->toContain('0812345');
+});
+
+it('throttles guest orders', function () {
+    foreach (range(1, 10) as $_) {
+        guestPost($this->table, ['guest_name' => ''])->assertUnprocessable();
+    }
+    guestPost($this->table)->assertTooManyRequests();
+    // another table's token has its own budget
+    guestPost($this->other)->assertRedirect();
+});

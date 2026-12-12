@@ -1,0 +1,101 @@
+<?php
+
+use App\Events\OrderUpdated;
+use App\Models\Bill;
+use App\Models\Order;
+use App\Models\Setting;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\BusinessDay;
+use App\Services\OrderService;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Illuminate\Broadcasting\Channel;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    $role = fn (string $r) => tap(User::factory()->create(['pin' => '123456']), fn ($u) => $u->assignRole($r));
+    $this->kasir = $role('Kasir');
+    $this->dapur = $role('Dapur');
+    $this->burger = dish('Cheese Burger', [stocked('Bun', 20)->id => 1]);
+    $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+});
+
+function kitchenOrder(string $type = 'dine_in', string $status = 'pending'): Order
+{
+    $data = ['type' => $type, 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => test()->burger->id, 'qty' => 2, 'choice_ids' => [], 'note' => 'no onion']]];
+    $order = OrderService::place($type === 'dine_in' ? $data + ['table_id' => test()->table->id] : $data, test()->kasir, (string) Str::uuid());
+
+    $order->forceFill(['status' => $status, 'accepted_at' => now()])->save();
+
+    return $order;
+}
+
+it('lists pending, cooking and ready orders with lines, options and notes for Dapur', function () {
+    $pending = kitchenOrder();
+    $cooking = kitchenOrder('dine_in', 'cooking');
+    $ready = kitchenOrder('dine_in', 'ready');
+    kitchenOrder('dine_in', 'served');
+    $pending->lines()->first()->forceFill(['note' => 'no onion', 'options' => [['group' => 'Size', 'choice' => 'Large', 'delta' => 0]]])->save();
+
+    $this->actingAs($this->dapur)->get('/kitchen')->assertOk()->assertInertia(fn ($p) => $p
+        ->component('kitchen/index')
+        ->has('orders', 3)
+        ->where('orders.0.id', $pending->id)
+        ->where('orders.0.table', 'T4')
+        ->where('orders.0.lines.0.note', 'no onion')
+        ->where('orders.0.lines.0.options', ['Large'])
+        ->where('orders.1.id', $cooking->id)
+        ->where('orders.2.id', $ready->id)
+        ->where('late_minutes', 12));
+
+    $this->actingAs($this->kasir)->get('/kitchen')->assertForbidden();
+});
+
+it('marks tickets late after kitchen_late_minutes', function () {
+    $o = kitchenOrder();
+    $o->forceFill(['accepted_at' => now()->subMinutes(13)])->save();
+    $fresh = kitchenOrder();
+
+    $this->actingAs($this->dapur)->get('/kitchen')->assertInertia(fn ($p) => $p->where('orders.0.late', true)->where('orders.1.late', false));
+
+    Setting::put('kitchen_late_minutes', 20);
+    $this->actingAs($this->dapur)->get('/kitchen')->assertInertia(fn ($p) => $p->where('orders.0.late', false));
+});
+
+it('shows the queue only with the right token and only pickup numbers', function () {
+    $token = Setting::get('queue_display_token');
+    $a = kitchenOrder('takeaway', 'cooking');
+    $b = kitchenOrder('takeaway', 'ready');
+    $unpaid = kitchenOrder('takeaway', 'pending'); // no pickup number yet (assigned at payment)
+    $dine = kitchenOrder('dine_in', 'cooking');
+    $old = kitchenOrder('takeaway', 'cooking');
+    Bill::whereKey($a->bill_id)->update(['pickup_number' => 'T-001']);
+    Bill::whereKey($b->bill_id)->update(['pickup_number' => 'T-002']);
+    Bill::whereKey($old->bill_id)->update(['pickup_number' => 'T-000', 'business_date' => BusinessDay::date()->subDay()]);
+
+    $this->get('/queue')->assertNotFound();
+    $this->get('/queue?token=wrong')->assertNotFound();
+    $this->get("/queue?token=$token")->assertOk()->assertInertia(fn ($p) => $p
+        ->component('queue/index')
+        ->where('preparing', ['T-001'])
+        ->where('ready', ['T-002'])
+        ->missing('orders'));
+    expect($this->get("/queue?token=$token")->getContent())->not->toContain('Budi')->not->toContain('Cheese Burger');
+});
+
+it('keeps the takeaway queue broadcast back until the order has a pickup number', function () {
+    $o = kitchenOrder('takeaway');
+    $queue = fn () => collect((new OrderUpdated($o->fresh(), forQueue: true))->broadcastOn())->filter(fn ($c) => $c instanceof Channel && $c->name === 'queue');
+
+    expect($queue())->toBeEmpty();
+    Bill::whereKey($o->bill_id)->update(['pickup_number' => 'T-001']);
+    expect($queue())->toHaveCount(1);
+});
+
+it('lets staff with settings.outlet reach the TV link with the token in the sidebar', function () {
+    $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    $this->actingAs($owner)->get('/dashboard')->assertInertia(fn ($p) => $p->where('nav.1.children.2.href', '/queue?token='.Setting::get('queue_display_token')));
+});
