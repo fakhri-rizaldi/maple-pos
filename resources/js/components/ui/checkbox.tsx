@@ -1,29 +1,47 @@
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox"
-import { CheckIcon } from "lucide-react"
+import { Check, Minus } from "lucide-react"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
 function Checkbox({
   className,
+  id,
+  label,
+  description,
   ...props
-}: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
-  return (
+}: React.ComponentProps<typeof CheckboxPrimitive.Root> & { label?: React.ReactNode; description?: React.ReactNode }) {
+  const auto = React.useId()
+  const base = id ?? auto
+  const box = (
     <CheckboxPrimitive.Root
+      id={base}
       data-slot="checkbox"
       className={cn(
-        "peer border-input data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[4px] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
+        "peer inline-flex size-5 shrink-0 items-center justify-center rounded-xs border border-input bg-card text-primary-foreground transition-colors outline-none hover:border-maple-300 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary aria-invalid:border-destructive [&_svg]:size-3.5",
         className
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator
-        data-slot="checkbox-indicator"
-        className="flex items-center justify-center text-current transition-none"
-      >
-        <CheckIcon className="size-3.5" />
+      <CheckboxPrimitive.Indicator className="group grid place-content-center">
+        <Minus className="hidden group-data-[state=indeterminate]:block" aria-hidden="true" />
+        <Check className="hidden group-data-[state=checked]:block" aria-hidden="true" strokeWidth={3} />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
+  )
+  if (!label && !description) return box
+  return (
+    <div className="flex items-start gap-2.5">
+      {box}
+      <div className="grid gap-0.5 peer-disabled:opacity-50">
+        {label && (
+          <label htmlFor={base} className="text-body font-medium text-foreground select-none">
+            {label}
+          </label>
+        )}
+        {description && <p className="text-caption text-muted-foreground">{description}</p>}
+      </div>
+    </div>
   )
 }
 

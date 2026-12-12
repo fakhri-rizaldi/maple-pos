@@ -1,20 +1,36 @@
 import * as React from "react"
 
+import { Field, fieldClass } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
-  return (
+function Input({
+  className,
+  id,
+  label,
+  helper,
+  error,
+  ...props
+}: React.ComponentProps<"input"> & { label?: React.ReactNode; helper?: React.ReactNode; error?: string | boolean }) {
+  const auto = React.useId()
+  const base = id ?? auto
+  const hasHelper = Boolean(helper || typeof error === "string")
+  const input = (
     <input
-      type={type}
+      id={base}
       data-slot="input"
-      className={cn(
-        "border-input file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground flex h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
-        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
-        className
-      )}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={hasHelper ? `${base}-helper` : undefined}
+      className={cn(fieldClass, "h-[38px] px-3.5 text-body", className)}
       {...props}
     />
+  )
+  // Bare input when there is nothing to wrap, so starter forms (own Label) are unchanged.
+  return label || hasHelper ? (
+    <Field id={base} label={label} helper={helper} error={error}>
+      {input}
+    </Field>
+  ) : (
+    input
   )
 }
 

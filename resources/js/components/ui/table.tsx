@@ -1,0 +1,49 @@
+import * as React from "react"
+
+import { cn } from "@/lib/utils"
+
+/** Wrapper scrolls horizontally below tablet width. */
+function Table({ className, ...props }: React.ComponentProps<"table">) {
+  return (
+    <div className="w-full overflow-x-auto">
+      <table data-slot="table" className={cn("w-full caption-bottom border-collapse text-body", className)} {...props} />
+    </div>
+  )
+}
+
+function TableHeader(props: React.ComponentProps<"thead">) {
+  return <thead data-slot="table-header" {...props} />
+}
+
+function TableBody(props: React.ComponentProps<"tbody">) {
+  return <tbody data-slot="table-body" {...props} />
+}
+
+function TableRow({
+  className,
+  selected,
+  ...props
+}: React.ComponentProps<"tr"> & { selected?: boolean }) {
+  return (
+    <tr
+      data-slot="table-row"
+      aria-selected={selected || undefined}
+      className={cn(
+        "h-14 border-t border-border text-foreground transition-colors first:border-t-0 hover:bg-muted [&>*]:px-3 [&>*:first-child]:pl-4 [&>*:last-child]:pr-4",
+        selected && "bg-primary-soft [&>*:first-child]:shadow-[inset_2px_0_0_var(--primary)]",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+  return <th data-slot="table-head" scope="col" className={cn("h-10 text-left text-caption font-medium text-muted-foreground", className)} {...props} />
+}
+
+function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+  return <td data-slot="table-cell" className={cn("align-middle", className)} {...props} />
+}
+
+export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell }
