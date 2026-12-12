@@ -1,0 +1,25 @@
+export type OrderCardLine = { id: number; name: string; qty: number; unit_price: number; note: string | null; options: string[] };
+
+export type OrderCard = {
+    id: number;
+    number: string;
+    status: 'waiting' | 'pending' | 'cooking' | 'ready' | 'served' | 'picked_up';
+    source: 'qr' | 'cashier';
+    type: 'dine_in' | 'takeaway';
+    table: string | null;
+    guest_name: string;
+    pickup_number: string | null;
+    created_at: string;
+    lines: OrderCardLine[];
+    total: number;
+    new_table?: boolean;
+};
+
+export type OpenBill = { id: number; table: string | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number };
+
+export type PosTable = { id: number; name: string; area: string };
+
+/** Where the order is: table name for dine-in, pickup name/number for takeaway. */
+export const placeOf = (o: OrderCard) => (o.type === 'dine_in' ? (o.table ?? 'Table') : `Takeaway${o.pickup_number ? ` ${o.pickup_number}` : ''} · ${o.guest_name}`);
+
+export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

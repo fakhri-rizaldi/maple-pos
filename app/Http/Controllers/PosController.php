@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Bill;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\OrderLine;
+use App\Models\Table;
+use App\Services\Availability;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Cashier screen. Live props are closures so Echo-triggered partial reloads only recompute what they ask for. */
+class PosController extends Controller
+{
+    private const ON_BILL = ['pending', 'cooking', 'ready', 'served', 'picked_up'];
+
+    public function index(): Response
+    {
+        return Inertia::render('pos/index', [
+            'categories' => fn () => MenuCategory::where('is_active', true)->orderBy('sort')
+                ->with(['items' => fn ($q) => $q->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get()
+                ->map(fn (MenuCategory $c) => [
+                    'id' => $c->id,
+                    'name' => $c->name,
+                    'items' => $c->items->map(fn (MenuItem $i) => [
+                        ...$i->only('id', 'name', 'description', 'price', 'allow_notes'),
+                        'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null,
+                        'option_groups' => $i->optionGroups->map(fn ($g) => $g->only('id', 'name', 'min_select', 'max_select') + [
+                            'choices' => $g->choices->where('is_active', true)->map(fn ($ch) => $ch->only('id', 'name', 'price_delta'))->values(),
+                        ])->values(),
+                    ])->values(),
+                ])->filter(fn ($c) => $c['items']->isNotEmpty())->values(),
+            'tables' => fn () => Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area']),
+            'sold_out_ids' => fn () => Availability::soldOutItemIds(),
+            'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),
+            'incoming' => fn () => Order::where('status', 'waiting')->where('source', 'qr')->oldest()
+                ->with(['bill' => fn ($q) => $q->withCount(['orders as orders_on_bill' => fn ($o) => $o->whereIn('status', self::ON_BILL)])], 'bill.diningTable', 'lines')
+                ->get()->map(fn (Order $o) => $this->card($o) + ['new_table' => $o->bill->orders_on_bill === 0]),
+            'open_bills' => fn () => Bill::where('status', 'open')->where('type', 'dine_in')->oldest('opened_at')
+                ->whereHas('orders', fn ($q) => $q->whereIn('status', self::ON_BILL))
+                ->with(['diningTable', 'orders' => fn ($q) => $q->whereIn('status', self::ON_BILL)->with('bill.diningTable', 'lines')])->get()
+                ->map(fn (Bill $b) => [
+                    'id' => $b->id,
+                    'table' => $b->diningTable?->name,
+                    'guest_name' => $b->guest_name,
+                    'opened_at' => $b->opened_at->toIso8601String(),
+                    'orders' => $orders = $b->orders->map($this->card(...)),
+                    'total' => $orders->sum('total'),
+                ]),
+            'ready' => fn () => Order::where('status', 'ready')->oldest('ready_at')->with('bill.diningTable', 'lines')->get()->map($this->card(...)),
+        ]);
+    }
+
+    private function card(Order $o): array
+    {
+        $lines = $o->lines->whereNull('voided_at')->values();
+
+        return [
+            ...$o->only('id', 'number', 'status', 'source'),
+            'type' => $o->bill->type,
+            'table' => $o->bill->diningTable?->name,
+            'guest_name' => $o->bill->guest_name,
+            'pickup_number' => $o->bill->pickup_number,
+            'created_at' => $o->created_at->toIso8601String(),
+            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'name', 'qty', 'unit_price', 'note'), 'options' => array_column($l->options, 'choice')]),
+            'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
+        ];
+    }
+}

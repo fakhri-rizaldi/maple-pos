@@ -47,10 +47,16 @@ class OrderService
         try {
             return DB::transaction(function () use ($data, $by, $idempotencyKey) {
                 $lines = array_map(self::priceLine(...), $data['lines'], array_keys($data['lines']));
-                Availability::assertCovers(self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines)));
-
-                $bill = $data['type'] === 'dine_in' ? self::openBillFor($data) : self::newBill($data);
+                $needs = self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines));
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
+
+                // Lock order everywhere: table → ingredients (id order), so this never deadlocks with accept/void.
+                $bill = $data['type'] === 'dine_in' ? self::openBillFor($data) : self::newBill($data);
+                if ($cashierDineIn) {
+                    // Stock leaves now: hold the rows through the check so two cashier orders cannot both take the last portion.
+                    Ingredient::whereKey(array_keys($needs))->orderBy('id')->lockForUpdate()->get();
+                }
+                Availability::assertCovers($needs);
                 $order = Order::forceCreate([
                     'bill_id' => $bill->id,
                     'number' => Numbers::order(),
@@ -142,6 +148,9 @@ class OrderService
     }
 
     /**
+     * Void lines; at cooking or later $approver must hold pos.approve_void.
+     * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
+     *
      * @param  list<int>  $lineIds
      *
      * @throws AuthorizationException

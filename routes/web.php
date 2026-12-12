@@ -6,6 +6,8 @@ use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\MenuItemController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PosController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
@@ -40,6 +42,16 @@ Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth'
 
 Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
+    Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
+        Route::post('/', 'store')->middleware('can:pos.order')->name('store');
+        Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');
+        Route::post('{order}/reject', 'reject')->middleware('can:pos.accept_qr')->name('reject');
+        // pos.mark_served or kitchen.update, by target status: checked in the controller.
+        Route::post('{order}/status', 'status')->name('status');
+        Route::post('{order}/void', 'void')->middleware('can:pos.void_before_kitchen')->name('void');
+    });
 
     Route::middleware('can:master.users')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');

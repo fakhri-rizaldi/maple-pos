@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Audit;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -9,7 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -31,6 +34,8 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable;
+
+    public const MAX_PIN_ATTEMPTS = 5;
 
     /**
      * Get the attributes that should be cast.
@@ -67,5 +72,43 @@ class User extends Authenticatable
     public function verifyPin(string $pin): bool
     {
         return Hash::check($pin, $this->pin);
+    }
+
+    /**
+     * Sign-in and approver PIN check: a wrong PIN counts, the 5th locks the account; errors go on $field.
+     *
+     * @throws ValidationException
+     */
+    public static function attemptPin(string $username, string $pin, string $field, string $wrongMessage): self
+    {
+        // The row lock keeps parallel guesses from slipping past the attempt limit; the count commits before we throw.
+        $result = DB::transaction(function () use ($username, $pin) {
+            $user = self::where('username', $username)->lockForUpdate()->first();
+            if (! $user) {
+                // Same bcrypt cost as a wrong PIN, so response time does not reveal which usernames exist.
+                Hash::make($pin);
+
+                return null;
+            }
+            if ($user->locked_at) {
+                return 'locked';
+            }
+            if (! $user->verifyPin($pin)) {
+                $user->increment('failed_pin_attempts');
+                if ($user->failed_pin_attempts >= self::MAX_PIN_ATTEMPTS) {
+                    $user->forceFill(['locked_at' => now()])->save();
+                    Audit::log('auth.locked', $user);
+                }
+
+                return null;
+            }
+            $user->forceFill(['failed_pin_attempts' => 0])->save();
+
+            return $user;
+        });
+
+        return $result instanceof self ? $result : throw ValidationException::withMessages([
+            $field => $result === 'locked' ? 'Account locked. Ask the Owner to reset your PIN.' : $wrongMessage,
+        ]);
     }
 }
