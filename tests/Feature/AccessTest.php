@@ -73,7 +73,7 @@ it('shares only the sidebar items the user may open', function () {
     $titles = fn (User $u) => collect($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav'])
         ->flatMap(fn ($n) => $n['children'] ?? [$n])->pluck('title')->all();
 
-    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'Users', 'User Access'])
+    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'Users', 'User Access', 'Settings'])
         ->and($titles(withRole('Kasir')))->toBe(['Dashboard']);
 });
 

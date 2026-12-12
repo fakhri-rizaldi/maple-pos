@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+class Setting extends Model
+{
+    public const DEFAULTS = [
+        'outlet_name' => 'The Maple Board Game Cafe',
+        'outlet_address' => '',
+        'outlet_phone' => '',
+        'outlet_instagram' => '',
+        'logo_path' => null,
+        'tax_rate' => 10,
+        'rounding' => 100,
+        'service_rate' => 0,
+        'business_day_start' => '04:00',
+        'paper_width' => 80,
+        'kitchen_late_minutes' => 12,
+        'receipt_footer' => 'Thank you for playing with us! · See you next game.',
+    ];
+
+    public $timestamps = false;
+
+    public $incrementing = false;
+
+    protected $primaryKey = 'key';
+
+    protected $keyType = 'string';
+
+    protected $fillable = ['key', 'value'];
+
+    protected $casts = ['value' => 'json'];
+
+    public static function get(string $key, mixed $default = null): mixed
+    {
+        $all = Cache::rememberForever('settings', fn () => static::pluck('value', 'key')->all());
+
+        if ($key === 'queue_display_token' && ! isset($all[$key])) {
+            // insertOrIgnore: two first requests racing agree on one token.
+            static::insertOrIgnore(['key' => $key, 'value' => json_encode(Str::random(32))]);
+            Cache::forget('settings');
+            $all = static::pluck('value', 'key')->all();
+        }
+
+        return array_key_exists($key, $all) ? $all[$key] : ($default ?? static::DEFAULTS[$key] ?? null);
+    }
+
+    public static function put(string $key, mixed $value): void
+    {
+        static::updateOrCreate(['key' => $key], ['value' => $value]);
+        Cache::forget('settings');
+    }
+}
