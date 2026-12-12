@@ -14,6 +14,7 @@ void createInertiaApp({
         switch (true) {
             case name.startsWith('auth/'):
             case name.startsWith('dev/'):
+            case name.startsWith('queue/'):
                 return null;
             case name.startsWith('guest/'):
                 return GuestLayout;

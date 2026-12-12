@@ -28,7 +28,12 @@ class OrderUpdated implements ShouldBroadcast, ShouldDispatchAfterCommit
 
     public function broadcastOn(): array
     {
-        return $this->forQueue ? [new Channel('queue')] : [new PrivateChannel('kitchen'), new PrivateChannel('cashier')];
+        // A takeaway gets its pickup number at payment; until then the TV has nothing to show.
+        if ($this->forQueue) {
+            return $this->order->bill->pickup_number === null ? [] : [new Channel('queue')];
+        }
+
+        return [new PrivateChannel('kitchen'), new PrivateChannel('cashier')];
     }
 
     public function broadcastWith(): array

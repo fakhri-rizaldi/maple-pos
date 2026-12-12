@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use App\Models\OrderLine;
+use App\Models\Setting;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Kitchen display: every order the kitchen still has to cook or hand over. Status changes use orders.status. */
+class KitchenController extends Controller
+{
+    public function __invoke(): Response
+    {
+        $late = (int) Setting::get('kitchen_late_minutes');
+
+        return Inertia::render('kitchen/index', [
+            'late_minutes' => $late,
+            'orders' => fn () => Order::whereIn('status', ['pending', 'cooking', 'ready'])->orderBy('accepted_at')->orderBy('id')
+                ->with('bill.diningTable', 'lines')->get()
+                ->map(fn (Order $o) => [
+                    ...$o->only('id', 'number', 'status'),
+                    'type' => $o->bill->type,
+                    'table' => $o->bill->diningTable?->name,
+                    'guest_name' => $o->bill->guest_name,
+                    'pickup_number' => $o->bill->pickup_number,
+                    // The clock starts when the order reached the kitchen (Pending).
+                    'since' => ($o->accepted_at ?? $o->created_at)->toIso8601String(),
+                    'late' => ($o->accepted_at ?? $o->created_at)->lt(now()->subMinutes($late)),
+                    'lines' => $o->lines->whereNull('voided_at')->values()
+                        ->map(fn (OrderLine $l) => [...$l->only('id', 'name', 'qty', 'note'), 'options' => array_column($l->options, 'choice')]),
+                ]),
+        ]);
+    }
+}

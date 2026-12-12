@@ -11,6 +11,7 @@ import { OpenBills } from '@/components/pos/open-bills';
 import { OrderSummary } from '@/components/pos/order-summary';
 import { ReadyToServe } from '@/components/pos/ready-to-serve';
 import { Button } from '@/components/ui/button';
+import { chime } from '@/lib/chime';
 import { cn } from '@/lib/utils';
 import type { OpenBill, OrderCard, PosTable } from '@/types/pos';
 
@@ -121,24 +122,4 @@ function popup(kind: 'qr' | 'ready', title: string, detail: string, action: stri
         ),
         { duration: 15000 },
     );
-}
-
-/** Short two-tone chime from Web Audio: no sound file to ship. Browsers stay silent until the page had a tap, which a cashier always gives. */
-function chime() {
-    try {
-        const ctx = new AudioContext();
-        [880, 1320].forEach((hz, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.frequency.value = hz;
-            gain.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.15);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.3);
-            osc.connect(gain).connect(ctx.destination);
-            osc.start(ctx.currentTime + i * 0.15);
-            osc.stop(ctx.currentTime + i * 0.15 + 0.3);
-        });
-        setTimeout(() => ctx.close(), 1000);
-    } catch {
-        // No audio device or blocked: the popup still shows.
-    }
 }

@@ -220,6 +220,7 @@ it('broadcasts pickup number only on the queue channel', function () {
     Event::fake([OrderUpdated::class]);
 
     $order = placeOrder(['type' => 'takeaway', 'guest_name' => 'Sari', 'guest_phone' => '0812', 'lines' => [burgerLine()]], $this->kasir);
+    $order->bill->forceFill(['pickup_number' => 'T-001'])->save(); // the queue copy stays silent until payment gives the number
 
     Event::assertDispatched(OrderUpdated::class, function (OrderUpdated $e) {
         $names = collect($e->broadcastOn())->map->name->all();

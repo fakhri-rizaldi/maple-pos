@@ -5,9 +5,11 @@ use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
+use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\QueueController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
@@ -28,6 +30,9 @@ Route::middleware('guest')->group(function () {
     Route::post('login', [PinLoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
 });
 
+// Order TV: no login, the shared token in the URL is the only key (wrong or missing = 404).
+Route::get('queue', QueueController::class)->middleware('throttle:60,1')->name('queue.index');
+
 // Guest QR ordering: the table token is the only identity; unknown or inactive tokens are 404.
 Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(function () {
     Route::middleware('throttle:guest-view')->group(function () {
@@ -43,6 +48,7 @@ Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth'
 Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
 
+    Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
         Route::post('/', 'store')->middleware('can:pos.order')->name('store');

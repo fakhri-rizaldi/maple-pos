@@ -73,8 +73,8 @@ it('shares only the sidebar items the user may open', function () {
     $titles = fn (User $u) => collect($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav'])
         ->flatMap(fn ($n) => $n['children'] ?? [$n])->pluck('title')->all();
 
-    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Menu List', 'Master Ingredients', 'Suppliers', 'Users', 'Tables', 'User Access', 'Goods Receipt', 'Stock History', 'Settings'])
-        ->and($titles(withRole('Kasir')))->toBe(['Dashboard', 'POS Menu', 'Settings']);
+    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Master Ingredients', 'Suppliers', 'Users', 'Tables', 'User Access', 'Goods Receipt', 'Stock History', 'Settings'])
+        ->and($titles(withRole('Kasir')))->toBe(['Dashboard', 'POS Menu', 'Order TV Display', 'Settings']);
 });
 
 // "Shift lead": may manage users and access, but holds only part of the permissions.
