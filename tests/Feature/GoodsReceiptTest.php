@@ -133,3 +133,30 @@ it('lists stock history read-only with type, reference, change, balance', functi
     $this->actingAs($kasir)->get('/goods-receipts')->assertForbidden();
     $this->actingAs($kasir)->post("/goods-receipts/{$gr->id}/post", receiptPayload(['idempotency_key' => (string) Str::uuid()]))->assertForbidden();
 });
+
+it('rejects a line whose quantity rounds to nothing in the base unit', function () {
+    $gr = draftReceipt();
+    $pinch = $this->beef->purchaseUnits()->create(['name' => 'Pinch', 'contains_qty' => 0.1]);
+
+    $this->post("/goods-receipts/{$gr->id}/post", receiptPayload([
+        'idempotency_key' => (string) Str::uuid(),
+        'lines' => [
+            ['ingredient_id' => $this->beef->id, 'purchase_unit_id' => $this->kg->id, 'qty' => 0.0004, 'price' => 145000],
+            ['ingredient_id' => $this->beef->id, 'purchase_unit_id' => $pinch->id, 'qty' => 0.001, 'price' => 1000],
+        ],
+    ]))->assertSessionHasErrors(['lines.0.qty' => 'Quantity is too small.', 'lines.1.qty' => 'Quantity is too small.']);
+
+    expect(StockMovement::count())->toBe(0)->and($gr->fresh()->status)->toBe('draft')
+        ->and($this->beef->fresh())->stock_qty->toBe(2050.0)->avg_cost->toBe(130.0);
+});
+
+it('values a goods receipt movement at its purchase price', function () {
+    $gr = draftReceipt();
+    $this->post("/goods-receipts/{$gr->id}/post", receiptPayload(['idempotency_key' => (string) Str::uuid()]));
+
+    expect(StockMovement::sole()->unit_cost)->toBe(145.0);
+    $this->get('/stock-history')->assertInertia(fn ($p) => $p
+        ->where('movements.data.0.value', 435000)
+        ->where('stats.goods_receipt.value', 435000)
+        ->where('stats.goods_receipt.refs', 1));
+});

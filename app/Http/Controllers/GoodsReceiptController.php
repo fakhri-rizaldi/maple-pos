@@ -174,6 +174,9 @@ class GoodsReceiptController extends Controller
                     $v->errors()->add("lines.$n.purchase_unit_id", 'Pick a purchase unit of this ingredient.');
                 } elseif (round($line['qty'] * $line['price']) > self::MAX_MONEY || $line['qty'] * $unit->contains_qty >= 1e11) {
                     $v->errors()->add("lines.$n.qty", 'Quantity is too large.');
+                } elseif (round(round((float) $line['qty'], 3) * $unit->contains_qty, 3) < 0.001) {
+                    // Same rounding as save(): a line that adds nothing would break the average cost.
+                    $v->errors()->add("lines.$n.qty", 'Quantity is too small.');
                 }
                 $total += round($line['qty'] * $line['price']);
             }

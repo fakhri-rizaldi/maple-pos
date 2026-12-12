@@ -40,3 +40,7 @@ it('computes the weighted average, or the purchase price when stock is not posit
         ->and(StockLedger::averageAfter(-20, 0, 16000, 1000))->toBe(16.0)
         ->and(StockLedger::averageAfter(0, 99, 16000, 1000))->toBe(16.0);
 });
+
+it('refuses an average cost for a receipt line that adds no quantity', function () {
+    StockLedger::averageAfter(-20, 0, 16000, 0);
+})->throws(InvalidArgumentException::class);

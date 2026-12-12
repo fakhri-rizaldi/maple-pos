@@ -8,13 +8,17 @@ use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use LogicException;
 
 /** The only writer of ingredients.stock_qty (and, on receipt, avg_cost). */
 class StockLedger
 {
-    /** Caller holds the transaction; the ingredient row stays locked until it commits. */
-    public static function move(Ingredient $ingredient, float $qtyChange, string $type, ?Model $reference = null, ?string $note = null): StockMovement
+    /**
+     * Caller holds the transaction; the ingredient row stays locked until it commits.
+     * unit_cost is the current avg_cost unless the caller knows the movement's own cost (a receipt's purchase price).
+     */
+    public static function move(Ingredient $ingredient, float $qtyChange, string $type, ?Model $reference = null, ?string $note = null, ?float $unitCost = null): StockMovement
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('StockLedger::move must run inside a transaction.');
@@ -35,7 +39,7 @@ class StockLedger
             'type' => $type,
             'qty_change' => $qtyChange,
             'balance_after' => $balance,
-            'unit_cost' => $row->avg_cost,
+            'unit_cost' => round($unitCost ?? $row->avg_cost, 4),
             'reference_type' => $reference?->getMorphClass(),
             'reference_id' => $reference?->getKey(),
             'user_id' => Auth::id(),
@@ -50,7 +54,7 @@ class StockLedger
             foreach ($gr->lines()->with('purchaseUnit')->orderBy('ingredient_id')->orderBy('id')->get() as $line) {
                 $ingredient = Ingredient::lockForUpdate()->findOrFail($line->ingredient_id);
                 $ingredient->forceFill(['avg_cost' => self::averageAfter($ingredient->stock_qty, $ingredient->avg_cost, $line->line_total, $line->base_qty)])->save();
-                self::move($ingredient, $line->base_qty, 'goods_receipt', $gr);
+                self::move($ingredient, $line->base_qty, 'goods_receipt', $gr, unitCost: $line->line_total / $line->base_qty);
                 $line->purchaseUnit->forceFill(['last_price' => $line->price])->save();
             }
             $gr->forceFill(['status' => 'posted', 'posted_at' => now()])->save();
@@ -60,6 +64,10 @@ class StockLedger
     /** Weighted average per base unit; with no stock on hand the old cost is meaningless, so the purchase price wins. */
     public static function averageAfter(float $stock, float $avgCost, int $lineTotal, float $baseQty): float
     {
+        if ($baseQty <= 0) {
+            throw new InvalidArgumentException('A receipt line must add a positive base quantity.');
+        }
+
         return round($stock <= 0 ? $lineTotal / $baseQty : ($stock * $avgCost + $lineTotal) / ($stock + $baseQty), 4);
     }
 }

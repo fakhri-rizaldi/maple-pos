@@ -14,7 +14,7 @@ return new class extends Migration
             $table->enum('type', ['goods_receipt', 'sale', 'return_void', 'waste_void', 'adjustment']);
             $table->decimal('qty_change', 14, 3);
             $table->decimal('balance_after', 14, 3);
-            $table->decimal('unit_cost', 14, 4); // ingredient avg_cost when the movement was written
+            $table->decimal('unit_cost', 14, 4); // per base unit: purchase price for goods_receipt, else avg_cost when written
             $table->nullableMorphs('reference');
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('note')->nullable();

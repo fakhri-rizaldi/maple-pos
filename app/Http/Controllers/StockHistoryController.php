@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\GoodsReceipt;
-use App\Models\GoodsReceiptLine;
 use App\Models\Ingredient;
 use App\Models\Setting;
 use App\Models\StockMovement;
@@ -66,22 +65,15 @@ class StockHistoryController extends Controller
                 'user' => $m->user?->name,
             ]);
 
-        // Received is what was paid (receipt totals), not stock at the average cost.
-        $received = GoodsReceiptLine::join('goods_receipts', 'goods_receipts.id', '=', 'goods_receipt_lines.goods_receipt_id')
-            ->where('status', 'posted')->whereBetween('received_on', [$filters['from'], $filters['to']])
-            ->when($filters['ingredient_id'], fn ($q, $id) => $q->where('ingredient_id', $id))
-            ->selectRaw('coalesce(sum(line_total), 0) as value, count(distinct goods_receipt_id) as refs')->first();
-
         return Inertia::render('stock/history', [
             'movements' => $movements,
             'filters' => $filters,
             'ingredients' => Ingredient::orderBy('name')->get(['id', 'name']),
-            'stats' => ['received' => ['value' => (int) $received->value, 'refs' => (int) $received->refs]]
-                + collect(['sale', 'waste_void', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
-                    'value' => (int) round($sums[$t]->value ?? 0),
-                    'refs' => (int) ($sums[$t]->refs ?? 0),
-                    'count' => (int) ($sums[$t]->n ?? 0),
-                ]])->all(),
+            'stats' => collect(['goods_receipt', 'sale', 'waste_void', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
+                'value' => (int) round($sums[$t]->value ?? 0),
+                'refs' => (int) ($sums[$t]->refs ?? 0),
+                'count' => (int) ($sums[$t]->n ?? 0),
+            ]]),
         ]);
     }
 }

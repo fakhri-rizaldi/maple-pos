@@ -82,7 +82,12 @@ export default function StockHistory({
     };
     filters: Filters;
     ingredients: { id: number; name: string }[];
-    stats: { received: Stat; sale: Stat; waste_void: Stat; adjustment: Stat };
+    stats: {
+        goods_receipt: Stat;
+        sale: Stat;
+        waste_void: Stat;
+        adjustment: Stat;
+    };
 }) {
     const go = (patch: Partial<Filters> & { page?: number }) =>
         router.get(
@@ -104,10 +109,13 @@ export default function StockHistory({
                         label="Received"
                         value={
                             <span className="text-success">
-                                {signed(stats.received.value, formatRupiah)}
+                                {signed(
+                                    stats.goods_receipt.value,
+                                    formatRupiah,
+                                )}
                             </span>
                         }
-                        helper={`${stats.received.refs} goods receipts`}
+                        helper={`${stats.goods_receipt.refs} goods receipts`}
                     />
                     <StatCard
                         label="Used in sales"
