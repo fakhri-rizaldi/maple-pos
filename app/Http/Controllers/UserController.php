@@ -38,11 +38,15 @@ class UserController extends Controller
             'pin' => ['required', 'digits:6'],
         ]);
 
+        abort_unless($request->user()->canGrant(Role::findByName($data['role'])), 403);
+
         $user = User::create(['name' => $data['name'], 'username' => $data['username'], 'pin' => $data['pin']]);
         $user->assignRole($data['role']);
         Audit::log('user.created', $user, ['role' => $data['role']]);
 
-        return back()->with('success', 'User added');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'User added']);
+
+        return back();
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -53,34 +57,43 @@ class UserController extends Controller
             'role' => ['required', Rule::exists('roles', 'name')],
             'is_active' => ['required', 'boolean'],
         ]);
+        abort_unless($request->user()->canManage($user) && $request->user()->canGrant(Role::findByName($data['role'])), 403);
         abort_if($this->isLastOwner($user) && ($data['role'] !== 'Owner' || ! $data['is_active']), 403, 'Keep at least one active Owner.');
 
         $user->update(['name' => $data['name'], 'username' => $data['username'], 'is_active' => $data['is_active']]);
         $user->syncRoles($data['role']);
         Audit::log('user.updated', $user, ['role' => $data['role'], 'is_active' => $data['is_active']]);
 
-        return back()->with('success', 'User saved');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'User saved']);
+
+        return back();
     }
 
     public function resetPin(Request $request, User $user): RedirectResponse
     {
+        abort_unless($request->user()->canManage($user), 403);
         $data = $request->validate(['pin' => ['required', 'digits:6']]);
 
         $user->update(['pin' => $data['pin']]);
         $user->forceFill(['failed_pin_attempts' => 0, 'locked_at' => null])->save();
         Audit::log('user.pin_reset', $user);
 
-        return back()->with('success', 'PIN reset');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'PIN reset']);
+
+        return back();
     }
 
-    public function destroy(User $user): RedirectResponse
+    public function destroy(Request $request, User $user): RedirectResponse
     {
+        abort_unless($request->user()->canManage($user), 403);
         abort_if($this->isLastOwner($user), 403, 'Keep at least one active Owner.');
 
         $user->update(['is_active' => false]);
         Audit::log('user.deactivated', $user);
 
-        return back()->with('success', 'User deactivated');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'User deactivated']);
+
+        return back();
     }
 
     private function isLastOwner(User $user): bool

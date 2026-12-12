@@ -75,7 +75,7 @@ class HandleInertiaRequests extends Middleware
                 ['User Access', 'access', 'access.index', 'settings.access'],
             ]],
             ['Stock', 'stock', [
-                ['Goods Receipt', 'receipt', 'receipts.index', 'stock.receive'],
+                ['Goods Receipt', 'receipt', 'goods-receipts.index', 'stock.receive'],
                 ['Stock History', 'history', 'stock.history', 'stock.history'],
             ]],
             ['Settings', 'settings', 'settings.index', 'settings.outlet'],

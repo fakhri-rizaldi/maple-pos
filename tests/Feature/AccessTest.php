@@ -76,3 +76,66 @@ it('shares only the sidebar items the user may open', function () {
     expect($titles(withRole('Owner')))->toBe(['Dashboard', 'Users', 'User Access'])
         ->and($titles(withRole('Kasir')))->toBe(['Dashboard']);
 });
+
+// "Shift lead": may manage users and access, but holds only part of the permissions.
+function shiftLead(): User
+{
+    Role::findOrCreate('Shift lead')->syncPermissions(['master.users', 'settings.access', 'pos.order', 'pos.discount']);
+
+    return withRole('Shift lead');
+}
+
+it('stops a non-owner creating or promoting an Owner', function () {
+    $lead = shiftLead();
+    $kasir = withRole('Kasir');
+
+    $this->actingAs($lead)->post('/users', ['name' => 'X', 'username' => 'xx', 'role' => 'Owner', 'pin' => '123456'])->assertForbidden();
+    $this->put("/users/{$kasir->id}", ['name' => 'K', 'username' => 'kk', 'role' => 'Owner', 'is_active' => true])->assertForbidden();
+    expect(User::where('username', 'xx')->exists())->toBeFalse()->and($kasir->fresh()->hasRole('Owner'))->toBeFalse();
+});
+
+it('stops a non-owner touching an Owner account', function () {
+    $owner = withRole('Owner');
+    $this->actingAs(shiftLead());
+
+    $this->post("/users/{$owner->id}/reset-pin", ['pin' => '111111'])->assertForbidden();
+    $this->delete("/users/{$owner->id}")->assertForbidden();
+    $this->put("/users/{$owner->id}", ['name' => 'a', 'username' => 'a1', 'role' => 'Kasir', 'is_active' => true])->assertForbidden();
+    expect($owner->fresh()->verifyPin('111111'))->toBeFalse()->and($owner->fresh()->is_active)->toBeTrue();
+});
+
+it('lets a non-owner assign only roles within their own permissions', function () {
+    $lead = shiftLead();
+    $this->actingAs($lead);
+
+    // Dapur holds kitchen/stock keys the lead lacks; Kasir has pos.shift, reports.orders, ... they lack too.
+    $this->post('/users', ['name' => 'D', 'username' => 'dd', 'role' => 'Dapur', 'pin' => '123456'])->assertForbidden();
+
+    Role::findOrCreate('Greeter')->syncPermissions(['pos.order']);
+    $this->post('/users', ['name' => 'G', 'username' => 'gg', 'role' => 'Greeter', 'pin' => '123456'])->assertRedirect();
+});
+
+it('stops a non-owner granting permissions they do not hold or editing their own role', function () {
+    $this->actingAs(shiftLead());
+    Role::findOrCreate('Greeter')->syncPermissions(['pos.order']);
+
+    $this->put('/access', ['roles' => ['Greeter' => ['pos.order', 'pos.approve_void']]])->assertForbidden();
+    $this->put('/access', ['roles' => ['Shift lead' => ['master.users', 'settings.access', 'pos.order', 'pos.discount', 'stock.receive']]])->assertForbidden();
+    $this->put('/access', ['roles' => ['Shift lead' => ['master.users']]])->assertForbidden();
+    expect(Role::findByName('Greeter')->hasPermissionTo('pos.approve_void'))->toBeFalse();
+
+    $this->put('/access', ['roles' => ['Greeter' => ['pos.order', 'pos.discount']]])->assertRedirect();
+    expect(Role::findByName('Greeter')->hasPermissionTo('pos.discount'))->toBeTrue();
+});
+
+it('allows copy_from only a role within the actor permissions', function () {
+    $this->actingAs(shiftLead());
+
+    $this->post('/access/roles', ['name' => 'Copy Owner', 'copy_from' => 'Owner'])->assertForbidden();
+    $this->post('/access/roles', ['name' => 'Copy Kasir', 'copy_from' => 'Kasir'])->assertForbidden();
+    expect(Role::where('name', 'like', 'Copy%')->exists())->toBeFalse();
+});
+
+it('returns 422 for an unknown role name on access update', function () {
+    $this->actingAs(withRole('Owner'))->put('/access', ['roles' => ['Ghost' => ['pos.order']]])->assertSessionHasErrors('roles.Ghost');
+});

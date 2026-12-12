@@ -10,6 +10,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -43,6 +44,24 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'locked_at' => 'datetime',
         ];
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->hasRole('Owner');
+    }
+
+    /** "You cannot give what you do not have": Owner may grant anything, others only roles within their own permissions. */
+    public function canGrant(Role $role): bool
+    {
+        return $this->isOwner()
+            || ($role->name !== 'Owner' && $role->permissions->pluck('name')->diff($this->getAllPermissions()->pluck('name'))->isEmpty());
+    }
+
+    /** Non-Owners cannot touch an Owner or anyone whose role holds more than they do. */
+    public function canManage(self $target): bool
+    {
+        return $this->isOwner() || $target->roles->every(fn (Role $r) => $this->canGrant($r));
     }
 
     public function verifyPin(string $pin): bool
