@@ -14,6 +14,7 @@ use App\Services\ShiftService;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -232,4 +233,29 @@ it('lists an unpaid takeaway and part-paid lines in open bills, with the rates',
         ->where('open_bills.0.orders.0.lines.1.paid', false)
         ->where('open_bills.1.id', $takeaway->bill_id)
         ->where('open_bills.1.type', 'takeaway'));
+});
+
+it('returns the first payment to a same-key retry that waited on the bill lock', function () {
+    $order = designOrder();
+    $key = (string) Str::uuid();
+    $first = null;
+    // Simulate the race: the retry passes the early key check, then the first request commits its payment before the retry reads the locked bill.
+    $fired = false;
+    Bill::retrieved(function () use (&$first, &$fired, $order, $key) {
+        if (! $fired && $fired = true) {
+            $first = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, $key, test()->kasir);
+        }
+    });
+
+    $retry = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, $key, $this->kasir);
+
+    expect($first)->not->toBeNull()->and($retry->id)->toBe($first->id)->and(Payment::count())->toBe(1);
+});
+
+it('needs an active cash payment method', function () {
+    $order = designOrder();
+    DB::table('payment_methods')->update(['is_active' => false]);
+
+    payPost($order)->assertStatus(422)->assertJsonValidationErrors(['payment_method' => 'No active cash payment method']);
+    expect(Payment::count())->toBe(0);
 });

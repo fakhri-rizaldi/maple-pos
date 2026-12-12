@@ -45,6 +45,10 @@ class PaymentService
         try {
             return DB::transaction(function () use ($bill, $lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted) {
                 $bill = Bill::lockForUpdate()->findOrFail($bill->id);
+                // A same-key retry that waited on the bill lock finds the first payment here, before the bill looks closed.
+                if ($existing = Payment::firstWhere('idempotency_key', $key)) {
+                    return self::sameBill($existing, $bill);
+                }
                 if ($bill->status !== 'open') {
                     throw ValidationException::withMessages(['bill' => 'This bill is already closed']);
                 }
@@ -93,10 +97,12 @@ class PaymentService
                     OrderService::release($waiting, $by);
                 }
 
+                $cash = DB::table('payment_methods')->where('is_cash', true)->where('is_active', true)->value('id')
+                    ?? throw ValidationException::withMessages(['payment_method' => 'No active cash payment method']);
                 $payment = Payment::forceCreate([
                     'bill_id' => $bill->id,
                     'shift_id' => $shift->id,
-                    'payment_method_id' => DB::table('payment_methods')->where('is_cash', true)->where('is_active', true)->value('id'),
+                    'payment_method_id' => $cash,
                     'user_id' => $by->id,
                     'idempotency_key' => $key,
                     'subtotal' => $q['subtotal'],
