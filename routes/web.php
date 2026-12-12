@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TableController;
@@ -46,7 +48,11 @@ Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(funct
 Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
 Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::middleware('can:pos.shift')->group(function () {
+        Route::post('shifts', [ShiftController::class, 'store'])->name('shifts.store');
+        Route::post('shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
+    });
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');

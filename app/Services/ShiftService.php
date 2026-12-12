@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Shift;
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * One open cash shift per outlet; every payment belongs to the shift open when it is taken.
+ * PaymentService must lock the open shift row (lockForUpdate) so a payment cannot slip in while close() counts.
+ */
+class ShiftService
+{
+    public const MAX_CASH = 2_000_000_000; // int4 columns
+
+    public static function current(): ?Shift
+    {
+        return Shift::whereNull('closed_at')->first();
+    }
+
+    public static function open(User $by, int $openingCash, string $key): Shift
+    {
+        if ($existing = Shift::firstWhere('idempotency_key', $key)) {
+            return $existing;
+        }
+        if ($openingCash < 0 || $openingCash > self::MAX_CASH) {
+            throw ValidationException::withMessages(['opening_cash' => 'Enter an amount of 0 or more']);
+        }
+
+        try {
+            return DB::transaction(function () use ($by, $openingCash, $key) {
+                $shift = Shift::forceCreate(['opened_by' => $by->id, 'opened_at' => now(), 'opening_cash' => $openingCash, 'idempotency_key' => $key]);
+                Audit::log('shift.opened', $shift, ['opening_cash' => $openingCash]);
+
+                return $shift;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Either a concurrent retry of this key won (hand back its shift) or another shift is open.
+            return Shift::firstWhere('idempotency_key', $key)
+                ?? throw ValidationException::withMessages(['shift' => 'A shift is already open']);
+        }
+    }
+
+    /** Cash payments taken in the shift, and cash paid back out during it (a refund leaves the drawer when it happens). */
+    public static function cashTotals(Shift $s): array
+    {
+        $cash = DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->where('payment_methods.is_cash', true);
+        $end = $s->closed_at ?? now()->addDay(); // an open shift has no end yet
+
+        return [
+            'sales' => (int) (clone $cash)->where('payments.shift_id', $s->id)->sum('payments.total'),
+            'refunds' => (int) (clone $cash)->whereBetween('payments.refunded_at', [$s->opened_at, $end])->sum('payments.total'),
+        ];
+    }
+
+    public static function expectedCash(Shift $s): int
+    {
+        ['sales' => $sales, 'refunds' => $refunds] = self::cashTotals($s);
+
+        return $s->opening_cash + $sales - $refunds;
+    }
+
+    public static function close(Shift $s, User $by, int $counted, ?string $note): Shift
+    {
+        if ($counted < 0 || $counted > self::MAX_CASH) {
+            throw ValidationException::withMessages(['counted_cash' => 'Enter an amount of 0 or more']);
+        }
+
+        return DB::transaction(function () use ($s, $by, $counted, $note) {
+            $s = Shift::lockForUpdate()->findOrFail($s->id);
+            if ($s->closed_at) {
+                throw ValidationException::withMessages(['shift' => 'This shift is already closed']);
+            }
+            $note = trim((string) $note);
+            // Expected cash is measured up to this moment, which becomes the close time.
+            $s->closed_at = now();
+            $expected = self::expectedCash($s);
+            $difference = $counted - $expected;
+            if ($difference !== 0 && $note === '') {
+                throw ValidationException::withMessages(['close_note' => 'Give a reason for the difference']);
+            }
+            $s->forceFill(['closed_by' => $by->id, 'counted_cash' => $counted, 'expected_cash' => $expected, 'difference' => $difference, 'close_note' => $note ?: null])->save();
+            Audit::log('shift.closed', $s, ['expected_cash' => $expected, 'counted_cash' => $counted, 'difference' => $difference, 'note' => $note ?: null]);
+
+            return $s;
+        });
+    }
+}
