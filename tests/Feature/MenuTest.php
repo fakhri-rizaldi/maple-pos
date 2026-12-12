@@ -162,3 +162,7 @@ it('keeps the old photo file when the save fails', function () {
     Storage::disk('public')->assertExists($old);
     expect(Storage::disk('public')->allFiles('menu'))->toHaveCount(1);
 });
+
+it('links uploaded photos root-relative so they load on any host the staff or guests use', function () {
+    expect(Storage::disk('public')->url('menu/burger.png'))->toBe('/storage/menu/burger.png');
+});
