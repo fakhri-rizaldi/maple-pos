@@ -89,3 +89,11 @@ it('regenerates the queue token for settings.outlet only', function () {
     ($this->as)('Kasir');
     $this->post('/settings/queue-token')->assertForbidden();
 });
+
+it('rejects fractional tax and service rates', function () {
+    ($this->as)('Owner');
+
+    $this->put('/settings', ['tax_rate' => 11.5])->assertSessionHasErrors('tax_rate');
+    $this->put('/settings', ['service_rate' => 2.5])->assertSessionHasErrors('service_rate');
+    expect(Setting::get('tax_rate'))->toBe(10);
+});

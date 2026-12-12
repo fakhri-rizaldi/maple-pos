@@ -125,8 +125,8 @@ export default function Settings({ settings, can }: { settings: S; can: { outlet
                             )}
                             {active === 'tax' && (
                                 <>
-                                    {number('tax_rate', 'Tax rate (%)', { min: 0, max: 100, step: 'any', helper: 'Applied on the discounted amount; prices exclude tax' })}
-                                    {number('service_rate', 'Service charge (%)', { min: 0, max: 100, step: 'any' })}
+                                    {number('tax_rate', 'Tax rate (%)', { min: 0, max: 100, step: 1, helper: 'Applied on the discounted amount; prices exclude tax' })}
+                                    {number('service_rate', 'Service charge (%)', { min: 0, max: 100, step: 1 })}
                                     {choice('rounding', 'Round bill to nearest (Rp)', [1, 100, 500, 1000], '')}
                                     {text('business_day_start', 'Business day starts at', { type: 'time', helper: 'Orders before this time belong to the previous day' })}
                                 </>
