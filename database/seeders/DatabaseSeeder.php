@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -17,7 +18,19 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([PermissionSeeder::class, UnitSeeder::class, MenuCategorySeeder::class]);
 
-        // Local gets the demo users (hendra is the Owner); any other environment gets a single `owner`.
-        app()->isLocal() ? $this->call(DemoSeeder::class) : User::factory()->create(['name' => 'Owner', 'username' => 'owner'])->assignRole('Owner');
+        // Local gets the demo users (hendra is the Owner); any other environment gets the Owner named in the env.
+        app()->isLocal() ? $this->call(DemoSeeder::class) : $this->seedOwner();
+    }
+
+    private function seedOwner(): void
+    {
+        $username = env('OWNER_USERNAME');
+        $pin = env('OWNER_PIN');
+        if (! $username || ! preg_match('/^\d{6}$/', (string) $pin)) {
+            throw new RuntimeException('Set OWNER_USERNAME and OWNER_PIN (exactly 6 digits) before seeding outside local.');
+        }
+
+        User::where('username', $username)->exists()
+            || User::create(['name' => 'Owner', 'username' => $username, 'pin' => $pin])->assignRole('Owner');
     }
 }

@@ -14,6 +14,7 @@ use App\Services\BusinessDay;
 use App\Services\Numbers;
 use App\Services\StockLedger;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /** Sample menu for demos. Local only: `php artisan db:seed` runs it when APP_ENV=local, or run `php artisan db:seed --class=DemoSeeder`. */
@@ -38,32 +39,35 @@ class DemoSeeder extends Seeder
         // Cheese Burger ingredients: name => [category, base unit, min stock, supplier, purchase unit, base units per purchase unit, qty bought, price per purchase unit]
         // Prices give the design's costs per base unit (beef patty Rp 7.500, lettuce Rp 20 / g ...), so a Cheese Burger costs Rp 13.600.
         $ingredients = [];
-        $receipts = [];
-        foreach ([
-            'Beef patty' => ['Meat', 'pcs', 60, 'Sumber Daging Jaya', 'Box', 50, 4.8, 375000], 'Burger bun' => ['Bakery', 'pcs', 60, 'Toko Roti Sinar', 'Pack', 12, 15, 30000],
-            'Cheddar slice' => ['Dairy', 'pcs', 40, 'CV Segar Dairy', 'Pack', 10, 1.8, 20000], 'Lettuce' => ['Vegetables', 'g', 1000, 'Pasar Induk · Pak Darto', 'Kg', 1000, 3.2, 20000],
-            'Tomato' => ['Vegetables', 'g', 1500, 'Pasar Induk · Pak Darto', 'Kg', 1000, 4.5, 20000], 'Pickles' => ['Vegetables', 'g', 500, 'Pasar Induk · Pak Darto', 'Kg', 1000, 1.8, 30000],
-            'Burger sauce' => ['Sauces', 'ml', 1000, 'Pasar Induk · Pak Darto', 'Bottle', 1000, 2.4, 40000],
-        ] as $name => [$category, $unit, $min, $supplier, $purchaseUnit, $contains, $qty, $price]) {
-            $ingredients[$name] = Ingredient::firstWhere('name', $name);
-            if ($ingredients[$name]) {
-                continue;
+        // One transaction: a crash cannot leave ingredients created without their opening stock (later runs would skip them).
+        DB::transaction(function () use (&$ingredients) {
+            $receipts = [];
+            foreach ([
+                'Beef patty' => ['Meat', 'pcs', 60, 'Sumber Daging Jaya', 'Box', 50, 4.8, 375000], 'Burger bun' => ['Bakery', 'pcs', 60, 'Toko Roti Sinar', 'Pack', 12, 15, 30000],
+                'Cheddar slice' => ['Dairy', 'pcs', 40, 'CV Segar Dairy', 'Pack', 10, 1.8, 20000], 'Lettuce' => ['Vegetables', 'g', 1000, 'Pasar Induk · Pak Darto', 'Kg', 1000, 3.2, 20000],
+                'Tomato' => ['Vegetables', 'g', 1500, 'Pasar Induk · Pak Darto', 'Kg', 1000, 4.5, 20000], 'Pickles' => ['Vegetables', 'g', 500, 'Pasar Induk · Pak Darto', 'Kg', 1000, 1.8, 30000],
+                'Burger sauce' => ['Sauces', 'ml', 1000, 'Pasar Induk · Pak Darto', 'Bottle', 1000, 2.4, 40000],
+            ] as $name => [$category, $unit, $min, $supplier, $purchaseUnit, $contains, $qty, $price]) {
+                $ingredients[$name] = Ingredient::firstWhere('name', $name);
+                if ($ingredients[$name]) {
+                    continue;
+                }
+                $supplierId = Supplier::where('name', $supplier)->value('id');
+                $ingredients[$name] = Ingredient::create(['name' => $name, 'category' => $category, 'base_unit_id' => Unit::where('symbol', $unit)->value('id'), 'min_stock' => $min, 'supplier_id' => $supplierId]);
+                $receipts[$supplierId][] = [$ingredients[$name], $ingredients[$name]->purchaseUnits()->create(['name' => $purchaseUnit, 'contains_qty' => $contains]), $qty, $price];
             }
-            $supplierId = Supplier::where('name', $supplier)->value('id');
-            $ingredients[$name] = Ingredient::create(['name' => $name, 'category' => $category, 'base_unit_id' => Unit::where('symbol', $unit)->value('id'), 'min_stock' => $min, 'supplier_id' => $supplierId]);
-            $receipts[$supplierId][] = [$ingredients[$name], $ingredients[$name]->purchaseUnits()->create(['name' => $purchaseUnit, 'contains_qty' => $contains]), $qty, $price];
-        }
 
-        // Opening stock arrives as posted goods receipts, one per supplier, so the ledger and average cost are real.
-        $owner = User::firstWhere('username', 'hendra');
-        foreach ($receipts as $supplierId => $lines) {
-            $gr = GoodsReceipt::create(['number' => sprintf('GR-%04d', Numbers::next('goods_receipt', '2000-01-01')), 'supplier_id' => $supplierId, 'received_on' => BusinessDay::date()->toDateString(), 'user_id' => $owner->id]);
-            foreach ($lines as [$ingredient, $unit, $qty, $price]) {
-                $gr->lines()->create(['ingredient_id' => $ingredient->id, 'purchase_unit_id' => $unit->id, 'qty' => $qty, 'price' => $price, 'line_total' => (int) round($qty * $price), 'base_qty' => round($qty * $unit->contains_qty, 3)]);
+            // Opening stock arrives as posted goods receipts, one per supplier, so the ledger and average cost are real.
+            $owner = User::firstWhere('username', 'hendra');
+            foreach ($receipts as $supplierId => $lines) {
+                $gr = GoodsReceipt::create(['number' => sprintf('GR-%04d', Numbers::next('goods_receipt', '2000-01-01')), 'supplier_id' => $supplierId, 'received_on' => BusinessDay::date()->toDateString(), 'user_id' => $owner->id]);
+                foreach ($lines as [$ingredient, $unit, $qty, $price]) {
+                    $gr->lines()->create(['ingredient_id' => $ingredient->id, 'purchase_unit_id' => $unit->id, 'qty' => $qty, 'price' => $price, 'line_total' => (int) round($qty * $price), 'base_qty' => round($qty * $unit->contains_qty, 3)]);
+                }
+                $gr->forceFill(['total' => $gr->lines()->sum('line_total')])->save();
+                StockLedger::receive($gr);
             }
-            $gr->forceFill(['total' => $gr->lines()->sum('line_total')])->save();
-            StockLedger::receive($gr);
-        }
+        });
 
         foreach ([
             ['T1', 2, 'Main hall'], ['T2', 4, 'Main hall'], ['T3', 2, 'Main hall'], ['T4', 4, 'Main hall'], ['T5', 6, 'Main hall'], ['T6', 4, 'Main hall'],

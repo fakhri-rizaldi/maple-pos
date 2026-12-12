@@ -73,6 +73,9 @@ class PermissionSeeder extends Seeder
         $keys = collect(self::PERMISSIONS)->flatMap(fn ($g) => array_keys($g));
         $keys->each(fn ($k) => Permission::findOrCreate($k, 'web'));
 
+        // DatabaseSeeder runs without model events, so the new permissions would not flush the cache themselves.
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
         Role::findOrCreate('Owner', 'web')->syncPermissions($keys->all());
         // Defaults only on first seed, so a re-seed never undoes edits made on the access page.
         foreach (['Kasir' => self::KASIR, 'Dapur' => self::DAPUR] as $name => $defaults) {
