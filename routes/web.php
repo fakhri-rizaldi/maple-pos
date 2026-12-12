@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserCanSignIn;
@@ -47,6 +49,16 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
         Route::delete('suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
     });
+
+    Route::middleware('can:stock.receive')->group(function () {
+        Route::get('goods-receipts', [GoodsReceiptController::class, 'index'])->name('goods-receipts.index');
+        Route::post('goods-receipts', [GoodsReceiptController::class, 'store'])->name('goods-receipts.store');
+        Route::get('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'show'])->name('goods-receipts.show');
+        Route::put('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'update'])->name('goods-receipts.update');
+        Route::post('goods-receipts/{goodsReceipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
+    });
+
+    Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');
 
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).
     Route::get('settings', [SettingController::class, 'index'])->name('settings.index');

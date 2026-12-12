@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptLine;
+use App\Models\Ingredient;
+use App\Models\Setting;
+use App\Models\StockMovement;
+use App\Services\BusinessDay;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Read-only ledger view; corrections go through Stock Opname. */
+class StockHistoryController extends Controller
+{
+    private const TABS = [
+        'in' => ['goods_receipt', 'return_void'],
+        'sales' => ['sale'],
+        'waste' => ['waste_void'],
+        'adjustments' => ['adjustment'],
+    ];
+
+    public function __invoke(Request $request): Response
+    {
+        $filters = $request->validate([
+            'type' => ['nullable', 'in:all,'.implode(',', array_keys(self::TABS))],
+            'ingredient_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+        ]) + ['type' => 'all', 'ingredient_id' => null];
+        $filters['from'] ??= BusinessDay::date()->startOfMonth()->toDateString();
+        $filters['to'] ??= BusinessDay::date()->toDateString();
+
+        // A business day runs from the day-start time (04:00 Asia/Jakarta) to the same time next day.
+        $start = fn (string $date) => CarbonImmutable::parse($date, 'Asia/Jakarta')->setTimeFromTimeString(Setting::get('business_day_start'));
+        $from = $start($filters['from']);
+        $to = $start($filters['to'])->addDay();
+        $base = StockMovement::query()
+            ->where('created_at', '>=', $from)->where('created_at', '<', $to)
+            ->when($filters['ingredient_id'], fn ($q, $id) => $q->where('ingredient_id', $id));
+
+        $sums = (clone $base)->selectRaw('type, sum(qty_change * unit_cost) as value, count(distinct reference_id) as refs, count(*) as n')
+            ->groupBy('type')->get()->keyBy('type');
+
+        $movements = (clone $base)
+            ->when($filters['type'] !== 'all', fn ($q) => $q->whereIn('type', self::TABS[$filters['type']]))
+            ->with(['ingredient.baseUnit:id,symbol', 'user:id,name', 'reference' => fn (MorphTo $m) => $m->morphWith([GoodsReceipt::class => ['supplier:id,name']])])
+            ->latest('id')->paginate(25)->withQueryString()
+            ->through(fn (StockMovement $m) => [
+                'id' => $m->id,
+                'created_at' => $m->created_at->toIso8601String(),
+                'ingredient' => $m->ingredient->name,
+                'unit' => $m->ingredient->baseUnit->symbol,
+                'type' => $m->type,
+                'reference' => $m->reference instanceof GoodsReceipt
+                    ? trim("{$m->reference->number} · {$m->reference->supplier?->name}", ' ·')
+                    : $m->note,
+                'reference_url' => $m->reference instanceof GoodsReceipt ? route('goods-receipts.show', $m->reference, absolute: false) : null,
+                'qty_change' => $m->qty_change,
+                'balance_after' => $m->balance_after,
+                'value' => (int) round($m->qty_change * $m->unit_cost),
+                'user' => $m->user?->name,
+            ]);
+
+        // Received is what was paid (receipt totals), not stock at the average cost.
+        $received = GoodsReceiptLine::join('goods_receipts', 'goods_receipts.id', '=', 'goods_receipt_lines.goods_receipt_id')
+            ->where('status', 'posted')->whereBetween('received_on', [$filters['from'], $filters['to']])
+            ->when($filters['ingredient_id'], fn ($q, $id) => $q->where('ingredient_id', $id))
+            ->selectRaw('coalesce(sum(line_total), 0) as value, count(distinct goods_receipt_id) as refs')->first();
+
+        return Inertia::render('stock/history', [
+            'movements' => $movements,
+            'filters' => $filters,
+            'ingredients' => Ingredient::orderBy('name')->get(['id', 'name']),
+            'stats' => ['received' => ['value' => (int) $received->value, 'refs' => (int) $received->refs]]
+                + collect(['sale', 'waste_void', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
+                    'value' => (int) round($sums[$t]->value ?? 0),
+                    'refs' => (int) ($sums[$t]->refs ?? 0),
+                    'count' => (int) ($sums[$t]->n ?? 0),
+                ]])->all(),
+        ]);
+    }
+}

@@ -1,10 +1,13 @@
 <?php
 
+use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\StockLedger;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed([PermissionSeeder::class, UnitSeeder::class]);
@@ -88,4 +91,27 @@ it('blocks a base unit change while the ingredient has stock', function () {
     $i->forceFill(['stock_qty' => 0])->save();
     $this->put("/ingredients/{$i->id}", ingredientPayload($ml))->assertSessionHasNoErrors();
     expect($i->fresh()->base_unit_id)->toBe($this->ml->id);
+});
+
+it('refuses to remove a purchase unit used by goods receipts', function () {
+    $this->post('/ingredients', ingredientPayload(['purchase_units' => [['name' => 'Kg', 'contains_qty' => 1, 'unit_id' => $this->kg->id]]]));
+    $i = Ingredient::firstOrFail();
+    $pu = $i->purchaseUnits->first();
+    $gr = GoodsReceipt::create(['number' => 'GR-9999', 'received_on' => '2026-12-12', 'user_id' => $this->owner->id]);
+    $gr->lines()->create(['ingredient_id' => $i->id, 'purchase_unit_id' => $pu->id, 'qty' => 1, 'price' => 1000, 'line_total' => 1000, 'base_qty' => 1000]);
+
+    $this->put("/ingredients/{$i->id}", ingredientPayload(['purchase_units' => []]))
+        ->assertSessionHasErrors(['purchase_units' => "Purchase unit 'Kg' is used by goods receipts."]);
+    expect($pu->fresh())->not->toBeNull();
+});
+
+it('blocks a base unit change once the ingredient has stock movements', function () {
+    $this->post('/ingredients', ingredientPayload());
+    $i = Ingredient::firstOrFail();
+    DB::transaction(fn () => StockLedger::move($i, 100, 'adjustment'));
+    DB::transaction(fn () => StockLedger::move($i, -100, 'adjustment'));
+
+    $this->put("/ingredients/{$i->id}", ingredientPayload([
+        'base_unit_id' => $this->ml->id, 'purchase_units' => [['name' => 'Bottle', 'contains_qty' => 1, 'unit_id' => $this->ml->id]],
+    ]))->assertSessionHasErrors(['base_unit_id' => 'The base unit cannot change once the ingredient has stock movements.']);
 });

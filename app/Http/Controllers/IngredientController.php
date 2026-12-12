@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ingredient;
 use App\Models\PurchaseUnit;
+use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Services\Audit;
@@ -95,8 +96,21 @@ class IngredientController extends Controller
         // A purchase unit is counted in units of the base unit's type (weight never turns into volume).
         $validator->after(function (Validator $v) use ($ingredient) {
             // Stock, average cost and min stock are stored in base units; changing the unit would misstate them.
-            if ($ingredient && $ingredient->stock_qty != 0 && (int) ($v->getData()['base_unit_id'] ?? 0) !== $ingredient->base_unit_id) {
-                $v->errors()->add('base_unit_id', 'The base unit cannot change while the ingredient has stock.');
+            if ($ingredient && (int) ($v->getData()['base_unit_id'] ?? 0) !== $ingredient->base_unit_id) {
+                if ($ingredient->stock_qty != 0) {
+                    $v->errors()->add('base_unit_id', 'The base unit cannot change while the ingredient has stock.');
+                } elseif (StockMovement::where('ingredient_id', $ingredient->id)->exists()) {
+                    $v->errors()->add('base_unit_id', 'The base unit cannot change once the ingredient has stock movements.');
+                }
+            }
+            // Receipt lines point at purchase units (restricting FK), so a used one can't be dropped from the list.
+            if ($ingredient) {
+                $kept = collect($v->getData()['purchase_units'] ?? [])->pluck('id')->filter()->map(fn ($id) => (int) $id);
+                $used = $ingredient->purchaseUnits()->whereNotIn('id', $kept)
+                    ->whereExists(fn ($q) => $q->from('goods_receipt_lines')->whereColumn('purchase_unit_id', 'purchase_units.id'))->pluck('name');
+                foreach ($used as $name) {
+                    $v->errors()->add('purchase_units', "Purchase unit '$name' is used by goods receipts.");
+                }
             }
             $base = Unit::find($v->getData()['base_unit_id'] ?? null);
             if (! $base) {
