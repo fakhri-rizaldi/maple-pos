@@ -287,7 +287,7 @@ function IngredientSheet({
                                     }))
                                 }
                             >
-                                <SelectTrigger aria-label="Base unit">
+                                <SelectTrigger aria-label="Base unit" disabled={!!ingredient && ingredient.stock_qty !== 0}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -298,6 +298,9 @@ function IngredientSheet({
                                     ))}
                                 </SelectContent>
                             </Select>
+                            {ingredient && ingredient.stock_qty !== 0 && (
+                                <span className="text-caption text-muted-foreground">Locked while there is stock.</span>
+                            )}
                             {form.errors.base_unit_id && <span className="text-caption text-destructive">{form.errors.base_unit_id}</span>}
                         </div>
                         <Input

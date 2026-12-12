@@ -55,7 +55,7 @@ class IngredientController extends Controller
 
     public function update(Request $request, Ingredient $ingredient): RedirectResponse
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $ingredient);
         DB::transaction(fn () => $this->save($ingredient, $data));
         Audit::log('ingredient.updated', $ingredient);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient saved']);
@@ -72,7 +72,7 @@ class IngredientController extends Controller
         return back();
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?Ingredient $ingredient = null): array
     {
         $activeSupplier = Rule::exists('suppliers', 'id')->where('is_active', true);
 
@@ -93,7 +93,11 @@ class IngredientController extends Controller
         ]);
 
         // A purchase unit is counted in units of the base unit's type (weight never turns into volume).
-        $validator->after(function (Validator $v) {
+        $validator->after(function (Validator $v) use ($ingredient) {
+            // Stock, average cost and min stock are stored in base units; changing the unit would misstate them.
+            if ($ingredient && $ingredient->stock_qty != 0 && (int) ($v->getData()['base_unit_id'] ?? 0) !== $ingredient->base_unit_id) {
+                $v->errors()->add('base_unit_id', 'The base unit cannot change while the ingredient has stock.');
+            }
             $base = Unit::find($v->getData()['base_unit_id'] ?? null);
             if (! $base) {
                 return;

@@ -74,3 +74,18 @@ it('blocks ingredient pages without master.ingredients', function () {
     $this->actingAs($kasir)->get('/ingredients')->assertForbidden();
     $this->actingAs($kasir)->post('/ingredients', ingredientPayload())->assertForbidden();
 });
+
+it('blocks a base unit change while the ingredient has stock', function () {
+    $this->post('/ingredients', ingredientPayload());
+    $i = Ingredient::firstOrFail();
+    $ml = ['purchase_units' => [['name' => 'Bottle', 'contains_qty' => 1, 'unit_id' => $this->ml->id]], 'base_unit_id' => $this->ml->id];
+
+    $i->forceFill(['stock_qty' => 3000])->save();
+    $this->put("/ingredients/{$i->id}", ingredientPayload($ml))
+        ->assertSessionHasErrors(['base_unit_id' => 'The base unit cannot change while the ingredient has stock.']);
+    expect($i->fresh()->base_unit_id)->toBe($this->g->id);
+
+    $i->forceFill(['stock_qty' => 0])->save();
+    $this->put("/ingredients/{$i->id}", ingredientPayload($ml))->assertSessionHasNoErrors();
+    expect($i->fresh()->base_unit_id)->toBe($this->ml->id);
+});
