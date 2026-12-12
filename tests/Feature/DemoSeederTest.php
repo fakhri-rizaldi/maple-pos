@@ -28,11 +28,8 @@ it('seeds a usable demo outlet', function () {
     expect(round($cost))->toBe(13600.0);
 });
 
-it('seeds the Owner from env outside local, idempotently', function () {
-    foreach (['OWNER_USERNAME' => 'boss', 'OWNER_PIN' => '482913'] as $k => $v) {
-        putenv("$k=$v");
-        $_ENV[$k] = $v;
-    }
+it('seeds the Owner from config outside local, idempotently', function () {
+    config(['maple.owner_username' => 'boss', 'maple.owner_pin' => '482913']);
     $this->seed(DatabaseSeeder::class);
     $this->seed(DatabaseSeeder::class);
 
@@ -42,19 +39,8 @@ it('seeds the Owner from env outside local, idempotently', function () {
         ->and(Hash::check('482913', $owner->pin))->toBeTrue();
 });
 
-it('refuses to seed the Owner without a valid env outside local', function (?string $pin) {
-    putenv('OWNER_USERNAME=boss');
-    $_ENV['OWNER_USERNAME'] = 'boss';
-    $pin === null ? putenv('OWNER_PIN') : putenv("OWNER_PIN=$pin");
-    unset($_ENV['OWNER_PIN']);
-    $pin === null || $_ENV['OWNER_PIN'] = $pin;
+it('refuses to seed the Owner without a valid config outside local', function (?string $pin) {
+    config(['maple.owner_username' => 'boss', 'maple.owner_pin' => $pin]);
 
     expect(fn () => $this->seed(DatabaseSeeder::class))->toThrow(RuntimeException::class, 'OWNER_PIN');
 })->with([[null], ['123']]);
-
-afterEach(function () {
-    foreach (['OWNER_USERNAME', 'OWNER_PIN'] as $k) {
-        putenv($k);
-        unset($_ENV[$k]);
-    }
-});

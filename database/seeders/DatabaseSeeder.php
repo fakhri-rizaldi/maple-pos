@@ -24,8 +24,8 @@ class DatabaseSeeder extends Seeder
 
     private function seedOwner(): void
     {
-        $username = env('OWNER_USERNAME');
-        $pin = env('OWNER_PIN');
+        $username = config('maple.owner_username');
+        $pin = config('maple.owner_pin');
         if (! $username || ! preg_match('/^\d{6}$/', (string) $pin)) {
             throw new RuntimeException('Set OWNER_USERNAME and OWNER_PIN (exactly 6 digits) before seeding outside local.');
         }
