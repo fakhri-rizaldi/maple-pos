@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\Table;
 use App\Models\Unit;
 use App\Services\StockLedger;
 use Illuminate\Database\Seeder;
@@ -33,6 +34,13 @@ class DemoSeeder extends Seeder
 
                 return $i;
             }));
+        }
+
+        foreach ([
+            ['T1', 2, 'Main hall'], ['T2', 4, 'Main hall'], ['T3', 2, 'Main hall'], ['T4', 4, 'Main hall'], ['T5', 6, 'Main hall'], ['T6', 4, 'Main hall'],
+            ['T7', 4, 'Game room'], ['T8', 6, 'Game room'], ['T9', 8, 'Game room'], ['T10', 2, 'Terrace'], ['T11', 4, 'Terrace'], ['T12', 2, 'Terrace'],
+        ] as [$name, $seats, $area]) {
+            Table::firstOrCreate(['name' => $name], ['area' => $area, 'seats' => $seats, 'is_active' => $name !== 'T12']);
         }
 
         $category = MenuCategory::pluck('id', 'name');

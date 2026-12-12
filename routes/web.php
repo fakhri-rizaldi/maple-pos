@@ -8,8 +8,10 @@ use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserCanSignIn;
+use App\Models\Table;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login')->name('home');
@@ -23,6 +25,9 @@ Route::middleware('guest')->group(function () {
     Route::get('login', [PinLoginController::class, 'create'])->name('login');
     Route::post('login', [PinLoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
 });
+
+// Placeholder until Task 11 builds the guest menu; an unknown or inactive token is a 404.
+Route::get('t/{token}', fn (string $token) => 'Menu for '.Table::where('qr_token', $token)->where('is_active', true)->firstOrFail()->name.' coming soon')->name('guest.menu');
 
 Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
@@ -64,6 +69,15 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::get('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'show'])->name('goods-receipts.show');
         Route::put('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'update'])->name('goods-receipts.update');
         Route::post('goods-receipts/{goodsReceipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
+    });
+
+    Route::middleware('can:master.tables')->group(function () {
+        Route::get('tables', [TableController::class, 'index'])->name('tables.index');
+        Route::get('tables/print', [TableController::class, 'print'])->name('tables.print');
+        Route::post('tables', [TableController::class, 'store'])->name('tables.store');
+        Route::put('tables/{table}', [TableController::class, 'update'])->name('tables.update');
+        Route::delete('tables/{table}', [TableController::class, 'destroy'])->name('tables.destroy');
+        Route::post('tables/{table}/regenerate', [TableController::class, 'regenerate'])->name('tables.regenerate');
     });
 
     Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');
