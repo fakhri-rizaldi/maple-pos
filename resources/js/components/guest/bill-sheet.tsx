@@ -8,16 +8,16 @@ type Line = { name: string; qty: number; unit_price: number; options: { choice: 
 /** Read-only running bill of the guest's table (fetched fresh each time it opens). */
 export function BillSheet({ token, open, onOpenChange }: { token: string; open: boolean; onOpenChange: (open: boolean) => void }) {
     const [bill, setBill] = useState<{ lines: Line[]; total: number } | null>(null);
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState<string | null>(null);
 
     useEffect(() => {
         if (!open) return;
         setBill(null);
-        setFailed(false);
+        setFailed(null);
         fetch(`/t/${token}/bill`, { headers: { Accept: 'application/json' } })
             .then((r) => (r.ok ? r.json() : Promise.reject(r)))
             .then(setBill)
-            .catch(() => setFailed(true));
+            .catch((r) => setFailed(r?.status === 404 ? "This table's QR code changed. Please ask the staff." : 'Could not load the bill. Try again.'));
     }, [open, token]);
 
     return (
@@ -28,7 +28,7 @@ export function BillSheet({ token, open, onOpenChange }: { token: string; open: 
                     <SheetDescription>Everything ordered at this table so far, before tax. Pay at the cashier.</SheetDescription>
                 </SheetHeader>
                 <div className="flex flex-col gap-3 px-4 pb-6">
-                    {failed && <p className="text-body text-destructive">Could not load the bill. Try again.</p>}
+                    {failed && <p role="alert" className="text-body text-destructive">{failed}</p>}
                     {!bill && !failed && <Spinner />}
                     {bill?.lines.length === 0 && <p className="text-body text-muted-foreground">Nothing ordered yet.</p>}
                     {bill?.lines.map((l, i) => (

@@ -21,14 +21,24 @@ const FINAL = ['served', 'picked_up', 'rejected', 'voided'];
 export default function Status({ order }: { order: Order }) {
     const token = usePage().url.split('/')[2];
     const [bill, setBill] = useState(false);
+    const [gone, setGone] = useState(false);
     const final = FINAL.includes(order.status);
 
-    // Guests poll every 10 s (no websocket for guests).
+    // Guests poll every 10 s (no websocket for guests). A 404 means the QR token changed or the table closed: stop for good.
     useEffect(() => {
-        if (final) return;
-        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order'] }), 10_000);
+        if (final || gone) return;
+        const onHttpException = (r: { status: number }) => (r.status === 404 ? (setGone(true), false) : undefined);
+        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order'], onHttpException }), 10_000);
         return () => clearInterval(id);
-    }, [final]);
+    }, [final, gone]);
+
+    if (gone) {
+        return (
+            <div role="alert" className="m-4 rounded-xl bg-warning-soft p-4 text-body-strong text-warning">
+                This table's QR code changed. Please ask the staff.
+            </div>
+        );
+    }
 
     const at = STEPS.findIndex(([s]) => s === order.status);
     return (
