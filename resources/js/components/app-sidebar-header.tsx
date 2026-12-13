@@ -1,25 +1,45 @@
 import { usePage } from '@inertiajs/react';
-import { Breadcrumbs } from '@/components/breadcrumbs';
+import { ChevronDownIcon } from '@/components/icons';
+import { Logo } from '@/components/maple/logo';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
+import { UserMenuContent } from '@/components/user-menu-content';
+import { useInitials } from '@/hooks/use-initials';
 
-export function AppSidebarHeader({
-    breadcrumbs = [],
-}: {
-    breadcrumbs?: BreadcrumbItemType[];
-}) {
+/** Header row of the app shell: the signed-in user on the right (no search and no bell: those features do not exist). Below 768 it also carries the sidebar trigger and the logo. */
+export function AppSidebarHeader() {
     const { user } = usePage().props.auth;
+    const getInitials = useInitials();
 
     return (
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border/50 px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4">
-            <div className="flex items-center gap-2">
-                <SidebarTrigger className="-ml-1" />
-                <Breadcrumbs breadcrumbs={breadcrumbs} />
-            </div>
-            <div className="ml-auto text-right leading-tight" data-test="header-user">
-                <div className="text-sm font-medium">{user.name}</div>
-                <div className="text-xs text-muted-foreground">{user.role}</div>
-            </div>
+        <header className="mb-5 flex h-14 shrink-0 items-center gap-4 px-4 md:px-0">
+            <SidebarTrigger className="size-10 md:hidden" />
+            <Logo className="size-9 md:hidden" />
+            {user && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        className="ml-auto flex items-center gap-3 rounded-xl text-left outline-hidden focus-visible:ring-3 focus-visible:ring-ring/30"
+                        data-test="sidebar-menu-button"
+                    >
+                        <Avatar size="md">
+                            <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+                        </Avatar>
+                        <div className="hidden flex-col md:flex" data-test="header-user">
+                            <span className="text-[13px] leading-5 font-semibold text-foreground">{user.name}</span>
+                            <span className="text-caption text-muted-foreground">{user.role}</span>
+                        </div>
+                        <ChevronDownIcon className="hidden size-4 text-foreground md:block" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-56 rounded-lg">
+                        <UserMenuContent user={user} />
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
         </header>
     );
 }

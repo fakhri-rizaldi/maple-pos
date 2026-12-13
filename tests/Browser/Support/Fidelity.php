@@ -13,9 +13,11 @@ class Fidelity
     private const THRESHOLDS = [
     ];
 
-    /** component-<name> keys resolve to components/<name>.png. */
-    private static function reference(string $root, string $key): string
+    /** component-<name> keys resolve to components/<name>.png; a manifest entry may point at another key's PNG with "reference". */
+    private static function reference(string $root, string $key, ?string $alias = null): string
     {
+        $key = $alias ?? $key;
+
         return str_starts_with($key, 'component-') ? "$root/docs/design/1x/components/".substr($key, 10).'.png' : "$root/docs/design/1x/$key.png";
     }
 
@@ -35,7 +37,7 @@ class Fidelity
         $masks = tempnam(sys_get_temp_dir(), 'masks');
         file_put_contents($masks, json_encode($manifest['masks']));
         $diff = "$root/tests/Browser/Fidelity/diffs/$key.png";
-        exec(sprintf('node %s %s %s %s %s 2>&1', ...array_map('escapeshellarg', ["$root/scripts/visual-diff.mjs", self::reference($root, $key), $actual, $masks, $diff])), $out, $code);
+        exec(sprintf('node %s %s %s %s %s 2>&1', ...array_map('escapeshellarg', ["$root/scripts/visual-diff.mjs", self::reference($root, $key, $manifest['reference'] ?? null), $actual, $masks, $diff])), $out, $code);
         unlink($masks);
 
         expect($code)->toBe(0, implode("\n", $out));

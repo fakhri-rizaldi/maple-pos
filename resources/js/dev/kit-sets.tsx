@@ -20,7 +20,10 @@ import { Input } from '@/components/ui/input';
 import { PageItem } from '@/components/ui/pagination';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { SidebarMenuButton, SidebarMenuSubButton, SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarInner } from '@/components/app-sidebar';
+import { SubGroupButton } from '@/components/nav-main';
+import { Sidebar, SidebarMenuButton, SidebarMenuSubButton, SidebarProvider } from '@/components/ui/sidebar';
+import type { ServerNavItem } from '@/types';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
@@ -840,8 +843,14 @@ function NavGroupSet() {
             cell={(r, c) => {
                 const st = states[c];
                 const Chevron = rows[r][1] === 'True' ? ChevronUpIcon : ChevronDownIcon;
-                // Level 2 groups (a group nested in a group) do not exist in the app: keep the row height, masked in the manifest.
-                if (rows[r][0] === '2') return <div className="h-10 w-[208px]" />;
+                if (rows[r][0] === '2')
+                    return (
+                        <SidebarProvider className="contents">
+                            <div className="w-[208px]" data-force={forceOf(st)}>
+                                <SubGroupButton title="Stock" current={st === 'Current'} data-state={rows[r][1] === 'True' ? 'open' : 'closed'} />
+                            </div>
+                        </SidebarProvider>
+                    );
                 return (
                     <SidebarProvider className="contents">
                         <div className="w-[208px]" data-force={forceOf(st)}>
@@ -873,11 +882,10 @@ function NavSubItemSet() {
             rows={['1', '2']}
             cell={(r, c) => {
                 const st = states[c];
-                // Level 2 (a sub item nested one deeper) does not exist in the app: keep the row height, masked in the manifest.
-                if (r === 1) return <div className="h-10 w-[208px]" />;
                 return (
                     <div className="w-[208px]" data-force={forceOf(st)}>
                         <SidebarMenuSubButton
+                            level={r === 1 ? 2 : 1}
                             isActive={st === 'Active'}
                             aria-disabled={st === 'Disabled' || undefined}
                                                     >
@@ -886,6 +894,45 @@ function NavSubItemSet() {
                     </div>
                 );
             }}
+        />
+    );
+}
+
+/** The design's nav tree (FigCraft NAV_TREE), Dashboard current. */
+const kitNav: ServerNavItem[] = [
+    { title: 'Dashboard', icon: 'home', href: '/dev/kit' },
+    { title: 'POS', icon: 'cart', children: ['POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Order History', 'Shift Logs'].map((title) => ({ title, icon: null, href: `/dev/kit#${title}` })) },
+    { title: 'Reports', icon: 'reports', children: ['Sales Report', 'Attendance', 'Insights & Forecast'].map((title) => ({ title, icon: null, href: `/dev/kit#${title}` })) },
+    { title: 'Master Data', icon: 'data', children: [{ title: 'Master Ingredients', icon: null, href: '/dev/kit#mi' }] },
+    { title: 'Settings', icon: 'settings', href: '/dev/kit#settings' },
+];
+
+/** The real Sidebar, taken out of the fixed page layout (-ml cancels its 18px page gutter) and pinned to the 921px card the design draws. */
+function SidebarSet() {
+    return (
+        <Block
+            title="Sidebar"
+            size={[2664, 1198]}
+            top={175}
+            cols={['Expanded', 'Collapsed', 'Mobile sheet']}
+            colX={[199, 463, 575]}
+            cell={(_, c) =>
+                c === 2 ? (
+                    <SidebarProvider className="contents">
+                        <Sidebar collapsible="none" className="h-[921px] w-[280px] rounded-[20px] shadow-e4">
+                            <SidebarInner nav={kitNav} sheet />
+                        </Sidebar>
+                    </SidebarProvider>
+                ) : (
+                    <SidebarProvider key={c} defaultOpen={c === 0} className="contents">
+                        <div className="[&_[data-slot=sidebar]>div:first-child]:hidden">
+                            <Sidebar collapsible="icon" variant="inset" className="relative! inset-0! z-0! -ml-[18px] h-[921px]! py-0!">
+                                <SidebarInner nav={kitNav} />
+                            </Sidebar>
+                        </div>
+                    </SidebarProvider>
+                )
+            }
         />
     );
 }
@@ -918,4 +965,5 @@ export const kitSets: Record<string, React.ComponentType> = {
     'nav-item': NavItemSet,
     'nav-group': NavGroupSet,
     'nav-sub-item': NavSubItemSet,
+    sidebar: SidebarSet,
 };

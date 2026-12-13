@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatRupiah } from "@/lib/money";
-import { dashboard } from "@/routes";
 import { cn, uuid } from "@/lib/utils";
 
 type Shift = {
@@ -399,12 +398,3 @@ function CloseShiftDialog({
         </Dialog>
     );
 }
-
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: "Dashboard",
-            href: dashboard(),
-        },
-    ],
-};

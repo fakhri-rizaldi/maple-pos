@@ -1,0 +1,60 @@
+<?php
+
+use App\Models\User;
+use Database\Seeders\FidelitySeeder;
+use Tests\Browser\Support\Fidelity;
+
+beforeEach(fn () => $this->seed(FidelitySeeder::class));
+
+it('matches the design: app shell at 1440', function () {
+    FidelitySeeder::state('shell-dashboard');
+    $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
+
+    Fidelity::assertMatches(visit('/dashboard'), 'shell-dashboard');
+});
+
+// The nav list is masked in the screen diff (hidden items shift it), so its geometry is asserted against the numbers in the design:
+// card 232 at (18,19), nav starts at y=131, items 52 high, sub items 40 high, 2px between rows, sub label at +66 from the card padding.
+it('lays out the sidebar and header with the design measurements at 1440', function () {
+    $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
+
+    $page = visit('/dashboard')->resize(1440, 960);
+    $m = json_decode($page->script(<<<'JS'
+(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
+    const q = (s) => [...document.querySelectorAll(s)];
+    return JSON.stringify({
+        card: box(document.querySelector('[data-sidebar=sidebar]')),
+        header: box(document.querySelector('header')),
+        items: q('[data-sidebar=menu-button]').map(box),
+        subs: q('[data-sidebar=menu-sub-button]').map(box),
+        subLabel: Math.round(document.querySelector('[data-sidebar=menu-sub-button] span').getBoundingClientRect().x),
+    });
+})()
+JS), true);
+
+    expect($m['card'])->toBe([18, 19, 232, 922])
+        ->and($m['header'])->toBe([274, 19, 1147, 56])
+        ->and($m['items'][0])->toBe([30, 131, 208, 52])
+        ->and($m['items'][1])->toBe([30, 185, 208, 52])          // POS: 2px under Dashboard
+        ->and($m['subs'][0])->toBe([30, 239, 208, 40])           // first sub item: 2px under the group
+        ->and($m['items'][2][1])->toBe(281)                       // Settings: 2px under the last sub item
+        ->and($m['subLabel'])->toBe(96);                          // 12 card padding + 18 + 66 indent
+});
+
+it('collapses the sidebar to icons on tablets and opens it as a sheet on phones', function (int $w, int $h) {
+    $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
+
+    $page = visit('/dashboard')->resize($w, $h);
+    $page->script("new Promise((r) => setTimeout(r, 400))");
+    $card = fn () => json_decode($page->script("(() => { const e = document.querySelector('[data-sidebar=sidebar]'); if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify([r.x, r.width].map(Math.round)); })()"), true);
+
+    if ($w >= 768) {
+        expect($card())->toBe([18, 80]);
+    } else {
+        expect($card())->toBeNull();
+        $page->click('[data-sidebar=trigger]');
+        $page->script("new Promise((r) => setTimeout(r, 600))");
+        expect($card())->toBe([0, 280]);
+    }
+})->with([[1024, 768], [768, 1024], [390, 844]]);

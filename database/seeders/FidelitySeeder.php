@@ -21,6 +21,8 @@ class FidelitySeeder extends Seeder
         match ($key) {
             // The login error is produced by the test submitting a wrong PIN; no extra rows needed.
             'login-desktop-default', 'login-desktop-error', 'login-tablet-default' => null,
+            // The shell diff signs in as the design's sample user; the dashboard body is masked.
+            'shell-dashboard' => null,
         };
     }
 }

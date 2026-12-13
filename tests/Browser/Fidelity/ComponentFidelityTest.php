@@ -9,3 +9,7 @@ foreach ($sets as $set) {
         Fidelity::assertMatches(visit("/dev/kit?set=$set"), "component-$set");
     });
 }
+
+it('matches the design: component sidebar (expanded, collapsed, sheet)', function () {
+    Fidelity::assertMatches(visit('/dev/kit?set=sidebar'), 'component-sidebar');
+});

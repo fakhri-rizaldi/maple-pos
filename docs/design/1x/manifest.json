@@ -2544,24 +2544,11 @@
     269,
     2358,
     370
-   ],
-   [
-    171,
-    493,
-    984,
-    42
-   ],
-   [
-    171,
-    561,
-    984,
-    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
-   "Level 2 rows: a group nested inside a group does not exist in the app"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
   ]
  },
  "component-nav-sub-item": {
@@ -2586,18 +2573,98 @@
     235,
     2118,
     210
-   ],
-   [
-    171,
-    367,
-    1224,
-    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
-   "Level 2 row: a sub item nested one level deeper does not exist in the app"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "shell-dashboard": {
+  "frame": "Dashboard / Before clock in (shell only)",
+  "page": "12 Screens \u00b7 Dashboard",
+  "node": 379655,
+  "reference": "dashboard-before-clock-in",
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/dashboard",
+  "state": "cashier signed in, no open shift; verifies the shell, not the dashboard content",
+  "masks": [
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1308,
+    50,
+    60,
+    14
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    274,
+    95,
+    1147,
+    846
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header avatar photo (initials in the app)",
+   "header role text (design sample says Admin; the seeded user is a Kasir)",
+   "header bell (no such feature)",
+   "sidebar nav list (band; hidden nav items shift the rest); nav spacing is verified by component-sidebar",
+   "content column: the dashboard screen has its own task"
+  ]
+ },
+ "component-sidebar": {
+  "frame": "Block/Sidebar",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2664,
+   1198
+  ],
+  "route": "/dev/kit?set=sidebar",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2664,
+    209
+   ],
+   [
+    885,
+    209,
+    1779,
+    989
+   ],
+   [
+    0,
+    1190,
+    2664,
+    8
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
   ]
  }
 }

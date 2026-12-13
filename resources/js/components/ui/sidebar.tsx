@@ -25,9 +25,9 @@ import { cn } from "@/lib/utils"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "16rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
-const SIDEBAR_WIDTH_ICON = "3rem"
+const SIDEBAR_WIDTH = "232px"
+const SIDEBAR_WIDTH_MOBILE = "280px"
+const SIDEBAR_WIDTH_ICON = "80px"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
 type SidebarContext = {
@@ -136,7 +136,7 @@ function SidebarProvider({
           } as React.CSSProperties
         }
         className={cn(
-          "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
+          "group/sidebar-wrapper has-data-[variant=inset]:bg-background flex min-h-svh w-full",
           className
         )}
         {...props}
@@ -187,7 +187,7 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) rounded-r-[20px] p-0 shadow-e4 [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -217,7 +217,7 @@ function Sidebar({
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
+            ? "w-[calc(var(--sidebar-width)+18px)] group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+18px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
         )}
       />
@@ -229,7 +229,7 @@ function Sidebar({
             : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
-            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
+            ? "w-[calc(var(--sidebar-width)+18px)] py-[19px] pl-[18px] group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+18px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
         )}
@@ -237,7 +237,7 @@ function Sidebar({
       >
         <div
           data-sidebar="sidebar"
-          className="bg-sidebar group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm"
+          className="bg-sidebar group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm group-data-[variant=inset]:rounded-[20px] group-data-[variant=inset]:shadow-e1"
         >
           {children}
         </div>
@@ -302,8 +302,8 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "bg-background relative flex max-w-full min-h-svh flex-1 flex-col",
-        "peer-data-[variant=inset]:min-h-[calc(100svh-(--spacing(4)))] md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0",
+        "relative flex max-w-full min-h-svh flex-1 flex-col",
+        "peer-data-[variant=inset]:min-h-[calc(100svh-38px)] md:peer-data-[variant=inset]:my-[19px] md:peer-data-[variant=inset]:mr-[19px] md:peer-data-[variant=inset]:ml-6",
         className
       )}
       {...props}
@@ -449,7 +449,7 @@ function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
     <ul
       data-slot="sidebar-menu"
       data-sidebar="menu"
-      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-0.5", className)}
       {...props}
     />
   )
@@ -478,7 +478,7 @@ const sidebarMenuButtonVariants = cva(
       size: {
         // The design's nav item: 52px pill, 22px icon, 15px label; the active one is the peach pill with a maple icon.
         default:
-          "h-[52px] gap-5 rounded-2xl pr-3.5 pl-6 text-label data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:pl-[13px]! [&>svg]:size-[22px] [&>svg]:text-subtle-foreground data-[active=true]:[&>svg]:text-primary",
+          "h-[52px] gap-5 rounded-lg pr-3.5 pl-6 text-label data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:pl-[13px]! [&>svg]:size-[22px] [&>svg]:text-subtle-foreground data-[active=true]:[&>svg]:text-primary",
         sm: "h-7 text-xs",
         lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
       },
@@ -646,7 +646,7 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
       data-slot="sidebar-menu-sub"
       data-sidebar="menu-sub"
       className={cn(
-        "flex min-w-0 flex-col gap-1 py-1",
+        "mt-0.5 flex min-w-0 flex-col gap-0.5",
         "group-data-[collapsible=icon]:hidden",
         className
       )}
@@ -672,11 +672,14 @@ function SidebarMenuSubItem({
 function SidebarMenuSubButton({
   asChild = false,
   isActive = false,
+  level = 1,
   className,
   ...props
 }: React.ComponentProps<"a"> & {
   asChild?: boolean
   isActive?: boolean
+  /** 2 = a link inside the nested Stock group: one step deeper. */
+  level?: 1 | 2
 }) {
   const Comp = asChild ? Slot : "a"
 
@@ -685,10 +688,11 @@ function SidebarMenuSubButton({
       data-slot="sidebar-menu-sub-button"
       data-sidebar="menu-sub-button"
       data-active={isActive}
+      data-level={level}
       className={cn(
         // 40px row, label at 66px; the active page gets the peach pill and a maple dot in the indent.
-        "relative flex h-10 min-w-0 items-center gap-2 overflow-hidden rounded-xl pr-1 pl-[66px] text-body text-subtle-foreground ring-sidebar-ring/30 outline-hidden hover:bg-sidebar-accent focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
-        "data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground data-[active=true]:before:absolute data-[active=true]:before:left-[50px] data-[active=true]:before:size-1.5 data-[active=true]:before:rounded-full data-[active=true]:before:bg-primary",
+        "relative flex h-10 min-w-0 items-center gap-2 overflow-hidden rounded-md pr-1 pl-[66px] text-body text-subtle-foreground ring-sidebar-ring/30 outline-hidden hover:bg-sidebar-accent focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+        "data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground data-[active=true]:before:absolute data-[level=2]:pl-[82px] data-[active=true]:before:left-[50px] data-[level=2]:data-[active=true]:before:left-[66px] data-[active=true]:before:size-1.5 data-[active=true]:before:rounded-full data-[active=true]:before:bg-primary",
         "group-data-[collapsible=icon]:hidden",
         className
       )}
