@@ -15,6 +15,7 @@ void createInertiaApp({
         switch (true) {
             case name.startsWith('auth/'):
             case name.startsWith('dev/'):
+            case name.startsWith('kitchen/'): // full-screen tablet board with its own top bar
             case name.startsWith('queue/'):
             case name.startsWith('receipts/'):
                 return null;

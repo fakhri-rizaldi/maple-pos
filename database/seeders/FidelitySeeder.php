@@ -44,6 +44,12 @@ class FidelitySeeder extends Seeder
             'pos-payment-cash' => self::pos(pay: 'cash'),
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
+            'kitchen-columns' => self::kitchen(true),
+            // Six tickets; T-018 arrives while the page is open (state 'kitchen-arrival').
+            'kitchen-new-order' => self::kitchen(false),
+            'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
+            'queue-tv' => self::queue(),
+            'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
     }
 
@@ -192,6 +198,67 @@ class FidelitySeeder extends Seeder
             'Iced Orange' => '2026-12-08 10:00', 'French Fries' => '2026-12-08 10:00', 'Garden Salad' => '2026-12-07 10:00', 'Strawberry Cupcake' => '2026-12-10 14:10'];
         foreach ($updated as $name => $at) {
             MenuItem::where('name', $name)->update(['updated_at' => CarbonImmutable::parse($at, 'Asia/Jakarta'), 'is_available' => ! in_array($name, ['Margherita Pizza', 'Strawberry Cupcake'])]);
+        }
+    }
+
+    /**
+     * The Kitchen Display sample at 14:36 on Thursday 10 Dec 2026, signed in as Dapur: Pending 3 (T-018 only when $withArrival), Cooking 2 (one late), Ready 2.
+     * Pending tickets share one accepted_at (their order is then the id order, as in the design); the minute counters are masked.
+     */
+    private static function kitchen(bool $withArrival): void
+    {
+        $now = CarbonImmutable::parse('2026-12-10 14:36', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        User::create(['name' => 'Dapur', 'username' => 'dapur', 'pin' => '123456'])->assignRole('Dapur');
+        Table::each(fn (Table $t) => $t->update(['name' => 'Table '.substr($t->name, 1)]));
+
+        if ($withArrival) {
+            self::state('kitchen-arrival');
+        }
+        self::kitchenTicket('#MK10269', 'pending', 'dine_in', 'Table 6', 'Guest', null, '14:34:56', [[1, 'Margherita Pizza', null], [1, 'Garden Salad', null]]);
+        self::kitchenTicket('#MK10268', 'pending', 'dine_in', 'Table 8', 'Guest', null, '14:34:56', [[2, 'Chicken Biryani', null], [1, 'French Fries', null]]);
+        self::kitchenTicket('#MK10265', 'cooking', 'dine_in', 'Table 4', 'Guest', null, '14:21:58', [[1, 'Margherita Pizza', null], [2, 'Iced Orange', null], [1, 'Chicken Biryani', null]]);
+        self::kitchenTicket('#MK10266', 'cooking', 'dine_in', 'Table 7', 'Guest', null, '14:27:36', [[2, 'Cheese Burger', null], [1, 'French Fries', 'Fries: extra salt']]);
+        self::kitchenTicket('#MK10262', 'ready', 'dine_in', 'Table 6', 'Guest', null, '14:17:30', [[1, 'Creamy Alfredo Pasta', null], [1, 'Iced Orange', null]]);
+        self::kitchenTicket('#MK10267', 'ready', 'takeaway', null, 'Rina', 'T-017', '14:23:50', [[1, 'Cheese Burger', null]]);
+    }
+
+    /** One order on the kitchen board, accepted at $accepted today; lines are [qty, dish, note]. */
+    private static function kitchenTicket(string $number, string $status, string $type, ?string $table, string $guest, ?string $pickup, string $accepted, array $lines): void
+    {
+        $at = CarbonImmutable::parse("2026-12-10 $accepted", 'Asia/Jakarta');
+        // A table has one open bill: a second order at Table 6 joins it.
+        $tableId = $table ? Table::firstWhere('name', $table)->id : null;
+        $bill = ($tableId ? Bill::where('table_id', $tableId)->where('status', 'open')->first() : null)
+            ?? Bill::forceCreate(['number' => 'FB-'.$number, 'type' => $type, 'table_id' => $tableId, 'guest_name' => $guest,
+                'status' => 'open', 'business_date' => '2026-12-10', 'pickup_number' => $pickup, 'opened_at' => $at]);
+        $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => $number, 'source' => 'cashier', 'status' => $status, 'created_at' => $at, 'updated_at' => $at, 'accepted_at' => $at, 'ready_at' => $status === 'ready' ? $at : null]);
+        foreach ($lines as [$qty, $dish, $note]) {
+            $item = MenuItem::firstWhere('name', $dish);
+            $order->lines()->forceCreate(['menu_item_id' => $item->id, 'name' => $dish, 'qty' => $qty, 'unit_price' => $item->price, 'options' => [], 'choice_ids' => [], 'note' => $note]);
+        }
+    }
+
+    /**
+     * The TV board at 14:32: today's takeaway pickup numbers, 8 preparing and 5 ready; T-015 is still cooking (state 'queue-ready' marks it ready
+     * half a minute before 14:32, so the board shows it as "Just ready"). The design's dine-in rows and guest names have no counterpart on the public
+     * board (pickup numbers only, a privacy rule); the fixture only borrows their numbers as pickup numbers so the tiles line up. Captions read "Takeaway".
+     */
+    private static function queue(): void
+    {
+        $now = CarbonImmutable::parse('2026-12-10 14:32', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        $ticket = fn (string $pickup, string $status, string $at) => self::kitchenTicket('#MK1030'.substr($pickup, -2), $status, 'takeaway', null, 'Guest', $pickup, $at, [[1, 'Cheese Burger', null]]);
+        foreach (['T-018', '#MK10265', '#MK10266', 'T-019', '#MK10267', '#MK10268', 'T-020', '#MK10269'] as $i => $pickup) {
+            $ticket($pickup, 'cooking', '14:'.(10 + $i));
+        }
+        $ticket('T-015', 'cooking', '14:09');
+        foreach (['#MK10262' => '14:25', 'T-016' => '14:24', '#MK10261' => '14:23', 'T-017' => '14:22', '#MK10260' => '14:21'] as $pickup => $at) {
+            $ticket($pickup, 'ready', $at);
         }
     }
 }

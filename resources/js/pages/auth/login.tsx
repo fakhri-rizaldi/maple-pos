@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { Logo } from '@/components/maple/logo';
+import { MapleLeaf } from '@/components/maple/maple-leaf';
 import { PinInput } from '@/components/maple/pin-input';
 import { AlertIcon, ArrowRightIcon, UserIcon, XCircleIcon } from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -148,14 +149,5 @@ export default function Login() {
                 </main>
             </div>
         </>
-    );
-}
-
-/** Decorative maple leaf from the design kit (aria-hidden, never interactive). */
-function MapleLeaf({ className }: { className: string }) {
-    return (
-        <svg viewBox="0 0 100 100" aria-hidden className={className + ' pointer-events-none'}>
-            <path fill="#D4512B" d="M50 4 58 24 70 18 66 40 86 30 80 46 96 50 78 62 84 72 60 70 56 82 52 82 52 96 48 96 48 82 44 82 40 70 16 72 22 62 4 50 20 46 14 30 34 40 30 18 42 24Z" />
-        </svg>
     );
 }

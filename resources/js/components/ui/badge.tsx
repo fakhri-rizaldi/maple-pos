@@ -28,7 +28,7 @@ const badgeVariants = cva(
       { appearance: "solid", tone: "neutral", class: "bg-inverse text-inverse-foreground" },
       { appearance: "solid", tone: "primary", class: "bg-primary" },
       { appearance: "solid", tone: "success", class: "bg-success dark:text-background" },
-      { appearance: "solid", tone: "warning", class: "bg-warning-400 text-foreground" },
+      { appearance: "solid", tone: "warning", class: "bg-warning-400 text-foreground dark:text-background" },
       { appearance: "solid", tone: "danger", class: "bg-destructive dark:text-background" },
       { appearance: "solid", tone: "info", class: "bg-info" },
       { appearance: "outline", tone: "neutral", class: "border-inverse text-subtle-foreground" },

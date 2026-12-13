@@ -1,5 +1,4 @@
-import { BagIcon, ClockIcon, UsersIcon } from '@/components/icons';
-import { Badge } from '@/components/ui/badge';
+import { CheckCircleIcon, CheckIcon, ClockIcon, EditIcon, FlameIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -16,9 +15,15 @@ export type Ticket = {
     lines: { id: number; name: string; qty: number; note: string | null; options: string[] }[];
 };
 
-const ACTION = { pending: ['Start', 'cooking'], cooking: ['Ready', 'ready'] } as const;
+const ACTION = { pending: { label: 'Start', to: 'cooking', icon: FlameIcon }, cooking: { label: 'Ready', to: 'ready', icon: CheckIcon } } as const;
+const BAR = { pending: 'bg-warning-400', cooking: 'bg-primary', ready: 'bg-success' };
 
-/** One kitchen ticket: order, where it goes, minutes waiting (red when late), lines with options and notes, one action button. */
+/** What the cook calls the order: the pickup number for takeaway, the order number for dine in. */
+export const ticketId = (t: Ticket) => (t.type === 'takeaway' ? (t.pickup_number ?? t.number) : t.number);
+/** Where it goes. */
+export const ticketWhere = (t: Ticket) => (t.type === 'takeaway' ? `Takeaway · ${t.guest_name}` : (t.table ?? ''));
+
+/** One kitchen ticket: status bar, order and destination, minutes:seconds waiting (red when late), lines with options, notes, and one action (or the ready note). */
 export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdvance }: {
     ticket: Ticket;
     now: number;
@@ -27,37 +32,45 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
     busy?: boolean;
     onAdvance: (to: 'cooking' | 'ready') => void;
 }) {
-    const minutes = Math.max(0, Math.floor((now - new Date(ticket.since).getTime()) / 60_000));
-    const late = ticket.status !== 'ready' && minutes >= lateMinutes;
+    const seconds = Math.max(0, Math.floor((now - new Date(ticket.since).getTime()) / 1000));
+    const late = ticket.status !== 'ready' && seconds >= lateMinutes * 60;
     const action = ticket.status === 'ready' ? null : ACTION[ticket.status];
-    const takeaway = ticket.type === 'takeaway';
+    const notes = ticket.lines.filter((l) => l.note);
 
     return (
-        <article className={cn('flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-e1', late && 'border-destructive', highlight && 'ring-3 ring-primary/50')}
+        <article className={cn('flex shrink-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-e1', late && 'border-2 border-destructive', highlight && 'border-0 ring-3 ring-primary')}
             aria-label={`Order ${ticket.number}`}>
-            <header className="flex items-start gap-3">
-                <span className="grid size-9 place-items-center rounded-lg bg-secondary">{takeaway ? <BagIcon className="size-5" /> : <UsersIcon className="size-5" />}</span>
-                <div className="min-w-0 flex-1">
-                    <p className="text-body-strong">{ticket.number}</p>
-                    <p className="truncate text-body-sm text-muted-foreground">{takeaway ? `Takeaway · ${ticket.guest_name}` : ticket.table}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                    {highlight && <Badge tone="primary">New</Badge>}
-                    <span className={cn('flex items-center gap-1 text-body-sm', late ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
-                        <ClockIcon className="size-3.5" /> {minutes} min{late && ' · late'}
+            <div className={cn('h-1.5 shrink-0', BAR[ticket.status])} />
+            <div className="flex flex-col gap-3 p-4">
+                <header className="flex items-start gap-2.5">
+                    <div className="min-w-0 flex-1">
+                        <p className="text-h3">{ticketId(ticket)}</p>
+                        <p className="truncate text-body-strong text-link">{ticketWhere(ticket)}</p>
+                    </div>
+                    <span className={cn('flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2 text-[14px] font-semibold', late ? 'bg-error-100 text-destructive' : 'bg-secondary text-subtle-foreground')}>
+                        <ClockIcon size={16} />
+                        {String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}
+                        {late && <span className="sr-only">late</span>}
                     </span>
-                </div>
-            </header>
-            <ul className="flex flex-col gap-2">
-                {ticket.lines.map((l) => (
-                    <li key={l.id} className="text-body">
-                        <span className="text-body-strong">{l.qty}×</span> {l.name}
-                        {l.options.length > 0 && <p className="text-body-sm text-muted-foreground">{l.options.join(' · ')}</p>}
-                        {l.note && <p className="text-body-sm font-medium text-warning">Note: {l.note}</p>}
-                    </li>
+                </header>
+                <ul className="flex flex-col text-[16px] leading-[26px] font-medium">
+                    {ticket.lines.map((l) => (
+                        <li key={l.id}>
+                            <span className="whitespace-pre">{l.qty}x  {l.name}</span>
+                            {l.options.length > 0 && <p className="text-body-sm leading-5 text-muted-foreground">{l.options.join(' · ')}</p>}
+                        </li>
+                    ))}
+                </ul>
+                {notes.map((l) => (
+                    <p key={l.id} className="flex items-start gap-2 rounded-lg bg-warning-soft px-2.5 py-2 text-body-strong text-warning"><EditIcon size={14} className="mt-[3px] shrink-0" /> {l.note}</p>
                 ))}
-            </ul>
-            {action && <Button disabled={busy} onClick={() => onAdvance(action[1])}>{action[0]}</Button>}
+                {action && <Button size="lg" disabled={busy} onClick={() => onAdvance(action.to)}><action.icon /> {action.label}</Button>}
+                {ticket.status === 'ready' && (
+                    <p className="flex items-center justify-center gap-2 rounded-xl bg-success-soft p-3 text-body-strong text-success">
+                        <CheckCircleIcon size={16} /> {ticket.type === 'takeaway' ? 'Ready · waiting for pickup' : 'Ready · waiting to be served'}
+                    </p>
+                )}
+            </div>
         </article>
     );
 }

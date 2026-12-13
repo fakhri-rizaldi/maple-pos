@@ -2360,6 +2360,12 @@
     374,
     31,
     21
+   ],
+   [
+    470,
+    722,
+    340,
+    64
    ]
   ],
   "threshold": 0.01,
@@ -2371,7 +2377,8 @@
    "clock/date (227208)",
    "clock/date (227230)",
    "clock/date (227258)",
-   "clock/date (227284)"
+   "clock/date (227284)",
+   "kitchen| sound-enable banner: browsers keep audio locked until the first tap, so the page asks for one (not in the design)"
   ]
  },
  "kitchen-new-order": {
@@ -2432,6 +2439,12 @@
     374,
     31,
     21
+   ],
+   [
+    470,
+    722,
+    340,
+    64
    ]
   ],
   "threshold": 0.01,
@@ -2443,7 +2456,8 @@
    "clock/date (227417)",
    "clock/date (227439)",
    "clock/date (227467)",
-   "clock/date (227493)"
+   "clock/date (227493)",
+   "kitchen| sound-enable banner: browsers keep audio locked until the first tap, so the page asks for one (not in the design)"
   ]
  },
  "queue-tv": {
