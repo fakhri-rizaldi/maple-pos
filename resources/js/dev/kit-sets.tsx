@@ -1,18 +1,22 @@
 import * as React from 'react';
 
-import { AlertIcon, ArrowRightIcon, BellIcon, HeartIcon, PlusIcon, PrinterIcon, UserIcon } from '@/components/icons';
+import { AlertIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BellIcon, CartIcon, ChevronLeftIcon, ChevronRightIcon, HeartIcon, PlusIcon, PrinterIcon, UserIcon } from '@/components/icons';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
 import { PinInput } from '@/components/maple/pin-input';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { SearchBar } from '@/components/maple/search-bar';
+import { StatCard } from '@/components/maple/stat-card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { PageItem } from '@/components/ui/pagination';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -436,6 +440,176 @@ function ImageUploadSet() {
     );
 }
 
+function TabsSet() {
+    const styles = ['pill', 'underline', 'segmented'] as const;
+    const states = ['Default', 'Hover', 'Active', 'Focus', 'Disabled'];
+    const hover = { pill: '[&_button]:bg-accent! [&_button]:text-accent-foreground!', underline: '[&_button]:text-foreground!', segmented: '[&_button]:bg-neutral-100!' };
+
+    return (
+        <Block
+            title="Tabs"
+            colX={[199, 308, 417, 526, 635]}
+            size={[3522, 481]}
+            top={235}
+            cols={states}
+            rows={styles.map((v) => v[0].toUpperCase() + v.slice(1))}
+            cell={(r, c) => {
+                const st = states[c];
+                const variant = styles[r];
+                return (
+                    <Tabs
+                        label="Dine in"
+                        variant={variant}
+                        value={st === 'Active' ? 'a' : ''}
+                        items={[{ value: 'a', label: 'Dine in', disabled: st === 'Disabled' }]}
+                        // The list chrome (segmented tray, underline rule) belongs to the screen, the reference shows the bare tab.
+                        className={cn('[&_[role=tablist]]:border-b-0 [&_[role=tablist]]:bg-transparent [&_[role=tablist]]:p-0', st === 'Hover' && hover[variant], st === 'Focus' && '[&_button]:ring-3 [&_button]:ring-ring/30')}
+                    />
+                );
+            }}
+        />
+    );
+}
+
+function PaginationSet() {
+    const types = ['Page', 'Prev', 'Next', 'Ellipsis'] as const;
+    const states = ['Default', 'Hover', 'Focus', 'Active', 'Disabled'];
+
+    return (
+        <Block
+            title="Pagination"
+            colX={[199, 263, 327, 391, 455]}
+            size={[3522, 523]}
+            top={209}
+            cols={states}
+            rows={[...types]}
+            cell={(r, c) => {
+                const st = states[c];
+                const ellipsis = types[r] === 'Ellipsis';
+                return (
+                    <PageItem
+                        aria-label={types[r]}
+                        ellipsis={ellipsis}
+                        active={st === 'Active' && !ellipsis}
+                        disabled={st === 'Disabled' && !ellipsis}
+                        className={cn(
+                            st === 'Hover' && 'border-transparent bg-accent',
+                            st === 'Focus' && ring,
+                            st === 'Active' && ellipsis && 'border-primary bg-primary',
+                            st === 'Disabled' && ellipsis && 'opacity-50',
+                        )}
+                    >
+                        {types[r] === 'Page' ? '2' : types[r] === 'Prev' ? <ChevronLeftIcon /> : types[r] === 'Next' ? <ChevronRightIcon /> : '…'}
+                    </PageItem>
+                );
+            }}
+        />
+    );
+}
+
+function TableRowSet() {
+    const states = ['Default', 'Hover', 'Focus', 'Selected'];
+    const widths = [126, 160, 60, 120, 116];
+    const head = ['Order', 'Customer', 'Items', 'Status', 'Amount'];
+    const cellClass = 'px-0! first:pl-4! last:pr-4!';
+
+    return (
+        <Block
+            title="Table Row"
+            size={[3522, 461]}
+            top={235}
+            cols={states}
+            colX={[199, 813, 1427, 2041]}
+            rows={['Header', 'Body']}
+            cell={(r, c) => {
+                const st = states[c];
+                const style = cn(
+                    'border-b',
+                    st === 'Hover' && 'bg-secondary',
+                    st === 'Selected' && 'bg-accent',
+                    st === 'Focus' && 'outline-3 outline-ring/30',
+                );
+                return (
+                    <Table className="w-[582px] table-fixed">
+                        {r === 0 ? (
+                            <TableHeader>
+                                <TableRow className={cn(style, st === 'Hover' && 'bg-secondary!')}>
+                                    {head.map((h, i) => (
+                                        <TableHead key={h} className={cellClass} style={{ width: widths[i] }}>
+                                            {h}
+                                        </TableHead>
+                                    ))}
+                                </TableRow>
+                            </TableHeader>
+                        ) : (
+                            <TableBody>
+                                <TableRow className={cn(style, st === 'Default' && 'bg-card')} selected={st === 'Selected'}>
+                                    <TableCell className={cn(cellClass, 'font-semibold')} style={{ width: widths[0] }}>
+                                        #MK10248
+                                    </TableCell>
+                                    <TableCell className={cellClass} style={{ width: widths[1] }}>
+                                        <div className="flex items-center gap-2">
+                                            <Avatar size="xs">
+                                                <AvatarFallback>TN</AvatarFallback>
+                                            </Avatar>
+                                            Tazrin Nahar
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className={cn(cellClass, 'text-subtle-foreground')} style={{ width: widths[2] }}>
+                                        3
+                                    </TableCell>
+                                    <TableCell className={cellClass} style={{ width: widths[3] }}>
+                                        <Badge tone="warning">Preparing</Badge>
+                                    </TableCell>
+                                    <TableCell className={cn(cellClass, 'font-semibold')} style={{ width: widths[4] }}>
+                                        Rp 125.000
+                                    </TableCell>
+                                </TableRow>
+                            </TableBody>
+                        )}
+                    </Table>
+                );
+            }}
+        />
+    );
+}
+
+function StatCardSet() {
+    const trends = ['Up', 'Down', 'Neutral'] as const;
+    const tone = { Up: 'text-success', Down: 'text-destructive', Neutral: 'text-muted-foreground' };
+    const text = { Up: '12%', Down: '4%', Neutral: '0%' };
+
+    return (
+        <Block
+            title="Stat Card"
+            colX={[199, 501, 803]}
+            size={[3522, 571]}
+            top={261}
+            cols={[...trends]}
+            rows={['Brand', 'Default']}
+            cell={(r, c) => {
+                const t = trends[c];
+                return (
+                    <StatCard
+                        className="w-[270px]"
+                        variant={r === 0 ? 'brand' : 'default'}
+                        label="Total Orders"
+                        value="12.5K"
+                        icon={<CartIcon />}
+                        helper={
+                            <span className={cn('inline-flex items-center gap-0.5', r === 1 && tone[t])}>
+                                {t === 'Up' && <ArrowUpIcon size={12} className="stroke-[2.4]" />}
+                                {t === 'Down' && <ArrowDownIcon size={12} className="stroke-[2.4]" />}
+                                {text[t]}
+                            </span>
+                        }
+                    />
+                );
+            }}
+        />
+    );
+}
+
 export const kitSets: Record<string, React.ComponentType> = {
     button: ButtonSet,
     'icon-button': IconButtonSet,
@@ -451,4 +625,8 @@ export const kitSets: Record<string, React.ComponentType> = {
     'pin-input': PinInputSet,
     'quantity-stepper': QuantityStepperSet,
     'image-upload': ImageUploadSet,
+    tabs: TabsSet,
+    pagination: PaginationSet,
+    'table-row': TableRowSet,
+    'stat-card': StatCardSet,
 };

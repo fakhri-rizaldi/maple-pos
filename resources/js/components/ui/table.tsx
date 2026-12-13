@@ -12,7 +12,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
 }
 
 function TableHeader(props: React.ComponentProps<"thead">) {
-  return <thead data-slot="table-header" {...props} />
+  return <thead data-slot="table-header" className="[&_tr]:h-10 [&_tr]:bg-muted [&_tr]:hover:bg-muted" {...props} />
 }
 
 function TableBody(props: React.ComponentProps<"tbody">) {
@@ -39,7 +39,7 @@ function TableRow({
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  return <th data-slot="table-head" scope="col" className={cn("h-10 text-left text-caption font-medium whitespace-nowrap text-muted-foreground", className)} {...props} />
+  return <th data-slot="table-head" scope="col" className={cn("h-10 text-left text-overline font-medium whitespace-nowrap text-muted-foreground", className)} {...props} />
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {

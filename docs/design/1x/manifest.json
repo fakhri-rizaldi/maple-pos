@@ -2233,11 +2233,36 @@
     235,
     862,
     226
+   ],
+   [
+    324,
+    382,
+    28,
+    28
+   ],
+   [
+    938,
+    382,
+    28,
+    28
+   ],
+   [
+    1552,
+    382,
+    28,
+    28
+   ],
+   [
+    2166,
+    382,
+    28,
+    28
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Customer thumbnail: the reference uses the sample portrait photo, a design asset not in the app"
   ]
  },
  "component-stat-card": {
@@ -2262,11 +2287,48 @@
     261,
     2412,
     310
+   ],
+   [
+    367,
+    352,
+    72,
+    38
+   ],
+   [
+    669,
+    352,
+    72,
+    38
+   ],
+   [
+    971,
+    352,
+    72,
+    38
+   ],
+   [
+    367,
+    470,
+    72,
+    38
+   ],
+   [
+    669,
+    470,
+    72,
+    38
+   ],
+   [
+    971,
+    470,
+    72,
+    38
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Sparkline: the app has no sparkline on stat cards"
   ]
  },
  "component-card": {

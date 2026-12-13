@@ -2,7 +2,7 @@
 
 use Tests\Browser\Support\Fidelity;
 
-$sets = ['button', 'icon-button', 'badge', 'avatar', 'checkbox', 'radio', 'switch', 'input', 'textarea', 'select', 'search-bar', 'pin-input', 'quantity-stepper', 'image-upload'];
+$sets = ['button', 'icon-button', 'badge', 'avatar', 'checkbox', 'radio', 'switch', 'input', 'textarea', 'select', 'search-bar', 'pin-input', 'quantity-stepper', 'image-upload', 'tabs', 'pagination', 'table-row', 'stat-card'];
 
 foreach ($sets as $set) {
     it("matches the design: component $set", function () use ($set) {

@@ -7,19 +7,21 @@ import { cn } from "@/lib/utils"
 const listVariants = cva("inline-flex w-fit items-center", {
   variants: {
     variant: {
+      pill: "gap-2",
       segmented: "gap-1 rounded-full bg-secondary p-1",
-      underline: "gap-5 border-b border-border",
+      underline: "gap-6 border-b border-border",
     },
   },
 })
 
 const triggerVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 text-button whitespace-nowrap text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        segmented: "h-8 rounded-full px-4 hover:bg-accent hover:text-accent-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-e1",
-        underline: "-mb-px h-10 border-b-2 border-transparent px-1 hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground",
+        pill: "h-8 rounded-full px-4 text-button text-subtle-foreground hover:bg-accent hover:text-accent-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-glow",
+        segmented: "h-7 rounded-full px-3.5 text-body-sm font-medium hover:bg-neutral-100 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-e1",
+        underline: "flex-col text-body-strong hover:text-foreground data-[state=active]:text-link after:block after:h-0.5 after:w-full after:rounded-full after:bg-transparent data-[state=active]:after:bg-primary",
       },
     },
   }
@@ -45,7 +47,7 @@ function Tabs({
   value?: string
   defaultValue?: string
   onValueChange?: (value: string) => void
-  variant?: "segmented" | "underline"
+  variant?: "pill" | "segmented" | "underline"
   label?: string
   className?: string
 }) {
