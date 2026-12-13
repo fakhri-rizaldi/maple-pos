@@ -43,6 +43,7 @@ class FidelitySeeder extends Seeder
             'pos-ready-toast' => self::pos(cooking: '#MK10264'),
             'pos-payment-cash' => self::pos(pay: 'cash'),
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
+            'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
         };
     }
 
@@ -161,6 +162,36 @@ class FidelitySeeder extends Seeder
         $order($bill('dine_in', 'Table 7', 'Rafi Ahmed', '14:34'), '#MK10266', 'waiting', 'qr', '14:34', $sample);
         if ($pay !== 'cash') {
             $order($t4, '#MK10267', 'waiting', 'qr', '14:35', $sample);
+        }
+    }
+
+    /**
+     * The Menu List sample at 15:00 on Thursday 10 Dec 2026: 24 items (Food 10, Drinks 6, Snacks 4, Dessert 4), the first eight as in the design with their
+     * "Updated" times, Margherita Pizza and Strawberry Cupcake sold out. The Cheese Burger's option group stays: the design has no Options tab, the diff masks it.
+     */
+    private static function menu(): void
+    {
+        $now = CarbonImmutable::parse('2026-12-10 15:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        User::firstWhere('username', 'tazrin.nahar')->givePermissionTo('master.menu'); // the design's cashier manages the menu on this screen
+
+        foreach (['Chicken Biryani' => 'food-biryani', 'Creamy Alfredo Pasta' => 'food-pasta', 'Margherita Pizza' => 'food-pizza'] as $name => $photo) {
+            $source = base_path("../maple-design-system-work/assets/$photo.png");
+            is_file($source) && Storage::disk('public')->put("menu/$photo.png", file_get_contents($source)) && MenuItem::firstWhere('name', $name)->forceFill(['photo_path' => "menu/$photo.png"])->save();
+        }
+        $category = MenuCategory::pluck('id', 'name');
+        // Filler rows past the first page: 5 Food, 5 Drinks, 3 Snacks, 3 Dessert.
+        foreach (['Food' => 5, 'Drinks' => 5, 'Snacks' => 3, 'Dessert' => 3] as $name => $count) {
+            foreach (range(1, $count) as $i) {
+                MenuItem::create(['name' => "$name sample $i", 'menu_category_id' => $category[$name], 'price' => 30000])->forceFill(['sort' => 100 + $i])->save();
+            }
+        }
+        $updated = ['Chicken Biryani' => '2026-12-10 09:12', 'Cheese Burger' => '2026-12-10 09:12', 'Creamy Alfredo Pasta' => '2026-12-09 18:40', 'Margherita Pizza' => '2026-12-10 13:05',
+            'Iced Orange' => '2026-12-08 10:00', 'French Fries' => '2026-12-08 10:00', 'Garden Salad' => '2026-12-07 10:00', 'Strawberry Cupcake' => '2026-12-10 14:10'];
+        foreach ($updated as $name => $at) {
+            MenuItem::where('name', $name)->update(['updated_at' => CarbonImmutable::parse($at, 'Asia/Jakarta'), 'is_available' => ! in_array($name, ['Margherita Pizza', 'Strawberry Cupcake'])]);
         }
     }
 }

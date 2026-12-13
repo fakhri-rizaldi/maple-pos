@@ -4,12 +4,12 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-const listVariants = cva("inline-flex w-fit items-center", {
+const listVariants = cva("inline-flex items-center", {
   variants: {
     variant: {
-      pill: "gap-2",
-      segmented: "gap-1 rounded-full bg-secondary p-1",
-      underline: "gap-6 border-b border-border",
+      pill: "w-fit gap-2",
+      segmented: "w-fit gap-1 rounded-full bg-secondary p-1",
+      underline: "w-full gap-6 border-b border-border",
     },
   },
 })

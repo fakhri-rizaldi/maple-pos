@@ -2078,12 +2078,33 @@
     131,
     208,
     520
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1308,
+    50,
+    60,
+    14
+   ],
+   [
+    1298,
+    292,
+    40,
+    576
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (388921)",
-   "sidebar nav list (band; later-module items shift the rest) (388801)"
+   "sidebar nav list (band; later-module items shift the rest) (388801)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "header role text (design sample says Admin; the seeded user is a Kasir)",
+   "row \"more\" (...) menu: no per-row actions feature"
   ]
  },
  "menu-add-item": {
@@ -2108,12 +2129,47 @@
     131,
     208,
     520
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1308,
+    50,
+    60,
+    14
+   ],
+   [
+    1298,
+    292,
+    40,
+    576
+   ],
+   [
+    965,
+    893,
+    125,
+    40
+   ],
+   [
+    1085,
+    92,
+    70,
+    24
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (389366)",
-   "sidebar nav list (band; later-module items shift the rest) (389246)"
+   "sidebar nav list (band; later-module items shift the rest) (389246)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "header role text (design sample says Admin; the seeded user is a Kasir)",
+   "row \"more\" (...) menu: no per-row actions feature",
+   "panel footer \"Delete item\": menu items cannot be deleted (no such feature)",
+   "panel tab \"Options\": not in the design, an existing feature kept"
   ]
  },
  "menu-edit-details": {
@@ -2138,12 +2194,47 @@
     131,
     208,
     520
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1308,
+    50,
+    60,
+    14
+   ],
+   [
+    1298,
+    292,
+    40,
+    576
+   ],
+   [
+    965,
+    893,
+    125,
+    40
+   ],
+   [
+    1085,
+    92,
+    70,
+    24
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (389900)",
-   "sidebar nav list (band; later-module items shift the rest) (389780)"
+   "sidebar nav list (band; later-module items shift the rest) (389780)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "header role text (design sample says Admin; the seeded user is a Kasir)",
+   "row \"more\" (...) menu: no per-row actions feature",
+   "panel footer \"Delete item\": menu items cannot be deleted (no such feature)",
+   "panel tab \"Options\": not in the design, an existing feature kept"
   ]
  },
  "menu-edit-recipe": {
@@ -2168,12 +2259,47 @@
     131,
     208,
     520
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1308,
+    50,
+    60,
+    14
+   ],
+   [
+    1298,
+    292,
+    40,
+    576
+   ],
+   [
+    965,
+    893,
+    125,
+    40
+   ],
+   [
+    1085,
+    92,
+    70,
+    24
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (390453)",
-   "sidebar nav list (band; later-module items shift the rest) (390333)"
+   "sidebar nav list (band; later-module items shift the rest) (390333)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "header role text (design sample says Admin; the seeded user is a Kasir)",
+   "row \"more\" (...) menu: no per-row actions feature",
+   "panel footer \"Delete item\": menu items cannot be deleted (no such feature)",
+   "panel tab \"Options\": not in the design, an existing feature kept"
   ]
  },
  "kitchen-columns": {

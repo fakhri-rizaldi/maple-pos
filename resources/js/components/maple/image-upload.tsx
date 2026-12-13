@@ -12,6 +12,7 @@ export function ImageUpload({
     error,
     maxSizeMb = 2,
     className,
+    zoneClassName,
 }: {
     /** URL of the current image; shows the filled state. */
     value?: string
@@ -21,6 +22,8 @@ export function ImageUpload({
     error?: string
     maxSizeMb?: number
     className?: string
+    /** Overrides for the drop zone itself, e.g. a shorter height inside a side panel. */
+    zoneClassName?: string
 }) {
     const input = React.useRef<HTMLInputElement>(null)
     const [dragging, setDragging] = React.useState(false)
@@ -51,6 +54,7 @@ export function ImageUpload({
                 className={cn(
                     'relative flex h-[200px] flex-col items-center justify-center gap-2 overflow-hidden rounded-lg p-5 text-center',
                     value ? 'bg-secondary' : dragging ? 'bg-accent' : message ? 'bg-card' : 'bg-secondary',
+                    zoneClassName,
                 )}
             >
                 {!value && (
