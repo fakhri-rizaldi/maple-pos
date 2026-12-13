@@ -24,7 +24,7 @@ export function PaymentDialog({ bill, rates, onClose }: { bill: OpenBill; rates:
     const [lineText, setLineText] = useState<Record<number, string>>({});
     const [billText, setBillText] = useState('');
     const [receivedText, setReceivedText] = useState('');
-    const [method, setMethod] = useState<'cash' | null>(canDiscount ? null : 'cash');
+    const [method, setMethod] = useState<'cash' | null>('cash');
     const [paying, setPaying] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
     const key = useRef<string | null>(null);
@@ -165,7 +165,7 @@ export function PaymentDialog({ bill, rates, onClose }: { bill: OpenBill; rates:
                             className={cn('flex h-[50px] items-center gap-2.5 rounded-md p-3.5 text-left text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/30', cash ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                             <span className={cn('size-5 shrink-0 rounded-full bg-card', cash ? 'border-[6px] border-primary' : 'border-[1.5px] border-input')} /> Cash
                         </button>
-                        <div aria-hidden className="h-[50px]" /> {/* Debit: switched off */}
+                        {!cash && <div aria-hidden className="h-[50px]" />} {/* Debit: switched off; its slot holds the amount block once Cash is chosen */}
                         {cash && <>{amount}{quickButtons}{change}</>}
                         {splitRow}
                     </div>

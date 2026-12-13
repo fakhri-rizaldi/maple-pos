@@ -55,7 +55,7 @@ it('takes a guest QR order through the kitchen to a split cash payment', functio
         ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=checkbox[name="French Fries"i]')
         ->fill('[aria-label="Discount for Cheese Burger"]', '10%')
         ->fill('[aria-label="Discount for the whole bill"]', '10%')
-        ->click('internal:role=radio[name="Cash"i]')->click('Exact')->click('button:has-text("Pay Rp")');
+        ->click('Exact')->click('button:has-text("Pay Rp")');
 
     $rina = BillMath::quote([['amount' => 25_000, 'discount' => 0], ['amount' => 40_000, 'discount' => 4_000]], 'percent', 10, 10, 0, 100);
     expect($rina['total'])->toBe(60_400);
@@ -65,7 +65,7 @@ it('takes a guest QR order through the kitchen to a split cash payment', functio
 
     // Andi pays the rest; the bill closes.
     $pos->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
-        ->click('internal:role=radio[name="Cash"i]')->click('Exact')->click('button:has-text("Pay Rp")')
+        ->click('Exact')->click('button:has-text("Pay Rp")')
         ->assertSee('Rp '.number_format(BillMath::quote([['amount' => 22_000, 'discount' => 0]], null, 0, 10, 0, 100)['total'], 0, ',', '.'))
         ->assertNoJavaScriptErrors();
 

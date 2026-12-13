@@ -50,6 +50,11 @@ it('matches the design: payment with cash', function () {
     Fidelity::assertMatches($page, 'pos-payment-cash');
 });
 
+it('shows the amount field as soon as the payment dialog opens (Cash preselected)', function () {
+    posWithCart('pos-payment-with-discount')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+        ->assertVisible('internal:label="Amount received"i');
+});
+
 it('matches the design: payment with discount', function () {
     $page = posWithCart('pos-payment-with-discount')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
         ->fill('[aria-label="Discount for Cheese Burger"]', '10%')->fill('[aria-label="Discount for the whole bill"]', '10%');

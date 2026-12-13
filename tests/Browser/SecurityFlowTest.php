@@ -54,7 +54,7 @@ it('records one payment when Pay is double-clicked', function () {
         'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]]], $tazrin, (string) Str::uuid());
 
     visit('/pos')->resize(1024, 768)
-        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('internal:role=radio[name="Cash"i]')->click('Exact')
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('Exact')
         ->click('button:has-text("Pay Rp")', ['clickCount' => 2])
         ->assertSee('PAID');
 

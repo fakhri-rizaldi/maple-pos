@@ -1412,6 +1412,12 @@
     28,
     42,
     42
+   ],
+   [
+    862,
+    245,
+    220,
+    322
    ]
   ],
   "threshold": 0.01,
@@ -1436,7 +1442,8 @@
    "pos| category tile image: categories have no images (icon shown instead)",
    "pos| category tile image: categories have no images (icon shown instead)",
    "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| header avatar photo: no avatar feature"
+   "pos| header avatar photo: no avatar feature",
+   "pos| Cash tile and the amount/change block it reveals: user-approved deviation: Cash preselected (2026-12-13)"
   ]
  },
  "pos-split-by-item": {
