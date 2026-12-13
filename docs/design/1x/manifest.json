@@ -3537,6 +3537,30 @@
     844
    ],
    [
+    574,
+    310,
+    823,
+    66
+   ],
+   [
+    994,
+    443,
+    403,
+    122
+   ],
+   [
+    852,
+    712,
+    545,
+    64
+   ],
+   [
+    574,
+    790,
+    847,
+    160
+   ],
+   [
     30,
     131,
     208,
@@ -3547,6 +3571,10 @@
   "mask_notes": [
    "header bell (411693)",
    "settings section list (411711)",
+   "App name and Short name fields (feature not built); Restaurant name sits in the first column",
+   "Mark logo card (feature not built)",
+   "WhatsApp field (feature not built); Instagram sits in the second column",
+   "Opening hours group and note (feature not built)",
    "sidebar nav list (band; later-module items shift the rest) (411573)"
   ]
  },
@@ -3574,6 +3602,18 @@
     984
    ],
    [
+    1082,
+    209,
+    148,
+    38
+   ],
+   [
+    574,
+    276,
+    439,
+    640
+   ],
+   [
     30,
     131,
     208,
@@ -3584,6 +3624,8 @@
   "mask_notes": [
    "header bell (412829)",
    "settings section list (412847)",
+   "Test print button (feature not built)",
+   "Printer status, connection, printing toggles and receipt content checks (features not built); Paper width and Footer text are in the same column in other positions",
    "sidebar nav list (band; later-module items shift the rest) (412709)"
   ]
  },

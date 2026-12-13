@@ -1,0 +1,83 @@
+import { Logo } from '@/components/maple/logo';
+import { formatRupiah } from '@/lib/money';
+
+export type ReceiptLine = { name: string; qty: number; unit_price: number; options: string[]; discount: number; total: number };
+export type ReceiptData = {
+    bill_number: string;
+    orders: string[];
+    date: string;
+    cashier: string | null;
+    table: string | null;
+    guest_name: string;
+    pickup_number: string | null;
+    lines: ReceiptLine[];
+    subtotal: number;
+    bill_discount: number;
+    service: number;
+    tax: number;
+    rounding: number;
+    total: number;
+    received: number;
+    change: number;
+    refunded: boolean;
+};
+export type ReceiptOutlet = { name: string; address: string; phone: string; instagram: string; logo_url: string | null };
+
+const n = (v: number) => v.toLocaleString('id-ID');
+
+function Cols({ a, b, strong }: { a: string; b: string; strong?: boolean }) {
+    return (
+        <div className={`flex w-full justify-between gap-2 ${strong ? 'text-body-strong' : 'text-caption'}`}>
+            <span>{a}</span>
+            <span className="text-right tabular-nums">{b}</span>
+        </div>
+    );
+}
+
+// The design's dashed rule: 4 on, 3 off, 1px.
+const Rule = () => <div aria-hidden className="h-px w-full bg-[repeating-linear-gradient(90deg,currentColor_0_4px,transparent_4px_7px)]" />;
+
+/** The thermal receipt paper (58/80 mm), shared by the receipt page and the Settings preview. Ink is fixed dark on white in both themes. */
+export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, taxLabel = 'Tax', method = 'Cash' }: { outlet: ReceiptOutlet; paperWidth: number; footer: string; receipt: ReceiptData; taxLabel?: string; method?: string }) {
+    const contact = [outlet.phone, outlet.instagram].filter(Boolean).join(' · ');
+
+    return (
+        <article style={{ width: paperWidth * 3.775 }} className="box-border flex flex-col items-center gap-2 bg-white px-[18px] pt-5 pb-6 font-sans text-neutral-950 shadow-e1 print:shadow-none">
+            {outlet.logo_url ? <img src={outlet.logo_url} alt="" className="h-[34px] w-auto" /> : <Logo className="size-[34px] [&_img]:drop-shadow-none" />}
+            <strong className="text-body-strong uppercase">{outlet.name}</strong>
+            {outlet.address && <span className="text-center text-caption">{outlet.address}</span>}
+            {contact && <span className="text-center text-caption">{contact}</span>}
+            <Rule />
+            <Cols a="Invoice" b={r.bill_number} />
+            {r.orders.length > 0 && <Cols a={r.orders.length > 1 ? 'Orders' : 'Order'} b={r.orders.join(', ')} />}
+            <Cols a="Date" b={r.date} />
+            {r.cashier && <Cols a="Cashier" b={r.cashier} />}
+            {r.table ? <Cols a="Table" b={`${r.table} · ${r.guest_name}`} /> : <Cols a="Takeaway" b={`${r.pickup_number ?? ''} · ${r.guest_name}`} />}
+            <Rule />
+            {r.lines.map((l, i) => (
+                <div key={i} className="flex w-full flex-col">
+                    <strong className="text-body-strong">{l.name}</strong>
+                    {l.options.length > 0 && <span className="text-caption">{l.options.join(', ')}</span>}
+                    <Cols a={`${l.qty} x ${n(l.unit_price)}`} b={n(l.qty * l.unit_price)} />
+                    {l.discount > 0 && <Cols a="Discount" b={`-${n(l.discount)}`} />}
+                </div>
+            ))}
+            <Rule />
+            <Cols a="Subtotal" b={n(r.subtotal)} />
+            {r.bill_discount > 0 && <Cols a="Discount" b={`-${n(r.bill_discount)}`} />}
+            {r.service > 0 && <Cols a="Service" b={n(r.service)} />}
+            <Cols a={taxLabel} b={n(r.tax)} />
+            {r.rounding !== 0 && <Cols a="Rounding" b={`${r.rounding > 0 ? '+' : '-'}${n(Math.abs(r.rounding))}`} />}
+            <Cols a="TOTAL" b={formatRupiah(r.total)} strong />
+            <Cols a={method} b={n(r.received)} />
+            <Cols a="Change" b={n(r.change)} />
+            <p className="text-body-strong">{r.refunded ? 'REFUNDED' : 'PAID'}</p>
+            <Rule />
+            {footer.split(' · ').map((t) => (
+                <p key={t} className="text-center text-caption">
+                    {t}
+                </p>
+            ))}
+        </article>
+    );
+}

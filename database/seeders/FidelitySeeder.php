@@ -11,6 +11,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\StockMovement;
+use App\Models\Setting;
 use App\Models\Shift;
 use App\Models\Table;
 use App\Models\User;
@@ -60,9 +61,21 @@ class FidelitySeeder extends Seeder
             // Six tickets; T-018 arrives while the page is open (state 'kitchen-arrival').
             'kitchen-new-order' => self::kitchen(false),
             'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
+            'settings-general', 'settings-printer-receipt' => self::settings($key),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
+    private static function settings(string $key): void
+    {
+        Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
+        User::firstWhere('username', 'tazrin.nahar')->syncRoles('Admin');
+        foreach (['outlet_name' => 'The Maple Board Game Cafe', 'outlet_phone' => '021 7180 2233', 'outlet_instagram' => '@themaple.bgc',
+            'outlet_address' => $key === 'settings-general' ? 'Jl. Taman Kemang No. 12, Mampang Prapatan, Jakarta Selatan 12730' : 'Jl. Taman Kemang No. 12, Jakarta Selatan'] as $k => $v) {
+            Setting::put($k, $v);
+        }
     }
 
     /**
