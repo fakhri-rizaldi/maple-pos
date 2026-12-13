@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bill;
+use App\Models\Order;
 use App\Models\Table;
 use App\Services\Audit;
+use App\Services\BusinessDay;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,15 +19,24 @@ class TableController extends Controller
 {
     public function index(): Response
     {
-        return Inertia::render('tables/index', ['tables' => $this->rows()]);
+        $today = Order::whereHas('bill', fn ($q) => $q->where('business_date', BusinessDay::date())->where('type', 'dine_in'))->whereNotIn('status', ['rejected', 'voided']);
+        $dineIn = (clone $today)->count();
+
+        return Inertia::render('tables/index', [
+            'tables' => $this->rows(),
+            'qr_orders_today' => $qr = (clone $today)->where('source', 'qr')->count(),
+            'qr_share' => $dineIn ? (int) round($qr * 100 / $dineIn) : 0,
+        ]);
     }
 
     public function print(Request $request): Response
     {
         $only = $request->integer('table');
+        $inactive = $request->boolean('inactive');
 
         return Inertia::render('tables/print', [
-            'tables' => $this->rows()->filter(fn ($t) => $t['is_active'] && (! $only || $t['id'] === $only))->values(),
+            'tables' => $this->rows()->filter(fn ($t) => ($t['is_active'] || $inactive) && (! $only || $t['id'] === $only))->values(),
+            'large' => $request->query('large', '1') !== '0',
         ]);
     }
 
@@ -80,10 +91,12 @@ class TableController extends Controller
 
     private function rows()
     {
-        $open = Bill::where('status', 'open')->pluck('table_id')->all();
+        // Open bill total = live lines of the orders the cashier accepted (the same orders the POS bill lists).
+        $open = Bill::where('status', 'open')->with(['orders' => fn ($q) => $q->whereIn('status', ['pending', 'cooking', 'ready', 'served', 'picked_up'])->with('lines')])->get()
+            ->mapWithKeys(fn (Bill $b) => [$b->table_id => $b->orders->flatMap->lines->whereNull('voided_at')->sum(fn ($l) => $l->qty * $l->unit_price - $l->discount_amount)]);
 
         return Table::orderByRaw("nullif(regexp_replace(name, '\D', '', 'g'), '')::int nulls last, name")->get()
-            ->map(fn (Table $t) => [...$t->only('id', 'name', 'area', 'seats', 'is_active'), 'has_open_bill' => in_array($t->id, $open), 'qr_url' => $t->guestUrl()]);
+            ->map(fn (Table $t) => [...$t->only('id', 'name', 'area', 'seats', 'is_active'), 'has_open_bill' => $open->has($t->id), 'open_total' => (int) $open->get($t->id, 0), 'qr_url' => $t->guestUrl()]);
     }
 
     private function assertNoOpenBill(Table $table): void

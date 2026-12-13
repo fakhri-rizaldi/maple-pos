@@ -50,6 +50,7 @@ class FidelitySeeder extends Seeder
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
+            'tables-all', 'tables-edit', 'tables-print' => self::tables(),
             'users-all', 'users-edit', 'users-reset-pin' => self::staff(true),
             'access-roles', 'access-add-role' => self::staff(false),
             'kitchen-columns' => self::kitchen(true),
@@ -59,6 +60,34 @@ class FidelitySeeder extends Seeder
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /**
+     * The Tables sample at 15:00 on Thursday 10 Dec 2026, signed in as an Admin: T1-T12 (T12 inactive), open bills on T2 / T4 / T6 (Rp 184.000 / 296.000 /
+     * 212.000) and 58 dine-in orders today, 37 of them from a table QR.
+     */
+    private static function tables(): void
+    {
+        $now = CarbonImmutable::parse('2026-12-10 15:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
+        User::firstWhere('username', 'tazrin.nahar')->syncRoles('Admin');
+
+        $item = MenuItem::first();
+        $order = function (Bill $bill, string $number, string $source, int $price = 0) use ($item, $now) {
+            $o = Order::forceCreate(['bill_id' => $bill->id, 'number' => $number, 'source' => $source, 'status' => 'served', 'created_at' => $now, 'updated_at' => $now]);
+            $price && $o->lines()->forceCreate(['menu_item_id' => $item->id, 'name' => $item->name, 'qty' => 1, 'unit_price' => $price, 'options' => [], 'choice_ids' => []]);
+        };
+        foreach (['T2' => 184000, 'T4' => 296000, 'T6' => 212000] as $table => $price) {
+            $bill = Bill::forceCreate(['number' => "FB-$table", 'type' => 'dine_in', 'table_id' => Table::firstWhere('name', $table)->id, 'guest_name' => 'Guest', 'status' => 'open', 'business_date' => '2026-12-10', 'opened_at' => $now]);
+            $order($bill, "#OPEN-$table", 'qr', $price);
+        }
+        $paid = Bill::forceCreate(['number' => 'FB-PAID', 'type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T1')->id, 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => '2026-12-10', 'opened_at' => $now]);
+        foreach (range(1, 55) as $i) {
+            $order($paid, "#DONE-$i", $i <= 34 ? 'qr' : 'cashier');
+        }
     }
 
     /**
