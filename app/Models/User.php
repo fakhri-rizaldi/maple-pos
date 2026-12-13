@@ -87,11 +87,11 @@ class User extends Authenticatable
         $result = DB::transaction(function () use ($username, $pin) {
             $user = self::where('username', $username)->lockForUpdate()->first();
             if (! $user) {
-                // Same bcrypt cost, counter and wording as a wrong PIN, so neither timing nor text reveals which usernames exist.
+                // The key is the exact submitted string, matching the case-sensitive lookup above. Same bcrypt cost, counter and wording as a wrong PIN, so neither timing nor text reveals which usernames exist.
                 Hash::make($pin);
-                $key = 'pin-attempts:'.strtolower($username);
+                $key = 'pin-attempts:'.$username;
                 Cache::add($key, 0, now()->addDay());
-                $failed = Cache::increment($key);
+                $failed = Cache::increment($key) ?: 1; // false if the key expired between add and increment
 
                 return $failed >= self::MAX_PIN_ATTEMPTS ? 'locked' : self::MAX_PIN_ATTEMPTS - $failed;
             }

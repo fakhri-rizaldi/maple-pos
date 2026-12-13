@@ -21,7 +21,7 @@ class PinLoginController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'username' => ['required', 'string'],
+            'username' => ['required', 'string', 'max:255'],
             'pin' => ['required', 'digits:6'],
         ]);
 
