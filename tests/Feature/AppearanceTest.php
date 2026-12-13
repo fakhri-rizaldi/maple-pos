@@ -63,3 +63,12 @@ it('keeps login, guest and queue pages light', function () {
         ->and($isDark($dark()->get("/t/{$table->qr_token}")))->toBeFalse()
         ->and($isDark($dark()->get('/dashboard')))->toBeTrue();
 });
+
+it('shares the resolved appearance as a prop, forced light on login', function () {
+    $dark = fn () => $this->withUnencryptedCookie('appearance', 'dark');
+
+    $dark()->get('/login')->assertInertia(fn ($p) => $p->where('appearance', 'light'));
+
+    ($this->as)('Owner');
+    $dark()->get('/dashboard')->assertInertia(fn ($p) => $p->where('appearance', 'dark'));
+});

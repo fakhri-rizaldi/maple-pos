@@ -14,13 +14,18 @@ const subscribe = (callback: () => void) => {
     return () => listeners.delete(callback);
 };
 
+/** Put the <html> class and colour-scheme in line with the server's resolved theme. */
+export function syncAppearance(mode: Appearance): void {
+    document.documentElement.classList.toggle('dark', mode === 'dark');
+    document.documentElement.style.colorScheme = mode;
+    listeners.forEach((listener) => listener());
+}
+
 export function useAppearance() {
     const appearance = useSyncExternalStore(subscribe, read, () => 'light' as Appearance);
 
     const updateAppearance = (mode: Appearance): void => {
-        document.documentElement.classList.toggle('dark', mode === 'dark');
-        document.documentElement.style.colorScheme = mode;
-        listeners.forEach((listener) => listener());
+        syncAppearance(mode);
         router.post('/settings/appearance', { appearance: mode }, { preserveScroll: true, preserveState: true });
     };
 

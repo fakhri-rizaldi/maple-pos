@@ -5,9 +5,9 @@ use Database\Seeders\DemoSeeder;
 beforeEach(fn () => $this->seed(DemoSeeder::class));
 
 // Every staff screen reachable from the sidebar; add new routes here.
-const STAFF_ROUTES = ['/dashboard', '/pos', '/kitchen', '/menu', '/ingredients', '/suppliers', '/users', '/tables', '/access', '/goods-receipts', '/stock/history', '/settings'];
+const STAFF_ROUTES = ['/dashboard', '/pos', '/kitchen', '/menu', '/ingredients', '/suppliers', '/users', '/tables', '/access', '/goods-receipts', '/stock-history', '/settings'];
 
-// Visible text nodes whose colour is under 3:1 against the first opaque background behind them.
+// Visible text nodes whose colour is under WCAG AA against the first opaque background behind them.
 const LOW_CONTRAST = <<<'JS'
 (() => {
     // Computed colours may come back as oklch()/color(srgb ...): let a canvas turn them into 0-255 RGBA.
@@ -23,7 +23,9 @@ const LOW_CONTRAST = <<<'JS'
         if (r.width < 1 || r.height < 1 || s.visibility === 'hidden' || s.opacity === '0') continue;
         const fg = parse(s.color), [l1, l2] = [lum(fg.rgb), lum(bgOf(el))].sort((a, b) => b - a);
         const ratio = (l1 + 0.05) / (l2 + 0.05);
-        if (ratio < 3) bad.push(`${text.slice(0, 30)} (${ratio.toFixed(2)}) <${el.tagName.toLowerCase()} class="${el.className}">`);
+        // WCAG AA: 4.5:1, or 3:1 for large text (24px, or 18.66px bold).
+        const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && Number(s.fontWeight) >= 700);
+        if (ratio < (large ? 3 : 4.5)) bad.push(`${text.slice(0, 30)} (${ratio.toFixed(2)}) <${el.tagName.toLowerCase()} class="${el.className}">`);
     }
     return bad.join(' | ');
 })()
@@ -31,10 +33,12 @@ JS;
 
 it('keeps text readable in dark mode on every staff screen', function (string $path) {
     actingAsDemo('hendra');
-    $page = visit($path)->resize(1440, 960)->assertNoJavaScriptErrors();
-    // No transitions, so colours are sampled after the switch, not mid-fade.
-    $page->script("document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important}</style>'); document.documentElement.classList.add('dark')");
-    $page->assertScript('document.documentElement.classList.contains("dark")');
+    // The real cookie, then a fresh load: the server renders the dark class and no transitions run.
+    // (A different URL for the first visit, so the second one is a real load.)
+    $page = visit($path === '/settings' ? '/dashboard' : '/settings')->resize(1440, 960);
+    $page->script("document.cookie = 'appearance=dark; path=/'");
+    $page->navigate($path)->assertNoJavaScriptErrors()->assertScript('document.documentElement.classList.contains("dark")');
+    $page->script("document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important}</style>')");
 
     expect($page->script(LOW_CONTRAST))->toBe('');
 })->with(STAFF_ROUTES);
@@ -45,4 +49,14 @@ it('switches theme from Settings and remembers it', function () {
     visit('/settings')->resize(1440, 960)->click('button:has-text("Appearance")')->click('internal:role=tab[name="Dark"i]')
         ->assertScript('document.documentElement.classList.contains("dark")')
         ->navigate('/dashboard')->assertScript('document.documentElement.classList.contains("dark")');
+});
+
+it('turns the page light again when a dark user logs out', function () {
+    actingAsDemo('hendra');
+
+    visit('/settings')->resize(1440, 960)->click('button:has-text("Appearance")')->click('internal:role=tab[name="Dark"i]')
+        ->assertScript('document.documentElement.classList.contains("dark")')
+        ->click('[data-test=sidebar-menu-button]')->click('[data-test=logout-button]')
+        ->assertSee('Welcome back')
+        ->assertScript('! document.documentElement.classList.contains("dark")');
 });

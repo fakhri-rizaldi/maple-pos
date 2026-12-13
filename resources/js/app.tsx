@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import './echo';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { syncAppearance, type Appearance } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import GuestLayout from '@/layouts/guest-layout';
 
@@ -60,3 +61,6 @@ router.on('httpException', (event) => {
     );
     event.preventDefault();
 });
+
+// Inertia visits don't re-render the server HTML, so follow the theme each page resolves (login and the TV are always light).
+router.on('navigate', (e) => syncAppearance((e.detail.page.props.appearance as Appearance | undefined) ?? 'light'));
