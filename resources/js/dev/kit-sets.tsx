@@ -4,6 +4,9 @@ import { ArrowRightIcon, BellIcon, HeartIcon, PlusIcon, PrinterIcon, UserIcon } 
 import { IconButton } from '@/components/maple/icon-button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup } from '@/components/ui/radio-group';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -134,9 +137,96 @@ function AvatarSet() {
     );
 }
 
+function CheckboxSet() {
+    const rows = ['Off', 'On', 'Indeterminate'] as const;
+    const states = ['Default', 'Hover', 'Focus', 'Disabled'];
+
+    return (
+        <Block
+            title="Checkbox"
+            colX={[199, 305, 411, 517]}
+            size={[1440, 453]}
+            top={235}
+            cols={states}
+            rows={[...rows]}
+            cell={(r, c) => (
+                // FigCraft clips the focus ring at the component bounds, so only the right edge shows.
+                <div className={cn(states[c] === 'Focus' && 'overflow-hidden')}>
+                    <Checkbox
+                        label="Dine in"
+                        checked={r === 0 ? false : r === 1 ? true : 'indeterminate'}
+                        disabled={states[c] === 'Disabled'}
+                        className={cn(states[c] === 'Hover' && (r === 0 ? 'border-maple-300' : 'border-primary-hover! bg-primary-hover!'), states[c] === 'Focus' && ring)}
+                    />
+                </div>
+            )}
+        />
+    );
+}
+
+function RadioSet() {
+    const states = ['Default', 'Hover', 'Focus', 'Disabled'];
+
+    return (
+        <Block
+            title="Radio"
+            colX={[199, 328, 457, 586]}
+            size={[1440, 405]}
+            top={235}
+            cols={states}
+            rows={['Off', 'On']}
+            cell={(r, c) => (
+                <div className={cn(states[c] === 'Focus' && 'overflow-hidden')}>
+                    <RadioGroup
+                        value={r === 1 ? 'x' : ''}
+                        options={[{ value: 'x', label: 'Takeaway', disabled: states[c] === 'Disabled' }]}
+                        className={cn(states[c] === 'Hover' && (r === 0 ? '[&_button]:border-maple-300' : '[&_button]:border-primary-hover!'), states[c] === 'Focus' && '[&_button]:ring-3 [&_button]:ring-ring/30')}
+                    />
+                </div>
+            )}
+        />
+    );
+}
+
+function SwitchSet() {
+    const rows = ['Off', 'On'].flatMap((o) => ['SM', 'MD'].map((s) => [o, s] as const));
+    const states = ['Default', 'Hover', 'Focus', 'Disabled'];
+
+    return (
+        <Block
+            title="Switch"
+            colX={[199, 346, 493, 640]}
+            size={[1440, 543]}
+            top={269}
+            cols={states}
+            rows={rows.map(([o, s]) => `${o} / ${s}`)}
+            cell={(r, c) => {
+                const [o, s] = rows[r];
+                const on = o === 'On';
+                const st = states[c];
+                return (
+                    <div className="flex items-center gap-2.5">
+                        <Switch
+                            aria-label="Available"
+                            size={s.toLowerCase() as 'sm'}
+                            checked={on}
+                            disabled={st === 'Disabled'}
+                            className={cn(st === 'Hover' && (on ? 'bg-primary-hover!' : 'bg-neutral-300!'), st === 'Focus' && ring)}
+                        />
+                        <span className={cn('text-body', st === 'Disabled' && 'opacity-50')}>Available</span>
+                    </div>
+                );
+            }}
+        />
+    );
+}
+
 export const kitSets: Record<string, React.ComponentType> = {
     button: ButtonSet,
     'icon-button': IconButtonSet,
     badge: BadgeSet,
     avatar: AvatarSet,
+    checkbox: CheckboxSet,
+    radio: RadioSet,
+    switch: SwitchSet,
 };

@@ -148,7 +148,7 @@
   --text-body-strong--line-height: 1.45;
   --text-body-strong--font-weight: 500;
   --text-body: 13px; /* Body 13/400, observed L182 "#MK10248" */
-  --text-body--line-height: 1.5;
+  --text-body--line-height: 20px; /* FigCraft rounds the 19.5px line box up */
   --text-body--font-weight: 400;
   --text-button: 13px; /* Button 13/600, observed L122 "View Menu" */
   --text-button--line-height: 1.3;

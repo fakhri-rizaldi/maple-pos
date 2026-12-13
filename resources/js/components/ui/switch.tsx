@@ -22,7 +22,7 @@ function Switch({
       id={base}
       data-slot="switch"
       className={cn(
-        "peer inline-flex shrink-0 items-center rounded-full border border-transparent p-0.5 transition-colors outline-none hover:border-maple-300 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-transparent data-[state=checked]:bg-primary data-[state=unchecked]:bg-input",
+        "peer inline-flex shrink-0 items-center rounded-full p-0.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:hover:bg-primary-hover data-[state=unchecked]:bg-neutral-200 data-[state=unchecked]:hover:bg-neutral-300",
         size === "sm" ? "h-[18px] w-8" : "h-6 w-11",
         className
       )}
@@ -31,7 +31,7 @@ function Switch({
       <SwitchPrimitive.Thumb
         className={cn(
           "pointer-events-none block rounded-full bg-primary-foreground shadow-e1 transition-transform data-[state=unchecked]:translate-x-0",
-          size === "sm" ? "size-3 data-[state=checked]:translate-x-3.5" : "size-[18px] data-[state=checked]:translate-x-5"
+          size === "sm" ? "size-3.5 data-[state=checked]:translate-x-3.5" : "size-5 data-[state=checked]:translate-x-5"
         )}
       />
     </SwitchPrimitive.Root>
@@ -41,7 +41,7 @@ function Switch({
     <div className="flex items-center justify-between gap-4">
       <div className="grid gap-0.5">
         {label && (
-          <label htmlFor={base} className="text-body font-medium text-foreground select-none">
+          <label htmlFor={base} className="text-body text-foreground select-none">
             {label}
           </label>
         )}
