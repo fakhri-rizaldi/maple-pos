@@ -56,6 +56,10 @@ K = {
 HIDDEN_NAV = ('Reports', 'POS/Order TV Display', 'POS/Order History', 'POS/Shift Logs', 'Master Data/Customers',
               'Master Data/Parameters', 'Master Data/Stock/Stock Opname')
 
+def png(key):  # MANIFEST_ONLY=1: none; EXPORT_ONLY=a,b: only those keys (no components)
+    o = os.environ.get('EXPORT_ONLY')
+    return not os.environ.get('MANIFEST_ONLY') and (not o or key in o.split(','))
+
 def kebab(s): return ''.join(c.lower() if c.isalnum() else '-' for c in s).strip('-')
 
 def tree(i, ox, oy, parent=None, out=None):
@@ -75,9 +79,9 @@ def masks(nodes, size):
     for n in nodes:
         p, nm, t = n['parent'], n['name'], n['type']
         if nm == 'Icon Button' and p and p['name'] == 'Header' and p['type'] == 'INSTANCE' and p['box'][1] < 40: add(n, 'header bell')
-        elif nm == 'Search Bar' and n['box'][1] < 120 and n['box'][0] < 400: add(n, 'header search')
+        elif nm == 'Sections' and t == 'FRAME': add(n, 'settings section list')
         elif nm == 'Dots': add(n, 'banner dots')
-        elif nm == 'QR' and t == 'FRAME': add(n, 'QR code')
+        elif nm == 'QR' and t == 'FRAME' and any(c['name'] == 'modules' for c in nodes if c['parent'] is n): add(n, 'QR code')
         elif nm == 'Clock' and t == 'FRAME': add(n, 'clock')
         elif t == 'TEXT' and nm in ('Date', 'Time') and any(c.isdigit() for c in n['text']): add(n, 'clock/date')
         elif t == 'TEXT' and n['text'].startswith('Since '): add(n, 'shift elapsed time')
@@ -91,10 +95,9 @@ def masks(nodes, size):
         elif nm == 'Default shift' and t == 'FRAME':  # table column: header cell x/w, down to the table bottom
             tb = p['parent']
             add(dict(id=n['id'], box=[n['box'][0], tb['box'][1], n['box'][2], tb['box'][3]]), 'users default-shift column')
-    hid = [n for n in nodes if n['parent'] in nav and (n['name'] in HIDDEN_NAV or n['name'].startswith('Reports/') or n['name'] == 'Reports')] if nav else []
-    if hid:  # items below shift up when hidden, so mask the nav band from the first hidden item down
-        y0 = min(n['box'][1] for n in hid); nb = nav[0]['box']
-        m.append(dict(box=[nb[0], y0, nb[2], nb[1] + nb[3] - y0], why='nav items of later modules (band)', layer=nav[0]['id']))
+    for n in nav: add(n, 'sidebar nav list (band; later-module items shift the rest)')
+    for x in m:  # clamp to the viewport (the expanded nav frame spills past the screen)
+        bx = x['box']; bx[2] = min(bx[2], size[0] - bx[0]); bx[3] = min(bx[3], size[1] - bx[1])
     return m
 
 def main():
@@ -105,17 +108,18 @@ def main():
     man = {}
     for key, (unit, frame, route, state) in K.items():
         fid = next(c['id'] for c in get(st['units'][unit]['id'])['children'] if c['name'] == frame)
-        if frame.startswith(('Desktop', 'Tablet')):  # login: option A (left, transparent logo) only
+        if frame.startswith(('Desktop', 'Tablet')):  # login: option A only, cropped to the app screen (no title strip)
             fid = next(c['id'] for c in get(fid)['children'] if c['name'].startswith('Option A'))
+            fid = next(c['id'] for c in get(fid)['children'] if c['name'].startswith('Login /'))
         b = get(fid)['absoluteBounds']
         nodes = tree(fid, b['x'], b['y'], None, [])
         w, h = round(b['width']), round(b['height'])
-        if not os.environ.get('MANIFEST_ONLY'): export([fid], f'{OUT}/{key}.png', 1)
+        if png(key): export([fid], f'{OUT}/{key}.png', 1)
         man[key] = dict(frame=frame, page=next(p for p in pages if p[:2] == unit[:2]), node=fid, viewport=[w, h], route=route,
                         state=state, masks=[x['box'] for x in masks(nodes, (w, h))], threshold=0.01)
         man[key]['mask_notes'] = [f"{x['why']} ({x['layer']})" for x in masks(nodes, (w, h))]
     for name, s in st['sets'].items():
-        if not os.environ.get('MANIFEST_ONLY'): export([s['block']], f'{OUT}/components/{kebab(name)}.png', 1)
+        if png(None): export([s['block']], f'{OUT}/components/{kebab(name)}.png', 1)
     json.dump(man, open(f'{OUT}/manifest.json', 'w'), indent=1, ensure_ascii=False)
     print(len(man), 'screens,', len(st['sets']), 'components')
 

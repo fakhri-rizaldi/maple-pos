@@ -2,10 +2,10 @@
  "login-desktop-default": {
   "frame": "Desktop · Default",
   "page": "10 Screens · Login",
-  "node": 377793,
+  "node": 377798,
   "viewport": [
    1440,
-   1002
+   960
   ],
   "route": "/login",
   "state": "guest, empty form",
@@ -16,10 +16,10 @@
  "login-desktop-error": {
   "frame": "Desktop · Error",
   "page": "10 Screens · Login",
-  "node": 378043,
+  "node": 378048,
   "viewport": [
    1440,
-   1002
+   960
   ],
   "route": "/login",
   "state": "submit a wrong PIN",
@@ -30,10 +30,10 @@
  "login-tablet-default": {
   "frame": "Tablet · Default",
   "page": "10 Screens · Login",
-  "node": 378344,
+  "node": 378349,
   "viewport": [
    1024,
-   810
+   768
   ],
   "route": "/login",
   "state": "guest, empty form, 1024x810 viewport",
@@ -72,9 +72,9 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
@@ -82,7 +82,7 @@
    "header bell (379784)",
    "clock/date (379804)",
    "banner dots (379830)",
-   "nav items of later modules (band) (379664)"
+   "sidebar nav list (band; later-module items shift the rest) (379664)"
   ]
  },
  "dashboard-shift-active": {
@@ -122,9 +122,9 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
@@ -133,7 +133,7 @@
    "clock/date (379359)",
    "shift elapsed time (379365)",
    "banner dots (379388)",
-   "nav items of later modules (band) (379219)"
+   "sidebar nav list (band; later-module items shift the rest) (379219)"
   ]
  },
  "pos-order-at-cashier": {
@@ -154,23 +154,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (380596)",
-   "header search (380612)",
-   "nav items of later modules (band) (380476)"
+   "sidebar nav list (band; later-module items shift the rest) (380476)"
   ]
  },
  "pos-takeaway-order-at-cashier": {
@@ -191,23 +184,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (386395)",
-   "header search (386411)",
-   "nav items of later modules (band) (386275)"
+   "sidebar nav list (band; later-module items shift the rest) (386275)"
   ]
  },
  "pos-incoming-orders": {
@@ -228,23 +214,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (381044)",
-   "header search (381060)",
-   "nav items of later modules (band) (380924)"
+   "sidebar nav list (band; later-module items shift the rest) (380924)"
   ]
  },
  "pos-open-bills": {
@@ -265,23 +244,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (381606)",
-   "header search (381622)",
-   "nav items of later modules (band) (381486)"
+   "sidebar nav list (band; later-module items shift the rest) (381486)"
   ]
  },
  "pos-ready-panel": {
@@ -302,23 +274,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (388355)",
-   "header search (388371)",
-   "nav items of later modules (band) (388235)"
+   "sidebar nav list (band; later-module items shift the rest) (388235)"
   ]
  },
  "pos-ready-toast": {
@@ -339,23 +304,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (387903)",
-   "header search (387919)",
-   "nav items of later modules (band) (387783)"
+   "sidebar nav list (band; later-module items shift the rest) (387783)"
   ]
  },
  "pos-payment-cash": {
@@ -376,12 +334,6 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     602,
     189,
     165,
@@ -395,18 +347,17 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (382137)",
-   "header search (382153)",
    "QRIS/Debit option (382485)",
    "QRIS/Debit option (382502)",
-   "nav items of later modules (band) (382017)"
+   "sidebar nav list (band; later-module items shift the rest) (382017)"
   ]
  },
  "pos-payment-with-discount": {
@@ -427,12 +378,6 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     862,
     183,
     220,
@@ -446,18 +391,17 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (434084)",
-   "header search (434100)",
    "QRIS/Debit option (434468)",
    "QRIS/Debit option (434476)",
-   "nav items of later modules (band) (433964)"
+   "sidebar nav list (band; later-module items shift the rest) (433964)"
   ]
  },
  "pos-split-by-item": {
@@ -478,12 +422,6 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     302,
     157,
     103,
@@ -491,17 +429,16 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (384302)",
-   "header search (384318)",
    "split equally tab (384629)",
-   "nav items of later modules (band) (384182)"
+   "sidebar nav list (band; later-module items shift the rest) (384182)"
   ]
  },
  "pos-split-pay-share": {
@@ -522,12 +459,6 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     602,
     189,
     165,
@@ -541,18 +472,17 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (384916)",
-   "header search (384932)",
    "QRIS/Debit option (385255)",
    "QRIS/Debit option (385272)",
-   "nav items of later modules (band) (384796)"
+   "sidebar nav list (band; later-module items shift the rest) (384796)"
   ]
  },
  "pos-split-all-paid": {
@@ -573,23 +503,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (385460)",
-   "header search (385476)",
-   "nav items of later modules (band) (385340)"
+   "sidebar nav list (band; later-module items shift the rest) (385340)"
   ]
  },
  "pos-takeaway-paid": {
@@ -610,23 +533,16 @@
     36
    ],
    [
-    274,
-    91,
-    229,
-    38
-   ],
-   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (387380)",
-   "header search (387396)",
-   "nav items of later modules (band) (387260)"
+   "sidebar nav list (band; later-module items shift the rest) (387260)"
   ]
  },
  "menu-all-items": {
@@ -648,15 +564,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (388921)",
-   "nav items of later modules (band) (388801)"
+   "sidebar nav list (band; later-module items shift the rest) (388801)"
   ]
  },
  "menu-add-item": {
@@ -678,15 +594,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (389366)",
-   "nav items of later modules (band) (389246)"
+   "sidebar nav list (band; later-module items shift the rest) (389246)"
   ]
  },
  "menu-edit-details": {
@@ -708,15 +624,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (389900)",
-   "nav items of later modules (band) (389780)"
+   "sidebar nav list (band; later-module items shift the rest) (389780)"
   ]
  },
  "menu-edit-recipe": {
@@ -738,15 +654,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (390453)",
-   "nav items of later modules (band) (390333)"
+   "sidebar nav list (band; later-module items shift the rest) (390333)"
   ]
  },
  "kitchen-columns": {
@@ -942,15 +858,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (398408)",
-   "nav items of later modules (band) (398282)"
+   "sidebar nav list (band; later-module items shift the rest) (398282)"
   ]
  },
  "ingredients-edit": {
@@ -972,15 +888,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (398821)",
-   "nav items of later modules (band) (398701)"
+   "sidebar nav list (band; later-module items shift the rest) (398701)"
   ]
  },
  "suppliers-all": {
@@ -1002,15 +918,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (407238)",
-   "nav items of later modules (band) (407112)"
+   "sidebar nav list (band; later-module items shift the rest) (407112)"
   ]
  },
  "suppliers-detail": {
@@ -1032,15 +948,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (407573)",
-   "nav items of later modules (band) (407453)"
+   "sidebar nav list (band; later-module items shift the rest) (407453)"
   ]
  },
  "users-all": {
@@ -1068,16 +984,16 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (400816)",
    "users default-shift column (400885)",
-   "nav items of later modules (band) (400690)"
+   "sidebar nav list (band; later-module items shift the rest) (400690)"
   ]
  },
  "users-edit": {
@@ -1123,9 +1039,9 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
@@ -1135,7 +1051,7 @@
    "users default shift (401554)",
    "users effective from (401562)",
    "users days off (401571)",
-   "nav items of later modules (band) (401101)"
+   "sidebar nav list (band; later-module items shift the rest) (401101)"
   ]
  },
  "users-reset-pin": {
@@ -1163,16 +1079,16 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (401751)",
    "users default-shift column (401818)",
-   "nav items of later modules (band) (401631)"
+   "sidebar nav list (band; later-module items shift the rest) (401631)"
   ]
  },
  "access-roles": {
@@ -1194,15 +1110,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    856
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (431556)",
-   "nav items of later modules (band) (431430)"
+   "sidebar nav list (band; later-module items shift the rest) (431430)"
   ]
  },
  "access-add-role": {
@@ -1224,15 +1140,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    856
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (432429)",
-   "nav items of later modules (band) (432309)"
+   "sidebar nav list (band; later-module items shift the rest) (432309)"
   ]
  },
  "tables-all": {
@@ -1326,9 +1242,9 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
@@ -1346,7 +1262,7 @@
    "QR code (403872)",
    "QR code (403895)",
    "QR code (403918)",
-   "nav items of later modules (band) (403466)"
+   "sidebar nav list (band; later-module items shift the rest) (403466)"
   ]
  },
  "tables-edit": {
@@ -1439,12 +1355,6 @@
     64
    ],
    [
-    928,
-    173,
-    484,
-    174
-   ],
-   [
     945,
     190,
     140,
@@ -1452,9 +1362,9 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
@@ -1472,9 +1382,8 @@
    "QR code (404345)",
    "QR code (404368)",
    "QR code (404391)",
-   "QR code (404445)",
    "QR code (404446)",
-   "nav items of later modules (band) (403945)"
+   "sidebar nav list (band; later-module items shift the rest) (403945)"
   ]
  },
  "tables-print": {
@@ -1574,9 +1483,9 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    664
+    829
    ]
   ],
   "threshold": 0.01,
@@ -1595,7 +1504,7 @@
    "QR code (404937)",
    "QR code (404960)",
    "QR code (404993)",
-   "nav items of later modules (band) (404514)"
+   "sidebar nav list (band; later-module items shift the rest) (404514)"
   ]
  },
  "goods-receipts-all": {
@@ -1623,16 +1532,16 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    790
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (429114)",
    "suggested to buy card (429274)",
-   "nav items of later modules (band) (428978)"
+   "sidebar nav list (band; later-module items shift the rest) (428978)"
   ]
  },
  "goods-receipts-new": {
@@ -1654,15 +1563,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    790
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (429474)",
-   "nav items of later modules (band) (429338)"
+   "sidebar nav list (band; later-module items shift the rest) (429338)"
   ]
  },
  "stock-history": {
@@ -1684,15 +1593,15 @@
    ],
    [
     30,
-    323,
+    131,
     208,
-    790
+    829
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (406154)",
-   "nav items of later modules (band) (406018)"
+   "sidebar nav list (band; later-module items shift the rest) (406018)"
   ]
  },
  "settings-general": {
@@ -1713,16 +1622,23 @@
     36
    ],
    [
+    274,
+    177,
+    260,
+    844
+   ],
+   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (411693)",
-   "nav items of later modules (band) (411573)"
+   "settings section list (411711)",
+   "sidebar nav list (band; later-module items shift the rest) (411573)"
   ]
  },
  "settings-printer-receipt": {
@@ -1743,16 +1659,23 @@
     36
    ],
    [
+    274,
+    177,
+    260,
+    984
+   ],
+   [
     30,
-    323,
+    131,
     208,
-    328
+    520
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (412829)",
-   "nav items of later modules (band) (412709)"
+   "settings section list (412847)",
+   "sidebar nav list (band; later-module items shift the rest) (412709)"
   ]
  }
 }
