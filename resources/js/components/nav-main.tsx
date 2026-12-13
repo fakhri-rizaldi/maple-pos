@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import {
     CartIcon,
+    ChevronDownIcon,
     DatabaseIcon,
     GridIcon,
     ReceiptIcon,
@@ -92,10 +93,14 @@ export function NavMain({ items }: { items: ServerNavItem[] }) {
                             <SidebarMenuItem>
                                 <CollapsibleTrigger asChild>
                                     <SidebarMenuButton
+                                        tone={item.children.some((child) => isCurrentUrl(child.href!)) ? 'current' : undefined}
                                         tooltip={{ children: item.title }}
                                     >
                                         <Icon />
-                                        <span>{item.title}</span>
+                                        <span className="flex flex-1 items-center gap-1">
+                                            <span className="flex-1 truncate">{item.title}</span>
+                                            <ChevronDownIcon className="size-4 shrink-0 group-data-[state=open]/collapsible:rotate-180" />
+                                        </span>
                                     </SidebarMenuButton>
                                 </CollapsibleTrigger>
                                 <CollapsibleContent>

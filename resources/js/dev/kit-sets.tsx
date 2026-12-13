@@ -1,10 +1,11 @@
 import * as React from 'react';
 
-import { AlertIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BellIcon, CartIcon, ChevronLeftIcon, ChevronRightIcon, HeartIcon, PlusIcon, PrinterIcon, SearchIcon, UserIcon } from '@/components/icons';
+import { AlertIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BellIcon, CartIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, HeartIcon, HomeIcon, LogoutIcon, PlusIcon, PrinterIcon, SearchIcon, UserIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
 import { Logo } from '@/components/maple/logo';
+import { Toast } from '@/components/maple/toast';
 import { PageHeader } from '@/components/maple/page-header';
 import { PinInput } from '@/components/maple/pin-input';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
@@ -14,10 +15,12 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogCloseButton, DialogDescription, DialogFooter, DialogHeader, DialogTitle, dialogSurface } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PageItem } from '@/components/ui/pagination';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SidebarMenuButton, SidebarMenuSubButton, SidebarProvider } from '@/components/ui/sidebar';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
@@ -727,6 +730,179 @@ function LogoSet() {
     );
 }
 
+function ToastSet() {
+    const tones = ['neutral', 'success', 'warning', 'danger'] as const;
+    const message = ['Menu synced to all outlets', 'Order #MK10248 sent to kitchen', 'Cheese Burger is running low', 'Card payment declined'];
+
+    return (
+        <Block
+            title="Toast"
+            colX={[199, 500, 836, 1156]}
+            size={[2012, 373]}
+            top={227}
+            cols={['Neutral', 'Success', 'Warning', 'Danger']}
+            cell={(_, c) => (
+                <Toast tone={tones[c]} action="Undo">
+                    {message[c]}
+                </Toast>
+            )}
+        />
+    );
+}
+
+function DialogSet() {
+    const widths = { SM: 400, MD: 560, LG: 720 } as const;
+    const sizes = Object.keys(widths) as (keyof typeof widths)[];
+
+    return (
+        <Block
+            title="Dialog"
+            size={[2012, 707]}
+            top={235}
+            cols={sizes}
+            colX={[199, 631, 1223]}
+            rows={['Default', 'Destructive']}
+            cell={(r, c) => {
+                const destructive = r === 1;
+                return (
+                    // The app dialog is a portal over a scrim; the card itself is what the reference shows.
+                    <Dialog open>
+                        <div className={cn(dialogSurface, 'relative')} style={{ width: widths[sizes[c]] }}>
+                            <DialogHeader>
+                                <DialogTitle>{destructive ? 'Cancel order #MK10248?' : 'Add note to order'}</DialogTitle>
+                                <DialogDescription>{destructive ? 'The kitchen stops preparing it and the customer gets a refund.' : 'The kitchen sees this note on the ticket.'}</DialogDescription>
+                            </DialogHeader>
+                            <DialogFooter>
+                                <Button variant="secondary">{destructive ? 'Keep order' : 'Cancel'}</Button>
+                                <Button variant={destructive ? 'destructive' : 'primary'}>{destructive ? 'Cancel order' : 'Save note'}</Button>
+                            </DialogFooter>
+                            <DialogCloseButton />
+                        </div>
+                    </Dialog>
+                );
+            }}
+        />
+    );
+}
+
+const sidebarHover = 'bg-sidebar-accent!';
+const sidebarRing = 'ring-3 ring-sidebar-ring/30';
+
+function NavItemSet() {
+    const states = ['Default', 'Hover', 'Active', 'Focus', 'Disabled'];
+    const rows = [
+        ['False', 'Default'],
+        ['False', 'Danger'],
+        ['True', 'Default'],
+        ['True', 'Danger'],
+    ] as const;
+
+    return (
+        <Block
+            title="Nav Item"
+            size={[3522, 681]}
+            top={295}
+            fill="#FFFFFF"
+            cols={states}
+            colX={[199, 439, 679, 919, 1159]}
+            rows={rows.map((r) => r.join(' / '))}
+            cell={(r, c) => {
+                const [collapsed, tone] = rows[r];
+                const st = states[c];
+                const danger = tone === 'Danger';
+                const Icon = danger ? LogoutIcon : HomeIcon;
+                return (
+                    <SidebarProvider className="contents">
+                        {/* group + data-collapsible is how the Sidebar tells its buttons to fold to an icon */}
+                        <div className="group" data-collapsible={collapsed === 'True' ? 'icon' : undefined} style={{ width: collapsed === 'True' ? 48 : 208 }}>
+                            <SidebarMenuButton
+                                tone={danger ? 'danger' : undefined}
+                                isActive={st === 'Active'}
+                                disabled={st === 'Disabled'}
+                                className={cn(st === 'Hover' && sidebarHover, st === 'Focus' && sidebarRing)}
+                            >
+                                <Icon filled={st === 'Active' && !danger} />
+                                <span>{danger ? 'Log out' : 'Dashboard'}</span>
+                            </SidebarMenuButton>
+                        </div>
+                    </SidebarProvider>
+                );
+            }}
+        />
+    );
+}
+
+function NavGroupSet() {
+    const states = ['Default', 'Hover', 'Current', 'Focus'];
+    const rows = [
+        ['1', 'False'],
+        ['1', 'True'],
+        ['2', 'False'],
+        ['2', 'True'],
+    ] as const;
+
+    return (
+        <Block
+            title="Nav Group"
+            size={[3522, 639]}
+            top={269}
+            cols={states}
+            colX={[199, 439, 679, 919]}
+            rows={rows.map((r) => r.join(' / '))}
+            cell={(r, c) => {
+                const st = states[c];
+                const Chevron = rows[r][1] === 'True' ? ChevronUpIcon : ChevronDownIcon;
+                // Level 2 groups (a group nested in a group) do not exist in the app: keep the row height, masked in the manifest.
+                if (rows[r][0] === '2') return <div className="h-10 w-[208px]" />;
+                return (
+                    <SidebarProvider className="contents">
+                        <div className="w-[208px]">
+                            <SidebarMenuButton tone={st === 'Current' ? 'current' : undefined} className={cn(st === 'Hover' && sidebarHover, st === 'Focus' && sidebarRing)}>
+                                <CartIcon />
+                                <span className="flex flex-1 items-center gap-1">
+                                    <span className="flex-1 truncate">POS</span>
+                                    <Chevron className="size-4 shrink-0" />
+                                </span>
+                            </SidebarMenuButton>
+                        </div>
+                    </SidebarProvider>
+                );
+            }}
+        />
+    );
+}
+
+function NavSubItemSet() {
+    const states = ['Default', 'Hover', 'Active', 'Focus', 'Disabled'];
+
+    return (
+        <Block
+            title="Nav Sub Item"
+            size={[3522, 445]}
+            top={235}
+            cols={states}
+            colX={[199, 439, 679, 919, 1159]}
+            rows={['1', '2']}
+            cell={(r, c) => {
+                const st = states[c];
+                // Level 2 (a sub item nested one deeper) does not exist in the app: keep the row height, masked in the manifest.
+                if (r === 1) return <div className="h-10 w-[208px]" />;
+                return (
+                    <div className="w-[208px]">
+                        <SidebarMenuSubButton
+                            isActive={st === 'Active'}
+                            aria-disabled={st === 'Disabled' || undefined}
+                            className={cn(st === 'Hover' && sidebarHover, st === 'Focus' && sidebarRing)}
+                        >
+                            <span>Order History</span>
+                        </SidebarMenuSubButton>
+                    </div>
+                );
+            }}
+        />
+    );
+}
+
 export const kitSets: Record<string, React.ComponentType> = {
     button: ButtonSet,
     'icon-button': IconButtonSet,
@@ -750,4 +926,9 @@ export const kitSets: Record<string, React.ComponentType> = {
     'page-header': PageHeaderSet,
     'empty-state': EmptyStateSet,
     logo: LogoSet,
+    toast: ToastSet,
+    dialog: DialogSet,
+    'nav-item': NavItemSet,
+    'nav-group': NavGroupSet,
+    'nav-sub-item': NavSubItemSet,
 };

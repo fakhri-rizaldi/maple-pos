@@ -2550,11 +2550,24 @@
     269,
     2358,
     370
+   ],
+   [
+    171,
+    493,
+    984,
+    42
+   ],
+   [
+    171,
+    561,
+    984,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Level 2 rows: a group nested inside a group does not exist in the app"
   ]
  },
  "component-nav-sub-item": {
@@ -2579,11 +2592,18 @@
     235,
     2118,
     210
+   ],
+   [
+    171,
+    367,
+    1224,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Level 2 row: a sub item nested one level deeper does not exist in the app"
   ]
  }
 }
