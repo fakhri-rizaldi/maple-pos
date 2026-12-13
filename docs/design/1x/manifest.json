@@ -3450,6 +3450,18 @@
     36
    ],
    [
+    1239,
+    223,
+    162,
+    38
+   ],
+   [
+    1090,
+    679,
+    300,
+    22
+   ],
+   [
     30,
     131,
     208,
@@ -3459,6 +3471,8 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (429474)",
+   "photo of note button (feature not built)",
+   "totals card Discount row (no discount feature; the app shows Lines there)",
    "sidebar nav list (band; later-module items shift the rest) (429338)"
   ]
  },
@@ -3480,6 +3494,12 @@
     36
    ],
    [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
     30,
     131,
     208,
@@ -3489,6 +3509,7 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (406154)",
+   "Export button (Reports/export not built)",
    "sidebar nav list (band; later-module items shift the rest) (406018)"
   ]
  },

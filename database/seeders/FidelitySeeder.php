@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\StockMovement;
 use App\Models\Shift;
 use App\Models\Table;
 use App\Models\User;
@@ -50,6 +51,8 @@ class FidelitySeeder extends Seeder
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
+            'goods-receipts-all', 'goods-receipts-new' => self::stock(false),
+            'stock-history' => self::stock(true),
             'tables-all', 'tables-edit', 'tables-print' => self::tables(),
             'users-all', 'users-edit', 'users-reset-pin' => self::staff(true),
             'access-roles', 'access-add-role' => self::staff(false),
@@ -60,6 +63,90 @@ class FidelitySeeder extends Seeder
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /**
+     * The Goods Receipt and Stock History samples at 16:30 on Saturday 12 Dec 2026, on top of the inventory fixture: its 12 posted receipts become GR-0034..GR-0045
+     * (the design's last five with their suppliers, dates, item counts and totals, still Rp 4.820.000 together), plus the draft GR-0046 and a ledger whose first page
+     * is the design's eight movements. The receipt list shows the design's six rows only, so without the ledger the other seven receipts are removed (its cards
+     * then read 5 receipts / Rp 3.795.000 / 3 suppliers / 0 price increases, not the design's 12 / Rp 4.820.000 / 5 / 3). Receipt lines are topped up at the price the ingredient was already bought at, so the 3 price increases stay 3.
+     */
+    private static function stock(bool $ledger): void
+    {
+        self::inventory();
+        $now = CarbonImmutable::parse('2026-12-12 16:30', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        $at = fn (string $time) => CarbonImmutable::parse("2026-12-$time", 'Asia/Jakarta');
+        $by = fn (string $username) => User::firstWhere('username', $username)->id;
+        $supplier = fn (string $name) => Supplier::firstWhere('name', 'like', "$name%")->id;
+        $ingredient = fn (string $name) => Ingredient::firstWhere('name', $name);
+        $receipt = fn (int $id) => GoodsReceipt::find($id); // by id: the numbers change below
+
+        // Old id => [new number, supplier, posted at, total, items the receipt must end up with, ingredients to top it up with].
+        $veg = ['Pickles', 'Onion', 'Cucumber', 'Carrot', 'Cabbage', 'Potato'];
+        $plan = [
+            4 => [45, 'Pasar Induk', '12 10:15', 1_240_000, 6, array_slice($veg, 0, 4)], 12 => [44, 'Toko Roti', '10 09:00', 210_000, 2, ['Croissant']],
+            8 => [43, 'CV Segar', '09 09:00', 642_000, 3, ['Butter', 'Cream']], 3 => [42, 'Pasar Induk', '08 09:00', 1_385_000, 7, $veg],
+            7 => [41, 'CV Segar', '05 09:00', 318_000, 2, ['Yogurt']],
+        ];
+        $others = [1 => 34, 2 => 35, 5 => 36, 6 => 37, 9 => 38, 10 => 39, 11 => 40];
+        foreach ($others as $old => $new) {
+            $ledger
+                ? $receipt($old)->forceFill(['number' => sprintf('GR-%04d', $new), 'total' => $old === 11 ? 125_000 : 150_000])->save()
+                : $receipt($old)->delete();
+        }
+        foreach ($plan as $old => [$new, $name, $when, $total, $items, $extra]) {
+            $gr = $receipt($old);
+            $gr->forceFill(['number' => sprintf('GR-%04d', $new), 'supplier_id' => $supplier($name), 'received_on' => '2026-12-'.substr($when, 0, 2),
+                'posted_at' => $at($when), 'total' => $total])->save();
+            foreach (array_slice($extra, 0, $items - $gr->lines()->count()) as $topUp) {
+                $i = $ingredient($topUp);
+                $unit = $i->purchaseUnits()->first();
+                $price = (int) ($i->avg_cost * $unit->contains_qty);
+                $gr->lines()->create(['ingredient_id' => $i->id, 'purchase_unit_id' => $unit->id, 'qty' => 1, 'price' => $price, 'line_total' => $price, 'base_qty' => $unit->contains_qty]);
+            }
+        }
+
+        // The draft: Rp 867.000, Ground beef bought 12% above its last price. Average cost before is Rp 130 / g.
+        $beef = $ingredient('Ground beef');
+        $beef->forceFill(['avg_cost' => 130])->save();
+        $beef->purchaseUnits()->first()->forceFill(['last_price' => 129_500])->save();
+        $draft = GoodsReceipt::forceCreate(['number' => 'GR-0046', 'supplier_id' => $supplier('Pasar Induk'), 'received_on' => '2026-12-12', 'supplier_note_no' => 'PD-1212-07',
+            'user_id' => $by('hendra'), 'total' => 867_000, 'created_at' => $at('12 16:20')]);
+        foreach ([['Mozzarella', 1, 300_000], ['Cheddar slice', 5, 20_000], ['Lettuce', 2, 16_000], ['Ground beef', 3, 145_000]] as [$name, $qty, $price]) {
+            $i = $ingredient($name);
+            $unit = $i->purchaseUnits()->first();
+            $draft->lines()->create(['ingredient_id' => $i->id, 'purchase_unit_id' => $unit->id, 'qty' => $qty, 'price' => $price, 'line_total' => $qty * $price, 'base_qty' => $qty * $unit->contains_qty]);
+        }
+
+        if (! $ledger) {
+            return;
+        }
+
+        // The ledger, oldest first (the page lists newest id first). Value = qty change x unit cost.
+        Ingredient::create(['name' => 'French fries', 'category' => 'Vegetables', 'base_unit_id' => Unit::where('symbol', 'g')->value('id'), 'min_stock' => 1000])->forceFill(['stock_qty' => 4850, 'avg_cost' => 20])->save();
+        $move = fn (string $name, string $type, float $qty, float $balance, float $cost, string $when, ?string $who, ?string $note = null, $ref = null) => StockMovement::forceCreate([
+            'ingredient_id' => $ingredient($name)->id, 'type' => $type, 'qty_change' => $qty, 'balance_after' => $balance, 'unit_cost' => $cost, 'user_id' => $who ? $by($who) : null,
+            'reference_type' => $ref?->getMorphClass(), 'reference_id' => $ref?->getKey(), 'note' => $note, 'created_at' => $at($when),
+        ]);
+        // Rest of the month: 11 more receipts (Rp 4.385.000), the other sales, void waste and the rest of opname SO-0011.
+        foreach (array_merge(array_keys($others), [8, 3, 7, 12]) as $n => $old) {
+            $last = $n === 10;
+            $move('Coffee beans', 'goods_receipt', $last ? 1925 : 2000, 5000, 200, '0'.min($n + 2, 9).' 09:30', 'hendra', null, $receipt($old));
+        }
+        $move('Potato', 'sale', -38_916, 9000, 100, '11 20:00', null, 'Sales Dec 1-11');
+        $move('Orange', 'waste_void', -886, 6000, 100, '11 21:00', 'rafi', 'Waste (void) · Dec 1-11');
+        $move('Onion', 'adjustment', -2760, 300, 10, '05 21:45', 'hendra', 'SO-0011');
+        $move('Cheddar slice', 'adjustment', -3, 27, 2000, '05 21:45', 'hendra', 'SO-0011');
+        $move('Tomato', 'adjustment', 120, 4620, 20, '05 21:45', 'hendra', 'SO-0011');
+        $move('Lettuce', 'waste_void', -300, 2600, 16, '12 09:40', 'budi', 'Morning check');
+        $move('Ground beef', 'goods_receipt', 3000, 5050, 145, '12 10:15', 'hendra', null, $receipt(4));
+        $move('Mozzarella', 'sale', -120, 0, 120, '12 12:40', 'nadia', '#MK10262 · Table 6');
+        $move('Beef patty', 'return_void', 1, 238, 7500, '12 13:40', 'tazrin.nahar', '#MK10268 · Table 8');
+        $move('French fries', 'waste_void', -150, 4850, 20, '12 14:20', 'rafi', '#MK10266 · Table 7');
+        $move('Cheddar slice', 'sale', -2, 16, 2000, '12 14:36', 'tazrin.nahar', '#MK10270 · T-018');
     }
 
     /**

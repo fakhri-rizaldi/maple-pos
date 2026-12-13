@@ -48,7 +48,7 @@ class StockHistoryController extends Controller
         $movements = (clone $base)
             ->when($filters['type'] !== 'all', fn ($q) => $q->whereIn('type', self::TABS[$filters['type']]))
             ->with(['ingredient.baseUnit:id,symbol', 'user:id,name', 'reference' => fn (MorphTo $m) => $m->morphWith([GoodsReceipt::class => ['supplier:id,name']])])
-            ->latest('id')->paginate(25)->withQueryString()
+            ->latest('id')->paginate(8)->withQueryString()
             ->through(fn (StockMovement $m) => [
                 'id' => $m->id,
                 'created_at' => $m->created_at->toIso8601String(),
@@ -65,7 +65,11 @@ class StockHistoryController extends Controller
                 'user' => $m->user?->name,
             ]);
 
+        // The newest adjustment names the count it came from (note) for the Adjustments card.
+        $adjusted = (clone $base)->where('type', 'adjustment')->latest('id')->first(['note', 'created_at']);
+
         return Inertia::render('stock/history', [
+            'today' => BusinessDay::date()->toDateString(),
             'movements' => $movements,
             'filters' => $filters,
             'ingredients' => Ingredient::orderBy('name')->get(['id', 'name']),
@@ -73,7 +77,7 @@ class StockHistoryController extends Controller
                 'value' => (int) round($sums[$t]->value ?? 0),
                 'refs' => (int) ($sums[$t]->refs ?? 0),
                 'count' => (int) ($sums[$t]->n ?? 0),
-            ]]),
+            ] + ($t === 'adjustment' ? ['latest' => $adjusted ? ['note' => $adjusted->note, 'at' => $adjusted->created_at->toIso8601String()] : null] : [])]),
         ]);
     }
 }

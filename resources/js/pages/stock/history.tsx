@@ -1,9 +1,7 @@
 import { Head, Link, router } from "@inertiajs/react";
 import { EmptyState } from "@/components/maple/empty-state";
-import { PageHeader } from "@/components/maple/page-header";
-import { StatCard } from "@/components/maple/stat-card";
+import { SummaryCard } from "@/components/maple/summary-card";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import {
     Select,
@@ -38,7 +36,7 @@ type Movement = {
     value: number;
     user: string | null;
 };
-type Stat = { value: number; refs: number; count?: number };
+type Stat = { value: number; refs: number; count?: number; latest?: { note: string | null; at: string } | null };
 type Filters = {
     type: string;
     ingredient_id: string | null;
@@ -49,31 +47,48 @@ type Filters = {
 const TYPES = {
     goods_receipt: ["Goods receipt", "success"],
     sale: ["Sale", "neutral"],
-    return_void: ["Return (void)", "warning"],
+    return_void: ["Return (void)", "primary"],
     waste_void: ["Waste (void)", "danger"],
-    adjustment: ["Adjustment", "primary"],
+    adjustment: ["Opname adjustment", "info"],
 } as const;
 const num = (n: number) =>
     n.toLocaleString("id-ID", { maximumFractionDigits: 3 });
 const signed = (n: number, f: (n: number) => string) =>
     (n > 0 ? "+" : n < 0 ? "-" : "") + f(Math.abs(n));
-const when = (iso: string) => {
+const ZONE = "Asia/Jakarta";
+const short = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { timeZone: ZONE, ...o });
+const when = (iso: string, today: string) => {
     const d = new Date(iso);
-    const t = d.toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-    });
-    return d.toDateString() === new Date().toDateString()
+    const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: ZONE });
+    return d.toLocaleDateString("en-CA", { timeZone: ZONE }) === today
         ? `Today, ${t}`
-        : `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · ${t}`;
+        : `${short(d, { weekday: "short", day: "numeric", month: "short" }).replace(/^(\w+) /, "$1, ")} · ${t}`;
 };
+const cell = "px-0! first:pl-4! last:pr-4!";
+const COLS = [141, 150, 165, 175, 100, 100, 120, undefined];
+const isRef = (r: string | null) => !!r && /^(#|GR-|SO-)/.test(r);
+
+/** "1–12 Dec 2026"; the month is named once when both ends share it. */
+function rangeLabel(from: string, to: string) {
+    const f = new Date(`${from}T00:00:00Z`);
+    const t = new Date(`${to}T00:00:00Z`);
+    const o = (d: Date, x: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { timeZone: "UTC", ...x });
+    if (from === to) return o(t, { day: "numeric", month: "short", year: "numeric" });
+    if (f.getUTCFullYear() === t.getUTCFullYear() && f.getUTCMonth() === t.getUTCMonth())
+        return `${f.getUTCDate()}–${o(t, { day: "numeric", month: "short", year: "numeric" })}`;
+    return `${o(f, { day: "numeric", month: "short" })} – ${o(t, { day: "numeric", month: "short", year: "numeric" })}`;
+}
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (date: string, n: number) => iso(new Date(new Date(`${date}T00:00:00Z`).getTime() + n * 86_400_000));
 
 export default function StockHistory({
+    today,
     movements,
     filters,
     ingredients,
     stats,
 }: {
+    today: string;
     movements: {
         data: Movement[];
         current_page: number;
@@ -96,49 +111,52 @@ export default function StockHistory({
             { preserveState: true, preserveScroll: true, replace: true },
         );
 
+    const presets = [
+        { id: "month", label: "This month", from: `${today.slice(0, 8)}01`, to: today },
+        { id: "week", label: "Last 7 days", from: addDays(today, -6), to: today },
+        { id: "today", label: "Today", from: today, to: today },
+    ];
+    const preset = presets.find((p) => p.from === filters.from && p.to === filters.to)?.id ?? "custom";
+    const latest = stats.adjustment.latest;
+
     return (
         <>
             <Head title="Stock History" />
-            <div className="flex flex-col gap-5 p-4 md:p-6">
-                <PageHeader
-                    title="Stock History"
-                    subtitle="Every stock movement · sales, goods receipts, waste, voids and opname adjustments"
-                />
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                    <StatCard
+            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <h1 className="text-h1 text-foreground">Stock History</h1>
+                        <p className="text-body text-muted-foreground">
+                            Every stock movement · sales, goods receipts, waste, voids and opname adjustments
+                        </p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                    <SummaryCard
                         label="Received"
-                        value={
-                            <span className="text-success">
-                                {signed(
-                                    stats.goods_receipt.value,
-                                    formatRupiah,
-                                )}
-                            </span>
-                        }
-                        helper={`${stats.goods_receipt.refs} goods receipts`}
+                        value={signed(stats.goods_receipt.value, formatRupiah)}
+                        caption={`${stats.goods_receipt.refs} goods receipts`}
+                        tone="success"
                     />
-                    <StatCard
-                        label="Used in sales"
-                        value={signed(stats.sale.value, formatRupiah)}
-                        helper="at average cost"
-                    />
-                    <StatCard
+                    <SummaryCard label="Used in sales" value={signed(stats.sale.value, formatRupiah)} caption="at average cost" />
+                    <SummaryCard
                         label="Waste"
-                        value={
-                            <span className="text-destructive">
-                                {signed(stats.waste_void.value, formatRupiah)}
-                            </span>
-                        }
-                        helper={`${stats.waste_void.count ?? 0} voids after cooking`}
+                        value={signed(stats.waste_void.value, formatRupiah)}
+                        caption={`${stats.waste_void.count ?? 0} voids after cooking`}
+                        tone="destructive"
                     />
-                    <StatCard
-                        label="Adjustments"
+                    <SummaryCard
+                        label="Opname adjustments"
                         value={signed(stats.adjustment.value, formatRupiah)}
-                        helper={`${stats.adjustment.count ?? 0} movements`}
+                        caption={
+                            latest
+                                ? [latest.note, short(new Date(latest.at), { day: "numeric", month: "short" })].filter(Boolean).join(" · ")
+                                : "No adjustments"
+                        }
                     />
                 </div>
 
-                <div className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
+                <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <div className="flex flex-wrap items-center gap-3">
                         <Tabs
                             label="Type"
@@ -155,142 +173,97 @@ export default function StockHistory({
                         <div className="ml-auto flex flex-wrap items-center gap-3">
                             <Select
                                 value={filters.ingredient_id ?? "all"}
-                                onValueChange={(v) =>
-                                    go({
-                                        ingredient_id: v === "all" ? null : v,
-                                    })
-                                }
+                                onValueChange={(v) => go({ ingredient_id: v === "all" ? null : v })}
                             >
-                                <SelectTrigger
-                                    className="w-48"
-                                    aria-label="Filter by ingredient"
-                                >
+                                <SelectTrigger className="w-auto" aria-label="Filter by ingredient">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">
-                                        All ingredients
-                                    </SelectItem>
+                                    <SelectItem value="all">All ingredients</SelectItem>
                                     {ingredients.map((i) => (
-                                        <SelectItem
-                                            key={i.id}
-                                            value={String(i.id)}
-                                        >
+                                        <SelectItem key={i.id} value={String(i.id)}>
                                             {i.name}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Input
-                                aria-label="From"
-                                type="date"
-                                className="w-40"
-                                value={filters.from}
-                                max={filters.to}
-                                onChange={(e) =>
-                                    e.target.value &&
-                                    go({ from: e.target.value })
-                                }
-                            />
-                            <Input
-                                aria-label="To"
-                                type="date"
-                                className="w-40"
-                                value={filters.to}
-                                min={filters.from}
-                                onChange={(e) =>
-                                    e.target.value && go({ to: e.target.value })
-                                }
-                            />
+                            <Select
+                                value={preset}
+                                onValueChange={(v) => {
+                                    const p = presets.find((x) => x.id === v);
+                                    if (p) go({ from: p.from, to: p.to });
+                                }}
+                            >
+                                <SelectTrigger className="w-auto" aria-label="Date range">
+                                    <SelectValue>{rangeLabel(filters.from, filters.to)}</SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {presets.map((p) => (
+                                        <SelectItem key={p.id} value={p.id}>
+                                            {p.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
                     {movements.data.length === 0 ? (
-                        <EmptyState
-                            kind="no-results"
-                            title="No stock movements"
-                            description="Nothing moved for these filters."
-                        />
+                        <EmptyState kind="no-results" title="No stock movements" description="Nothing moved for these filters." />
                     ) : (
-                        <div className="overflow-x-auto rounded-lg border border-border">
-                            <Table>
+                        <div className="overflow-x-auto rounded-md border border-border">
+                            <Table className="table-fixed border-separate border-spacing-0">
+                                <colgroup>
+                                    {COLS.map((w, n) => (
+                                        <col key={n} style={w ? { width: w } : undefined} />
+                                    ))}
+                                </colgroup>
                                 <TableHeader>
-                                    <TableRow className="h-10 hover:bg-transparent">
-                                        <TableHead>Time</TableHead>
-                                        <TableHead>Ingredient</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Reference</TableHead>
-                                        <TableHead>Change</TableHead>
-                                        <TableHead>Balance</TableHead>
-                                        <TableHead>Value</TableHead>
-                                        <TableHead>By</TableHead>
+                                    <TableRow>
+                                        {["Time", "Ingredient", "Type", "Reference", "Change", "Balance", "Value", "By"].map((h) => (
+                                            <TableHead key={h} className={cell}>
+                                                {h}
+                                            </TableHead>
+                                        ))}
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {movements.data.map((m) => (
-                                        <TableRow key={m.id}>
-                                            <TableCell className="whitespace-nowrap text-subtle-foreground">
-                                                {when(m.created_at)}
+                                        <TableRow key={m.id} className="h-[52px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border">
+                                            <TableCell className={`${cell} whitespace-nowrap text-subtle-foreground`}>{when(m.created_at, today)}</TableCell>
+                                            <TableCell className={`${cell} text-body-strong`}>{m.ingredient}</TableCell>
+                                            <TableCell className={cell}>
+                                                <Badge tone={TYPES[m.type][1]}>{TYPES[m.type][0]}</Badge>
                                             </TableCell>
-                                            <TableCell className="font-medium">
-                                                {m.ingredient}
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge tone={TYPES[m.type][1]}>
-                                                    {TYPES[m.type][0]}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>
+                                            <TableCell className={`${cell} truncate pr-2!`}>
                                                 {m.reference_url ? (
-                                                    <Link
-                                                        href={m.reference_url}
-                                                        className="text-link"
-                                                    >
+                                                    <Link href={m.reference_url} className="text-link">
                                                         {m.reference}
                                                     </Link>
                                                 ) : (
-                                                    <span className="text-subtle-foreground">
-                                                        {m.reference ?? "—"}
-                                                    </span>
+                                                    <span className={isRef(m.reference) ? "text-link" : "text-subtle-foreground"}>{m.reference ?? "—"}</span>
                                                 )}
                                             </TableCell>
-                                            <TableCell
-                                                className={cn(
-                                                    "font-medium whitespace-nowrap",
-                                                    m.qty_change < 0
-                                                        ? "text-destructive"
-                                                        : "text-success",
-                                                )}
-                                            >
-                                                {signed(m.qty_change, num)}{" "}
-                                                {m.unit}
+                                            <TableCell className={cn(cell, "text-body-strong whitespace-nowrap", m.qty_change < 0 ? "text-destructive" : "text-success")}>
+                                                {signed(m.qty_change, num)} {m.unit}
                                             </TableCell>
-                                            <TableCell className="whitespace-nowrap">
+                                            <TableCell className={`${cell} whitespace-nowrap`}>
                                                 {num(m.balance_after)} {m.unit}
                                             </TableCell>
-                                            <TableCell className="whitespace-nowrap text-subtle-foreground">
-                                                {signed(m.value, formatRupiah)}
-                                            </TableCell>
-                                            <TableCell className="text-subtle-foreground">
-                                                {m.user ?? "System"}
-                                            </TableCell>
+                                            <TableCell className={`${cell} whitespace-nowrap text-subtle-foreground`}>{signed(m.value, formatRupiah)}</TableCell>
+                                            <TableCell className={`${cell} text-subtle-foreground`}>{m.user ?? "System"}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
                     )}
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1.5">
                         <span className="flex-1 text-caption text-muted-foreground">
-                            Showing {movements.data.length} of{" "}
-                            {movements.total.toLocaleString("id-ID")} movements
-                            · read only, corrections go through Stock Opname
+                            Showing {movements.data.length} of {movements.total.toLocaleString("id-ID")} movements · read only, corrections go
+                            through Stock Opname
                         </span>
                         {movements.last_page > 1 && (
-                            <Pagination
-                                page={movements.current_page}
-                                pageCount={movements.last_page}
-                                onPageChange={(page) => go({ page })}
-                            />
+                            <Pagination page={movements.current_page} pageCount={movements.last_page} onPageChange={(page) => go({ page })} />
                         )}
                     </div>
                 </div>

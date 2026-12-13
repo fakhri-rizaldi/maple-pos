@@ -1,8 +1,10 @@
 import { Head, router, useForm } from "@inertiajs/react";
-import { AlertIcon, ArrowLeftIcon, CheckIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Money } from "@/components/maple/money";
-import { PageHeader } from "@/components/maple/page-header";
+import { FormattedInput } from "@/components/maple/formatted-input";
+import { IconButton } from "@/components/maple/icon-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,6 +64,24 @@ type Line = {
     price: string;
 };
 
+const cell = "px-0! first:pl-4! last:pr-4!";
+const day = (iso: string) =>
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// Reads "12 Dec 2026" at rest; switches to the native date field while it has focus.
+function DateField({ value, onValue, ...props }: { value: string; onValue: (v: string) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type">) {
+    const [focused, setFocused] = useState(false);
+    return (
+        <Input
+            {...props}
+            type={focused ? "date" : "text"}
+            readOnly={!focused && !props.disabled}
+            value={focused || !value ? value : day(value)}
+            onChange={(e) => onValue(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+        />
+    );
+}
 const num = (n: number) =>
     n.toLocaleString("id-ID", { maximumFractionDigits: 3 });
 const time = (iso: string) =>
@@ -154,74 +174,46 @@ export default function GoodsReceiptEdit({
         });
     };
 
+    const err0 = form.errors as Record<string, string>;
+    const widths = draft ? [undefined, 176, 80, 140, 120, 100, 170, 52] : [undefined, 176, 96, 156, 136, 116];
+
     return (
         <>
             <Head title={receipt.number} />
-            <div className="flex flex-col gap-5 p-4 md:p-6">
-                <PageHeader
-                    title={`${receipt.number} · ${draft ? "New receipt" : "Posted"}`}
-                    subtitle={
-                        draft
-                            ? `Draft · started ${time(receipt.created_at)} by ${receipt.user}`
-                            : `Posted ${new Date(receipt.posted_at!).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · read only`
-                    }
-                    actions={
+            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <h1 className="text-h1 text-foreground">{`${receipt.number} · ${draft ? "New receipt" : "Posted"}`}</h1>
+                        <p className="text-body text-muted-foreground">
+                            {draft
+                                ? `Draft · started ${time(receipt.created_at)} by ${receipt.user}`
+                                : `Posted ${new Date(receipt.posted_at!).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · read only`}
+                        </p>
+                    </div>
+                    {draft && (
                         <>
                             <Button
                                 variant="outline"
-                                onClick={() => router.visit("/goods-receipts")}
+                                disabled={busy}
+                                loading={form.processing && !posting}
+                                onClick={() => form.put(`/goods-receipts/${receipt.id}`, { preserveScroll: true })}
                             >
-                                <ArrowLeftIcon /> All receipts
+                                Save draft
                             </Button>
-                            {draft && (
-                                <>
-                                    <Button
-                                        variant="outline"
-                                        disabled={busy}
-                                        loading={form.processing && !posting}
-                                        onClick={() =>
-                                            form.put(
-                                                `/goods-receipts/${receipt.id}`,
-                                                { preserveScroll: true },
-                                            )
-                                        }
-                                    >
-                                        Save draft
-                                    </Button>
-                                    <Button
-                                        disabled={busy}
-                                        loading={posting}
-                                        onClick={post}
-                                    >
-                                        <CheckIcon /> Post receipt
-                                    </Button>
-                                </>
-                            )}
+                            <Button disabled={busy} loading={posting} onClick={post}>
+                                <CheckIcon /> Post receipt
+                            </Button>
                         </>
-                    }
-                />
-                {(form.errors as Record<string, string>).receipt && (
-                    <p className="text-body text-destructive">
-                        {(form.errors as Record<string, string>).receipt}
-                    </p>
-                )}
+                    )}
+                </div>
+                {err0.receipt && <p className="text-body text-destructive">{err0.receipt}</p>}
 
-                <div className="grid grid-cols-1 gap-4 rounded-xl bg-card p-5 shadow-e1 md:grid-cols-[1fr_170px_190px]">
+                {/* The last column is room for "Photo of note" (not built yet); it keeps the fields at the design's widths. */}
+                <div className="grid grid-cols-1 items-end gap-4 rounded-xl bg-card p-5 shadow-e1 md:grid-cols-[1fr_170px_190px] xl:grid-cols-[1fr_170px_190px_162px]">
                     <div className="flex flex-col gap-1.5">
-                        <span className="text-body font-medium">Supplier</span>
-                        <Select
-                            value={form.data.supplier_id}
-                            onValueChange={(v) =>
-                                form.setData("supplier_id", v)
-                            }
-                            disabled={!draft}
-                        >
-                            <SelectTrigger
-                                aria-label="Supplier"
-                                aria-invalid={
-                                    form.errors.supplier_id ? true : undefined
-                                }
-                            >
+                        <span className="text-body-strong text-foreground">Supplier</span>
+                        <Select value={form.data.supplier_id} onValueChange={(v) => form.setData("supplier_id", v)} disabled={!draft}>
+                            <SelectTrigger aria-label="Supplier" aria-invalid={form.errors.supplier_id ? true : undefined}>
                                 <SelectValue placeholder="Pick a supplier" />
                             </SelectTrigger>
                             <SelectContent>
@@ -232,262 +224,161 @@ export default function GoodsReceiptEdit({
                                 ))}
                             </SelectContent>
                         </Select>
-                        {form.errors.supplier_id && (
-                            <span className="text-caption text-destructive">
-                                {form.errors.supplier_id}
-                            </span>
-                        )}
+                        {form.errors.supplier_id && <span className="text-caption text-destructive">{form.errors.supplier_id}</span>}
                     </div>
-                    <Input
+                    <DateField
                         label="Received on"
-                        type="date"
                         disabled={!draft}
                         value={form.data.received_on}
-                        onChange={(e) =>
-                            form.setData("received_on", e.target.value)
-                        }
+                        onValue={(v) => form.setData("received_on", v)}
                         error={form.errors.received_on}
                     />
                     <Input
                         label="Supplier note no."
                         disabled={!draft}
                         value={form.data.supplier_note_no}
-                        onChange={(e) =>
-                            form.setData("supplier_note_no", e.target.value)
-                        }
+                        onChange={(e) => form.setData("supplier_note_no", e.target.value)}
                         error={form.errors.supplier_note_no}
                     />
                 </div>
 
-                <div className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
-                    <div className="overflow-x-auto rounded-lg border border-border">
-                        <Table>
+                <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
+                    <div className="overflow-x-auto rounded-md border border-border">
+                        <Table className="table-fixed border-separate border-spacing-0">
+                            <colgroup>
+                                {widths.map((w, n) => (
+                                    <col key={n} style={w ? { width: w } : undefined} />
+                                ))}
+                            </colgroup>
                             <TableHeader>
-                                <TableRow className="h-10 hover:bg-transparent">
-                                    <TableHead>Ingredient</TableHead>
-                                    <TableHead>Purchase unit</TableHead>
-                                    <TableHead>Qty</TableHead>
-                                    <TableHead>Price / unit</TableHead>
-                                    <TableHead>Line total</TableHead>
-                                    <TableHead>Adds</TableHead>
+                                <TableRow>
+                                    {["Ingredient", "Purchase unit", "Qty", "Price / unit", "Line total", "Adds"].map((h) => (
+                                        <TableHead key={h} className={cell}>{h}</TableHead>
+                                    ))}
+                                    {draft && <TableHead className={cell}>Average cost after</TableHead>}
                                     {draft && (
-                                        <TableHead>
-                                            Average cost after
+                                        <TableHead className={cell}>
+                                            <span className="sr-only">Remove</span>
                                         </TableHead>
                                     )}
-                                    {draft && <TableHead />}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {form.data.lines.map((l, n) => {
-                                    const ingredient = ingredients.find(
-                                        (i) => String(i.id) === l.ingredient_id,
-                                    );
+                                    const ingredient = ingredients.find((i) => String(i.id) === l.ingredient_id);
+                                    const unit = ingredient?.purchase_units.find((u) => String(u.id) === l.purchase_unit_id);
                                     const p = lines[n];
-                                    const up =
-                                        p?.price_change_pct != null &&
-                                        p.price_change_pct > 0;
-                                    const err = (f: string) =>
-                                        (form.errors as Record<string, string>)[
-                                            `lines.${n}.${f}`
-                                        ];
+                                    const up = p?.price_change_pct != null && p.price_change_pct > 0;
+                                    const err = (f: string) => (form.errors as Record<string, string>)[`lines.${n}.${f}`];
                                     return (
-                                        <TableRow key={n}>
-                                            <TableCell className="min-w-48">
-                                                <Select
-                                                    value={l.ingredient_id}
-                                                    disabled={!draft}
-                                                    onValueChange={(v) => {
-                                                        const pu =
-                                                            ingredients.find(
-                                                                (i) =>
-                                                                    String(
-                                                                        i.id,
-                                                                    ) === v,
-                                                            )
-                                                                ?.purchase_units[0];
-                                                        setLine(n, {
-                                                            ingredient_id: v,
-                                                            purchase_unit_id: pu
-                                                                ? String(pu.id)
-                                                                : "",
-                                                        });
-                                                    }}
-                                                >
-                                                    <SelectTrigger
-                                                        aria-label={`Line ${n + 1} ingredient`}
-                                                        aria-invalid={
-                                                            err("ingredient_id")
-                                                                ? true
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        <SelectValue placeholder="Ingredient" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {ingredients.map(
-                                                            (i) => (
-                                                                <SelectItem
-                                                                    key={i.id}
-                                                                    value={String(
-                                                                        i.id,
-                                                                    )}
-                                                                >
-                                                                    {i.name}
-                                                                </SelectItem>
-                                                            ),
+                                        <TableRow key={n} className="h-16 border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border">
+                                            <TableCell className={cell}>
+                                                {ingredient && !err("ingredient_id") ? (
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <span className="text-body-strong">{ingredient.name}</span>
+                                                        {up && p.last_price && (
+                                                            <span className="flex items-center gap-1 text-caption text-warning">
+                                                                <AlertIcon size={12} /> +{p.price_change_pct}% vs last purchase ({formatRupiah(p.last_price)})
+                                                            </span>
                                                         )}
-                                                    </SelectContent>
-                                                </Select>
-                                                {up && p.last_price && (
-                                                    <span className="mt-1 flex items-center gap-1 text-caption text-warning">
-                                                        <AlertIcon className="size-3" />{" "}
-                                                        +{p.price_change_pct}%
-                                                        vs last purchase (
-                                                        {formatRupiah(
-                                                            p.last_price,
-                                                        )}
-                                                        )
-                                                    </span>
+                                                    </div>
+                                                ) : (
+                                                    <div className="pr-3">
+                                                        <Select
+                                                            value={l.ingredient_id}
+                                                            disabled={!draft}
+                                                            onValueChange={(v) => {
+                                                                const pu = ingredients.find((i) => String(i.id) === v)?.purchase_units[0];
+                                                                setLine(n, { ingredient_id: v, purchase_unit_id: pu ? String(pu.id) : "" });
+                                                            }}
+                                                        >
+                                                            <SelectTrigger aria-label={`Line ${n + 1} ingredient`} aria-invalid={err("ingredient_id") ? true : undefined}>
+                                                                <SelectValue placeholder="Ingredient" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {ingredients.map((i) => (
+                                                                    <SelectItem key={i.id} value={String(i.id)}>{i.name}</SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
                                                 )}
                                             </TableCell>
-                                            <TableCell className="min-w-40">
-                                                <Select
-                                                    value={l.purchase_unit_id}
-                                                    disabled={
-                                                        !draft || !ingredient
-                                                    }
-                                                    onValueChange={(v) =>
-                                                        setLine(n, {
-                                                            purchase_unit_id: v,
-                                                        })
-                                                    }
-                                                >
-                                                    <SelectTrigger
-                                                        aria-label={`Line ${n + 1} purchase unit`}
-                                                        aria-invalid={
-                                                            err(
-                                                                "purchase_unit_id",
-                                                            )
-                                                                ? true
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        <SelectValue placeholder="Unit" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {ingredient?.purchase_units.map(
-                                                            (u) => (
-                                                                <SelectItem
-                                                                    key={u.id}
-                                                                    value={String(
-                                                                        u.id,
-                                                                    )}
-                                                                >
-                                                                    {u.name} ·{" "}
-                                                                    {num(
-                                                                        u.contains_qty,
-                                                                    )}{" "}
-                                                                    {
-                                                                        ingredient.unit
-                                                                    }
+                                            <TableCell className={cell}>
+                                                {draft && ingredient && ingredient.purchase_units.length > 1 ? (
+                                                    <Select value={l.purchase_unit_id} onValueChange={(v) => setLine(n, { purchase_unit_id: v })}>
+                                                        <SelectTrigger
+                                                            aria-label={`Line ${n + 1} purchase unit`}
+                                                            aria-invalid={err("purchase_unit_id") ? true : undefined}
+                                                            className="h-8 w-auto gap-1 border-transparent bg-transparent px-0 shadow-none"
+                                                        >
+                                                            <SelectValue placeholder="Unit" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {ingredient.purchase_units.map((u) => (
+                                                                <SelectItem key={u.id} value={String(u.id)}>
+                                                                    {u.name} · {num(u.contains_qty)} {ingredient.unit}
                                                                 </SelectItem>
-                                                            ),
-                                                        )}
-                                                    </SelectContent>
-                                                </Select>
-                                                {err("purchase_unit_id") && (
-                                                    <span className="text-caption text-destructive">
-                                                        {err(
-                                                            "purchase_unit_id",
-                                                        )}
-                                                    </span>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                ) : (
+                                                    <span>{unit && ingredient ? `${unit.name} · ${num(unit.contains_qty)} ${ingredient.unit}` : "—"}</span>
+                                                )}
+                                                {err("purchase_unit_id") && <span className="block text-caption text-destructive">{err("purchase_unit_id")}</span>}
+                                            </TableCell>
+                                            <TableCell className={cell}>
+                                                {draft ? (
+                                                    <Input
+                                                        aria-label={`Line ${n + 1} qty`}
+                                                        inputMode="decimal"
+                                                        className="h-9 w-16 rounded-sm text-body-strong"
+                                                        value={l.qty}
+                                                        onChange={(e) => setLine(n, { qty: e.target.value.replace(/[^\d.]/g, "") })}
+                                                        error={!!err("qty")}
+                                                    />
+                                                ) : (
+                                                    num(Number(l.qty))
                                                 )}
                                             </TableCell>
-                                            <TableCell>
-                                                <Input
-                                                    aria-label={`Line ${n + 1} qty`}
-                                                    type="number"
-                                                    min={0}
-                                                    step="any"
-                                                    className="w-20"
-                                                    disabled={!draft}
-                                                    value={l.qty}
-                                                    onChange={(e) =>
-                                                        setLine(n, {
-                                                            qty: e.target.value,
-                                                        })
-                                                    }
-                                                    error={err("qty")}
-                                                />
+                                            <TableCell className={cell}>
+                                                {draft ? (
+                                                    <FormattedInput
+                                                        aria-label={`Line ${n + 1} price per unit`}
+                                                        className={cn("h-9 w-[124px] rounded-sm text-body-strong", up && "border-2 border-primary")}
+                                                        value={l.price}
+                                                        format={formatRupiah}
+                                                        onValue={(v) => setLine(n, { price: v.replace(/\D/g, "") })}
+                                                        error={!!err("price")}
+                                                    />
+                                                ) : (
+                                                    <Money amount={Number(l.price)} />
+                                                )}
                                             </TableCell>
-                                            <TableCell>
-                                                <Input
-                                                    aria-label={`Line ${n + 1} price per unit`}
-                                                    type="number"
-                                                    min={0}
-                                                    step={1}
-                                                    className={cn(
-                                                        "w-32",
-                                                        up && "border-warning",
-                                                    )}
-                                                    disabled={!draft}
-                                                    value={l.price}
-                                                    onChange={(e) =>
-                                                        setLine(n, {
-                                                            price: e.target
-                                                                .value,
-                                                        })
-                                                    }
-                                                    error={err("price")}
-                                                />
+                                            <TableCell className={`${cell} text-body-strong`}>
+                                                <Money amount={Math.round(Number(l.qty || 0) * Number(l.price || 0))} />
                                             </TableCell>
-                                            <TableCell className="font-medium whitespace-nowrap">
-                                                <Money
-                                                    amount={Math.round(
-                                                        Number(l.qty || 0) *
-                                                            Number(
-                                                                l.price || 0,
-                                                            ),
-                                                    )}
-                                                />
-                                            </TableCell>
-                                            <TableCell className="whitespace-nowrap text-success">
-                                                {p?.base_qty != null &&
-                                                    `+${num(p.base_qty)} ${p.unit}`}
+                                            <TableCell className={`${cell} whitespace-nowrap text-success`}>
+                                                {p?.base_qty != null && `+${num(p.base_qty)} ${p.unit}`}
                                             </TableCell>
                                             {draft && (
-                                                <TableCell className="whitespace-nowrap text-subtle-foreground">
+                                                <TableCell className={`${cell} whitespace-nowrap text-subtle-foreground`}>
                                                     {p?.avg_after != null &&
-                                                        (p.avg_before &&
-                                                        Math.round(
-                                                            p.avg_before,
-                                                        ) !==
-                                                            Math.round(
-                                                                p.avg_after,
-                                                            )
+                                                        (p.avg_before && Math.round(p.avg_before) !== Math.round(p.avg_after)
                                                             ? `${formatRupiah(p.avg_before)} → ${formatRupiah(p.avg_after)} / ${p.unit}`
                                                             : `${formatRupiah(p.avg_after)} / ${p.unit}`)}
                                                 </TableCell>
                                             )}
                                             {draft && (
-                                                <TableCell className="text-right">
-                                                    <Button
+                                                <TableCell className={`${cell} text-right`}>
+                                                    <IconButton
                                                         variant="ghost"
-                                                        size="icon"
+                                                        size="sm"
+                                                        className="-mr-1 text-muted-foreground"
                                                         aria-label={`Remove line ${n + 1}`}
-                                                        onClick={() =>
-                                                            form.setData(
-                                                                "lines",
-                                                                form.data.lines.filter(
-                                                                    (_, i) =>
-                                                                        i !== n,
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        <TrashIcon />
-                                                    </Button>
+                                                        icon={<TrashIcon />}
+                                                        onClick={() => form.setData("lines", form.data.lines.filter((_, i) => i !== n))}
+                                                    />
                                                 </TableCell>
                                             )}
                                         </TableRow>
@@ -497,42 +388,30 @@ export default function GoodsReceiptEdit({
                         </Table>
                     </div>
                     <div className="flex flex-wrap items-start gap-6">
-                        <div className="flex flex-1 flex-col items-start gap-2.5">
+                        <div className="flex min-w-60 flex-1 flex-col items-start gap-2.5">
                             {draft && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() =>
-                                        form.setData("lines", [
-                                            ...form.data.lines,
-                                            blank,
-                                        ])
-                                    }
-                                >
+                                <Button variant="outline" size="sm" onClick={() => form.setData("lines", [...form.data.lines, blank])}>
                                     <PlusIcon /> Add line
                                 </Button>
                             )}
-                            {form.errors.lines && (
-                                <span className="text-caption text-destructive">
-                                    {form.errors.lines}
-                                </span>
-                            )}
+                            {form.errors.lines && <span className="text-caption text-destructive">{form.errors.lines}</span>}
                             <p className="text-caption text-muted-foreground">
-                                Post receipt adds stock in the base unit,
-                                updates the weighted average cost and writes a
-                                Goods receipt line to Stock History. Posted
-                                receipts are not edited; fix mistakes with a
-                                correction receipt.
+                                Post receipt adds stock in the base unit, updates the weighted average cost and writes a Goods receipt line to Stock History.
+                                Posted receipts are not edited; fix mistakes with a correction receipt.
                             </p>
                         </div>
                         <div className="flex w-full flex-col gap-2 rounded-lg bg-secondary p-4 md:w-80">
-                            <div className="flex justify-between text-body">
-                                <span>Lines</span>
-                                <span>{form.data.lines.length}</span>
+                            <div className="flex items-center justify-between text-body text-subtle-foreground">
+                                <span>Subtotal</span>
+                                <Money amount={draft ? total : receipt.total} className="text-foreground" />
                             </div>
-                            <div className="flex justify-between text-body-strong font-semibold">
-                                <span>Total</span>
-                                <Money amount={draft ? total : receipt.total} />
+                            <div className="flex items-center justify-between text-body text-subtle-foreground">
+                                <span>Lines</span>
+                                <span className="text-foreground">{form.data.lines.length}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-body-strong text-foreground">
+                                <span>Total paid</span>
+                                <Money amount={draft ? total : receipt.total} className="text-price" />
                             </div>
                             {!draft && (
                                 <Badge tone="success" className="self-start">
