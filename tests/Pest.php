@@ -23,6 +23,8 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature', 'Browser');
 
+pest()->group('fidelity')->in('Browser/Fidelity');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
