@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs } from '@/components/ui/tabs';
+import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 
 type S = {
@@ -32,10 +34,12 @@ const SECTIONS = [
     { id: 'printer', title: 'Printer & receipt', hint: 'Paper width, footer', outlet: false },
     { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', outlet: true },
     { id: 'queue', title: 'Queue display', hint: 'TV link', outlet: true },
+    { id: 'appearance', title: 'Appearance', hint: 'Light or dark', outlet: null },
 ];
 
 export default function Settings({ settings, can }: { settings: S; can: { outlet: boolean; printer: boolean } }) {
-    const sections = SECTIONS.filter((s) => (s.outlet ? can.outlet : can.printer));
+    const { appearance, updateAppearance } = useAppearance();
+    const sections = SECTIONS.filter((s) => (s.outlet === null || (s.outlet ? can.outlet : can.printer)));
     const [active, setActive] = useState(sections[0].id);
     const { logo_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
@@ -78,7 +82,7 @@ export default function Settings({ settings, can }: { settings: S; can: { outlet
                                 type="button"
                                 onClick={() => setActive(s.id)}
                                 aria-current={active === s.id ? 'page' : undefined}
-                                className={cn('flex flex-col rounded-lg px-3.5 py-2.5 text-left', active === s.id ? 'bg-accent text-primary' : 'hover:bg-secondary')}
+                                className={cn('flex flex-col rounded-lg px-3.5 py-2.5 text-left', active === s.id ? 'bg-accent text-link' : 'hover:bg-secondary')}
                             >
                                 <span className="text-body-strong">{s.title}</span>
                                 <span className="text-caption text-muted-foreground">{s.hint}</span>
@@ -101,9 +105,11 @@ export default function Settings({ settings, can }: { settings: S; can: { outlet
                     >
                         <div className="flex items-start justify-between gap-4">
                             <h3 className="text-h4">{sections.find((s) => s.id === active)?.title}</h3>
-                            <Button type="submit" disabled={form.processing || !form.isDirty}>
-                                Save changes
-                            </Button>
+                            {active !== 'appearance' && (
+                                <Button type="submit" disabled={form.processing || !form.isDirty}>
+                                    Save changes
+                                </Button>
+                            )}
                         </div>
 
                         <div className="flex max-w-xl flex-col gap-4">
@@ -136,6 +142,17 @@ export default function Settings({ settings, can }: { settings: S; can: { outlet
                                     {choice('paper_width', 'Paper width', [58, 80], ' mm')}
                                     {text('receipt_footer', 'Receipt footer')}
                                 </>
+                            )}
+                            {active === 'appearance' && (
+                                <Tabs
+                                    label="Appearance"
+                                    value={appearance}
+                                    onValueChange={(v) => updateAppearance(v as Appearance)}
+                                    items={[
+                                        { value: 'light', label: 'Light' },
+                                        { value: 'dark', label: 'Dark' },
+                                    ]}
+                                />
                             )}
                             {active === 'kitchen' && number('kitchen_late_minutes', 'Mark an order late after (minutes)', { min: 1, max: 240 })}
                             {active === 'queue' && (

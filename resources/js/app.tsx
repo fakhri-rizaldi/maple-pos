@@ -3,7 +3,6 @@ import { toast } from 'sonner';
 import './echo';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import GuestLayout from '@/layouts/guest-layout';
 
@@ -61,6 +60,3 @@ router.on('httpException', (event) => {
     );
     event.preventDefault();
 });
-
-// This will set light / dark mode on load...
-initializeTheme();

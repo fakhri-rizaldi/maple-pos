@@ -30,7 +30,7 @@ it('lets only settings.outlet / settings.printer holders save their fields', fun
     expect(Setting::get('tax_rate'))->toBe(10);
 
     ($this->as)('Dapur');
-    $this->get('/settings')->assertForbidden();
+    $this->get('/settings')->assertOk();
     $this->put('/settings', ['paper_width' => 80])->assertForbidden();
 });
 

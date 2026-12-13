@@ -79,7 +79,7 @@ class HandleInertiaRequests extends Middleware
                 ['Goods Receipt', 'receipt', 'goods-receipts.index', 'stock.receive'],
                 ['Stock History', 'history', 'stock.history', 'stock.history'],
             ]],
-            ['Settings', 'settings', 'settings.index', ['settings.outlet', 'settings.printer']],
+            ['Settings', 'settings', 'settings.index', null],
         ];
         $item = fn (array $i) => Route::has($i[2]) && (! $i[3] || collect($i[3])->contains(fn ($p) => $request->user()->can($p)))
             ? ['title' => $i[0], 'icon' => $i[1], 'href' => route($i[2], $i[2] === 'queue.index' && $request->user()->can('settings.outlet') ? ['token' => Setting::get('queue_display_token')] : [], absolute: false)] : null;

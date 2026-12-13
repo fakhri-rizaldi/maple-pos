@@ -61,7 +61,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
                 <CircleCheck /> Ready <Count n={ready.length} className="bg-success-700" />
             </Button>
             <Button onClick={() => setPanel('incoming')}>
-                <QrCode /> Incoming <Count n={incoming.length} className="bg-card text-primary" />
+                <QrCode /> Incoming <Count n={incoming.length} className="bg-card text-link" />
             </Button>
         </>
     );
