@@ -4,9 +4,6 @@ use Database\Seeders\DemoSeeder;
 
 beforeEach(fn () => $this->seed(DemoSeeder::class));
 
-// Every staff screen reachable from the sidebar; add new routes here.
-const STAFF_ROUTES = ['/dashboard', '/pos', '/kitchen', '/menu', '/ingredients', '/suppliers', '/users', '/tables', '/access', '/goods-receipts', '/stock-history', '/settings'];
-
 // Visible text nodes whose colour is under WCAG AA against the first opaque background behind them.
 const LOW_CONTRAST = <<<'JS'
 (() => {

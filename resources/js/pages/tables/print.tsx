@@ -1,5 +1,5 @@
 import { Head, Link } from "@inertiajs/react";
-import { Printer } from "lucide-react";
+import { PrinterIcon } from "@/components/icons";
 import { Logo } from "@/components/maple/logo";
 import { QrCode } from "@/components/maple/qr-code";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export default function PrintTables({ tables }: { tables: Row[] }) {
                     the dashed lines
                 </span>
                 <Button className="ml-auto" onClick={() => window.print()}>
-                    <Printer /> Print
+                    <PrinterIcon /> Print
                 </Button>
             </div>
             {/* One A4 sheet = 2 x 2 A6 tents (105 x 148.5 mm, border-box so padding and border stay inside); a page break follows every sheet. */}

@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Printer, RefreshCw } from 'lucide-react';
+import { EditIcon, PlusIcon, PrinterIcon } from '@/components/icons';
+import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { PageHeader } from '@/components/maple/page-header';
@@ -34,11 +35,11 @@ export default function Tables({ tables }: { tables: Row[] }) {
                         <>
                             <Button variant="outline" asChild>
                                 <Link href="/tables/print">
-                                    <Printer /> Print all QR
+                                    <PrinterIcon /> Print all QR
                                 </Link>
                             </Button>
                             <Button onClick={() => setEditing('new')}>
-                                <Plus /> Add table
+                                <PlusIcon /> Add table
                             </Button>
                         </>
                     }
@@ -78,11 +79,11 @@ export default function Tables({ tables }: { tables: Row[] }) {
                                     <div className="flex items-center">
                                         <Button variant="ghost" size="sm" asChild>
                                             <Link href={`/tables/print?table=${t.id}`}>
-                                                <Printer /> Print QR
+                                                <PrinterIcon /> Print QR
                                             </Link>
                                         </Button>
                                         <Button variant="ghost" size="icon" className="ml-auto" aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)}>
-                                            <Pencil />
+                                            <EditIcon />
                                         </Button>
                                     </div>
                                 </div>

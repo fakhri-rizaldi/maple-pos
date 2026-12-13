@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { Check } from 'lucide-react';
+import { CheckIcon } from '@/components/icons';
 import { useRef, useState } from 'react';
 import { Money } from '@/components/maple/money';
 import { Button } from '@/components/ui/button';
@@ -113,7 +113,7 @@ export function PaymentDialog({ bill, rates, onClose }: { bill: OpenBill; rates:
                 {errors.length > 0 && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body-sm text-destructive">{errors.map((e) => <p key={e}>{e}</p>)}</div>}
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button disabled={!canPay} loading={paying} onClick={pay}><Check /> Pay {formatRupiah(q.total)}</Button>
+                    <Button disabled={!canPay} loading={paying} onClick={pay}><CheckIcon /> Pay {formatRupiah(q.total)}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

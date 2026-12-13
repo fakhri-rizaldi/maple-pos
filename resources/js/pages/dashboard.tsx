@@ -1,12 +1,5 @@
 import { Head, router, usePage } from "@inertiajs/react";
-import {
-    Clock,
-    CookingPot,
-    LogOut,
-    Receipt,
-    ShoppingBag,
-    Wallet,
-} from "lucide-react";
+import { BagIcon, WalletIcon, ClockIcon, LogoutIcon, ReceiptIcon, SoupIcon } from "@/components/icons";
 import { useRef, useState } from "react";
 import { Money } from "@/components/maple/money";
 import { PageHeader } from "@/components/maple/page-header";
@@ -111,12 +104,12 @@ export default function Dashboard({
                                     variant="outline"
                                     onClick={() => setDialog("close")}
                                 >
-                                    <LogOut /> Close Shift
+                                    <LogoutIcon /> Close Shift
                                 </Button>
                             </>
                         ) : (
                             <Button onClick={() => setDialog("open")}>
-                                <Clock /> Clock In
+                                <ClockIcon /> Clock In
                             </Button>
                         ))
                     }
@@ -132,35 +125,35 @@ export default function Dashboard({
                     <StatCard
                         label="Orders today"
                         value={stats.orders}
-                        icon={<ShoppingBag />}
+                        icon={<BagIcon />}
                     />
                     {stats.revenue !== undefined && (
                         <StatCard
                             label="Revenue today"
                             value={<Money amount={stats.revenue} />}
                             tone="orange"
-                            icon={<Wallet />}
+                            icon={<WalletIcon />}
                         />
                     )}
                     <StatCard
                         label="Pending"
                         value={kitchen.pending}
                         tone="plum"
-                        icon={<Receipt />}
+                        icon={<ReceiptIcon />}
                         helper="kitchen"
                     />
                     <StatCard
                         label="Cooking"
                         value={kitchen.cooking}
                         tone="amber"
-                        icon={<CookingPot />}
+                        icon={<SoupIcon />}
                         helper="kitchen"
                     />
                     <StatCard
                         label="Ready"
                         value={kitchen.ready}
                         tone="leaf"
-                        icon={<Receipt />}
+                        icon={<ReceiptIcon />}
                         helper="to serve"
                     />
                 </div>
@@ -286,7 +279,7 @@ function ClockInDialog({ onClose }: { onClose: () => void }) {
                         onClick={submit}
                         disabled={sending || cash === null}
                     >
-                        <Clock /> Clock In
+                        <ClockIcon /> Clock In
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -399,7 +392,7 @@ function CloseShiftDialog({
                             (diff !== 0 && note.trim() === "")
                         }
                     >
-                        <LogOut /> Close Shift
+                        <LogoutIcon /> Close Shift
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -1,4 +1,4 @@
-import { CircleAlert, Image as ImageIcon, Trash2, Upload } from 'lucide-react'
+import { AlertIcon, ImageIcon, TrashIcon, UploadIcon } from '@/components/icons'
 import * as React from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -62,7 +62,7 @@ export function ImageUpload({
                                 Change
                             </Button>
                             <Button variant="secondary" size="sm" onClick={onRemove}>
-                                <Trash2 />
+                                <TrashIcon />
                                 Remove
                             </Button>
                         </div>
@@ -70,7 +70,7 @@ export function ImageUpload({
                 ) : (
                     <button type="button" onClick={() => input.current?.click()} className="flex flex-col items-center gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                         <span className="flex size-12 items-center justify-center rounded-full bg-card">
-                            {dragging ? <Upload className={cn('size-[22px]', 'text-primary')} /> : <ImageIcon className={cn('size-[22px]', message ? 'text-destructive' : 'text-primary')} />}
+                            {dragging ? <UploadIcon className={cn('size-[22px]', 'text-primary')} /> : <ImageIcon className={cn('size-[22px]', message ? 'text-destructive' : 'text-primary')} />}
                         </span>
                         <span className={cn('text-body-strong', dragging ? 'text-link' : 'text-foreground')}>{dragging ? 'Drop to upload' : 'Drop a photo here or browse'}</span>
                         <span className="text-caption text-muted-foreground">JPG, PNG or WebP, square, up to {maxSizeMb} MB</span>
@@ -79,7 +79,7 @@ export function ImageUpload({
             </div>
             {message && (
                 <p role="alert" className="flex items-center gap-1.5 text-caption text-destructive">
-                    <CircleAlert className="size-3.5" />
+                    <AlertIcon className="size-3.5" />
                     {message}
                 </p>
             )}

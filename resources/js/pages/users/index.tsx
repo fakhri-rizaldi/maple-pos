@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Pencil, Plus } from 'lucide-react';
+import { EditIcon, PlusIcon } from '@/components/icons';
 import { useState } from 'react';
 import { PageHeader } from '@/components/maple/page-header';
 import { PinInput } from '@/components/maple/pin-input';
@@ -86,7 +86,7 @@ export default function Users({ users, roles }: { users: Row[]; roles: string[] 
                     subtitle="Staff accounts · sign in with username and 6-digit PIN"
                     actions={
                         <Button onClick={() => setEditing('new')}>
-                            <Plus /> Add user
+                            <PlusIcon /> Add user
                         </Button>
                     }
                 />
@@ -193,7 +193,7 @@ export default function Users({ users, roles }: { users: Row[]; roles: string[] 
                                                 aria-label={`Edit ${u.name}`}
                                                 onClick={() => setEditing(u)}
                                             >
-                                                <Pencil />
+                                                <EditIcon />
                                             </Button>
                                         </TableCell>
                                     </TableRow>

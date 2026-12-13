@@ -1,19 +1,21 @@
 import { Link } from '@inertiajs/react';
 import {
+    CartIcon,
+    DatabaseIcon,
+    GridIcon,
+    ReceiptIcon,
+    SettingsIcon,
+    SoupIcon,
+    TvIcon,
+    UsersIcon,
+    UtensilsIcon,
+} from '@/components/icons';
+import {
     Armchair,
-    ChefHat,
-    ClipboardList,
-    Database,
     History,
-    LayoutGrid,
-    Monitor,
     Package,
-    Settings,
     ShieldCheck,
-    ShoppingCart,
     Truck,
-    UtensilsCrossed,
-    Users,
     Warehouse,
     type LucideIcon,
 } from 'lucide-react';
@@ -34,22 +36,24 @@ import {
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import type { ServerNavItem } from '@/types';
 
-const icons: Record<string, LucideIcon> = {
-    dashboard: LayoutGrid,
-    pos: ShoppingCart,
-    menu: UtensilsCrossed,
-    tv: Monitor,
-    kitchen: ChefHat,
-    data: Database,
+// Lucide stays only for glyphs the design set lacks (ingredients, suppliers, tables, access, stock, history).
+type NavIcon = LucideIcon | typeof GridIcon
+const icons: Record<string, NavIcon> = {
+    dashboard: GridIcon,
+    pos: CartIcon,
+    menu: UtensilsIcon,
+    tv: TvIcon,
+    kitchen: SoupIcon,
+    data: DatabaseIcon,
     ingredients: Package,
     suppliers: Truck,
-    users: Users,
+    users: UsersIcon,
     tables: Armchair,
     access: ShieldCheck,
     stock: Warehouse,
-    receipt: ClipboardList,
+    receipt: ReceiptIcon,
     history: History,
-    settings: Settings,
+    settings: SettingsIcon,
 };
 
 export function NavMain({ items }: { items: ServerNavItem[] }) {
@@ -59,7 +63,7 @@ export function NavMain({ items }: { items: ServerNavItem[] }) {
         <SidebarGroup className="px-2 py-0">
             <SidebarMenu>
                 {items.map((item) => {
-                    const Icon = icons[item.icon] ?? LayoutGrid;
+                    const Icon = icons[item.icon] ?? GridIcon;
 
                     if (!item.children) {
                         return (

@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { NotebookPen, ShoppingBag, Trash2, Utensils } from 'lucide-react';
+import { BagIcon, EditIcon, TrashIcon, UtensilsIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
@@ -67,7 +67,7 @@ export function OrderSummary({ cart, onChange, tables, onPay }: { cart: CartLine
                     <p className="text-body-sm text-muted-foreground">{type === 'dine_in' ? 'Dine in at the cashier' : 'Takeaway · pickup number after payment'}</p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={clear} disabled={cart.length === 0 && !name}>
-                    <Trash2 /> Clear
+                    <TrashIcon /> Clear
                 </Button>
             </div>
 
@@ -75,7 +75,7 @@ export function OrderSummary({ cart, onChange, tables, onPay }: { cart: CartLine
                 {(['dine_in', 'takeaway'] as const).map((t) => (
                     <button key={t} role="radio" aria-checked={type === t} onClick={() => setType(t)}
                         className={cn('flex items-center justify-center gap-1.5 rounded-full py-1.5 text-body-sm font-semibold', type === t ? 'bg-card shadow-e1' : 'text-muted-foreground')}>
-                        {t === 'dine_in' ? <Utensils className="size-4" /> : <ShoppingBag className="size-4" />}
+                        {t === 'dine_in' ? <UtensilsIcon className="size-4" /> : <BagIcon className="size-4" />}
                         {t === 'dine_in' ? 'Dine in' : 'Takeaway'}
                     </button>
                 ))}
@@ -127,7 +127,7 @@ export function OrderSummary({ cart, onChange, tables, onPay }: { cart: CartLine
                                 autoFocus={noteOpen === i} onChange={(e) => setLine(i, { note: e.target.value })} />
                         ) : (
                             <button className="ml-12 flex items-center gap-1 self-start text-body-sm text-link" onClick={() => setNoteOpen(i)}>
-                                <NotebookPen className="size-3.5" /> Add note
+                                <EditIcon className="size-3.5" /> Add note
                             </button>
                         ))}
                     </div>

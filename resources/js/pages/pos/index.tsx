@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
-import { CircleCheck, LayoutGrid, QrCode, ShoppingBag, Volume2 } from 'lucide-react';
+import { BagIcon, CheckCircleIcon, GridIcon, QrIcon } from '@/components/icons';
+import { Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ItemSheet } from '@/components/item-sheet';
@@ -55,13 +56,13 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
 
     const toolbar = (
         <>
-            <Button variant="outline" onClick={() => setPanel('bills')}><LayoutGrid /> Open bills</Button>
-            <Button variant="outline" onClick={() => setPanel('takeaways')}><ShoppingBag /> Takeaway</Button>
+            <Button variant="outline" onClick={() => setPanel('bills')}><GridIcon /> Open bills</Button>
+            <Button variant="outline" onClick={() => setPanel('takeaways')}><BagIcon /> Takeaway</Button>
             <Button variant="outline" onClick={() => setPanel('ready')}>
-                <CircleCheck /> Ready <Count n={ready.length} className="bg-success-700" />
+                <CheckCircleIcon /> Ready <Count n={ready.length} className="bg-success-700" />
             </Button>
             <Button onClick={() => setPanel('incoming')}>
-                <QrCode /> Incoming <Count n={incoming.length} className="bg-card text-link" />
+                <QrIcon /> Incoming <Count n={incoming.length} className="bg-card text-link" />
             </Button>
         </>
     );
@@ -114,7 +115,7 @@ function popup(kind: 'qr' | 'ready', title: string, detail: string, action: stri
         (id) => (
             <div className={cn('flex w-[356px] items-start gap-3 rounded-xl border bg-card p-3 shadow-e3', kind === 'qr' ? 'border-primary/50' : 'border-success/50')} role="status">
                 <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', kind === 'qr' ? 'bg-primary-soft text-primary' : 'bg-success-soft text-success')}>
-                    {kind === 'qr' ? <QrCode className="size-5" /> : <CircleCheck className="size-5" />}
+                    {kind === 'qr' ? <QrIcon className="size-5" /> : <CheckCircleIcon className="size-5" />}
                 </span>
                 <div className="min-w-0 flex-1">
                     <p className="flex items-center justify-between gap-2 text-body-strong">

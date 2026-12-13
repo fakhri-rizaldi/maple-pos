@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { LogOut } from 'lucide-react';
+import { LogoutIcon } from '@/components/icons';
 import {
     DropdownMenuItem,
     DropdownMenuLabel,
@@ -38,7 +38,7 @@ export function UserMenuContent({ user }: Props) {
                     onClick={handleLogout}
                     data-test="logout-button"
                 >
-                    <LogOut className="mr-2" />
+                    <LogoutIcon className="mr-2" />
                     Log out
                 </Link>
             </DropdownMenuItem>

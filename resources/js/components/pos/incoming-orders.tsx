@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Check, QrCode, TriangleAlert } from 'lucide-react';
+import { AlertIcon, CheckIcon, QrIcon } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Money } from '@/components/maple/money';
@@ -40,7 +40,7 @@ function IncomingCard({ order }: { order: OrderCard }) {
     return (
         <div className="flex flex-col gap-3 rounded-xl border border-primary/40 bg-card p-4">
             <div className="flex items-start gap-3">
-                <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><QrCode className="size-5" /></span>
+                <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><QrIcon className="size-5" /></span>
                 <div className="min-w-0 flex-1">
                     <p className="text-body-strong">{order.table}</p>
                     <p className="text-body-sm text-muted-foreground">{order.guest_name} · {order.new_table ? 'first order' : 'open bill'}</p>
@@ -52,7 +52,7 @@ function IncomingCard({ order }: { order: OrderCard }) {
             </div>
             {order.new_table && (
                 <p className="flex gap-2 rounded-lg bg-warning-soft p-2 text-body-sm text-warning">
-                    <TriangleAlert className="size-4 shrink-0" /> New table: no open bill yet. Check the guests are seated before you accept.
+                    <AlertIcon className="size-4 shrink-0" /> New table: no open bill yet. Check the guests are seated before you accept.
                 </p>
             )}
             <ul className="flex flex-col gap-1 rounded-lg bg-secondary/60 p-3 text-body-sm">
@@ -85,7 +85,7 @@ function IncomingCard({ order }: { order: OrderCard }) {
             ) : (
                 <div className="grid grid-cols-2 gap-2">
                     <Button variant="outline" onClick={() => setRejecting(true)}>Reject</Button>
-                    <Button loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true })}><Check /> Accept</Button>
+                    <Button loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true })}><CheckIcon /> Accept</Button>
                 </div>
             )}
         </div>

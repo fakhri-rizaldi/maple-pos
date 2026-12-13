@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { BellRing, Check, ShoppingBag, Users } from 'lucide-react';
+import { BagIcon, BellIcon, CheckIcon, UsersIcon } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Badge } from '@/components/ui/badge';
@@ -40,7 +40,7 @@ function ReadyCard({ order }: { order: OrderCard }) {
     return (
         <div className="flex flex-col gap-3 rounded-xl border border-success/50 bg-card p-4">
             <div className="flex items-start gap-3">
-                <span className="grid size-9 place-items-center rounded-lg bg-success-soft text-success">{takeaway ? <ShoppingBag className="size-5" /> : <Users className="size-5" />}</span>
+                <span className="grid size-9 place-items-center rounded-lg bg-success-soft text-success">{takeaway ? <BagIcon className="size-5" /> : <UsersIcon className="size-5" />}</span>
                 <div className="min-w-0 flex-1">
                     <p className="text-body-strong">{takeaway && order.pickup_number ? order.pickup_number : order.number}</p>
                     <p className="text-body-sm text-muted-foreground">{placeOf(order)}</p>
@@ -55,12 +55,12 @@ function ReadyCard({ order }: { order: OrderCard }) {
             </ul>
             {takeaway && (
                 <p className="flex items-center gap-2 rounded-lg bg-primary-soft p-2 text-body-sm text-link">
-                    <BellRing className="size-4" /> Call "{order.pickup_number ? `${order.pickup_number}, ` : ''}{order.guest_name}" at the counter
+                    <BellIcon className="size-4" /> Call "{order.pickup_number ? `${order.pickup_number}, ` : ''}{order.guest_name}" at the counter
                 </p>
             )}
             {Object.values(form.errors).map((e) => <p key={e} role="alert" className="text-body-sm text-destructive">{e}</p>)}
             <Button loading={form.processing} onClick={() => form.post(`/orders/${order.id}/status`, { preserveScroll: true })}>
-                {takeaway ? <><ShoppingBag /> Picked up</> : <><Check /> Mark as served</>}
+                {takeaway ? <><BagIcon /> Picked up</> : <><CheckIcon /> Mark as served</>}
             </Button>
         </div>
     );

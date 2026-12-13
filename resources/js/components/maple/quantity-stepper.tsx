@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react'
+import { MinusIcon, PlusIcon } from '@/components/icons'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
@@ -38,13 +38,13 @@ export function QuantityStepper({
             )}
         >
             <button type="button" aria-label={`Remove one ${itemLabel}`} disabled={disabled || value <= min} onClick={() => set(value - 1)} className={cn(step, 'bg-card hover:bg-accent hover:text-accent-foreground')}>
-                <Minus />
+                <MinusIcon />
             </button>
             <output aria-live="polite" className="min-w-5 text-center tabular-nums">
                 {value}
             </output>
             <button type="button" aria-label={`Add one ${itemLabel}`} disabled={disabled || value >= max} onClick={() => set(value + 1)} className={cn(step, 'bg-primary text-primary-foreground hover:bg-primary-hover')}>
-                <Plus />
+                <PlusIcon />
             </button>
         </div>
     )

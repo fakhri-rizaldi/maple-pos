@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { PageHeader } from '@/components/maple/page-header';
@@ -79,7 +79,7 @@ export default function Ingredients({
                     subtitle="Raw materials used in recipes · stock, units, cost and suppliers"
                     actions={
                         <Button onClick={() => setEditing('new')}>
-                            <Plus /> Add ingredient
+                            <PlusIcon /> Add ingredient
                         </Button>
                     }
                 />
@@ -175,7 +175,7 @@ export default function Ingredients({
                                                 <TableCell>{days(i.effective_lead_time)}</TableCell>
                                                 <TableCell className="text-right">
                                                     <Button variant="ghost" size="icon" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
-                                                        <Pencil />
+                                                        <EditIcon />
                                                     </Button>
                                                 </TableCell>
                                             </TableRow>
@@ -364,7 +364,7 @@ function IngredientSheet({
                                     ])
                                 }
                             >
-                                <Plus /> Add unit
+                                <PlusIcon /> Add unit
                             </Button>
                         </div>
                         {form.data.purchase_units.map((p, n) => (
@@ -409,7 +409,7 @@ function IngredientSheet({
                                     aria-label="Remove unit"
                                     onClick={() => form.setData('purchase_units', form.data.purchase_units.filter((_, k) => k !== n))}
                                 >
-                                    <Trash2 />
+                                    <TrashIcon />
                                 </Button>
                             </div>
                         ))}

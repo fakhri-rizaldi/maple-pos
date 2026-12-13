@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Bell, ChefHat, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { BagIcon, BellIcon, PlusIcon, SoupIcon, TrashIcon } from '@/components/icons';
 import * as React from 'react';
 import { toast } from 'sonner';
 
@@ -88,7 +88,7 @@ export default function Kit() {
                         {(['solid', 'soft', 'outline', 'ghost'] as const).map((v) => (
                             <div key={v} className="flex items-center gap-2">
                                 {(['sm', 'md', 'lg'] as const).map((s) => (
-                                    <IconButton key={s} variant={v} size={s} icon={<Bell />} aria-label={`${v} ${s}`} />
+                                    <IconButton key={s} variant={v} size={s} icon={<BellIcon />} aria-label={`${v} ${s}`} />
                                 ))}
                             </div>
                         ))}
@@ -184,8 +184,8 @@ export default function Kit() {
                     </Section>
 
                     <Section title="Stat card">
-                        <StatCard label="Total orders" value="128" helper="+12%" icon={<ShoppingBag />} className="w-64" />
-                        <StatCard label="Revenue" value={formatRupiah(2480000)} tone="orange" icon={<ChefHat />} className="w-72" />
+                        <StatCard label="Total orders" value="128" helper="+12%" icon={<BagIcon />} className="w-64" />
+                        <StatCard label="Revenue" value={formatRupiah(2480000)} tone="orange" icon={<SoupIcon />} className="w-72" />
                     </Section>
 
                     <Section title="Tabs">
@@ -264,11 +264,11 @@ export default function Kit() {
 
                     <Section title="Page header, empty state, logo">
                         <div className="w-full">
-                            <PageHeader title="Popular items" subtitle="Best sellers this week" actions={<Button size="sm"><Plus />Add item</Button>} />
+                            <PageHeader title="Popular items" subtitle="Best sellers this week" actions={<Button size="sm"><PlusIcon />Add item</Button>} />
                         </div>
                         <EmptyState title="No orders yet" description="New orders appear here." action={<Button>Create order</Button>} />
                         <EmptyState kind="no-results" title="No results" description="Try another search." />
-                        <EmptyState kind="error" title="Could not load" action={<Button variant="secondary"><Trash2 />Retry</Button>} />
+                        <EmptyState kind="error" title="Could not load" action={<Button variant="secondary"><TrashIcon />Retry</Button>} />
                         <Logo />
                         <Logo background="tile" />
                         <Logo variant="full" />

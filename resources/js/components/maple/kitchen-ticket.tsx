@@ -1,4 +1,4 @@
-import { Clock, ShoppingBag, Users } from 'lucide-react';
+import { BagIcon, ClockIcon, UsersIcon } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,7 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
         <article className={cn('flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-e1', late && 'border-destructive', highlight && 'ring-3 ring-primary/50')}
             aria-label={`Order ${ticket.number}`}>
             <header className="flex items-start gap-3">
-                <span className="grid size-9 place-items-center rounded-lg bg-secondary">{takeaway ? <ShoppingBag className="size-5" /> : <Users className="size-5" />}</span>
+                <span className="grid size-9 place-items-center rounded-lg bg-secondary">{takeaway ? <BagIcon className="size-5" /> : <UsersIcon className="size-5" />}</span>
                 <div className="min-w-0 flex-1">
                     <p className="text-body-strong">{ticket.number}</p>
                     <p className="truncate text-body-sm text-muted-foreground">{takeaway ? `Takeaway · ${ticket.guest_name}` : ticket.table}</p>
@@ -44,7 +44,7 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
                 <div className="flex flex-col items-end gap-1">
                     {highlight && <Badge tone="primary">New</Badge>}
                     <span className={cn('flex items-center gap-1 text-body-sm', late ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
-                        <Clock className="size-3.5" /> {minutes} min{late && ' · late'}
+                        <ClockIcon className="size-3.5" /> {minutes} min{late && ' · late'}
                     </span>
                 </div>
             </header>

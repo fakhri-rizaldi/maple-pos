@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Receipt } from 'lucide-react';
+import { ReceiptIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Money } from '@/components/maple/money';
 import { Badge } from '@/components/ui/badge';
@@ -26,7 +26,7 @@ export function PaidTakeaways({ takeaways, open, onOpenChange }: { takeaways: Pa
                             </div>
                             <Badge tone={t.status === 'ready' ? 'success' : 'neutral'} className="capitalize">{t.status}</Badge>
                             <Button size="sm" variant="outline" asChild>
-                                <Link href={`/payments/${t.payment_id}/receipt`}><Receipt /> Receipt</Link>
+                                <Link href={`/payments/${t.payment_id}/receipt`}><ReceiptIcon /> Receipt</Link>
                             </Button>
                         </div>
                     ))}

@@ -1,4 +1,4 @@
-import { ChevronDown, LayoutGrid } from 'lucide-react';
+import { ChevronDownIcon, GridIcon } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Money } from '@/components/maple/money';
@@ -29,9 +29,9 @@ export function OpenBills({ bills, open, onOpenChange, onPay }: { bills: OpenBil
                     {bills.map((b) => (
                         <div key={b.id} className="rounded-xl border bg-card">
                             <div className="flex items-center gap-3 p-3">
-                                <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><LayoutGrid className="size-5" /></span>
+                                <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><GridIcon className="size-5" /></span>
                                 <button className="min-w-0 flex-1 text-left" aria-expanded={expanded === b.id} onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
-                                    <p className="flex items-center gap-2 text-body-strong">{b.table ?? 'Takeaway'} <Badge tone="primary">{b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}</Badge><ChevronDown className={cn('size-4 transition-transform', expanded === b.id && 'rotate-180')} /></p>
+                                    <p className="flex items-center gap-2 text-body-strong">{b.table ?? 'Takeaway'} <Badge tone="primary">{b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}</Badge><ChevronDownIcon className={cn('size-4 transition-transform', expanded === b.id && 'rotate-180')} /></p>
                                     <p className="text-body-sm text-muted-foreground">{b.guest_name} · {b.orders.length} {b.orders.length === 1 ? 'order' : 'orders'} · since {timeOf(b.opened_at)}</p>
                                 </button>
                                 <div className="flex flex-col items-end gap-1">

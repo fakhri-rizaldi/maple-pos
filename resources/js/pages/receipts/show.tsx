@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Printer, Undo2 } from 'lucide-react';
+import { PrinterIcon } from '@/components/icons';
+import { Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Logo } from '@/components/maple/logo';
 import { PinInput } from '@/components/maple/pin-input';
@@ -69,7 +70,7 @@ export default function ReceiptShow({ outlet, paper_width, footer, receipt: r, c
                     <Link href="/pos">Back to POS</Link>
                 </Button>
                 <Button className="ml-auto" onClick={() => window.print()}>
-                    <Printer /> Print
+                    <PrinterIcon /> Print
                 </Button>
                 {can_cancel && (
                     <Button variant="destructive" onClick={() => setCancelling(true)}>

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, MoreIcon } from "@/components/icons"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -35,12 +35,12 @@ function Pagination({
   return (
     <nav aria-label="Pagination" className={cn("flex items-center gap-1.5", className)}>
       <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => onPageChange(page - 1)} className={cn(item, idle)}>
-        <ChevronLeft />
+        <ChevronLeftIcon />
       </button>
       {pageList(page, pageCount, siblingCount).map((p, i) =>
         p === "ellipsis" ? (
           <span key={`e${i}`} aria-hidden="true" className={cn(item, "border-transparent text-muted-foreground")}>
-            <Ellipsis />
+            <MoreIcon />
           </span>
         ) : (
           <button
@@ -56,7 +56,7 @@ function Pagination({
         )
       )}
       <button type="button" aria-label="Next page" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)} className={cn(item, idle)}>
-        <ChevronRight />
+        <ChevronRightIcon />
       </button>
     </nav>
   )

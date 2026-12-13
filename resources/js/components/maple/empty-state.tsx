@@ -1,4 +1,4 @@
-import { CircleAlert, Search } from 'lucide-react'
+import { AlertIcon, SearchIcon } from '@/components/icons'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
@@ -25,7 +25,7 @@ export function EmptyState({
     icon?: React.ReactNode
     className?: string
 }) {
-    const fallback = kind === 'no-results' ? <Search /> : kind === 'error' ? <CircleAlert /> : null
+    const fallback = kind === 'no-results' ? <SearchIcon /> : kind === 'error' ? <AlertIcon /> : null
     return (
         <div className={cn('flex flex-col items-center justify-center gap-3 px-6 py-8 text-center font-sans', className)}>
             <div aria-hidden="true" className={cn('flex size-14 items-center justify-center rounded-lg [&_svg]:size-6', tile[kind])}>

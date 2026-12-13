@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Check, Plus } from 'lucide-react';
+import { CheckIcon, PlusIcon } from '@/components/icons';
 import { Fragment, useState } from 'react';
 import { PageHeader } from '@/components/maple/page-header';
 import { Button } from '@/components/ui/button';
@@ -66,14 +66,14 @@ export default function Access({
                     actions={
                         <>
                             <Button variant="outline" onClick={() => setAdding(true)}>
-                                <Plus /> Add role
+                                <PlusIcon /> Add role
                             </Button>
                             <Button
                                 loading={form.processing}
                                 disabled={changes === 0}
                                 onClick={() => form.put('/access', { preserveScroll: true })}
                             >
-                                <Check /> Save changes
+                                <CheckIcon /> Save changes
                             </Button>
                         </>
                     }

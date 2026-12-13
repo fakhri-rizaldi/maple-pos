@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { MessageCircle, Pencil, Plus } from 'lucide-react';
+import { ChatIcon, EditIcon, PlusIcon } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { PageHeader } from '@/components/maple/page-header';
@@ -54,7 +54,7 @@ export default function Suppliers({ suppliers }: { suppliers: Row[] }) {
                     subtitle="Who supplies each ingredient · terms and lead time"
                     actions={
                         <Button onClick={() => setEditing('new')}>
-                            <Plus /> Add supplier
+                            <PlusIcon /> Add supplier
                         </Button>
                     }
                 />
@@ -114,12 +114,12 @@ export default function Suppliers({ suppliers }: { suppliers: Row[] }) {
                                                 {s.phone && (
                                                     <Button variant="ghost" size="icon" aria-label={`WhatsApp ${s.name}`} asChild>
                                                         <a href={waLink(s.phone)} target="_blank" rel="noreferrer">
-                                                            <MessageCircle />
+                                                            <ChatIcon />
                                                         </a>
                                                     </Button>
                                                 )}
                                                 <Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s)}>
-                                                    <Pencil />
+                                                    <EditIcon />
                                                 </Button>
                                             </TableCell>
                                         </TableRow>

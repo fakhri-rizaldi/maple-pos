@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react'
+import { SearchIcon, XIcon } from '@/components/icons'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
@@ -52,7 +52,7 @@ export function SearchBar({
                 onSubmit?.(query)
             }}
         >
-            <Search className="size-[18px] shrink-0 text-foreground" aria-hidden="true" />
+            <SearchIcon className="size-[18px] shrink-0 text-foreground" aria-hidden="true" />
             <input
                 ref={ref}
                 type="search"
@@ -78,7 +78,7 @@ export function SearchBar({
                     }}
                     className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
                 >
-                    <X className="size-3.5" />
+                    <XIcon className="size-3.5" />
                 </button>
             ) : (
                 shortcut && <kbd className="shrink-0 rounded-xs bg-secondary px-1.5 py-1 font-sans text-overline font-normal text-muted-foreground">{shortcut}</kbd>

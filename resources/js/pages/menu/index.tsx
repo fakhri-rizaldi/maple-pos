@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CheckIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { ImageUpload } from '@/components/maple/image-upload';
@@ -67,7 +67,7 @@ export default function Menu({ items, categories, ingredients, units }: { items:
                     subtitle={`${items.length} items in ${categories.length} categories · ${unavailable} unavailable`}
                     actions={
                         <Button onClick={() => setEditing('new')}>
-                            <Plus /> Add item
+                            <PlusIcon /> Add item
                         </Button>
                     }
                 />
@@ -141,7 +141,7 @@ export default function Menu({ items, categories, ingredients, units }: { items:
                                             <TableCell>{i.is_available ? <Badge tone="success">Available</Badge> : <Badge tone="danger">Unavailable</Badge>}</TableCell>
                                             <TableCell className="text-right">
                                                 <Button variant="ghost" size="icon" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
-                                                    <Pencil />
+                                                    <EditIcon />
                                                 </Button>
                                             </TableCell>
                                         </TableRow>
@@ -324,7 +324,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                     <Input label="Min" type="number" min={0} value={g.min_select} onChange={(e) => setGroup(gi, { min_select: e.target.value })} error={err[`option_groups.${gi}.min_select`]} />
                                                     <Input label="Max" type="number" min={1} value={g.max_select} onChange={(e) => setGroup(gi, { max_select: e.target.value })} error={err[`option_groups.${gi}.max_select`]} />
                                                     <Button type="button" variant="ghost" size="icon" aria-label="Remove group" onClick={() => form.setData('option_groups', form.data.option_groups.filter((_, k) => k !== gi))}>
-                                                        <Trash2 />
+                                                        <TrashIcon />
                                                     </Button>
                                                 </div>
                                                 <div className="flex items-center gap-2 text-caption text-muted-foreground">
@@ -338,7 +338,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                             <Input aria-label="Choice name" placeholder="Choice, e.g. Extra cheese" value={c.name} onChange={(e) => setChoice(gi, ci, { name: e.target.value })} error={err[`option_groups.${gi}.choices.${ci}.name`]} />
                                                             <Input aria-label="Price change" type="number" step={500} placeholder="+ Rp" value={c.price_delta} onChange={(e) => setChoice(gi, ci, { price_delta: e.target.value })} error={err[`option_groups.${gi}.choices.${ci}.price_delta`]} />
                                                             <Button type="button" variant="ghost" size="icon" aria-label="Remove choice" onClick={() => setGroup(gi, { choices: g.choices.filter((_, k) => k !== ci) })}>
-                                                                <Trash2 />
+                                                                <TrashIcon />
                                                             </Button>
                                                         </div>
                                                         <LineRows
@@ -359,7 +359,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                     className="self-start"
                                                     onClick={() => setGroup(gi, { choices: [...g.choices, { name: '', price_delta: 0, is_active: true, recipe: [] }] })}
                                                 >
-                                                    <Plus /> Add choice
+                                                    <PlusIcon /> Add choice
                                                 </Button>
                                             </div>
                                         ))}
@@ -375,7 +375,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                 ])
                                             }
                                         >
-                                            <Plus /> Add option group
+                                            <PlusIcon /> Add option group
                                         </Button>
                                     </div>
                                 ),
@@ -387,7 +387,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                             Cancel
                         </Button>
                         <Button type="submit" loading={form.processing}>
-                            <Check /> {item ? 'Save changes' : 'Add item'}
+                            <CheckIcon /> {item ? 'Save changes' : 'Add item'}
                         </Button>
                     </div>
                 </form>
@@ -497,14 +497,14 @@ function LineRows({
                         </div>
                         {showCost && <div className="pt-2 text-right text-body tabular-nums">{formatRupiah(lineCost(l, catalog))}</div>}
                         <Button type="button" variant="ghost" size="icon" aria-label="Remove ingredient" onClick={() => onChange(lines.filter((_, k) => k !== n))}>
-                            <Trash2 />
+                            <TrashIcon />
                         </Button>
                     </div>
                 );
             })}
             {errors[prefix] && <span className="text-caption text-destructive">{errors[prefix]}</span>}
             <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => onChange([...lines, { ingredient_id: null, qty: '', unit_id: null }])}>
-                <Plus /> {addLabel}
+                <PlusIcon /> {addLabel}
             </Button>
         </div>
     );

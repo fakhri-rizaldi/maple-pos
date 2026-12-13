@@ -1,5 +1,5 @@
 import { Head, Link, router } from "@inertiajs/react";
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@/components/icons";
 import { useState } from "react";
 import { EmptyState } from "@/components/maple/empty-state";
 import { Money } from "@/components/maple/money";
@@ -92,7 +92,7 @@ export default function GoodsReceipts({
                                 )
                             }
                         >
-                            <Plus /> New receipt
+                            <PlusIcon /> New receipt
                         </Button>
                     }
                 />

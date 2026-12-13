@@ -1,4 +1,4 @@
-import { Plus, UtensilsCrossed } from 'lucide-react';
+import { PlusIcon, UtensilsIcon } from '@/components/icons';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Category, Item } from '@/components/item-sheet';
@@ -27,7 +27,7 @@ export function MenuGrid({ categories, onAdd, toolbar }: { categories: Category[
                     <button key={c.id ?? 'all'} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}
                         className={cn('flex size-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-body-sm font-semibold transition-colors',
                             cat === c.id ? 'bg-primary text-primary-foreground shadow-glow' : 'bg-card shadow-e1 hover:bg-accent')}>
-                        <UtensilsCrossed className="size-6" aria-hidden />
+                        <UtensilsIcon className="size-6" aria-hidden />
                         {c.name}
                     </button>
                 ))}
@@ -51,7 +51,7 @@ export function MenuGrid({ categories, onAdd, toolbar }: { categories: Category[
                                 <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                                     <Money amount={i.price} className="text-body-strong" />
                                     <Button size="sm" disabled={i.sold_out} onClick={() => onAdd(i)} aria-label={i.sold_out ? `${i.name} is sold out` : `Add ${i.name}`}>
-                                        {i.sold_out ? 'Sold out' : <>Add <Plus /></>}
+                                        {i.sold_out ? 'Sold out' : <>Add <PlusIcon /></>}
                                     </Button>
                                 </div>
                             </div>

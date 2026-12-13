@@ -2,7 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { Logo } from '@/components/maple/logo';
 import { PinInput } from '@/components/maple/pin-input';
-import { ArrowRight, CircleX, TriangleAlert, User } from 'lucide-react';
+import { AlertIcon, ArrowRightIcon, UserIcon, XCircleIcon } from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -62,7 +62,7 @@ export default function Login() {
 
                         {errors.pin && (
                             <Alert variant="destructive" data-test="login-error" className="gap-x-2 rounded-xl border-0 bg-error-100 px-4 py-3.5">
-                                <CircleX />
+                                <XCircleIcon />
                                 <AlertTitle className="text-body-strong text-error-700">{errors.pin}</AlertTitle>
                                 {errors.pin === 'Incorrect PIN' && (
                                     <AlertDescription className="text-body-sm text-foreground">
@@ -77,7 +77,7 @@ export default function Login() {
                                 Username
                             </Label>
                             <div className="relative">
-                                <User className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                                <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
                                 <Input
                                     id="username"
                                     name="username"
@@ -108,7 +108,7 @@ export default function Login() {
                             helper={
                                 errors.pin && (
                                     <span className="flex items-center gap-1.5">
-                                        <TriangleAlert className="size-3" aria-hidden />
+                                        <AlertIcon className="size-3" aria-hidden />
                                         {errors.pin}
                                     </span>
                                 )
@@ -138,7 +138,7 @@ export default function Login() {
                             data-test="login-button"
                         >
                             {form.processing ? 'Signing in...' : 'Sign In'}
-                            {!form.processing && <ArrowRight />}
+                            {!form.processing && <ArrowRightIcon />}
                         </Button>
                         <p className="text-center text-caption text-muted-foreground">
                             Forgot your PIN? Ask the outlet manager to reset it.

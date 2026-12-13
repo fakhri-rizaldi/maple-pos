@@ -1,5 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
-import { ArrowLeft, Check, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { AlertIcon, ArrowLeftIcon, CheckIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { Money } from "@/components/maple/money";
 import { PageHeader } from "@/components/maple/page-header";
@@ -171,7 +171,7 @@ export default function GoodsReceiptEdit({
                                 variant="outline"
                                 onClick={() => router.visit("/goods-receipts")}
                             >
-                                <ArrowLeft /> All receipts
+                                <ArrowLeftIcon /> All receipts
                             </Button>
                             {draft && (
                                 <>
@@ -193,7 +193,7 @@ export default function GoodsReceiptEdit({
                                         loading={posting}
                                         onClick={post}
                                     >
-                                        <Check /> Post receipt
+                                        <CheckIcon /> Post receipt
                                     </Button>
                                 </>
                             )}
@@ -341,7 +341,7 @@ export default function GoodsReceiptEdit({
                                                 </Select>
                                                 {up && p.last_price && (
                                                     <span className="mt-1 flex items-center gap-1 text-caption text-warning">
-                                                        <TriangleAlert className="size-3" />{" "}
+                                                        <AlertIcon className="size-3" />{" "}
                                                         +{p.price_change_pct}%
                                                         vs last purchase (
                                                         {formatRupiah(
@@ -486,7 +486,7 @@ export default function GoodsReceiptEdit({
                                                             )
                                                         }
                                                     >
-                                                        <Trash2 />
+                                                        <TrashIcon />
                                                     </Button>
                                                 </TableCell>
                                             )}
@@ -509,7 +509,7 @@ export default function GoodsReceiptEdit({
                                         ])
                                     }
                                 >
-                                    <Plus /> Add line
+                                    <PlusIcon /> Add line
                                 </Button>
                             )}
                             {form.errors.lines && (
