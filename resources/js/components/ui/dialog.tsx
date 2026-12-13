@@ -59,8 +59,12 @@ function DialogCloseButton() {
 function DialogContent({
   className,
   children,
+  close = true,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  /** false when the dialog draws its own close button in its header. */
+  close?: boolean
+}) {
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -74,7 +78,7 @@ function DialogContent({
         {...props}
       >
         {children}
-        <DialogCloseButton />
+        {close && <DialogCloseButton />}
       </DialogPrimitive.Content>
     </DialogPortal>
   )

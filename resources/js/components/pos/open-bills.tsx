@@ -1,67 +1,80 @@
-import { ChevronDownIcon, GridIcon } from '@/components/icons';
+import { Link } from '@inertiajs/react';
+import { BagIcon, ChevronDownIcon, QrIcon, ReceiptIcon } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Money } from '@/components/maple/money';
+import { PosSheet } from '@/components/pos/pos-panel';
 import { VoidDialog } from '@/components/pos/void-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import type { OpenBill, OrderCard } from '@/types/pos';
+import type { OpenBill, OrderCard, PaidTakeaway } from '@/types/pos';
 import { timeOf } from '@/types/pos';
 
 const STATUS: Record<OrderCard['status'], string> = { waiting: 'Waiting', pending: 'Pending', cooking: 'Cooking', ready: 'Ready', served: 'Served', picked_up: 'Picked up' };
 
-/** Dine-in tables with accepted orders and takeaways waiting for payment; open one to see its orders, void lines or pay. */
-export function OpenBills({ bills, open, onOpenChange, onPay }: { bills: OpenBill[]; open: boolean; onOpenChange: (open: boolean) => void; onPay: (bill: OpenBill) => void }) {
+/** Dine-in tables with accepted orders and takeaways waiting for payment; open one to see its orders, void lines or pay. Paid takeaways still in progress sit underneath. */
+export function OpenBills({ bills, takeaways, open, onOpenChange, onPay }: { bills: OpenBill[]; takeaways: PaidTakeaway[]; open: boolean; onOpenChange: (open: boolean) => void; onPay: (bill: OpenBill) => void }) {
     const [expanded, setExpanded] = useState<number | null>(null);
     const [voiding, setVoiding] = useState<OrderCard | null>(null);
+    const n = bills.length;
 
     return (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-                <SheetHeader>
-                    <SheetTitle>Open bills</SheetTitle>
-                    <SheetDescription>{bills.length} open {bills.length === 1 ? 'bill' : 'bills'}</SheetDescription>
-                </SheetHeader>
-                <div className="flex flex-col gap-3 px-4 pb-4">
-                    {bills.length === 0 && <EmptyState title="No open bills" description="A table gets a bill when its first order is accepted." />}
-                    {bills.map((b) => (
-                        <div key={b.id} className="rounded-xl border bg-card">
-                            <div className="flex items-center gap-3 p-3">
-                                <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><GridIcon className="size-5" /></span>
-                                <button className="min-w-0 flex-1 text-left" aria-expanded={expanded === b.id} onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
-                                    <p className="flex items-center gap-2 text-body-strong">{b.table ?? 'Takeaway'} <Badge tone="primary">{b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}</Badge><ChevronDownIcon className={cn('size-4 transition-transform', expanded === b.id && 'rotate-180')} /></p>
-                                    <p className="text-body-sm text-muted-foreground">{b.guest_name} · {b.orders.length} {b.orders.length === 1 ? 'order' : 'orders'} · since {timeOf(b.opened_at)}</p>
-                                </button>
-                                <div className="flex flex-col items-end gap-1">
-                                    <Money amount={b.total} className="text-body-strong" />
-                                    <Button size="sm" onClick={() => onPay(b)}>Pay</Button>
-                                </div>
-                            </div>
-                            {expanded === b.id && (
-                                <div className="flex flex-col gap-3 border-t p-3">
-                                    {b.orders.map((o) => (
-                                        <div key={o.id} className="flex flex-col gap-1 text-body-sm">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-body-strong">{o.number} <span className="font-normal text-muted-foreground">· {STATUS[o.status]}</span></span>
-                                                <Button size="sm" variant="outline" onClick={() => setVoiding(o)}>Void</Button>
-                                            </div>
-                                            {o.lines.map((l) => (
-                                                <div key={l.id} className={cn('flex justify-between', l.paid && 'text-muted-foreground')}>
-                                                    <span>{l.paid && <Badge tone="success">Paid</Badge>} {l.qty}x {l.name}{l.options.length > 0 && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
-                                                    <Money amount={l.qty * l.unit_price} />
-                                                </div>
-                                            ))}
+        <PosSheet open={open} onOpenChange={onOpenChange} width={440} title="Open bills"
+            subtitle={bills.every((b) => b.type === 'dine_in') ? `${n} ${n === 1 ? 'table' : 'tables'} with an open bill` : `${n} open ${n === 1 ? 'bill' : 'bills'}`}>
+            {bills.length === 0 && <EmptyState title="No open bills" description="A table gets a bill when its first order is accepted." />}
+            {bills.map((b) => (
+                <div key={b.id} className="rounded-lg border bg-card">
+                    <div className="flex items-center gap-3 p-3.5">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-info-soft text-info">{b.type === 'takeaway' ? <BagIcon size={20} /> : <QrIcon size={20} />}</span>
+                        <button className="flex min-w-0 flex-1 flex-col gap-0.5 text-left" aria-expanded={expanded === b.id} onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
+                            <span className="flex items-center gap-2 text-body-strong">{b.table ?? 'Takeaway'} <Badge tone="info">{b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}</Badge><ChevronDownIcon className={cn('size-4 transition-transform', expanded === b.id && 'rotate-180')} /></span>
+                            <span className="text-caption text-muted-foreground">{b.guest_name} · {b.orders.length} {b.orders.length === 1 ? 'order' : 'orders'} · since {timeOf(b.opened_at)}</span>
+                        </button>
+                        <div className="flex flex-col items-end gap-1.5">
+                            <Money amount={b.total} className="text-[13px] font-semibold" />
+                            <Button size="sm" onClick={() => onPay(b)}>Pay</Button>
+                        </div>
+                    </div>
+                    {expanded === b.id && (
+                        <div className="flex flex-col gap-3 border-t p-3">
+                            {b.orders.map((o) => (
+                                <div key={o.id} className="flex flex-col gap-1 text-body-sm">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-body-strong">{o.number} <span className="font-normal text-muted-foreground">· {STATUS[o.status]}</span></span>
+                                        <Button size="sm" variant="outline" onClick={() => setVoiding(o)}>Void</Button>
+                                    </div>
+                                    {o.lines.map((l) => (
+                                        <div key={l.id} className={cn('flex justify-between', l.paid && 'text-muted-foreground')}>
+                                            <span>{l.paid && <Badge tone="success">Paid</Badge>} {l.qty}x {l.name}{l.options.length > 0 && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
+                                            <Money amount={l.qty * l.unit_price} />
                                         </div>
                                     ))}
                                 </div>
-                            )}
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ))}
+            {takeaways.length > 0 && (
+                <>
+                    <h3 className="text-body-strong">Paid takeaways</h3>
+                    <p className="-mt-3 text-caption text-muted-foreground">Today, not picked up yet · open the receipt to reprint or cancel (only while Pending)</p>
+                    {takeaways.map((t) => (
+                        <div key={t.payment_id} className="flex items-center gap-3 rounded-lg border bg-card p-3.5">
+                            <div className="min-w-0 flex-1">
+                                <p className="text-body-strong">{t.pickup_number} · {t.guest_name}</p>
+                                <Money amount={t.total} className="text-caption text-muted-foreground" />
+                            </div>
+                            <Badge tone={t.status === 'ready' ? 'success' : 'neutral'} className="capitalize">{t.status}</Badge>
+                            <Button size="sm" variant="outline" asChild>
+                                <Link href={`/payments/${t.payment_id}/receipt`}><ReceiptIcon /> Receipt</Link>
+                            </Button>
                         </div>
                     ))}
-                </div>
-                {voiding && <VoidDialog key={voiding.id} order={voiding} onClose={() => setVoiding(null)} />}
-            </SheetContent>
-        </Sheet>
+                </>
+            )}
+            {voiding && <VoidDialog key={voiding.id} order={voiding} onClose={() => setVoiding(null)} />}
+        </PosSheet>
     );
 }

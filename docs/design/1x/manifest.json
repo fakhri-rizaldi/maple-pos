@@ -227,12 +227,131 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (380596)",
-   "sidebar nav list (band; later-module items shift the rest) (380476)"
+   "sidebar nav list (band; later-module items shift the rest) (380476)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-takeaway-order-at-cashier": {
@@ -257,12 +376,131 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (386395)",
-   "sidebar nav list (band; later-module items shift the rest) (386275)"
+   "sidebar nav list (band; later-module items shift the rest) (386275)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-incoming-orders": {
@@ -287,12 +525,138 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1076,
+    93,
+    185,
+    38
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (381044)",
-   "sidebar nav list (band; later-module items shift the rest) (380924)"
+   "sidebar nav list (band; later-module items shift the rest) (380924)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature",
+   "pos| Accepted / Rejected tabs: only new orders are listed"
   ]
  },
  "pos-open-bills": {
@@ -317,12 +681,131 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (381606)",
-   "sidebar nav list (band; later-module items shift the rest) (381486)"
+   "sidebar nav list (band; later-module items shift the rest) (381486)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-ready-panel": {
@@ -347,12 +830,138 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1008,
+    773,
+    404,
+    146
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (388355)",
-   "sidebar nav list (band; later-module items shift the rest) (388235)"
+   "sidebar nav list (band; later-module items shift the rest) (388235)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature",
+   "pos| served card with Undo: served history and undo do not exist"
   ]
  },
  "pos-ready-toast": {
@@ -377,12 +986,131 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (387903)",
-   "sidebar nav list (band; later-module items shift the rest) (387783)"
+   "sidebar nav list (band; later-module items shift the rest) (387783)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-payment-cash": {
@@ -419,6 +1147,108 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -426,7 +1256,24 @@
    "header bell (382137)",
    "QRIS/Debit option (382485)",
    "QRIS/Debit option (382502)",
-   "sidebar nav list (band; later-module items shift the rest) (382017)"
+   "sidebar nav list (band; later-module items shift the rest) (382017)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-payment-with-discount": {
@@ -463,6 +1310,108 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -470,7 +1419,24 @@
    "header bell (434084)",
    "QRIS/Debit option (434468)",
    "QRIS/Debit option (434476)",
-   "sidebar nav list (band; later-module items shift the rest) (433964)"
+   "sidebar nav list (band; later-module items shift the rest) (433964)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-split-by-item": {
@@ -501,13 +1467,132 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (384302)",
    "split equally tab (384629)",
-   "sidebar nav list (band; later-module items shift the rest) (384182)"
+   "sidebar nav list (band; later-module items shift the rest) (384182)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-split-pay-share": {
@@ -544,6 +1629,108 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -551,7 +1738,24 @@
    "header bell (384916)",
    "QRIS/Debit option (385255)",
    "QRIS/Debit option (385272)",
-   "sidebar nav list (band; later-module items shift the rest) (384796)"
+   "sidebar nav list (band; later-module items shift the rest) (384796)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-split-all-paid": {
@@ -576,12 +1780,131 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (385460)",
-   "sidebar nav list (band; later-module items shift the rest) (385340)"
+   "sidebar nav list (band; later-module items shift the rest) (385340)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-takeaway-paid": {
@@ -606,12 +1929,131 @@
     131,
     208,
     520
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    390,
+    148,
+    77,
+    66
+   ],
+   [
+    497,
+    148,
+    77,
+    66
+   ],
+   [
+    604,
+    148,
+    77,
+    66
+   ],
+   [
+    711,
+    148,
+    77,
+    66
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (387380)",
-   "sidebar nav list (band; later-module items shift the rest) (387260)"
+   "sidebar nav list (band; later-module items shift the rest) (387260)",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card rating: ratings do not exist",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| category tile image: categories have no images (icon shown instead)",
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "menu-all-items": {

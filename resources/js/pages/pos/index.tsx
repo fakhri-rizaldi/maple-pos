@@ -1,8 +1,8 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePoll } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
-import { BagIcon, CheckCircleIcon, GridIcon, QrIcon } from '@/components/icons';
+import { CheckCircleIcon, QrIcon, ReceiptIcon } from '@/components/icons';
 import { Volume2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ItemSheet } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
@@ -10,9 +10,10 @@ import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
 import { OpenBills } from '@/components/pos/open-bills';
 import { OrderSummary } from '@/components/pos/order-summary';
-import { PaidTakeaways } from '@/components/pos/paid-takeaways';
 import { PaymentDialog } from '@/components/pos/payment-dialog';
 import { ReadyToServe } from '@/components/pos/ready-to-serve';
+import { Toast } from '@/components/maple/toast';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { chime } from '@/lib/chime';
 import { cn } from '@/lib/utils';
@@ -29,7 +30,10 @@ type Props = {
     ready: OrderCard[];
     takeaways: PaidTakeaway[];
 };
-type Panel = 'incoming' | 'bills' | 'ready' | 'takeaways' | null;
+type Panel = 'incoming' | 'bills' | 'ready' | null;
+
+/** Props that change while the cashier works; reloaded on every Echo event and, as a safety net, every few seconds. */
+const LIVE = ['incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids'];
 
 export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
@@ -37,6 +41,21 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     const [panel, setPanel] = useState<Panel>(null);
     const [payingId, setPayingId] = useState<number | null>(null);
     const paying = open_bills.find((b) => b.id === payingId);
+    usePoll(5000, { only: LIVE }); // safety net for a dropped websocket; Echo events reload the same props at once
+
+    // A toast and a chime when an order turns Ready; the first render only learns which orders already are.
+    const known = useRef(new Set(ready.map((o) => o.id)));
+    const [readyToast, setReadyToast] = useState<string | null>(null);
+    useEffect(() => {
+        const fresh = ready.filter((o) => !known.current.has(o.id));
+        known.current = new Set(ready.map((o) => o.id));
+        if (fresh.length === 0) return;
+        const o = fresh[fresh.length - 1];
+        chime();
+        setReadyToast(`Ready · ${o.number} · ${o.type === 'dine_in' ? o.table : `Takeaway ${o.pickup_number ?? ''}`}`);
+        const timer = setTimeout(() => setReadyToast(null), 8000);
+        return () => clearTimeout(timer);
+    }, [ready]);
 
     // Live availability is merged in here so the grid and option sheet share one shape with the guest menu.
     const menu = categories.map((c) => ({
@@ -56,14 +75,11 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
 
     const toolbar = (
         <>
-            <Button variant="outline" onClick={() => setPanel('bills')}><GridIcon /> Open bills</Button>
-            <Button variant="outline" onClick={() => setPanel('takeaways')}><BagIcon /> Takeaway</Button>
-            <Button variant="outline" onClick={() => setPanel('ready')}>
-                <CheckCircleIcon /> Ready <Count n={ready.length} className="bg-success-700" />
-            </Button>
-            <Button onClick={() => setPanel('incoming')}>
-                <QrIcon /> Incoming <Count n={incoming.length} className="bg-card text-link" />
-            </Button>
+            <Button variant="outline" onClick={() => setPanel('bills')}><ReceiptIcon /> Open bills</Button>
+            <Button variant="outline" onClick={() => setPanel('ready')}><CheckCircleIcon /> Ready</Button>
+            <Badge appearance="solid" tone="success" size="md" aria-label={`${ready.length} ready`}>{ready.length}</Badge>
+            <Button onClick={() => setPanel('incoming')}><QrIcon /> Incoming</Button>
+            <Badge appearance="solid" tone="danger" size="md" aria-label={`${incoming.length} incoming`}>{incoming.length}</Badge>
         </>
     );
 
@@ -71,23 +87,21 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
         <>
             <Head title="POS" />
             {echoIsConfigured() && <Live onOpen={setPanel} />}
-            <div className="flex flex-col gap-4 p-4 md:p-6 lg:flex-row lg:items-start">
+            <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
                 <MenuGrid categories={menu} onAdd={add} toolbar={toolbar} />
-                <OrderSummary cart={cart} onChange={setCart} tables={tables} onPay={setPayingId} />
+                <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} onPay={setPayingId} />
             </div>
 
             {picked && <ItemSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
             <IncomingOrders orders={incoming} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
-            <OpenBills bills={open_bills} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); setPayingId(b.id); }} />
+            <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); setPayingId(b.id); }} />
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} />}
-            <PaidTakeaways takeaways={takeaways} open={panel === 'takeaways'} onOpenChange={(o) => setPanel(o ? 'takeaways' : null)} />
+            {readyToast && (
+                <div className="fixed bottom-6 left-[calc(var(--sidebar-width)+42px)] z-40 max-md:left-4"><Toast tone="success">{readyToast}</Toast></div>
+            )}
             <ReadyToServe orders={ready} open={panel === 'ready'} onOpenChange={(o) => setPanel(o ? 'ready' : null)} />
         </>
     );
-}
-
-function Count({ n, className }: { n: number; className?: string }) {
-    return <span className={cn('grid min-w-5 place-items-center rounded-full px-1.5 text-caption font-semibold text-primary-foreground', className)}>{n}</span>;
 }
 
 type OrderEvent = Pick<OrderCard, 'id' | 'number' | 'status' | 'source' | 'type' | 'table' | 'pickup_number'> & { lines: { qty: number }[] };
@@ -95,28 +109,22 @@ type OrderEvent = Pick<OrderCard, 'id' | 'number' | 'status' | 'source' | 'type'
 /** Private 'cashier' channel: refresh the live props and pop up (with a chime) on a new QR order or an order turning Ready. */
 function Live({ onOpen }: { onOpen: (panel: Panel) => void }) {
     useEcho<OrderEvent>('cashier', 'OrderUpdated', (e) => {
-        router.reload({ only: ['incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids'] });
+        router.reload({ only: LIVE });
         if (e.status === 'waiting' && e.source === 'qr') {
             chime();
-            popup('qr', `New QR order · ${e.table}`, `${e.lines.reduce((n, l) => n + l.qty, 0)} items · just now`, 'View', () => onOpen('incoming'));
-        } else if (e.status === 'ready') {
-            chime();
-            popup('ready', `Ready to serve · ${e.number}`, e.type === 'dine_in' ? (e.table ?? '') : `Takeaway ${e.pickup_number ?? ''}`, e.type === 'dine_in' ? 'Mark served' : 'Picked up', () =>
-                router.post(`/orders/${e.id}/status`, { to: e.type === 'dine_in' ? 'served' : 'picked_up' }, { preserveScroll: true }));
+            popup(`New QR order · ${e.table}`, `${e.lines.reduce((n, l) => n + l.qty, 0)} items · just now`, 'View', () => onOpen('incoming'));
         }
     });
 
     return null;
 }
 
-/** Cashier popup in the page-32 style: icon tile, title, sound tag, one action. */
-function popup(kind: 'qr' | 'ready', title: string, detail: string, action: string, onAction: () => void) {
+/** Cashier popup for a new QR order, in the page-32 style: icon tile, title, sound tag, one action. */
+function popup(title: string, detail: string, action: string, onAction: () => void) {
     toast.custom(
         (id) => (
-            <div className={cn('flex w-[356px] items-start gap-3 rounded-xl border bg-card p-3 shadow-e3', kind === 'qr' ? 'border-primary/50' : 'border-success/50')} role="status">
-                <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', kind === 'qr' ? 'bg-primary-soft text-primary' : 'bg-success-soft text-success')}>
-                    {kind === 'qr' ? <QrIcon className="size-5" /> : <CheckCircleIcon className="size-5" />}
-                </span>
+            <div className="flex w-[356px] items-start gap-3 rounded-xl border border-primary/50 bg-card p-3 shadow-e3" role="status">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><QrIcon className="size-5" /></span>
                 <div className="min-w-0 flex-1">
                     <p className="flex items-center justify-between gap-2 text-body-strong">
                         <span className="truncate">{title}</span>

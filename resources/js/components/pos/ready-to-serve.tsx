@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PosSheet } from '@/components/pos/pos-panel';
 import { Tabs } from '@/components/ui/tabs';
 import type { OrderCard } from '@/types/pos';
 import { placeOf, timeOf } from '@/types/pos';
@@ -16,20 +16,12 @@ export function ReadyToServe({ orders, open, onOpenChange }: { orders: OrderCard
     const n = (t: string) => orders.filter((o) => o.type === t).length;
 
     return (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-                <SheetHeader>
-                    <SheetTitle>Ready to serve</SheetTitle>
-                    <SheetDescription>Marked Ready by the kitchen · serve or hand over</SheetDescription>
-                </SheetHeader>
-                <div className="flex flex-col gap-3 px-4 pb-4">
-                    <Tabs label="Order type" value={tab} onValueChange={setTab}
-                        items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />
-                    {shown.length === 0 && <EmptyState title="Nothing ready" description="Orders show up here when the kitchen marks them Ready." />}
-                    {shown.map((o) => <ReadyCard key={o.id} order={o} />)}
-                </div>
-            </SheetContent>
-        </Sheet>
+        <PosSheet open={open} onOpenChange={onOpenChange} title="Ready to serve" subtitle="Marked Ready by the kitchen · serve or hand over">
+            <Tabs label="Order type" value={tab} onValueChange={setTab}
+                items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />
+            {shown.length === 0 && <EmptyState title="Nothing ready" description="Orders show up here when the kitchen marks them Ready." />}
+            {shown.map((o) => <ReadyCard key={o.id} order={o} />)}
+        </PosSheet>
     );
 }
 
@@ -38,24 +30,24 @@ function ReadyCard({ order }: { order: OrderCard }) {
     const takeaway = order.type === 'takeaway';
 
     return (
-        <div className="flex flex-col gap-3 rounded-xl border border-success/50 bg-card p-4">
-            <div className="flex items-start gap-3">
-                <span className="grid size-9 place-items-center rounded-lg bg-success-soft text-success">{takeaway ? <BagIcon className="size-5" /> : <UsersIcon className="size-5" />}</span>
+        <div className="flex flex-col gap-3 rounded-lg bg-card p-[17.5px] shadow-[inset_0_0_0_1.5px_var(--success),var(--shadow-e1)]">
+            <div className="flex items-center gap-3">
+                <span className={`grid size-10 shrink-0 place-items-center rounded-full ${takeaway ? 'bg-primary-soft text-primary' : 'bg-success-soft text-success'}`}>{takeaway ? <BagIcon size={20} /> : <UsersIcon size={20} />}</span>
                 <div className="min-w-0 flex-1">
-                    <p className="text-body-strong">{takeaway && order.pickup_number ? order.pickup_number : order.number}</p>
-                    <p className="text-body-sm text-muted-foreground">{placeOf(order)}</p>
+                    <p className={`text-h4 ${takeaway ? 'text-link' : ''}`}>{takeaway && order.pickup_number ? order.pickup_number : order.number}</p>
+                    <p className="text-body-strong text-subtle-foreground">{placeOf(order)}</p>
                 </div>
-                <div className="text-right">
+                <div className="flex flex-col items-end gap-1">
                     <Badge tone="success">Ready</Badge>
                     <p className="text-caption text-muted-foreground">{timeOf(order.created_at)}</p>
                 </div>
             </div>
-            <ul className="text-body-sm">
-                {order.lines.map((l) => <li key={l.id}>{l.qty}x {l.name}</li>)}
+            <ul className="text-body">
+                {order.lines.map((l) => <li key={l.id} className="whitespace-pre">{l.qty}x  {l.name}</li>)}
             </ul>
             {takeaway && (
-                <p className="flex items-center gap-2 rounded-lg bg-primary-soft p-2 text-body-sm text-link">
-                    <BellIcon className="size-4" /> Call "{order.pickup_number ? `${order.pickup_number}, ` : ''}{order.guest_name}" at the counter
+                <p className="flex items-center gap-2 rounded-md bg-primary-soft px-3 py-2 text-body-sm text-accent-foreground">
+                    <BellIcon className="size-4 text-primary" /> Call "{order.pickup_number ? `${order.pickup_number}, ` : ''}{order.guest_name}" at the counter
                 </p>
             )}
             {Object.values(form.errors).map((e) => <p key={e} role="alert" className="text-body-sm text-destructive">{e}</p>)}

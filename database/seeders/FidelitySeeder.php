@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 use Illuminate\Database\Seeder;
 
 /** Test-only fixture for the design-fidelity diffs: the demo world (menu, tables, ingredients, suppliers) plus the design's sample user. Not part of DatabaseSeeder. */
@@ -36,6 +37,11 @@ class FidelitySeeder extends Seeder
             'shell-dashboard' => null,
             'dashboard-before-clock-in' => self::dashboard(false),
             'dashboard-shift-active' => self::dashboard(true),
+            'pos-order-at-cashier', 'pos-takeaway-order-at-cashier', 'pos-incoming-orders', 'pos-open-bills', 'pos-ready-panel' => self::pos(),
+            // Table 2's order is still cooking; the test marks it Ready while the page is open.
+            'pos-ready-toast' => self::pos(cooking: '#MK10264'),
+            'pos-payment-cash' => self::pos(pay: 'cash'),
+            'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
         };
     }
 
@@ -90,5 +96,70 @@ class FidelitySeeder extends Seeder
             $sale($at(sprintf('%02d:15', 10 + $i)), $v * 20000);
         }
         $sale($at('10:00', -1), (int) round(array_sum($values) * 20000 / 1.18));
+    }
+
+    /**
+     * The POS sample at 14:36 on Thursday 10 Dec 2026: the six design dishes (no options), tables named "Table N", 3 ready orders, 2 waiting QR orders and
+     * the 4 open bills of the Open bills panel. $pay puts the bill the payment dialog opens first in the list: dine-in "Table 4" (cashier without discount
+     * permission) or takeaway T-018.
+     */
+    private static function pos(?string $pay = null, ?string $cooking = null): void
+    {
+        $at = fn (string $time) => CarbonImmutable::parse("2026-12-10 $time", 'Asia/Jakarta');
+        Carbon::setTestNow($at('14:36'));
+        CarbonImmutable::setTestNow($at('14:36'));
+
+        Table::each(fn (Table $t) => $t->update(['name' => 'Table '.substr($t->name, 1)]));
+        // The design menu has no French Fries / Garden Salad card and no option groups; order lines keep their own names, so those rows are free to go.
+        $stand = MenuItem::firstWhere('name', 'Chicken Biryani')->id;
+        MenuItem::whereIn('name', ['French Fries', 'Garden Salad'])->each(fn (MenuItem $i) => $i->delete()); // Snacks stays as an empty tile
+        MenuItem::whereIn('name', ['Cheese Burger', 'Iced Orange'])->each(fn (MenuItem $i) => $i->optionGroups->each(fn ($g) => $g->choices()->delete() && $g->delete()));
+        // The design cards use the plain food photos, not the "-clean" crops the demo menu ships with.
+        foreach (['Chicken Biryani' => 'food-biryani', 'Cheese Burger' => 'food-burger', 'Creamy Alfredo Pasta' => 'food-pasta', 'Margherita Pizza' => 'food-pizza'] as $name => $photo) {
+            $source = base_path("../maple-design-system-work/assets/$photo.png");
+            is_file($source) && Storage::disk('public')->put("menu/$photo.png", file_get_contents($source)) && MenuItem::firstWhere('name', $name)->forceFill(['photo_path' => "menu/$photo.png"])->save();
+        }
+        if ($pay === 'cash') {
+            Role::findByName('Kasir')->revokePermissionTo('pos.discount'); // this cashier cannot give discounts
+        }
+
+        $n = 0;
+        $bill = function (string $type, ?string $table, string $guest, string $opened, string $status = 'open', ?string $pickup = null) use (&$n, $at) {
+            return Bill::forceCreate(['number' => 'FB-'.++$n, 'type' => $type, 'table_id' => $table ? Table::firstWhere('name', $table)->id : null, 'guest_name' => $guest, 'status' => $status,
+                'business_date' => '2026-12-10', 'pickup_number' => $pickup, 'opened_at' => $at($opened)]);
+        };
+        $order = function (Bill $bill, string $number, string $status, string $source, string $time, array $lines) use ($at, $stand) {
+            $o = Order::forceCreate(['bill_id' => $bill->id, 'number' => $number, 'source' => $source, 'status' => $status, 'created_at' => $at($time), 'updated_at' => $at($time),
+                'ready_at' => $status === 'ready' ? $at($time) : null]);
+            foreach ($lines as [$qty, $name, $price, $note]) {
+                $o->lines()->forceCreate(['menu_item_id' => MenuItem::firstWhere('name', $name)?->id ?? $stand, 'name' => $name, 'qty' => $qty, 'unit_price' => $price, 'options' => [], 'choice_ids' => [], 'note' => $note]);
+            }
+        };
+        $sample = [[2, 'Cheese Burger', 35000, 'No onion'], [2, 'Iced Orange', 25000, null], [1, 'Strawberry Cupcake', 28000, null]];
+
+        // Open bills, oldest first as the panel lists them (Rp 296.000 / 212.000 / 318.000 / 146.000).
+        if ($pay === 'takeaway') {
+            $order($bill('takeaway', null, 'Dimas', '14:30'), '#MK10270', 'waiting', 'cashier', '14:30', $sample);
+        }
+        $t4 = $bill('dine_in', 'Table 4', 'Tazrin Nahar', '13:05');
+        if ($pay === 'cash') {
+            $order($t4, '#MK10260', 'pending', 'qr', '13:05', [[2, 'Cheese Burger', 35000, null], [2, 'Iced Orange', 25000, null]]);
+            $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Strawberry Cupcake', 28000, null]]);
+        } else {
+            $order($t4, '#MK10260', 'served', 'qr', '13:05', $sample);
+            $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Margherita Pizza', 55000, null], [1, 'Chicken Biryani', 45000, null], [1, 'Creamy Alfredo Pasta', 48000, null]]);
+        }
+        $order($bill('dine_in', 'Table 6', 'Nadia Islam', '13:40'), '#MK10262', 'ready', 'qr', '14:30', [[1, 'Creamy Alfredo Pasta', 187000, null], [1, 'Iced Orange', 25000, null]]);
+        $t8 = $bill('dine_in', 'Table 8', 'Arif Hasan', '12:20');
+        foreach ([['#MK10255', 106000], ['#MK10256', 106000], ['#MK10257', 106000]] as [$number, $price]) {
+            $order($t8, $number, 'served', 'qr', '12:20', [[1, 'Chicken Biryani', $price, null]]);
+        }
+        $order($bill('dine_in', 'Table 2', 'Walk-in', '14:10'), '#MK10264', $cooking === '#MK10264' ? 'cooking' : 'ready', 'cashier', '14:35', [[2, 'French Fries', 22000, null], [1, 'Garden Salad', 102000, null]]);
+        // Paid takeaway waiting at the counter, and the two QR orders the Incoming panel lists (Table 7 has no bill yet; Table 4 already has two orders).
+        $order($bill('takeaway', null, 'Rina', '14:20', 'paid', 'T-017'), '#MK10263', 'ready', 'cashier', '14:32', [[1, 'Cheese Burger', 35000, null]]);
+        $order($bill('dine_in', 'Table 7', 'Rafi Ahmed', '14:34'), '#MK10266', 'waiting', 'qr', '14:34', $sample);
+        if ($pay !== 'cash') {
+            $order($t4, '#MK10267', 'waiting', 'qr', '14:35', $sample);
+        }
     }
 }

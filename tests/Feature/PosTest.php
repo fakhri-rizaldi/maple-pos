@@ -62,6 +62,18 @@ it('serves the POS page with categories, items, sold-out ids, incoming, open bil
     $this->actingAs($this->dapur)->get('/pos')->assertForbidden();
 });
 
+it('tells the incoming panel how many orders the table already has, lists open bills in the order they were opened, and keeps empty categories', function () {
+    $other = Table::create(['name' => 'T5', 'area' => 'Main hall', 'seats' => 4]);
+    cashierOrder(); // T4 opens its bill first, then T5
+    OrderService::place(['type' => 'dine_in', 'table_id' => $other->id, 'guest_name' => 'Sari', 'lines' => posLines()], $this->kasir, (string) Str::uuid());
+    qrOrder(); // a guest at T4 orders again: waiting, with one order already on the bill
+
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
+        ->where('open_bills.0.table', 'T4')->where('open_bills.1.table', 'T5')
+        ->where('incoming.0.bill_orders', 1)->where('incoming.0.new_table', false)
+        ->has('categories', 4)); // Food has the burger; Drinks, Snacks and Dessert are empty but still listed
+});
+
 it('places a cashier order with server prices and replays the same idempotency key', function () {
     $body = ['idempotency_key' => (string) Str::uuid(), 'type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi',
         'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 2, 'choice_ids' => [], 'unit_price' => 1]]];

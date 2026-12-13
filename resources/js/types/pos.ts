@@ -13,6 +13,8 @@ export type OrderCard = {
     lines: OrderCardLine[];
     total: number;
     new_table?: boolean;
+    /** Orders already on the bill when a QR order waits (incoming panel). */
+    bill_orders?: number;
 };
 
 export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number };
@@ -22,8 +24,9 @@ export type Rates = { tax: number; service: number; rounding: number };
 export type PosTable = { id: number; name: string; area: string };
 
 /** Where the order is: table name for dine-in, pickup name/number for takeaway. */
-export const placeOf = (o: OrderCard) => (o.type === 'dine_in' ? (o.table ?? 'Table') : `Takeaway${o.pickup_number ? ` ${o.pickup_number}` : ''} · ${o.guest_name}`);
+export const placeOf = (o: OrderCard) => (o.type === 'dine_in' ? (o.table ?? 'Table') : `Takeaway · ${o.guest_name}`);
 
-export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** Clock time in the outlet's timezone, whatever the device uses. */
+export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
 
 export type PaidTakeaway = { payment_id: number; pickup_number: string; guest_name: string; total: number; status: 'pending' | 'cooking' | 'ready' };
