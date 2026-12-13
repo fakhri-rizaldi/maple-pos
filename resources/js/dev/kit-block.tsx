@@ -1,5 +1,7 @@
 import * as React from 'react';
 
+import { cn } from '@/lib/utils';
+
 type BlockProps = {
     /** Canvas size: the FigCraft block PNG. */
     size: [number, number];
@@ -53,6 +55,18 @@ export function Block({ size, top, fill = '#FDF9F6', cols = [], colX, rows = [],
                     );
                 })}
             </div>
+        </div>
+    );
+}
+
+/** Table column state names to the data-force value the pseudo-class variants answer to (see app.css). */
+export const forceOf = (state: string) => ({ Hover: 'hover', Pressed: 'active', Focus: 'focus' })[state];
+
+/** Shows the component's own :hover / :active / :focus-visible styles without a pointer. */
+export function Forced({ state, className, children }: { state: string; className?: string; children: React.ReactNode }) {
+    return (
+        <div className={cn('contents', className)} data-force={forceOf(state)}>
+            {children}
         </div>
     );
 }

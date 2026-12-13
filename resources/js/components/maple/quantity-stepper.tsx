@@ -4,7 +4,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 const step =
-    'flex shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none'
+    'flex shrink-0 items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none'
 
 export function QuantityStepper({
     value,
@@ -31,7 +31,7 @@ export function QuantityStepper({
             role="group"
             aria-label={`Quantity of ${itemLabel}`}
             className={cn(
-                'inline-flex items-center rounded-full bg-secondary p-0.5 text-foreground',
+                'inline-flex items-center rounded-full bg-secondary p-0.5 text-foreground focus-within:ring-3 focus-within:ring-ring/30',
                 size === 'sm' ? 'h-[26px] gap-2 text-body-sm font-semibold [&_button]:size-[22px] [&_svg]:size-3' : 'h-9 gap-3 text-[14px] font-semibold [&_button]:size-8 [&_svg]:size-4',
                 disabled && 'opacity-50',
                 className,

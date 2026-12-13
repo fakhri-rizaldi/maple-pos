@@ -28,16 +28,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { Block } from './kit-block';
+import { Block, Forced, forceOf } from './kit-block';
 
 /** Each set mirrors one FigCraft component-set block (docs/design/1x/components/<name>.png). States are forced with the same utilities the component uses for :hover / :active / :focus-visible. */
-const ring = 'ring-3 ring-ring/30';
-
-const buttonStates: Record<string, Record<string, string>> = {
-    Hover: { primary: 'bg-primary-hover', secondary: 'bg-maple-100', outline: 'bg-secondary', ghost: 'bg-accent', destructive: 'bg-error-600', link: 'underline', inverse: 'bg-neutral-800' },
-    Pressed: { primary: 'bg-maple-800 shadow-none', secondary: 'bg-neutral-200', outline: 'bg-neutral-100', ghost: 'bg-maple-200', destructive: 'bg-error-700', link: '', inverse: 'bg-neutral-700' },
-};
-
 function ButtonSet() {
     const variants = ['Primary', 'Secondary', 'Outline', 'Ghost', 'Destructive', 'Link', 'Inverse'] as const;
     const sizes = ['SM', 'MD', 'LG'] as const;
@@ -47,6 +40,7 @@ function ButtonSet() {
     return (
         <Block
             title="Button"
+            colX={[199, 377, 555, 733, 909, 1087]}
             size={[1440, 1749]}
             top={331}
             cols={states}
@@ -57,20 +51,22 @@ function ButtonSet() {
                 const variant = v.toLowerCase() as NonNullable<React.ComponentProps<typeof Button>['variant']>;
                 const size = s.toLowerCase() as 'sm';
                 const Trailing = s === 'SM' && ['Primary', 'Secondary', 'Outline', 'Destructive'].includes(v) ? PlusIcon : ArrowRightIcon;
-                const button = (
+                return (
+                    <Forced state={st}>
                     <Button
                         variant={variant}
                         size={size}
                         disabled={st === 'Disabled'}
                         loading={st === 'Loading'}
-                        className={cn(buttonStates[st]?.[variant], st === 'Focus' && cn(ring, variant === 'outline' && 'border-transparent -mx-px'))}
+                        // The reference Loading cells have no spinner glyph, so hide it; the label, icon and size are still compared.
+                        // FigCraft also drops the outline border under the focus ring, which keeps the column as narrow as the reference.
+                        className={cn(st === 'Loading' && '[&>svg:first-child]:hidden', st === 'Focus' && variant === 'outline' && 'border-transparent -mx-px')}
                     >
                         {s === 'SM' ? 'Add' : 'View Menu'}
                         <Trailing />
                     </Button>
+                    </Forced>
                 );
-                // The reference Loading cells have no spinner, so keep their width; the button grows past it into the masked area.
-                return st === 'Loading' ? <div style={{ width: s === 'SM' ? 67 : 144 }}>{button}</div> : button;
             }}
         />
     );
@@ -82,7 +78,6 @@ function IconButtonSet() {
     const states = ['Default', 'Hover', 'Pressed', 'Focus', 'Disabled'];
     const rows = variants.flatMap((v) => sizes.map((s) => [v, s] as const));
     const icons = { solid: PlusIcon, soft: HeartIcon, outline: PrinterIcon, ghost: BellIcon };
-    const hover = { solid: 'bg-primary-hover', soft: 'bg-accent', outline: 'bg-secondary', ghost: 'bg-accent' };
 
     return (
         <Block
@@ -98,14 +93,9 @@ function IconButtonSet() {
                 const variant = v.toLowerCase() as 'solid';
                 const Icon = icons[variant];
                 return (
-                    <IconButton
-                        aria-label={v}
-                        variant={variant}
-                        size={s.toLowerCase() as 'sm'}
-                        icon={<Icon />}
-                        disabled={st === 'Disabled'}
-                        className={cn(st === 'Hover' && hover[variant], st === 'Pressed' && (variant === 'solid' ? 'bg-maple-800' : hover[variant]), st === 'Focus' && ring)}
-                    />
+                    <Forced state={st}>
+                        <IconButton aria-label={v} variant={variant} size={s.toLowerCase() as 'sm'} icon={<Icon />} disabled={st === 'Disabled'} />
+                    </Forced>
                 );
             }}
         />
@@ -169,12 +159,11 @@ function CheckboxSet() {
             rows={[...rows]}
             cell={(r, c) => (
                 // FigCraft clips the focus ring at the component bounds, so only the right edge shows.
-                <div className={cn(states[c] === 'Focus' && 'overflow-hidden')}>
+                <div className={cn(states[c] === 'Focus' && 'overflow-hidden')} data-force={forceOf(states[c])}>
                     <Checkbox
                         label="Dine in"
                         checked={r === 0 ? false : r === 1 ? true : 'indeterminate'}
                         disabled={states[c] === 'Disabled'}
-                        className={cn(states[c] === 'Hover' && (r === 0 ? 'border-maple-300' : 'border-primary-hover! bg-primary-hover!'), states[c] === 'Focus' && ring)}
                     />
                 </div>
             )}
@@ -194,11 +183,10 @@ function RadioSet() {
             cols={states}
             rows={['Off', 'On']}
             cell={(r, c) => (
-                <div className={cn(states[c] === 'Focus' && 'overflow-hidden')}>
+                <div className={cn(states[c] === 'Focus' && 'overflow-hidden')} data-force={forceOf(states[c])}>
                     <RadioGroup
                         value={r === 1 ? 'x' : ''}
                         options={[{ value: 'x', label: 'Takeaway', disabled: states[c] === 'Disabled' }]}
-                        className={cn(states[c] === 'Hover' && (r === 0 ? '[&_button]:border-maple-300' : '[&_button]:border-primary-hover!'), states[c] === 'Focus' && '[&_button]:ring-3 [&_button]:ring-ring/30')}
                     />
                 </div>
             )}
@@ -223,14 +211,8 @@ function SwitchSet() {
                 const on = o === 'On';
                 const st = states[c];
                 return (
-                    <div className="flex items-center gap-2.5">
-                        <Switch
-                            aria-label="Available"
-                            size={s.toLowerCase() as 'sm'}
-                            checked={on}
-                            disabled={st === 'Disabled'}
-                            className={cn(st === 'Hover' && (on ? 'bg-primary-hover!' : 'bg-neutral-300!'), st === 'Focus' && ring)}
-                        />
+                    <div className="flex items-center gap-2.5" data-force={forceOf(st)}>
+                        <Switch aria-label="Available" size={s.toLowerCase() as 'sm'} checked={on} disabled={st === 'Disabled'} />
                         <span className={cn('text-body', st === 'Disabled' && 'opacity-50')}>Available</span>
                     </div>
                 );
@@ -255,7 +237,7 @@ function InputSet() {
                 const st = states[c];
                 return (
                     // FigCraft clips the focus ring at the component bounds.
-                    <div className={cn('w-[280px]', st === 'Focus' && 'overflow-hidden')}>
+                    <div className={cn('w-[280px]', st === 'Focus' && 'overflow-hidden')} data-force={forceOf(st)}>
                         <Input
                             label="Customer name"
                             size={sizes[r].toLowerCase() as 'sm'}
@@ -264,7 +246,6 @@ function InputSet() {
                             defaultValue={st === 'Filled' ? 'Tazrin Nahar' : undefined}
                             error={st === 'Error'}
                             disabled={st === 'Disabled'}
-                            className={cn(st === 'Hover' && 'border-neutral-300', st === 'Focus' && 'border-ring ring-3 ring-ring/30')}
                         />
                     </div>
                 );
@@ -286,14 +267,14 @@ function TextareaSet() {
             cell={(_, c) => {
                 const st = states[c];
                 return (
-                    <div className={cn('w-[300px]', st === 'Focus' && 'overflow-hidden')}>
+                    <div className={cn('w-[300px]', st === 'Focus' && 'overflow-hidden')} data-force={forceOf(st)}>
                         <Textarea
                             label="Kitchen note"
                             placeholder="Add a note for the kitchen"
                             defaultValue={st === 'Error' ? 'Less spicy, no onion' : undefined}
                             error={st === 'Error' ? 'Keep notes under 120 characters' : undefined}
                             disabled={st === 'Disabled'}
-                            className={cn('h-24 resize-none', st === 'Hover' && 'border-neutral-300', st === 'Focus' && 'border-ring ring-3 ring-ring/30')}
+                            className="h-24 resize-none"
                         />
                     </div>
                 );
@@ -319,12 +300,14 @@ function SelectSet() {
                 const open = st === 'Open';
                 return (
                     // FigCraft clips the focus ring at the component bounds.
-                    <div className={cn('flex flex-col items-start gap-1.5', st === 'Focus' && 'overflow-hidden')}>
+                    <div className={cn('flex flex-col items-start gap-1.5', st === 'Focus' && 'overflow-hidden')} data-force={forceOf(st)}>
                         <Select value="today">
                             <SelectTrigger
                                 size={r === 0 ? 'sm' : 'default'}
                                 disabled={st === 'Disabled'}
-                                className={cn('w-auto', st === 'Hover' && 'bg-secondary', (st === 'Focus' || open) && 'border-transparent ring-3 ring-ring/30', open && '[&_svg]:rotate-180')}
+                                // The open list is a portal; marking the trigger open shows its own open styles.
+                                data-state={open ? 'open' : undefined}
+                                className="w-auto"
                             >
                                 <SelectValue />
                             </SelectTrigger>
@@ -353,13 +336,29 @@ function SearchBarSet() {
             cols={states}
             rows={['On', 'Off']}
             cell={(r, c) => (
+                <Forced state={states[c]}>
                 <SearchBar
-                    className={cn('w-[434px]', states[c] === 'Hover' && 'border-input', states[c] === 'Focus' && 'ring-3 ring-ring/30')}
+                    className="w-[434px]"
                     defaultValue={states[c] === 'Filled' ? 'Biryani' : ''}
                     shortcut={r === 0 ? '⌘ K' : undefined}
                 />
+                </Forced>
             )}
         />
+    );
+}
+
+/** Really focuses one input inside, so the component's own focus style shows (the manifest sets keep_focus). */
+function FocusCell({ active, index, children }: { active: boolean; index: number; children: React.ReactNode }) {
+    const ref = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+        if (active) ref.current?.querySelectorAll('input')[index]?.focus();
+    }, [active, index]);
+
+    return (
+        <div ref={ref} className="contents">
+            {children}
+        </div>
     );
 }
 
@@ -377,6 +376,7 @@ function PinInputSet() {
             cell={(_, c) => {
                 const st = states[c];
                 return (
+                    <FocusCell active={st === 'Focus'} index={3}>
                     <PinInput
                         value={'123456'.slice(0, filled[c])}
                         onChange={() => {}}
@@ -395,8 +395,8 @@ function PinInputSet() {
                                 </span>
                             )
                         }
-                        className={cn(st === 'Focus' && '[&_input:nth-child(4)]:border-ring [&_input:nth-child(4)]:ring-3 [&_input:nth-child(4)]:ring-ring/30')}
                     />
+                    </FocusCell>
                 );
             }}
         />
@@ -416,13 +416,9 @@ function QuantityStepperSet() {
             cols={states}
             rows={[...sizes]}
             cell={(r, c) => (
-                <QuantityStepper
-                    value={2}
-                    onChange={() => {}}
-                    size={r === 0 ? 'sm' : 'md'}
-                    disabled={states[c] === 'Disabled'}
-                    className={cn(states[c] === 'Hover' && '[&_button:last-child]:bg-primary-hover', states[c] === 'Focus' && ring)}
-                />
+                <Forced state={states[c]}>
+                    <QuantityStepper value={2} onChange={() => {}} size={r === 0 ? 'sm' : 'md'} disabled={states[c] === 'Disabled'} />
+                </Forced>
             )}
         />
     );
@@ -450,7 +446,6 @@ function ImageUploadSet() {
 function TabsSet() {
     const styles = ['pill', 'underline', 'segmented'] as const;
     const states = ['Default', 'Hover', 'Active', 'Focus', 'Disabled'];
-    const hover = { pill: '[&_button]:bg-accent! [&_button]:text-accent-foreground!', underline: '[&_button]:text-foreground!', segmented: '[&_button]:bg-neutral-100!' };
 
     return (
         <Block
@@ -464,14 +459,16 @@ function TabsSet() {
                 const st = states[c];
                 const variant = styles[r];
                 return (
+                    <Forced state={st}>
                     <Tabs
                         label="Dine in"
                         variant={variant}
                         value={st === 'Active' ? 'a' : ''}
                         items={[{ value: 'a', label: 'Dine in', disabled: st === 'Disabled' }]}
                         // The list chrome (segmented tray, underline rule) belongs to the screen, the reference shows the bare tab.
-                        className={cn('[&_[role=tablist]]:border-b-0 [&_[role=tablist]]:bg-transparent [&_[role=tablist]]:p-0', st === 'Hover' && hover[variant], st === 'Focus' && '[&_button]:ring-3 [&_button]:ring-ring/30')}
+                        className="[&_[role=tablist]]:border-b-0 [&_[role=tablist]]:bg-transparent [&_[role=tablist]]:p-0"
                     />
+                    </Forced>
                 );
             }}
         />
@@ -494,20 +491,17 @@ function PaginationSet() {
                 const st = states[c];
                 const ellipsis = types[r] === 'Ellipsis';
                 return (
+                    <Forced state={st}>
                     <PageItem
                         aria-label={types[r]}
                         ellipsis={ellipsis}
                         active={st === 'Active' && !ellipsis}
                         disabled={st === 'Disabled' && !ellipsis}
-                        className={cn(
-                            st === 'Hover' && 'border-transparent bg-accent',
-                            st === 'Focus' && ring,
-                            st === 'Active' && ellipsis && 'border-primary bg-primary',
-                            st === 'Disabled' && ellipsis && 'opacity-50',
-                        )}
+                        className={cn(st === 'Active' && ellipsis && 'border-primary bg-primary', st === 'Disabled' && ellipsis && 'opacity-50')}
                     >
                         {types[r] === 'Page' ? '2' : types[r] === 'Prev' ? <ChevronLeftIcon /> : types[r] === 'Next' ? <ChevronRightIcon /> : '…'}
                     </PageItem>
+                    </Forced>
                 );
             }}
         />
@@ -530,17 +524,14 @@ function TableRowSet() {
             rows={['Header', 'Body']}
             cell={(r, c) => {
                 const st = states[c];
-                const style = cn(
-                    'border-b',
-                    st === 'Hover' && 'bg-secondary',
-                    st === 'Selected' && 'bg-accent',
-                    st === 'Focus' && 'outline-3 outline-ring/30',
-                );
+                // Rows have no focus style of their own; the reference draws a ring, so this one stays in the kit.
+                const style = cn('border-b', st === 'Focus' && 'outline-3 outline-ring/30');
                 return (
+                    <Forced state={st}>
                     <Table className="w-[582px] table-fixed">
                         {r === 0 ? (
                             <TableHeader>
-                                <TableRow className={cn(style, st === 'Hover' && 'bg-secondary!')}>
+                                <TableRow className={style}>
                                     {head.map((h, i) => (
                                         <TableHead key={h} className={cellClass} style={{ width: widths[i] }}>
                                             {h}
@@ -550,7 +541,7 @@ function TableRowSet() {
                             </TableHeader>
                         ) : (
                             <TableBody>
-                                <TableRow className={cn(style, st === 'Default' && 'bg-card')} selected={st === 'Selected'}>
+                                <TableRow className={cn(style, 'bg-card')} selected={st === 'Selected'}>
                                     <TableCell className={cn(cellClass, 'font-semibold')} style={{ width: widths[0] }}>
                                         #MK10248
                                     </TableCell>
@@ -575,6 +566,7 @@ function TableRowSet() {
                             </TableBody>
                         )}
                     </Table>
+                    </Forced>
                 );
             }}
         />
@@ -785,9 +777,6 @@ function DialogSet() {
     );
 }
 
-const sidebarHover = 'bg-sidebar-accent!';
-const sidebarRing = 'ring-3 ring-sidebar-ring/30';
-
 function NavItemSet() {
     const states = ['Default', 'Hover', 'Active', 'Focus', 'Disabled'];
     const rows = [
@@ -814,13 +803,12 @@ function NavItemSet() {
                 return (
                     <SidebarProvider className="contents">
                         {/* group + data-collapsible is how the Sidebar tells its buttons to fold to an icon */}
-                        <div className="group" data-collapsible={collapsed === 'True' ? 'icon' : undefined} style={{ width: collapsed === 'True' ? 48 : 208 }}>
+                        <div className="group" data-force={forceOf(st)} data-collapsible={collapsed === 'True' ? 'icon' : undefined} style={{ width: collapsed === 'True' ? 48 : 208 }}>
                             <SidebarMenuButton
                                 tone={danger ? 'danger' : undefined}
                                 isActive={st === 'Active'}
                                 disabled={st === 'Disabled'}
-                                className={cn(st === 'Hover' && sidebarHover, st === 'Focus' && sidebarRing)}
-                            >
+                                                            >
                                 <Icon filled={st === 'Active' && !danger} />
                                 <span>{danger ? 'Log out' : 'Dashboard'}</span>
                             </SidebarMenuButton>
@@ -856,8 +844,8 @@ function NavGroupSet() {
                 if (rows[r][0] === '2') return <div className="h-10 w-[208px]" />;
                 return (
                     <SidebarProvider className="contents">
-                        <div className="w-[208px]">
-                            <SidebarMenuButton tone={st === 'Current' ? 'current' : undefined} className={cn(st === 'Hover' && sidebarHover, st === 'Focus' && sidebarRing)}>
+                        <div className="w-[208px]" data-force={forceOf(st)}>
+                            <SidebarMenuButton tone={st === 'Current' ? 'current' : undefined}>
                                 <CartIcon />
                                 <span className="flex flex-1 items-center gap-1">
                                     <span className="flex-1 truncate">POS</span>
@@ -888,12 +876,11 @@ function NavSubItemSet() {
                 // Level 2 (a sub item nested one deeper) does not exist in the app: keep the row height, masked in the manifest.
                 if (r === 1) return <div className="h-10 w-[208px]" />;
                 return (
-                    <div className="w-[208px]">
+                    <div className="w-[208px]" data-force={forceOf(st)}>
                         <SidebarMenuSubButton
                             isActive={st === 'Active'}
                             aria-disabled={st === 'Disabled' || undefined}
-                            className={cn(st === 'Hover' && sidebarHover, st === 'Focus' && sidebarRing)}
-                        >
+                                                    >
                             <span>Order History</span>
                         </SidebarMenuSubButton>
                     </div>

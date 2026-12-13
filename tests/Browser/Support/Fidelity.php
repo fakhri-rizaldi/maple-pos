@@ -26,7 +26,8 @@ class Fidelity
         [$w, $h] = $manifest['viewport'];
 
         $page->resize($w, $h)->waitForEvent('networkidle');
-        $page->script('(async () => { await document.fonts.ready; document.activeElement?.blur(); return true })()'); // references show no focus ring
+        $blur = ($manifest['keep_focus'] ?? false) ? '' : 'document.activeElement?.blur();'; // references show no focus ring unless the set focuses a control itself
+        $page->script("(async () => { await document.fonts.ready; $blur return true })()");
         $page->screenshot(false, "fidelity-$key");
         $actual = Screenshot::path("fidelity-$key");
 

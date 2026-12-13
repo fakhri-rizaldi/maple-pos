@@ -5,6 +5,43 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The pseudo-class variants also match an element (or anything inside it) marked data-force="hover" etc.
+   The dev kit uses this to show a component's own hover, pressed and focus styles without a pointer. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &:is([data-force~="hover"], [data-force~="hover"] *) {
+    @slot;
+  }
+}
+@custom-variant active {
+  &:active {
+    @slot;
+  }
+  &:is([data-force~="active"], [data-force~="active"] *) {
+    @slot;
+  }
+}
+@custom-variant focus-visible {
+  &:focus-visible {
+    @slot;
+  }
+  &:is([data-force~="focus"], [data-force~="focus"] *) {
+    @slot;
+  }
+}
+@custom-variant focus-within {
+  &:focus-within {
+    @slot;
+  }
+  &:is([data-force~="focus"], [data-force~="focus"] *) {
+    @slot;
+  }
+}
+
 /* Colour ramps: 12 OKLCH steps each, seed pinned exactly (scripts/color.py), spec overrides applied. */
 @theme static {
   /* maple: seed #B5381C (observed L16). Brand maple red: primary pills, active category tile, chart line, links (700), active nav tint (100). */
