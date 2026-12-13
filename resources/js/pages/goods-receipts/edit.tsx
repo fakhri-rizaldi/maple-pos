@@ -82,6 +82,11 @@ function DateField({ value, onValue, ...props }: { value: string; onValue: (v: s
         />
     );
 }
+/** "1,5" (Indonesian) and "1.5" both mean 1.5: comma becomes the point, anything but digits and one point is dropped. */
+export const cleanQty = (v: string) => {
+    const [int, ...rest] = v.replace(/,/g, ".").replace(/[^\d.]/g, "").split(".");
+    return rest.length ? `${int}.${rest.join("")}` : int;
+};
 const num = (n: number) =>
     n.toLocaleString("id-ID", { maximumFractionDigits: 3 });
 const time = (iso: string) =>
@@ -334,12 +339,13 @@ export default function GoodsReceiptEdit({
                                                         inputMode="decimal"
                                                         className="h-9 w-16 rounded-sm text-body-strong"
                                                         value={l.qty}
-                                                        onChange={(e) => setLine(n, { qty: e.target.value.replace(/[^\d.]/g, "") })}
+                                                        onChange={(e) => setLine(n, { qty: cleanQty(e.target.value) })}
                                                         error={!!err("qty")}
                                                     />
                                                 ) : (
                                                     num(Number(l.qty))
                                                 )}
+                                                {err("qty") && <span className="block text-caption text-destructive">{err("qty")}</span>}
                                             </TableCell>
                                             <TableCell className={cell}>
                                                 {draft ? (
@@ -354,6 +360,7 @@ export default function GoodsReceiptEdit({
                                                 ) : (
                                                     <Money amount={Number(l.price)} />
                                                 )}
+                                                {err("price") && <span className="block text-caption text-destructive">{err("price")}</span>}
                                             </TableCell>
                                             <TableCell className={`${cell} text-body-strong`}>
                                                 <Money amount={Math.round(Number(l.qty || 0) * Number(l.price || 0))} />

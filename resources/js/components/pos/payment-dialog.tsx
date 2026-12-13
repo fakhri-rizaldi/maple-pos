@@ -158,7 +158,7 @@ export function PaymentDialog({ bill, rates, onClose }: { bill: OpenBill; rates:
                 )}
 
                 {canDiscount ? (
-                    <div className="flex w-[220px] shrink-0 flex-col gap-2.5">
+                    <div role="radiogroup" aria-label="Payment method" className="flex w-[220px] shrink-0 flex-col gap-2.5">
                         <span className="text-body-strong">Payment method</span>
                         <div aria-hidden className="h-[52px]" /> {/* QRIS: switched off */}
                         <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')}
@@ -172,7 +172,7 @@ export function PaymentDialog({ bill, rates, onClose }: { bill: OpenBill; rates:
                 ) : (
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
                             <div aria-hidden /> {/* QRIS: switched off */}
                             <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')} className="relative flex flex-col items-start gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>

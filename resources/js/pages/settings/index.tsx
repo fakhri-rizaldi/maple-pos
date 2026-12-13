@@ -148,7 +148,11 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                         {active === 'general' && (
                             <>
                                 <Group title="App identity">
-                                    <div className="grid gap-3 md:grid-cols-3">{text('outlet_name', 'Restaurant name')}</div>
+                                    <div className="grid gap-3 md:grid-cols-3">
+                                        <div aria-hidden /> {/* App name: not built */}
+                                        {text('outlet_name', 'Restaurant name')}
+                                        <div aria-hidden /> {/* Short name: not built */}
+                                    </div>
                                 </Group>
                                 <Group title="Logo">
                                     <div className="grid gap-4 md:grid-cols-2">
@@ -188,6 +192,7 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                                     {text('outlet_address', 'Address')}
                                     <div className="grid gap-3 md:grid-cols-3">
                                         {text('outlet_phone', 'Phone', { type: 'tel' })}
+                                        <div aria-hidden /> {/* WhatsApp: not built */}
                                         {text('outlet_instagram', 'Instagram', { placeholder: '@themaple.bgc' })}
                                     </div>
                                 </Group>
@@ -207,12 +212,22 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                             <div className="flex flex-1 flex-col gap-6 md:flex-row">
                                 <div className="flex min-w-0 flex-1 flex-col gap-5">
                                     <Group title="Printer">
-                                        <div className="flex w-[170px] flex-col gap-1.5">
-                                            <span className="text-body-strong">Paper width</span>
-                                            <Tabs label="Paper width" value={String(paperWidth)} onValueChange={(v) => form.setData('paper_width', Number(v))} items={[{ value: '58', label: '58 mm' }, { value: '80', label: '80 mm' }]} />
+                                        <div aria-hidden className="h-[60px]" /> {/* Printer status: not built */}
+                                        <div className="flex gap-3">
+                                            <div aria-hidden className="w-[257px] shrink-0" /> {/* Connection: not built */}
+                                            <div className="flex w-[155px] flex-col gap-1.5">
+                                                <span className="text-body-strong">Paper width</span>
+                                                <Tabs label="Paper width" value={String(paperWidth)} onValueChange={(v) => form.setData('paper_width', Number(v))} items={[{ value: '58', label: '58 mm' }, { value: '80', label: '80 mm' }]} />
+                                            </div>
                                         </div>
                                     </Group>
-                                    <Group title="Receipt content">{text('receipt_footer', 'Footer text')}</Group>
+                                    <section aria-hidden className="border-t border-border pt-4">
+                                        <div className="h-[161px]" /> {/* Printing toggles: not built */}
+                                    </section>
+                                    <Group title="Receipt content">
+                                        <div aria-hidden className="h-[105px]" /> {/* Receipt content checks: not built */}
+                                        {text('receipt_footer', 'Footer text')}
+                                    </Group>
                                 </div>
                                 <div className="flex w-full flex-col items-center gap-2.5 rounded-lg bg-secondary p-5 md:w-[360px] md:shrink-0">
                                     <span className="text-caption text-muted-foreground">Preview · {paperWidth} mm</span>

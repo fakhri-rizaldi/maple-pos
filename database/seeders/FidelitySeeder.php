@@ -29,6 +29,9 @@ class FidelitySeeder extends Seeder
 {
     public function run(): void
     {
+        // Creates a known-credential user (tazrin.nahar / 123456): never outside tests.
+        abort_unless(app()->environment('testing'), 500, 'FidelitySeeder only runs in the testing environment.');
+
         $this->call(DemoSeeder::class);
 
         User::create(['name' => 'Tazrin Nahar', 'username' => 'tazrin.nahar', 'pin' => '123456'])->assignRole('Kasir');
@@ -42,7 +45,7 @@ class FidelitySeeder extends Seeder
             // The test submits one wrong PIN on top of 2 earlier failures: "Incorrect PIN. 2 attempts left."
             'login-desktop-error' => User::where('username', 'tazrin.nahar')->update(['failed_pin_attempts' => 2]),
             // The shell diff signs in as the design's sample user; the dashboard body is masked.
-            'shell-dashboard' => null,
+            'shell-dashboard' => self::admin(),
             'dashboard-before-clock-in' => self::dashboard(false),
             'dashboard-shift-active' => self::dashboard(true),
             'pos-order-at-cashier', 'pos-takeaway-order-at-cashier', 'pos-incoming-orders', 'pos-open-bills', 'pos-ready-panel' => self::pos(),
@@ -65,6 +68,13 @@ class FidelitySeeder extends Seeder
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /** The design header reads "Admin": the sample user is an Admin with every permission. */
+    private static function admin(): void
+    {
+        Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
+        User::firstWhere('username', 'tazrin.nahar')->syncRoles('Admin');
     }
 
     /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
@@ -411,7 +421,7 @@ class FidelitySeeder extends Seeder
         Carbon::setTestNow($now);
         CarbonImmutable::setTestNow($now);
 
-        User::firstWhere('username', 'tazrin.nahar')->givePermissionTo('master.menu'); // the design's cashier manages the menu on this screen
+        self::admin(); // the design header says Admin
 
         foreach (['Chicken Biryani' => 'food-biryani', 'Creamy Alfredo Pasta' => 'food-pasta', 'Margherita Pizza' => 'food-pizza'] as $name => $photo) {
             $source = base_path("../maple-design-system-work/assets/$photo.png");

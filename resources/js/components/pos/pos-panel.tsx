@@ -25,7 +25,7 @@ function Head({ title, subtitle, Title, Description, Close, back }: { title: str
 export function PosDialog({ open = true, onOpenChange, title, subtitle, width, back, className, children }: { open?: boolean; onOpenChange: (open: boolean) => void; title: string; subtitle?: ReactNode; width: number; back?: ReactNode; className?: string; children: ReactNode }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent close={false} style={{ maxWidth: width }} className={cn('top-[60px] translate-y-0 gap-5 rounded-[28px] p-7', className)}>
+            <DialogContent close={false} style={{ maxWidth: width }} className={cn('top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7', className)}>
                 <Head title={title} subtitle={subtitle} Title={DialogTitle} Description={DialogDescription} Close={DialogClose} back={back} />
                 {children}
             </DialogContent>
@@ -37,7 +37,7 @@ export function PosDialog({ open = true, onOpenChange, title, subtitle, width, b
 export function PosSheet({ open, onOpenChange, title, subtitle, width = 460, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; subtitle?: ReactNode; width?: number; children: ReactNode }) {
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent close={false} style={{ width, maxWidth: width }} className="gap-5 overflow-y-auto border-l-0 p-7 sm:max-w-none lg:max-w-none">
+            <SheetContent close={false} style={{ width, maxWidth: '100%' }} className="gap-5 overflow-y-auto border-l-0 p-7 sm:max-w-none lg:max-w-none">
                 <Head title={title} subtitle={subtitle} Title={SheetTitle as typeof DialogTitle} Description={SheetDescription as typeof DialogDescription} Close={SheetClose as typeof DialogClose} />
                 {children}
             </SheetContent>

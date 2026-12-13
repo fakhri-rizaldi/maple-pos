@@ -34,8 +34,8 @@ function Cols({ a, b, strong }: { a: string; b: string; strong?: boolean }) {
     );
 }
 
-// The design's dashed rule: 4 on, 3 off, 1px.
-const Rule = () => <div aria-hidden className="h-px w-full bg-[repeating-linear-gradient(90deg,currentColor_0_4px,transparent_4px_7px)]" />;
+// The design's dashed rule: 4 on, 3 off, 1px. Backgrounds are not printed by default, so force them or the separators vanish on paper.
+const Rule = () => <div aria-hidden className="h-px w-full bg-[repeating-linear-gradient(90deg,currentColor_0_4px,transparent_4px_7px)] [-webkit-print-color-adjust:exact] [print-color-adjust:exact]" />;
 
 /** The thermal receipt paper (58/80 mm), shared by the receipt page and the Settings preview. Ink is fixed dark on white in both themes. */
 export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, taxLabel = 'Tax', method = 'Cash' }: { outlet: ReceiptOutlet; paperWidth: number; footer: string; receipt: ReceiptData; taxLabel?: string; method?: string }) {
@@ -43,7 +43,7 @@ export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, taxLabel 
 
     return (
         <article style={{ width: paperWidth * 3.775 }} className="box-border flex flex-col items-center gap-2 bg-white px-[18px] pt-5 pb-6 font-sans text-neutral-950 shadow-e1 print:shadow-none">
-            {outlet.logo_url ? <img src={outlet.logo_url} alt="" className="h-[34px] w-auto" /> : <Logo className="size-[34px] [&_img]:drop-shadow-none" />}
+            {outlet.logo_url ? <img src={outlet.logo_url} alt="" className="h-[34px] w-auto grayscale" /> : <Logo className="size-[34px] grayscale [&_img]:drop-shadow-none" />}
             <strong className="text-body-strong uppercase">{outlet.name}</strong>
             {outlet.address && <span className="text-center text-caption">{outlet.address}</span>}
             {contact && <span className="text-center text-caption">{contact}</span>}

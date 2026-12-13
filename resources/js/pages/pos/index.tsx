@@ -46,6 +46,8 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     // A toast and a chime when an order turns Ready; the first render only learns which orders already are.
     const known = useRef(new Set(ready.map((o) => o.id)));
     const [readyToast, setReadyToast] = useState<string | null>(null);
+    const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    useEffect(() => () => clearTimeout(toastTimer.current), []);
     useEffect(() => {
         const fresh = ready.filter((o) => !known.current.has(o.id));
         known.current = new Set(ready.map((o) => o.id));
@@ -53,8 +55,9 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
         const o = fresh[fresh.length - 1];
         chime();
         setReadyToast(`Ready · ${o.number} · ${o.type === 'dine_in' ? o.table : `Takeaway ${o.pickup_number ?? ''}`}`);
-        const timer = setTimeout(() => setReadyToast(null), 8000);
-        return () => clearTimeout(timer);
+        // Not cleared on reload: a poll within 8 s must not leave the toast open for good.
+        clearTimeout(toastTimer.current);
+        toastTimer.current = setTimeout(() => setReadyToast(null), 8000);
     }, [ready]);
 
     // Live availability is merged in here so the grid and option sheet share one shape with the guest menu.

@@ -1,7 +1,9 @@
 import { Head, Link, router } from "@inertiajs/react";
+import { useState } from "react";
 import { EmptyState } from "@/components/maple/empty-state";
 import { SummaryCard } from "@/components/maple/summary-card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import {
     Select,
@@ -116,7 +118,10 @@ export default function StockHistory({
         { id: "week", label: "Last 7 days", from: addDays(today, -6), to: today },
         { id: "today", label: "Today", from: today, to: today },
     ];
-    const preset = presets.find((p) => p.from === filters.from && p.to === filters.to)?.id ?? "custom";
+    const [custom, setCustom] = useState(false);
+    const matched = presets.find((p) => p.from === filters.from && p.to === filters.to)?.id;
+    const showCustom = custom || !matched;
+    const preset = showCustom ? "custom" : matched;
     const latest = stats.adjustment.latest;
 
     return (
@@ -187,10 +192,17 @@ export default function StockHistory({
                                     ))}
                                 </SelectContent>
                             </Select>
+                            {showCustom && (
+                                <>
+                                    <Input type="date" aria-label="From date" className="w-auto" value={filters.from} max={filters.to} onChange={(e) => e.target.value && go({ from: e.target.value })} />
+                                    <Input type="date" aria-label="To date" className="w-auto" value={filters.to} min={filters.from} onChange={(e) => e.target.value && go({ to: e.target.value })} />
+                                </>
+                            )}
                             <Select
                                 value={preset}
                                 onValueChange={(v) => {
                                     const p = presets.find((x) => x.id === v);
+                                    setCustom(!p);
                                     if (p) go({ from: p.from, to: p.to });
                                 }}
                             >
@@ -203,6 +215,7 @@ export default function StockHistory({
                                             {p.label}
                                         </SelectItem>
                                     ))}
+                                    <SelectItem value="custom">Custom…</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

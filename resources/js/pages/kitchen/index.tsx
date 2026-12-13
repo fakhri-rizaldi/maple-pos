@@ -47,6 +47,8 @@ export default function Kitchen({ orders, late_minutes, outlet, now: serverNow }
 
     // An order id never seen before (after the first load) is new: chime, toast and highlight it for 15 s.
     // The clear-out timers are not cancelled when the list reloads, or a poll within 15 s would leave the highlight on for good.
+    const arrivalTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    useEffect(() => () => clearTimeout(arrivalTimer.current), []);
     useEffect(() => {
         const ids = orders.map((o) => o.id);
         const added = seen.current ? orders.filter((o) => !seen.current!.has(o.id) && o.status === 'pending') : [];
@@ -57,7 +59,8 @@ export default function Kitchen({ orders, late_minutes, outlet, now: serverNow }
         setFresh((f) => [...f, ...added.map((o) => o.id)]);
         setArrival(`New order · ${ticketId(last)} · ${ticketWhere(last)}`);
         setTimeout(() => setFresh((f) => f.filter((id) => !added.some((o) => o.id === id))), 15_000);
-        setTimeout(() => setArrival(null), 15_000);
+        clearTimeout(arrivalTimer.current);
+        arrivalTimer.current = setTimeout(() => setArrival(null), 15_000);
     }, [orders]);
 
     const shown = orders.filter((o) => filter === 'all' || o.type === filter);
