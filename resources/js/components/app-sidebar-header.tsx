@@ -18,7 +18,7 @@ export function AppSidebarHeader() {
 
     return (
         <header className="mb-5 flex h-14 shrink-0 items-center gap-4 px-4 md:px-0">
-            <SidebarTrigger className="size-10 md:hidden" />
+            <SidebarTrigger className="size-10" />
             <Logo className="size-9 md:hidden" />
             {user && (
                 <DropdownMenu>
