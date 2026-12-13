@@ -3,6 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\Bill;
+use App\Models\GoodsReceipt;
+use App\Models\Ingredient;
+use App\Models\Supplier;
+use App\Models\Unit;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -14,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Illuminate\Database\Seeder;
 
@@ -44,6 +49,7 @@ class FidelitySeeder extends Seeder
             'pos-payment-cash' => self::pos(pay: 'cash'),
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
+            'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
             'kitchen-columns' => self::kitchen(true),
             // Six tickets; T-018 arrives while the page is open (state 'kitchen-arrival').
             'kitchen-new-order' => self::kitchen(false),
@@ -51,6 +57,99 @@ class FidelitySeeder extends Seeder
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /**
+     * The Master Ingredients and Suppliers sample at 15:00 on Thursday 10 Dec 2026, signed in as an Admin (the design header's role): the demo stock is
+     * replaced by the design's 48 ingredients (5 low, 1 out, 7 categories, Rp 18.640.000 at average cost) and 5 suppliers with 12 posted receipts this month.
+     */
+    private static function inventory(): void
+    {
+        $now = CarbonImmutable::parse('2026-12-10 15:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $user->syncRoles('Admin');
+
+        DB::statement('TRUNCATE ingredients, suppliers RESTART IDENTITY CASCADE'); // the receipts, stock ledger and recipes of the demo stock go with them
+        $all = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+        $suppliers = [];
+        foreach ([
+            ['Pasar Induk · Pak Darto', 'Darto', '0812 9988 7766', 'Cash', 1, ['mon', 'thu'], '2026-03-14', 'Order by 17:00 the day before · bring own crates'],
+            ['Sumber Daging Jaya', 'Bu Lina', '0817 6655 4433', 'Transfer · 7 days', 2, ['wed'], '2026-04-02', null],
+            ['CV Segar Dairy', 'Rina (sales)', '0813 4455 6677', 'Transfer · 14 days', 2, ['tue', 'fri'], '2026-04-20', null],
+            ['Kopi Nusantara Roastery', 'Yoga', '0821 1100 2200', 'Transfer', 3, [], '2026-05-11', null],
+            ['Toko Roti Sinar', 'Pak Ahmad', '0815 2233 1100', 'Cash', 1, $all, '2026-06-01', null],
+        ] as [$name, $contact, $phone, $terms, $lead, $days, $since, $note]) {
+            $suppliers[$name] = Supplier::create(['name' => $name, 'contact_name' => $contact, 'phone' => $phone, 'payment_terms' => $terms, 'lead_time_days' => $lead, 'delivery_days' => $days, 'note' => $note]);
+            $suppliers[$name]->forceFill(['created_at' => $since])->save();
+        }
+        [$pasar, $sumber, $segar, $kopi, $roti] = array_keys($suppliers);
+
+        // name, category, base unit, stock, min stock, average cost, yield %, supplier, purchase unit, base units in it, lead time override. The first eight are the design's rows.
+        $rows = [
+            ['Beef patty', 'Meat', 'pcs', 240, 60, 7500, 100, $sumber, 'Box', 50, 2], ['Ground beef', 'Meat', 'g', 2100, 3000, 145, 100, $pasar, 'Kg', 1000, 1],
+            ['Burger bun', 'Bakery', 'pcs', 180, 60, 2500, 100, $roti, 'Pack', 12, 1], ['Cheddar slice', 'Dairy', 'pcs', 18, 40, 2000, 100, $segar, 'Pack', 10, 2],
+            ['Lettuce', 'Vegetables', 'g', 3200, 1000, 16, 80, $pasar, 'Kg', 1000, 1], ['Tomato', 'Vegetables', 'g', 4500, 1500, 16, 80, $pasar, 'Kg', 1000, 1],
+            ['Burger sauce', 'Sauces', 'ml', 2400, 1000, 40, 100, null, 'Bottle', 1000, 3], ['Mozzarella', 'Dairy', 'g', 0, 1000, 120, 100, $segar, 'Block', 2500, 2],
+            ['Pickles', 'Vegetables', 'g', 2000, 500, 30, 100, $pasar, 'Kg', 1000], ['Onion', 'Vegetables', 'g', 300, 800, 18, 100, $pasar, 'Kg', 1000], ['Cucumber', 'Vegetables', 'g', 2500, 500, 12, 100, $pasar, 'Kg', 1000],
+            ['Carrot', 'Vegetables', 'g', 3000, 500, 14, 100, $pasar, 'Kg', 1000], ['Cabbage', 'Vegetables', 'g', 3500, 1000, 10, 100, $pasar, 'Kg', 1000], ['Potato', 'Vegetables', 'g', 9000, 2000, 15, 100, $pasar, 'Kg', 1000],
+            ['Chicken breast', 'Meat', 'g', 4000, 1000, 45, 100, $pasar, 'Kg', 1000], ['Bacon', 'Meat', 'g', 1500, 500, 110, 100, $pasar, 'Pack', 500], ['Sausage', 'Meat', 'pcs', 80, 30, 6000, 100, $pasar, 'Pack', 10],
+            ['Orange', 'Fruit', 'g', 6000, 2000, 22, 100, $pasar, 'Kg', 1000], ['Lemon', 'Fruit', 'g', 1500, 500, 25, 100, $pasar, 'Kg', 1000], ['Chicken patty', 'Meat', 'pcs', 120, 40, 6500, 100, $sumber, 'Box', 40],
+            ['Milk', 'Dairy', 'ml', 800, 2000, 18, 100, $segar, 'Carton', 1000], ['Butter', 'Dairy', 'g', 2000, 500, 110, 100, $segar, 'Block', 250], ['Cream', 'Dairy', 'ml', 3000, 1000, 60, 100, $segar, 'Carton', 1000],
+            ['Yogurt', 'Dairy', 'ml', 2500, 1000, 25, 100, $segar, 'Tub', 1000], ['Coffee beans', 'Beverages', 'g', 5000, 1000, 250, 100, $kopi, 'Bag', 1000], ['Tea leaves', 'Beverages', 'g', 1200, 300, 180, 100, $kopi, 'Bag', 500],
+            ['Cocoa powder', 'Beverages', 'g', 2000, 500, 120, 100, $kopi, 'Bag', 1000], ['Syrup', 'Beverages', 'ml', 3000, 1000, 35, 100, $kopi, 'Bottle', 750], ['Bread loaf', 'Bakery', 'pcs', 40, 10, 14000, 100, $roti, 'Loaf', 1],
+            ['Croissant', 'Bakery', 'pcs', 60, 20, 6000, 100, $roti, 'Tray', 12], ['Mayonnaise', 'Sauces', 'ml', 3000, 1000, 30, 100, null, 'Jar', 1000], ['Ketchup', 'Sauces', 'ml', 3500, 1000, 20, 100, null, 'Bottle', 1000],
+            ['Mustard', 'Sauces', 'ml', 100, 500, 28, 100, null, 'Bottle', 500], ['Chili sauce', 'Sauces', 'ml', 2000, 500, 22, 100, null, 'Bottle', 1000], ['Soy sauce', 'Sauces', 'ml', 2500, 500, 18, 100, null, 'Bottle', 1000],
+            ['BBQ sauce', 'Sauces', 'ml', 1800, 500, 32, 100, null, 'Bottle', 1000], ['Mushroom sauce', 'Sauces', 'ml', 1200, 500, 45, 100, null, 'Pouch', 1000], ['Cheese sauce', 'Sauces', 'ml', 1500, 500, 50, 100, null, 'Pouch', 1000],
+            ['Tortilla', 'Bakery', 'pcs', 100, 30, 3000, 100, null, 'Pack', 10], ['Pizza dough', 'Bakery', 'pcs', 50, 20, 9000, 100, null, 'Tray', 10], ['Whipped cream', 'Dairy', 'ml', 1500, 500, 65, 100, null, 'Can', 500],
+            ['Parmesan', 'Dairy', 'g', 1000, 300, 280, 100, null, 'Block', 500], ['Salmon', 'Meat', 'g', 2000, 500, 190, 100, null, 'Kg', 1000], ['Shrimp', 'Meat', 'g', 1800, 500, 130, 100, null, 'Kg', 1000],
+            ['Sparkling water', 'Beverages', 'ml', 12000, 3000, 8, 100, null, 'Crate', 12000], ['Orange concentrate', 'Beverages', 'ml', 5000, 1000, 40, 100, null, 'Bottle', 1000], ['Cola syrup', 'Beverages', 'ml', 4000, 1000, 30, 100, null, 'Bottle', 1000],
+            ['Strawberry', 'Fruit', 'g', 1000, 300, 90, 100, null, 'Punnet', 500],
+        ];
+        // The last row absorbs the rest, so the stock value comes out at exactly Rp 18.640.000.
+        $rest = 18_640_000 - collect($rows)->slice(0, -1)->sum(fn ($r) => $r[3] * $r[5]);
+        $rows[count($rows) - 1] = ['Strawberry', 'Fruit', 'g', $rest / 90, 300, 90, 100, null, 'Punnet', 500, null];
+
+        $units = Unit::pluck('id', 'symbol');
+        $ids = [];
+        foreach ($rows as $row) {
+            [$name, $category, $unit, $stock, $min, $avg, $yield, $supplier, $buy, $contains, $lead] = $row + [10 => null];
+            $i = Ingredient::create(['name' => $name, 'category' => $category, 'base_unit_id' => $units[$unit], 'min_stock' => $min, 'yield_pct' => $yield,
+                'supplier_id' => $supplier ? $suppliers[$supplier]->id : null, 'lead_time_days' => $lead]);
+            $i->forceFill(['stock_qty' => $stock, 'avg_cost' => $avg])->save();
+            $ids[$name] = [$i, $i->purchaseUnits()->create(['name' => $buy, 'contains_qty' => $contains])];
+        }
+        // Lettuce is bought by the kilo or the 5 kg bag; the panel lists both with their last prices.
+        $ids['Lettuce'][1]->forceFill(['last_price' => 16000])->save();
+        $ids['Lettuce'][0]->purchaseUnits()->create(['name' => 'Bag 5 kg', 'contains_qty' => 5000])->forceFill(['last_price' => 75000])->save();
+        MenuItem::orderBy('id')->limit(6)->get()->each(fn (MenuItem $m) => $m->recipeLines()->create(['ingredient_id' => $ids['Lettuce'][0]->id, 'qty' => 15, 'unit_id' => $units['g'], 'base_qty' => 15]));
+
+        // Posted receipts of December: [supplier, day, receipt total, lines of [ingredient, price per purchase unit]]. 12 receipts, Rp 4.820.000.
+        $n = 0;
+        $receipt = function (string $supplier, string $day, int $total, array $lines) use (&$n, $suppliers, $ids, $user) {
+            $gr = GoodsReceipt::forceCreate(['number' => sprintf('GR-%04d', ++$n), 'supplier_id' => $suppliers[$supplier]->id, 'received_on' => "2026-12-$day", 'user_id' => $user->id,
+                'status' => 'posted', 'total' => $total, 'posted_at' => CarbonImmutable::parse("2026-12-$day 09:00", 'Asia/Jakarta')]);
+            foreach ($lines as [$name, $price]) {
+                [$ingredient, $unit] = $ids[$name];
+                $gr->lines()->create(['ingredient_id' => $ingredient->id, 'purchase_unit_id' => $unit->id, 'qty' => 1, 'price' => $price, 'line_total' => $price, 'base_qty' => $unit->contains_qty]);
+            }
+        };
+        $older = collect($rows)->filter(fn ($r) => $r[7] === $pasar && ! in_array($r[0], ['Ground beef', 'Lettuce', 'Tomato', 'Orange']))->map(fn ($r) => [$r[0], $r[5] * $r[9]])->all();
+        $receipt($pasar, '03', 525_000, [['Ground beef', 129_500], ['Tomato', 20_000], ...$older]);
+        $receipt($pasar, '05', 800_000, [['Orange', 22_000]]);
+        $receipt($pasar, '08', 600_000, [['Tomato', 18_000]]);
+        $receipt($pasar, '10', 700_000, [['Ground beef', 145_000], ['Lettuce', 16_000]]);
+        $receipt($sumber, '07', 750_000, [['Beef patty', 375_000]]);
+        $receipt($segar, '02', 300_000, [['Cheddar slice', 19_000]]);
+        $receipt($segar, '06', 260_000, [['Milk', 18_000]]);
+        $receipt($segar, '09', 400_000, [['Cheddar slice', 20_000]]);
+        $receipt($kopi, '04', 125_000, [['Coffee beans', 240_000]]);
+        $receipt($kopi, '09', 150_000, [['Coffee beans', 250_000]]);
+        $receipt($roti, '04', 100_000, [['Burger bun', 30_000]]);
+        $receipt($roti, '09', 110_000, [['Burger bun', 30_000]]);
     }
 
     /** The dashboard sample at 14:32 on Thursday 10 Dec 2026: 4 recent orders, 12 hours of sales (peak 19:00), kitchen 5/8/6, yesterday's figures for the trends. */

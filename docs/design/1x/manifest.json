@@ -2512,12 +2512,33 @@
     131,
     208,
     829
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1066,
+    107,
+    172,
+    38
+   ],
+   [
+    1068,
+    492,
+    112,
+    16
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (398408)",
-   "sidebar nav list (band; later-module items shift the rest) (398282)"
+   "sidebar nav list (band; later-module items shift the rest) (398282)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "\"Stock Opname\" button: no Stock Opname feature",
+   "\"up 12% in 30 days\" cost note: no average-cost history feature"
   ]
  },
  "ingredients-edit": {
@@ -2542,12 +2563,40 @@
     131,
     208,
     829
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1226,
+    320,
+    190,
+    20
+   ],
+   [
+    1228,
+    570,
+    184,
+    56
+   ],
+   [
+    1298,
+    696,
+    114,
+    66
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (398821)",
-   "sidebar nav list (band; later-module items shift the rest) (398701)"
+   "sidebar nav list (band; later-module items shift the rest) (398701)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "\"Adjust in Stock Opname\" link: no Stock Opname feature",
+   "\"Last 30 days\" cost change: no average-cost history feature",
+   "\"Buy every\" field: no purchase-interval feature"
   ]
  },
  "suppliers-all": {
@@ -2572,12 +2621,26 @@
     131,
     208,
     829
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    855,
+    178,
+    275,
+    94
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (407238)",
-   "sidebar nav list (band; later-module items shift the rest) (407112)"
+   "sidebar nav list (band; later-module items shift the rest) (407112)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "\"Payment due\" card: no supplier payment tracking feature"
   ]
  },
  "suppliers-detail": {
@@ -2602,12 +2665,26 @@
     131,
     208,
     829
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ],
+   [
+    1013,
+    894,
+    223,
+    38
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (407573)",
-   "sidebar nav list (band; later-module items shift the rest) (407453)"
+   "sidebar nav list (band; later-module items shift the rest) (407453)",
+   "user avatar photo (no avatar feature; initials shown)",
+   "\"Send list on WhatsApp\" button: no purchase-list feature"
   ]
  },
  "users-all": {

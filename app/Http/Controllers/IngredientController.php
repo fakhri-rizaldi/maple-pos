@@ -20,9 +20,12 @@ class IngredientController extends Controller
 {
     public function index(): Response
     {
+        $usedIn = DB::table('recipe_lines')->groupBy('ingredient_id')->selectRaw('ingredient_id, count(distinct menu_item_id) as n')->pluck('n', 'ingredient_id');
+
         return Inertia::render('ingredients/index', [
-            'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier'])->orderBy('name')->get()->map(fn (Ingredient $i) => [
+            'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier'])->orderBy('id')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
+                'menu_items_count' => (int) ($usedIn[$i->id] ?? 0),
                 'name' => $i->name,
                 'category' => $i->category,
                 'base_unit_id' => $i->base_unit_id,
