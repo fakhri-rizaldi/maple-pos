@@ -18,7 +18,7 @@ function Checkbox({
       id={base}
       data-slot="checkbox"
       className={cn(
-        "peer inline-flex size-5 shrink-0 items-center justify-center rounded-xs border border-input bg-card text-primary-foreground transition-colors outline-none hover:border-maple-300 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary aria-invalid:border-destructive [&_svg]:size-3.5",
+        "peer inline-flex size-5 shrink-0 items-center justify-center rounded-xs border border-input bg-card text-primary-foreground transition-colors outline-none hover:border-maple-300 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary aria-invalid:border-destructive [&_svg]:size-3.5 [&_svg]:stroke-[2.6]",
         className
       )}
       {...props}
