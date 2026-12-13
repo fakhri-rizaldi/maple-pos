@@ -14,6 +14,13 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
     SidebarGroup,
     SidebarMenu,
     SidebarMenuButton,
@@ -21,6 +28,7 @@ import {
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn } from '@/lib/utils';
@@ -56,6 +64,25 @@ SubGroupButton.displayName = 'SubGroupButton';
 export function NavMain({ items }: { items: ServerNavItem[] }) {
     const { isCurrentUrl } = useCurrentUrl();
     const isCurrent = (href: string) => isCurrentUrl(href);
+    const { state, isMobile } = useSidebar();
+    // Icon mode hides the sub menus, so a group icon opens them as a flyout instead.
+    const iconMode = state === 'collapsed' && !isMobile;
+
+    const flyoutItems = (children: ServerNavItem[]): React.ReactNode =>
+        children.map((child) =>
+            child.children ? (
+                <React.Fragment key={child.title}>
+                    <DropdownMenuLabel className="text-caption text-muted-foreground">{child.title}</DropdownMenuLabel>
+                    {flyoutItems(child.children)}
+                </React.Fragment>
+            ) : (
+                <DropdownMenuItem key={child.title} asChild className={cn(isCurrent(child.href!) && 'bg-accent font-medium text-link')}>
+                    <Link href={child.href!} prefetch aria-current={isCurrent(child.href!) ? 'page' : undefined}>
+                        {child.title}
+                    </Link>
+                </DropdownMenuItem>
+            ),
+        );
 
     // Level 1 sub items sit in a group; the nested Stock group (level 2) holds level 2 links.
     const subItems = (children: ServerNavItem[], level: 1 | 2) =>
@@ -99,6 +126,29 @@ export function NavMain({ items }: { items: ServerNavItem[] }) {
                                         <span>{item.title}</span>
                                     </Link>
                                 </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        );
+                    }
+
+                    if (iconMode) {
+                        return (
+                            <SidebarMenuItem key={item.title}>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <SidebarMenuButton
+                                            aria-label={item.title}
+                                            tone={holds(item, isCurrent) ? 'current' : undefined}
+                                            tooltip={{ children: item.title }}
+                                        >
+                                            <Icon />
+                                            <span>{item.title}</span>
+                                        </SidebarMenuButton>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent side="right" align="start" className="min-w-44">
+                                        <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
+                                        {flyoutItems(item.children)}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             </SidebarMenuItem>
                         );
                     }

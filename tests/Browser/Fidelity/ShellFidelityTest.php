@@ -58,3 +58,16 @@ it('collapses the sidebar to icons on tablets and opens it as a sheet on phones'
         expect($card())->toBe([0, 280]);
     }
 })->with([[1024, 768], [768, 1024], [390, 844]]);
+
+// Icon mode hides the sub menus, so each group icon opens a flyout with the group's links.
+it('reaches group children from the collapsed tablet sidebar', function (string $role, string $group, string $link, string $path) {
+    $user = User::factory()->create(['username' => "{$role}-tablet"])->assignRole($role);
+    $this->actingAs($user);
+
+    $page = visit('/dashboard')->resize(1024, 768);
+    $page->script('new Promise((r) => setTimeout(r, 400))');
+    $page->click("button[aria-label=\"{$group}\"]")->click("[role=menuitem]:has-text(\"{$link}\")")->assertPathIs($path);
+})->with([
+    'kasir POS menu' => ['Kasir', 'POS', 'POS Menu', '/pos'],
+    'owner stock history' => ['Owner', 'Master Data', 'Stock History', '/stock-history'],
+]);
