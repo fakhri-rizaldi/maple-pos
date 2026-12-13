@@ -13,6 +13,12 @@ class Fidelity
     private const THRESHOLDS = [
     ];
 
+    /** component-<name> keys resolve to components/<name>.png. */
+    private static function reference(string $root, string $key): string
+    {
+        return str_starts_with($key, 'component-') ? "$root/docs/design/1x/components/".substr($key, 10).'.png' : "$root/docs/design/1x/$key.png";
+    }
+
     public static function assertMatches($page, string $key): void
     {
         $root = dirname(__DIR__, 3);
@@ -28,7 +34,7 @@ class Fidelity
         $masks = tempnam(sys_get_temp_dir(), 'masks');
         file_put_contents($masks, json_encode($manifest['masks']));
         $diff = "$root/tests/Browser/Fidelity/diffs/$key.png";
-        exec(sprintf('node %s %s %s %s %s 2>&1', ...array_map('escapeshellarg', ["$root/scripts/visual-diff.mjs", "$root/docs/design/1x/$key.png", $actual, $masks, $diff])), $out, $code);
+        exec(sprintf('node %s %s %s %s %s 2>&1', ...array_map('escapeshellarg', ["$root/scripts/visual-diff.mjs", self::reference($root, $key), $actual, $masks, $diff])), $out, $code);
         unlink($masks);
 
         expect($code)->toBe(0, implode("\n", $out));

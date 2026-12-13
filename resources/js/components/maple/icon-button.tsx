@@ -9,12 +9,12 @@ const iconButtonVariants = cva(
         variants: {
             variant: {
                 solid: 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-maple-800',
-                soft: 'bg-card text-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900',
-                outline: 'border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900',
-                ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900',
+                soft: 'bg-card text-foreground shadow-e1 hover:bg-accent active:bg-accent',
+                outline: 'border border-border bg-card text-foreground hover:bg-secondary active:bg-secondary',
+                ghost: 'text-foreground hover:bg-accent active:bg-accent',
             },
             size: {
-                sm: 'size-6 [&_svg]:size-3.5',
+                sm: 'size-6 [&_svg]:size-4',
                 md: 'size-9 [&_svg]:size-5',
                 lg: 'size-12 [&_svg]:size-6',
             },

@@ -1704,5 +1704,790 @@
    "settings section list (412847)",
    "sidebar nav list (band; later-module items shift the rest) (412709)"
   ]
+ },
+ "component-button": {
+  "frame": "Block/Button",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   1749
+  ],
+  "route": "/dev/kit?set=button",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    331
+   ],
+   [
+    1270,
+    331,
+    170,
+    1418
+   ],
+   [
+    1087,
+    380,
+    175,
+    1340
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Loading column: the reference omits the spinner its own spec calls for; the app shows it"
+  ]
+ },
+ "component-icon-button": {
+  "frame": "Block/Icon Button",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   1147
+  ],
+  "route": "/dev/kit?set=icon-button",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    305
+   ],
+   [
+    604,
+    305,
+    836,
+    842
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-badge": {
+  "frame": "Block/Badge",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   681
+  ],
+  "route": "/dev/kit?set=badge",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    295
+   ],
+   [
+    928,
+    295,
+    512,
+    386
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-avatar": {
+  "frame": "Block/Avatar",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   635
+  ],
+  "route": "/dev/kit?set=avatar",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    261
+   ],
+   [
+    590,
+    261,
+    850,
+    374
+   ],
+   [
+    171,
+    426,
+    410,
+    72
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Image row: the reference uses the sample portrait photo, which is a design asset and not part of the app"
+  ]
+ },
+ "component-checkbox": {
+  "frame": "Block/Checkbox",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   453
+  ],
+  "route": "/dev/kit?set=checkbox",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    235
+   ],
+   [
+    628,
+    235,
+    812,
+    218
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-radio": {
+  "frame": "Block/Radio",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   405
+  ],
+  "route": "/dev/kit?set=radio",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    235
+   ],
+   [
+    720,
+    235,
+    720,
+    170
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-switch": {
+  "frame": "Block/Switch",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   543
+  ],
+  "route": "/dev/kit?set=switch",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    269
+   ],
+   [
+    792,
+    269,
+    648,
+    274
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-input": {
+  "frame": "Block/Input",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2220,
+   611
+  ],
+  "route": "/dev/kit?set=input",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2220,
+    261
+   ],
+   [
+    2076,
+    261,
+    144,
+    350
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-textarea": {
+  "frame": "Block/Textarea",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2220,
+   420
+  ],
+  "route": "/dev/kit?set=textarea",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2220,
+    175
+   ],
+   [
+    1864,
+    175,
+    356,
+    245
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-select": {
+  "frame": "Block/Select",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2220,
+   771
+  ],
+  "route": "/dev/kit?set=select",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2220,
+    235
+   ],
+   [
+    878,
+    235,
+    1342,
+    536
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-search-bar": {
+  "frame": "Block/Search Bar",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2220,
+   441
+  ],
+  "route": "/dev/kit?set=search-bar",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2220,
+    235
+   ],
+   [
+    2068,
+    235,
+    152,
+    206
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-pin-input": {
+  "frame": "Block/Pin Input",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2220,
+   410
+  ],
+  "route": "/dev/kit?set=pin-input",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2220,
+    201
+   ],
+   [
+    2054,
+    201,
+    166,
+    209
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-quantity-stepper": {
+  "frame": "Block/Quantity Stepper",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2220,
+   427
+  ],
+  "route": "/dev/kit?set=quantity-stepper",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2220,
+    235
+   ],
+   [
+    736,
+    235,
+    1484,
+    192
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-image-upload": {
+  "frame": "Block/Image Upload",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2220,
+   500
+  ],
+  "route": "/dev/kit?set=image-upload",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2220,
+    175
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-tabs": {
+  "frame": "Block/Tabs",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   3522,
+   481
+  ],
+  "route": "/dev/kit?set=tabs",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    3522,
+    235
+   ],
+   [
+    749,
+    235,
+    2773,
+    246
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-pagination": {
+  "frame": "Block/Pagination",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   3522,
+   523
+  ],
+  "route": "/dev/kit?set=pagination",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    3522,
+    209
+   ],
+   [
+    524,
+    209,
+    2998,
+    314
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-table-row": {
+  "frame": "Block/Table Row",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   3522,
+   461
+  ],
+  "route": "/dev/kit?set=table-row",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    3522,
+    235
+   ],
+   [
+    2660,
+    235,
+    862,
+    226
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-stat-card": {
+  "frame": "Block/Stat Card",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   3522,
+   571
+  ],
+  "route": "/dev/kit?set=stat-card",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    3522,
+    261
+   ],
+   [
+    1110,
+    261,
+    2412,
+    310
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-card": {
+  "frame": "Block/Card",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2664,
+   549
+  ],
+  "route": "/dev/kit?set=card",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2664,
+    235
+   ],
+   [
+    1864,
+    235,
+    800,
+    314
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-page-header": {
+  "frame": "Block/Page Header",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2664,
+   357
+  ],
+  "route": "/dev/kit?set=page-header",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2664,
+    227
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-empty-state": {
+  "frame": "Block/Empty State",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2664,
+   539
+  ],
+  "route": "/dev/kit?set=empty-state",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2664,
+    201
+   ],
+   [
+    1260,
+    201,
+    1404,
+    338
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-toast": {
+  "frame": "Block/Toast",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2012,
+   373
+  ],
+  "route": "/dev/kit?set=toast",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2012,
+    227
+   ],
+   [
+    1448,
+    227,
+    564,
+    146
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-dialog": {
+  "frame": "Block/Dialog",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   2012,
+   707
+  ],
+  "route": "/dev/kit?set=dialog",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    2012,
+    235
+   ],
+   [
+    1980,
+    235,
+    32,
+    472
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-logo": {
+  "frame": "Block/Logo",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   1440,
+   595
+  ],
+  "route": "/dev/kit?set=logo",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    1440,
+    209
+   ],
+   [
+    468,
+    209,
+    972,
+    386
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-nav-item": {
+  "frame": "Block/Nav Item",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   3522,
+   681
+  ],
+  "route": "/dev/kit?set=nav-item",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    3522,
+    295
+   ],
+   [
+    1404,
+    295,
+    2118,
+    386
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-nav-group": {
+  "frame": "Block/Nav Group",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   3522,
+   639
+  ],
+  "route": "/dev/kit?set=nav-group",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    3522,
+    269
+   ],
+   [
+    1164,
+    269,
+    2358,
+    370
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
+ },
+ "component-nav-sub-item": {
+  "frame": "Block/Nav Sub Item",
+  "page": "Components",
+  "node": null,
+  "viewport": [
+   3522,
+   445
+  ],
+  "route": "/dev/kit?set=nav-sub-item",
+  "state": "component set at 1x, light theme",
+  "masks": [
+   [
+    0,
+    0,
+    3522,
+    235
+   ],
+   [
+    1404,
+    235,
+    2118,
+    210
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+  ]
  }
 }

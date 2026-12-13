@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { BagIcon, BellIcon, PlusIcon, SoupIcon, TrashIcon } from '@/components/icons';
 import * as React from 'react';
 import { toast } from 'sonner';
@@ -27,6 +27,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { kitSets } from '@/dev/kit-sets';
 import { formatRupiah, parseDiscount } from '@/lib/money';
 
 const tones = ['neutral', 'primary', 'success', 'warning', 'danger', 'info'] as const;
@@ -50,12 +51,16 @@ function describeDiscount(input: string) {
 }
 
 export default function Kit() {
+    const set = new URLSearchParams(usePage().url.split('?')[1]).get('set');
+    const KitSet = set ? kitSets[set] : undefined;
     const [dark, setDark] = React.useState(false);
     const [pin, setPin] = React.useState('');
     const [qty, setQty] = React.useState(2);
     const [page, setPage] = React.useState(3);
     const [photo, setPhoto] = React.useState<string>();
     const [radio, setRadio] = React.useState('dine-in');
+
+    if (KitSet) return <KitSet />;
 
     return (
         <div className={dark ? 'dark' : undefined}>

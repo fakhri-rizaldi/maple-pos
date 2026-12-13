@@ -10,17 +10,18 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground shadow-glow hover:bg-primary-hover active:bg-maple-800",
+        primary: "bg-primary text-primary-foreground shadow-glow hover:bg-primary-hover active:bg-maple-800 active:shadow-none",
         secondary: "bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900",
         outline: "border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900",
         ghost: "text-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900",
         destructive: "bg-destructive text-primary-foreground hover:bg-error-600 active:bg-error-700",
-        link: "h-auto px-0 text-link underline-offset-4 hover:underline active:text-maple-800 dark:active:text-maple-200",
+        link: "px-0! text-link hover:underline",
+        inverse: "bg-inverse text-inverse-foreground hover:bg-neutral-800 active:bg-neutral-700",
       },
       size: {
-        sm: "h-[26px] gap-1 px-3 text-body-sm font-semibold [&_svg]:size-3",
-        md: "h-[38px] gap-2 px-6 [&_svg]:size-[15px]",
-        lg: "h-11 gap-2 px-6 text-body-strong font-semibold [&_svg]:size-4",
+        sm: "h-[26px] gap-1.5 px-3 text-body-sm font-semibold [&_svg]:size-3",
+        md: "h-[38px] gap-2 px-6 leading-[17px] [&_svg]:size-4",
+        lg: "h-11 gap-2 px-6 leading-[17px] [&_svg]:size-4",
         // Starter layouts (sidebar trigger, mobile menu) use a bare icon button.
         icon: "size-9 [&_svg]:size-5",
       },
