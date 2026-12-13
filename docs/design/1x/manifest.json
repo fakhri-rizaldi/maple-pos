@@ -1944,11 +1944,18 @@
     261,
     144,
     350
+   ],
+   [
+    815,
+    298,
+    300,
+    304
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Focus column: FigCraft draws a solid 3px primary stroke clipped at the component bounds (an artifact); the app keeps the 1px primary border plus the 30% ring every control uses"
   ]
  },
  "component-textarea": {
@@ -2002,11 +2009,24 @@
     235,
     1342,
     536
+   ],
+   [
+    730,
+    333,
+    161,
+    166
+   ],
+   [
+    730,
+    570,
+    161,
+    166
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Open list: a Radix portal overlay in the app, laid out by the popper, not inside the cell; the trigger itself is compared"
   ]
  },
  "component-search-bar": {
@@ -2112,11 +2132,25 @@
     0,
     2220,
     175
+   ],
+   [
+    701,
+    238,
+    476,
+    206
+   ],
+   [
+    1205,
+    238,
+    476,
+    206
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
+   "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component",
+   "Filled column: shows the sample burger photo, a design asset not in the app",
+   "Dragging column: only reachable by a real drag over the zone, cannot be forced from props"
   ]
  },
  "component-tabs": {

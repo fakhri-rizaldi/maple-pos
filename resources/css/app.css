@@ -113,13 +113,13 @@
   --color-info-950: oklch(0.1613 0.0659 356.8); /* #21000E */
 
 
-  /* Type scale (spec.type): size, line-height, weight, tracking per style. */
+  /* Type scale (spec.type): size, line-height, weight, tracking per style. Line heights are whole pixels: FigCraft rounds each text box to the nearest pixel (13px x 1.5 = 19.5 becomes 20). */
   --text-display: 46px; /* Display 46/700, observed L118 "Good Food, Good Mood!" */
-  --text-display--line-height: 1.16;
+  --text-display--line-height: 53px;
   --text-display--font-weight: 700;
   --text-display--letter-spacing: -0.022em;
   --text-h1: 32px; /* H1 32/700, invented: Page titles for POS screens; the step between the 46 hero and the 28 brand, same Bold weight. */
-  --text-h1--line-height: 1.2;
+  --text-h1--line-height: 38px;
   --text-h1--font-weight: 700;
   --text-h1--letter-spacing: -0.015em;
   --text-brand: 28px; /* Brand 28/700, observed L78 "Maple" */
@@ -130,34 +130,34 @@
   --text-h2--line-height: 1.3;
   --text-h2--font-weight: 600;
   --text-h3: 18px; /* H3 18/600, observed L132 "Explore Categories" */
-  --text-h3--line-height: 1.3;
+  --text-h3--line-height: 23px;
   --text-h3--font-weight: 600;
   --text-h4: 16px; /* H4 16/600, observed L163 "Today's Overview" */
-  --text-h4--line-height: 1.35;
+  --text-h4--line-height: 22px;
   --text-h4--font-weight: 600;
   --text-body-lg: 15px; /* Body LG 15/400, observed L121 "Delicious meals, delivered with love." */
-  --text-body-lg--line-height: 1.5;
+  --text-body-lg--line-height: 23px;
   --text-body-lg--font-weight: 400;
   --text-label: 15px; /* Label 15/500, observed L81 "Dashboard" */
   --text-label--line-height: 1.4;
   --text-label--font-weight: 500;
   --text-price: 15px; /* Price 15/600, observed L155 "$14.99" */
-  --text-price--line-height: 1.3;
+  --text-price--line-height: 20px;
   --text-price--font-weight: 600;
   --text-body-strong: 14px; /* Body Strong 14/500, observed L150 "Chicken Biryani" */
-  --text-body-strong--line-height: 1.45;
+  --text-body-strong--line-height: 20px;
   --text-body-strong--font-weight: 500;
   --text-body: 13px; /* Body 13/400, observed L182 "#MK10248" */
-  --text-body--line-height: 20px; /* FigCraft rounds the 19.5px line box up */
+  --text-body--line-height: 20px;
   --text-body--font-weight: 400;
   --text-button: 13px; /* Button 13/600, observed L122 "View Menu" */
-  --text-button--line-height: 1.3;
+  --text-button--line-height: 17px;
   --text-button--font-weight: 600;
   --text-body-sm: 12px; /* Body SM 12/400, observed L99 "Search for food, orders, or customers..." */
   --text-body-sm--line-height: 1.5;
   --text-body-sm--font-weight: 400;
   --text-caption: 11px; /* Caption 11/400, observed L151 "Aromatic & Delicious" */
-  --text-caption--line-height: 1.4;
+  --text-caption--line-height: 15px;
   --text-caption--font-weight: 400;
   --text-overline: 10px; /* Overline 10/500, observed L79 "Food • Faster • Fresh" */
   --text-overline--line-height: 1.3;

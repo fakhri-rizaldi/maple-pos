@@ -20,9 +20,9 @@ export function Field({
 }) {
   const message = typeof error === "string" ? error : helper
   return (
-    <div className={cn("flex w-full flex-col gap-1.5", className)}>
+    <div className={cn("flex w-full flex-col gap-1.5 has-disabled:opacity-50 has-disabled:[&_:disabled]:opacity-100", className)}>
       {label && (
-        <label htmlFor={id} className="text-body font-medium text-foreground">
+        <label htmlFor={id} className="text-body-strong text-foreground">
           {label}
         </label>
       )}

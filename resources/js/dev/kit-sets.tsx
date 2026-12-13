@@ -1,12 +1,19 @@
 import * as React from 'react';
 
-import { ArrowRightIcon, BellIcon, HeartIcon, PlusIcon, PrinterIcon, UserIcon } from '@/components/icons';
+import { AlertIcon, ArrowRightIcon, BellIcon, HeartIcon, PlusIcon, PrinterIcon, UserIcon } from '@/components/icons';
 import { IconButton } from '@/components/maple/icon-button';
+import { ImageUpload } from '@/components/maple/image-upload';
+import { PinInput } from '@/components/maple/pin-input';
+import { QuantityStepper } from '@/components/maple/quantity-stepper';
+import { SearchBar } from '@/components/maple/search-bar';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { RadioGroup } from '@/components/ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -36,7 +43,7 @@ function ButtonSet() {
             cell={(r, c) => {
                 const [v, s] = rows[r];
                 const st = states[c];
-                const variant = v.toLowerCase() as 'primary';
+                const variant = v.toLowerCase() as NonNullable<React.ComponentProps<typeof Button>['variant']>;
                 const size = s.toLowerCase() as 'sm';
                 const Trailing = s === 'SM' && ['Primary', 'Secondary', 'Outline', 'Destructive'].includes(v) ? PlusIcon : ArrowRightIcon;
                 const button = (
@@ -221,6 +228,214 @@ function SwitchSet() {
     );
 }
 
+function InputSet() {
+    const states = ['Default', 'Hover', 'Focus', 'Filled', 'Error', 'Disabled'];
+    const sizes = ['SM', 'MD', 'LG'] as const;
+
+    return (
+        <Block
+            title="Input"
+            colX={[199, 511, 823, 1135, 1447, 1759]}
+            size={[2220, 611]}
+            top={261}
+            cols={states}
+            rows={[...sizes]}
+            cell={(r, c) => {
+                const st = states[c];
+                return (
+                    // FigCraft clips the focus ring at the component bounds.
+                    <div className={cn('w-[280px]', st === 'Focus' && 'overflow-hidden')}>
+                        <Input
+                            label="Customer name"
+                            size={sizes[r].toLowerCase() as 'sm'}
+                            leading={<UserIcon />}
+                            placeholder="Enter customer name"
+                            defaultValue={st === 'Filled' ? 'Tazrin Nahar' : undefined}
+                            error={st === 'Error'}
+                            disabled={st === 'Disabled'}
+                            className={cn(st === 'Hover' && 'border-neutral-300', st === 'Focus' && 'border-ring ring-3 ring-ring/30')}
+                        />
+                    </div>
+                );
+            }}
+        />
+    );
+}
+
+function TextareaSet() {
+    const states = ['Default', 'Hover', 'Focus', 'Error', 'Disabled'];
+
+    return (
+        <Block
+            title="Textarea"
+            colX={[199, 531, 863, 1195, 1527]}
+            size={[2220, 420]}
+            top={175}
+            cols={states}
+            cell={(_, c) => {
+                const st = states[c];
+                return (
+                    <div className={cn('w-[300px]', st === 'Focus' && 'overflow-hidden')}>
+                        <Textarea
+                            label="Kitchen note"
+                            placeholder="Add a note for the kitchen"
+                            defaultValue={st === 'Error' ? 'Less spicy, no onion' : undefined}
+                            error={st === 'Error' ? 'Keep notes under 120 characters' : undefined}
+                            disabled={st === 'Disabled'}
+                            className={cn('h-24 resize-none', st === 'Hover' && 'border-neutral-300', st === 'Focus' && 'border-ring ring-3 ring-ring/30')}
+                        />
+                    </div>
+                );
+            }}
+        />
+    );
+}
+
+function SelectSet() {
+    const states = ['Default', 'Hover', 'Focus', 'Open', 'Disabled'];
+    const sizes = ['SM', 'MD'] as const;
+
+    return (
+        <Block
+            title="Select"
+            colX={[199, 320, 441, 560, 752]}
+            size={[2220, 771]}
+            top={235}
+            cols={states}
+            rows={[...sizes]}
+            cell={(r, c) => {
+                const st = states[c];
+                const open = st === 'Open';
+                return (
+                    // FigCraft clips the focus ring at the component bounds.
+                    <div className={cn('flex flex-col items-start gap-1.5', st === 'Focus' && 'overflow-hidden')}>
+                        <Select value="today">
+                            <SelectTrigger
+                                size={r === 0 ? 'sm' : 'default'}
+                                disabled={st === 'Disabled'}
+                                className={cn('w-auto', st === 'Hover' && 'bg-secondary', (st === 'Focus' || open) && 'border-transparent ring-3 ring-ring/30', open && '[&_svg]:rotate-180')}
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="today">Today</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        {/* The open list is a portal overlay in the app; keep its room so the rows size like the reference. */}
+                        {open && <div className="h-[164px] w-[160px]" />}
+                    </div>
+                );
+            }}
+        />
+    );
+}
+
+function SearchBarSet() {
+    const states = ['Default', 'Hover', 'Focus', 'Filled'];
+
+    return (
+        <Block
+            title="Search Bar"
+            colX={[199, 665, 1131, 1597]}
+            size={[2220, 441]}
+            top={235}
+            cols={states}
+            rows={['On', 'Off']}
+            cell={(r, c) => (
+                <SearchBar
+                    className={cn('w-[434px]', states[c] === 'Hover' && 'border-input', states[c] === 'Focus' && 'ring-3 ring-ring/30')}
+                    defaultValue={states[c] === 'Filled' ? 'Biryani' : ''}
+                    shortcut={r === 0 ? '⌘ K' : undefined}
+                />
+            )}
+        />
+    );
+}
+
+function PinInputSet() {
+    const states = ['Default', 'Focus', 'Filled', 'Error', 'Disabled'];
+    const filled = [0, 3, 6, 6, 0];
+
+    return (
+        <Block
+            title="PIN Input"
+            colX={[199, 569, 939, 1309, 1679]}
+            size={[2220, 410]}
+            top={201}
+            cols={states}
+            cell={(_, c) => {
+                const st = states[c];
+                return (
+                    <PinInput
+                        value={'123456'.slice(0, filled[c])}
+                        onChange={() => {}}
+                        disabled={st === 'Disabled'}
+                        error={st === 'Error'}
+                        label={
+                            <span className="flex w-[338px] items-baseline justify-between text-body-strong">
+                                PIN <span className="text-caption font-normal text-muted-foreground">6 digits</span>
+                            </span>
+                        }
+                        helper={
+                            st === 'Error' && (
+                                <span className="flex items-center gap-1.5">
+                                    <AlertIcon className="size-3.5" aria-hidden />
+                                    Incorrect PIN. 2 attempts left.
+                                </span>
+                            )
+                        }
+                        className={cn(st === 'Focus' && '[&_input:nth-child(4)]:border-ring [&_input:nth-child(4)]:ring-3 [&_input:nth-child(4)]:ring-ring/30')}
+                    />
+                );
+            }}
+        />
+    );
+}
+
+function QuantityStepperSet() {
+    const states = ['Default', 'Hover', 'Focus', 'Disabled'];
+    const sizes = ['SM', 'MD'] as const;
+
+    return (
+        <Block
+            title="Quantity Stepper"
+            colX={[199, 332, 465, 598]}
+            size={[2220, 427]}
+            top={235}
+            cols={states}
+            rows={[...sizes]}
+            cell={(r, c) => (
+                <QuantityStepper
+                    value={2}
+                    onChange={() => {}}
+                    size={r === 0 ? 'sm' : 'md'}
+                    disabled={states[c] === 'Disabled'}
+                    className={cn(states[c] === 'Hover' && '[&_button:last-child]:bg-primary-hover', states[c] === 'Focus' && ring)}
+                />
+            )}
+        />
+    );
+}
+
+function ImageUploadSet() {
+    const states = ['Empty', 'Filled', 'Dragging', 'Error'];
+
+    return (
+        <Block
+            title="Image Upload"
+            colX={[199, 703, 1207, 1711]}
+            size={[2220, 500]}
+            top={175}
+            cols={states}
+            cell={(_, c) => (
+                <div className="w-[472px]">
+                    <ImageUpload onFile={() => {}} error={states[c] === 'Error' ? 'burger-photo.png is 4.8 MB. Use a file up to 2 MB.' : undefined} />
+                </div>
+            )}
+        />
+    );
+}
+
 export const kitSets: Record<string, React.ComponentType> = {
     button: ButtonSet,
     'icon-button': IconButtonSet,
@@ -229,4 +444,11 @@ export const kitSets: Record<string, React.ComponentType> = {
     checkbox: CheckboxSet,
     radio: RadioSet,
     switch: SwitchSet,
+    input: InputSet,
+    textarea: TextareaSet,
+    select: SelectSet,
+    'search-bar': SearchBarSet,
+    'pin-input': PinInputSet,
+    'quantity-stepper': QuantityStepperSet,
+    'image-upload': ImageUploadSet,
 };

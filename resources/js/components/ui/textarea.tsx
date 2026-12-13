@@ -20,7 +20,7 @@ function Textarea({
         data-slot="textarea"
         aria-invalid={error ? true : undefined}
         aria-describedby={helper || typeof error === "string" ? `${base}-helper` : undefined}
-        className={cn(fieldClass, "min-h-24 resize-y px-3.5 py-2.5 text-body", className)}
+        className={cn(fieldClass, "min-h-24 resize-y px-3 py-3 text-body", className)}
         {...props}
       />
     </Field>
