@@ -20,7 +20,7 @@ class Fidelity
         [$w, $h] = $manifest['viewport'];
 
         $page->resize($w, $h)->waitForEvent('networkidle');
-        $page->script('document.fonts.ready.then(() => document.activeElement?.blur())'); // references show no focus ring
+        $page->script('(async () => { await document.fonts.ready; document.activeElement?.blur(); return true })()'); // references show no focus ring
         $page->screenshot(false, "fidelity-$key");
         $actual = Screenshot::path("fidelity-$key");
 
@@ -33,6 +33,7 @@ class Fidelity
 
         expect($code)->toBe(0, implode("\n", $out));
         $result = json_decode($out[0], true);
+        expect($result['compared'])->toBeGreaterThan(0, "$key: every pixel is masked");
         $threshold = self::THRESHOLDS[$key] ?? self::DEFAULT_THRESHOLD;
         expect($result['ratio'])->toBeLessThanOrEqual($threshold, sprintf('%s: %.2f%% differs (limit %.2f%%), diff at %s', $key, $result['ratio'] * 100, $threshold * 100, $diff));
     }

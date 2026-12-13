@@ -84,6 +84,7 @@ def masks(nodes, size):
         elif nm == 'QR' and t == 'FRAME' and any(c['name'] == 'modules' for c in nodes if c['parent'] is n): add(n, 'QR code')
         elif nm == 'Clock' and t == 'FRAME': add(n, 'clock')
         elif t == 'TEXT' and nm in ('Date', 'Time') and any(c.isdigit() for c in n['text']): add(n, 'clock/date')
+        elif t == 'TEXT' and n['text'] == 'Forgot PIN?': add(n, 'forgot PIN link (no such feature)')
         elif t == 'TEXT' and n['text'].startswith('Since '): add(n, 'shift elapsed time')
         elif nm == 'Payment Method' and any(c['name'] in ('QRIS', 'Debit') for c in nodes if c['parent'] is n): add(n, 'QRIS/Debit option')
         elif nm in ('QRIS', 'Debit') and t == 'FRAME' and n['box'][3] >= 40: add(n, 'QRIS/Debit option')

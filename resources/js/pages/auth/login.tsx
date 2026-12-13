@@ -19,6 +19,13 @@ export default function Login() {
         form.submit(store(), { onError: () => form.setData('pin', '') });
     };
 
+    // Fewer than 6 digits: send the user to the PIN cells instead of posting.
+    const onSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        if (form.data.pin.length === 6) submit();
+        else document.querySelector<HTMLInputElement>('input[aria-label="Digit 1 of 6"]')?.focus();
+    };
+
     return (
         <>
             <Head title="Log in" />
@@ -45,7 +52,7 @@ export default function Login() {
                 <MapleLeaf className="absolute bottom-[130px] left-[72px] size-[48px] -rotate-12 xl:hidden" />
                 <MapleLeaf className="absolute right-[50px] bottom-[104px] size-[32px] rotate-12 xl:hidden" />
                 <main className="flex w-full max-w-[464px] flex-col gap-5 rounded-[28px] bg-card p-8 shadow-e1 xl:max-w-none xl:items-center xl:justify-center xl:bg-transparent xl:p-0 xl:shadow-none">
-                    <form onSubmit={submit} className="flex w-full max-w-[400px] flex-col gap-5">
+                    <form onSubmit={onSubmit} className="flex w-full max-w-[400px] flex-col gap-5">
                         <div className="flex flex-col gap-1.5">
                             <h1 className="text-h1 text-foreground">Welcome back</h1>
                             <p className="text-body text-muted-foreground">
@@ -121,15 +128,13 @@ export default function Login() {
                                     Remember this device
                                 </Label>
                             </div>
-                            <span className="text-body-sm font-semibold text-link">Forgot PIN?</span>
-                        </div>
+                                                    </div>
 
                         <Button
                             type="submit"
                             size="lg"
-                            className="w-full disabled:opacity-100"
+                            className="w-full"
                             loading={form.processing}
-                            disabled={form.data.pin.length !== 6}
                             data-test="login-button"
                         >
                             {form.processing ? 'Signing in...' : 'Sign In'}
@@ -149,14 +154,7 @@ export default function Login() {
 function MapleLeaf({ className }: { className: string }) {
     return (
         <svg viewBox="0 0 100 100" aria-hidden className={className + ' pointer-events-none'}>
-            <defs>
-                <linearGradient id="maple-leaf" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#F0A040" />
-                    <stop offset=".55" stopColor="#D4512B" />
-                    <stop offset="1" stopColor="#932C15" />
-                </linearGradient>
-            </defs>
-            <path fill="url(#maple-leaf)" d="M50 4 58 24 70 18 66 40 86 30 80 46 96 50 78 62 84 72 60 70 56 82 52 82 52 96 48 96 48 82 44 82 40 70 16 72 22 62 4 50 20 46 14 30 34 40 30 18 42 24Z" />
+            <path fill="#D4512B" d="M50 4 58 24 70 18 66 40 86 30 80 46 96 50 78 62 84 72 60 70 56 82 52 82 52 96 48 96 48 82 44 82 40 70 16 72 22 62 4 50 20 46 14 30 34 40 30 18 42 24Z" />
         </svg>
     );
 }

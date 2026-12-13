@@ -9,9 +9,18 @@
   ],
   "route": "/login",
   "state": "guest, empty form",
-  "masks": [],
+  "masks": [
+   [
+    1193,
+    563,
+    72,
+    16
+   ]
+  ],
   "threshold": 0.01,
-  "mask_notes": []
+  "mask_notes": [
+   "forgot PIN link (no such feature)"
+  ]
  },
  "login-desktop-error": {
   "frame": "Desktop · Error",
@@ -23,9 +32,18 @@
   ],
   "route": "/login",
   "state": "submit a wrong PIN",
-  "masks": [],
+  "masks": [
+   [
+    1193,
+    627,
+    72,
+    17
+   ]
+  ],
   "threshold": 0.01,
-  "mask_notes": []
+  "mask_notes": [
+   "forgot PIN link (no such feature)"
+  ]
  },
  "login-tablet-default": {
   "frame": "Tablet · Default",
@@ -36,10 +54,19 @@
    768
   ],
   "route": "/login",
-  "state": "guest, empty form, 1024x810 viewport",
-  "masks": [],
+  "state": "guest, empty form, 1024x768 viewport",
+  "masks": [
+   [
+    641,
+    531,
+    72,
+    16
+   ]
+  ],
   "threshold": 0.01,
-  "mask_notes": []
+  "mask_notes": [
+   "forgot PIN link (no such feature)"
+  ]
  },
  "dashboard-before-clock-in": {
   "frame": "Dashboard / Before clock in",

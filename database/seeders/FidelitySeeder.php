@@ -19,9 +19,8 @@ class FidelitySeeder extends Seeder
     public static function state(string $key): void
     {
         match ($key) {
-            // The error design shows "2 attempts left": two earlier misses, the test submits the third.
-            'login-desktop-error' => User::firstWhere('username', 'tazrin.nahar')->forceFill(['failed_pin_attempts' => 2])->save(),
-            'login-desktop-default', 'login-tablet-default' => null,
+            // The login error is produced by the test submitting a wrong PIN; no extra rows needed.
+            'login-desktop-default', 'login-desktop-error', 'login-tablet-default' => null,
         };
     }
 }
