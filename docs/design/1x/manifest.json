@@ -1,0 +1,1758 @@
+{
+ "login-desktop-default": {
+  "frame": "Desktop · Default",
+  "page": "10 Screens · Login",
+  "node": 377793,
+  "viewport": [
+   1440,
+   1002
+  ],
+  "route": "/login",
+  "state": "guest, empty form",
+  "masks": [],
+  "threshold": 0.01,
+  "mask_notes": []
+ },
+ "login-desktop-error": {
+  "frame": "Desktop · Error",
+  "page": "10 Screens · Login",
+  "node": 378043,
+  "viewport": [
+   1440,
+   1002
+  ],
+  "route": "/login",
+  "state": "submit a wrong PIN",
+  "masks": [],
+  "threshold": 0.01,
+  "mask_notes": []
+ },
+ "login-tablet-default": {
+  "frame": "Tablet · Default",
+  "page": "10 Screens · Login",
+  "node": 378344,
+  "viewport": [
+   1024,
+   810
+  ],
+  "route": "/login",
+  "state": "guest, empty form, 1024x810 viewport",
+  "masks": [],
+  "threshold": 0.01,
+  "mask_notes": []
+ },
+ "dashboard-before-clock-in": {
+  "frame": "Dashboard / Before clock in",
+  "page": "12 Screens · Dashboard",
+  "node": 379655,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/dashboard",
+  "state": "cashier signed in, no open shift",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    298,
+    137,
+    230,
+    20
+   ],
+   [
+    514,
+    402,
+    50,
+    8
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (379784)",
+   "clock/date (379804)",
+   "banner dots (379830)",
+   "nav items of later modules (band) (379664)"
+  ]
+ },
+ "dashboard-shift-active": {
+  "frame": "Dashboard / Shift active",
+  "page": "12 Screens · Dashboard",
+  "node": 379210,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/dashboard",
+  "state": "cashier with an open shift",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    298,
+    137,
+    226,
+    20
+   ],
+   [
+    1137,
+    128,
+    112,
+    15
+   ],
+   [
+    514,
+    402,
+    50,
+    8
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (379339)",
+   "clock/date (379359)",
+   "shift elapsed time (379365)",
+   "banner dots (379388)",
+   "nav items of later modules (band) (379219)"
+  ]
+ },
+ "pos-order-at-cashier": {
+  "frame": "POS Menu / Order at cashier",
+  "page": "13 Screens · POS Menu",
+  "node": 380467,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "new dine-in order with 3 lines",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (380596)",
+   "header search (380612)",
+   "nav items of later modules (band) (380476)"
+  ]
+ },
+ "pos-takeaway-order-at-cashier": {
+  "frame": "Takeaway / Order at cashier",
+  "page": "13 Screens · POS Menu",
+  "node": 386266,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "takeaway order with lines",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (386395)",
+   "header search (386411)",
+   "nav items of later modules (band) (386275)"
+  ]
+ },
+ "pos-incoming-orders": {
+  "frame": "POS Menu / Incoming orders",
+  "page": "13 Screens · POS Menu",
+  "node": 380915,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "Incoming orders panel with pending QR orders",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (381044)",
+   "header search (381060)",
+   "nav items of later modules (band) (380924)"
+  ]
+ },
+ "pos-open-bills": {
+  "frame": "POS Menu / Open bills",
+  "page": "13 Screens · POS Menu",
+  "node": 381477,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "Open bills panel, one bill per table",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (381606)",
+   "header search (381622)",
+   "nav items of later modules (band) (381486)"
+  ]
+ },
+ "pos-ready-panel": {
+  "frame": "Ready to serve / Panel",
+  "page": "13 Screens · POS Menu",
+  "node": 388226,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "Ready to serve panel open",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (388355)",
+   "header search (388371)",
+   "nav items of later modules (band) (388235)"
+  ]
+ },
+ "pos-ready-toast": {
+  "frame": "Ready to serve / Toast",
+  "page": "13 Screens · POS Menu",
+  "node": 387774,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "toast right after kitchen marks an order ready",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (387903)",
+   "header search (387919)",
+   "nav items of later modules (band) (387783)"
+  ]
+ },
+ "pos-payment-cash": {
+  "frame": "POS Menu / Payment · Cash",
+  "page": "13 Screens · POS Menu",
+  "node": 382008,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "Payment dialog, cash, bill of Table 4",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    602,
+    189,
+    165,
+    125
+   ],
+   [
+    957,
+    189,
+    165,
+    125
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (382137)",
+   "header search (382153)",
+   "QRIS/Debit option (382485)",
+   "QRIS/Debit option (382502)",
+   "nav items of later modules (band) (382017)"
+  ]
+ },
+ "pos-payment-with-discount": {
+  "frame": "POS Menu / Payment with discount",
+  "page": "33 Screens · Bundles & Discounts",
+  "node": 433955,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "Payment dialog with discount field filled",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    862,
+    183,
+    220,
+    52
+   ],
+   [
+    862,
+    305,
+    220,
+    50
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (434084)",
+   "header search (434100)",
+   "QRIS/Debit option (434468)",
+   "QRIS/Debit option (434476)",
+   "nav items of later modules (band) (433964)"
+  ]
+ },
+ "pos-split-by-item": {
+  "frame": "POS Menu / Split bill · by item",
+  "page": "13 Screens · POS Menu",
+  "node": 384173,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "Split bill dialog, by item",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    302,
+    157,
+    103,
+    28
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (384302)",
+   "header search (384318)",
+   "split equally tab (384629)",
+   "nav items of later modules (band) (384182)"
+  ]
+ },
+ "pos-split-pay-share": {
+  "frame": "POS Menu / Split by item · Pay on a guest opens Payment for that share",
+  "page": "13 Screens · POS Menu",
+  "node": 384787,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "pay a guest share from the split bill",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    602,
+    189,
+    165,
+    125
+   ],
+   [
+    957,
+    189,
+    165,
+    125
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (384916)",
+   "header search (384932)",
+   "QRIS/Debit option (385255)",
+   "QRIS/Debit option (385272)",
+   "nav items of later modules (band) (384796)"
+  ]
+ },
+ "pos-split-all-paid": {
+  "frame": "POS Menu / Split by item · all shares paid, bill closed",
+  "page": "13 Screens · POS Menu",
+  "node": 385331,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "all shares paid, bill closed",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (385460)",
+   "header search (385476)",
+   "nav items of later modules (band) (385340)"
+  ]
+ },
+ "pos-takeaway-paid": {
+  "frame": "Takeaway / Paid",
+  "page": "13 Screens · POS Menu",
+  "node": 387251,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "takeaway paid, pickup number shown",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    274,
+    91,
+    229,
+    38
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (387380)",
+   "header search (387396)",
+   "nav items of later modules (band) (387260)"
+  ]
+ },
+ "menu-all-items": {
+  "frame": "Menu List / All items",
+  "page": "14 Screens · Menu List",
+  "node": 388792,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "list",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (388921)",
+   "nav items of later modules (band) (388801)"
+  ]
+ },
+ "menu-add-item": {
+  "frame": "Menu List / Add item",
+  "page": "14 Screens · Menu List",
+  "node": 389237,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "Add item side panel",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (389366)",
+   "nav items of later modules (band) (389246)"
+  ]
+ },
+ "menu-edit-details": {
+  "frame": "Menu List / Edit item · Details",
+  "page": "14 Screens · Menu List",
+  "node": 389771,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "edit panel, Details tab",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (389900)",
+   "nav items of later modules (band) (389780)"
+  ]
+ },
+ "menu-edit-recipe": {
+  "frame": "Menu List / Edit item · Recipe",
+  "page": "14 Screens · Menu List",
+  "node": 390324,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "edit panel, Recipe tab",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (390453)",
+   "nav items of later modules (band) (390333)"
+  ]
+ },
+ "kitchen-columns": {
+  "frame": "Kitchen Display / Columns",
+  "page": "15 Screens · Kitchen Display",
+  "node": 227092,
+  "viewport": [
+   1280,
+   800
+  ],
+  "route": "/kitchen",
+  "state": "columns with tickets",
+  "masks": [
+   [
+    947,
+    25,
+    157,
+    38
+   ],
+   [
+    349,
+    159,
+    36,
+    21
+   ],
+   [
+    345,
+    448,
+    40,
+    21
+   ],
+   [
+    349,
+    663,
+    36,
+    21
+   ],
+   [
+    764,
+    160,
+    36,
+    21
+   ],
+   [
+    761,
+    402,
+    40,
+    21
+   ],
+   [
+    1181,
+    159,
+    36,
+    21
+   ],
+   [
+    1186,
+    374,
+    31,
+    21
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "clock (227107)",
+   "clock/date (227136)",
+   "clock/date (227158)",
+   "clock/date (227180)",
+   "clock/date (227208)",
+   "clock/date (227230)",
+   "clock/date (227258)",
+   "clock/date (227284)"
+  ]
+ },
+ "kitchen-new-order": {
+  "frame": "Kitchen Display / New order",
+  "page": "15 Screens · Kitchen Display",
+  "node": 227301,
+  "viewport": [
+   1280,
+   800
+  ],
+  "route": "/kitchen",
+  "state": "new order just arrived",
+  "masks": [
+   [
+    947,
+    25,
+    157,
+    38
+   ],
+   [
+    350,
+    158,
+    36,
+    21
+   ],
+   [
+    345,
+    446,
+    40,
+    21
+   ],
+   [
+    349,
+    661,
+    36,
+    21
+   ],
+   [
+    764,
+    160,
+    36,
+    21
+   ],
+   [
+    761,
+    402,
+    40,
+    21
+   ],
+   [
+    1181,
+    159,
+    36,
+    21
+   ],
+   [
+    1186,
+    374,
+    31,
+    21
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "clock (227316)",
+   "clock/date (227345)",
+   "clock/date (227367)",
+   "clock/date (227389)",
+   "clock/date (227417)",
+   "clock/date (227439)",
+   "clock/date (227467)",
+   "clock/date (227493)"
+  ]
+ },
+ "queue-tv": {
+  "frame": "Queue Monitor / TV 1920 fullscreen",
+  "page": "11 Screens · Queue Monitor",
+  "node": 379108,
+  "viewport": [
+   1920,
+   1080
+  ],
+  "route": "/queue",
+  "state": "needs ?token=<queue token> (Settings); 1920x1080",
+  "masks": [
+   [
+    1760,
+    50,
+    112,
+    53
+   ],
+   [
+    1583,
+    103,
+    289,
+    30
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "clock/date (379125)",
+   "clock/date (379129)"
+  ]
+ },
+ "ingredients-all": {
+  "frame": "Master Ingredients / All ingredients",
+  "page": "21 Screens · Master Ingredients",
+  "node": 398273,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/ingredients",
+  "state": "list",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (398408)",
+   "nav items of later modules (band) (398282)"
+  ]
+ },
+ "ingredients-edit": {
+  "frame": "Master Ingredients / Edit ingredient",
+  "page": "21 Screens · Master Ingredients",
+  "node": 398692,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/ingredients",
+  "state": "edit side panel",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (398821)",
+   "nav items of later modules (band) (398701)"
+  ]
+ },
+ "suppliers-all": {
+  "frame": "Suppliers / All suppliers",
+  "page": "29 Screens · Suppliers",
+  "node": 407103,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/suppliers",
+  "state": "list",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (407238)",
+   "nav items of later modules (band) (407112)"
+  ]
+ },
+ "suppliers-detail": {
+  "frame": "Suppliers / Supplier detail",
+  "page": "29 Screens · Suppliers",
+  "node": 407444,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/suppliers",
+  "state": "detail side panel",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (407573)",
+   "nav items of later modules (band) (407453)"
+  ]
+ },
+ "users-all": {
+  "frame": "Users / All users",
+  "page": "23 Screens · Users",
+  "node": 400681,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/users",
+  "state": "list",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    831,
+    366,
+    140,
+    462
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (400816)",
+   "users default-shift column (400885)",
+   "nav items of later modules (band) (400690)"
+  ]
+ },
+ "users-edit": {
+  "frame": "Users / Edit user",
+  "page": "23 Screens · Users",
+  "node": 401092,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/users",
+  "state": "edit panel for Tazrin Nahar",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    831,
+    366,
+    140,
+    462
+   ],
+   [
+    1186,
+    325,
+    226,
+    64
+   ],
+   [
+    948,
+    405,
+    170,
+    64
+   ],
+   [
+    1130,
+    405,
+    282,
+    70
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (401221)",
+   "users default-shift column (401288)",
+   "users default shift (401554)",
+   "users effective from (401562)",
+   "users days off (401571)",
+   "nav items of later modules (band) (401101)"
+  ]
+ },
+ "users-reset-pin": {
+  "frame": "Users / Reset PIN",
+  "page": "23 Screens · Users",
+  "node": 401622,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/users",
+  "state": "Reset PIN dialog for a locked account",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    831,
+    366,
+    140,
+    462
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (401751)",
+   "users default-shift column (401818)",
+   "nav items of later modules (band) (401631)"
+  ]
+ },
+ "access-roles": {
+  "frame": "User Access / Roles and permissions",
+  "page": "22 Screens · User Access",
+  "node": 431421,
+  "viewport": [
+   1440,
+   2400
+  ],
+  "route": "/access",
+  "state": "roles matrix (1440x2400)",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (431556)",
+   "nav items of later modules (band) (431430)"
+  ]
+ },
+ "access-add-role": {
+  "frame": "User Access / Add role",
+  "page": "22 Screens · User Access",
+  "node": 432300,
+  "viewport": [
+   1440,
+   2400
+  ],
+  "route": "/access",
+  "state": "Add role dialog (1440x2400)",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (432429)",
+   "nav items of later modules (band) (432309)"
+  ]
+ },
+ "tables-all": {
+  "frame": "Tables / All tables",
+  "page": "25 Screens · Tables",
+  "node": 403457,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/tables",
+  "state": "list",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    311,
+    416,
+    64,
+    64
+   ],
+   [
+    498,
+    416,
+    64,
+    64
+   ],
+   [
+    685,
+    416,
+    64,
+    64
+   ],
+   [
+    872,
+    417,
+    64,
+    64
+   ],
+   [
+    1060,
+    416,
+    64,
+    64
+   ],
+   [
+    1247,
+    416,
+    64,
+    64
+   ],
+   [
+    311,
+    652,
+    64,
+    64
+   ],
+   [
+    498,
+    652,
+    64,
+    64
+   ],
+   [
+    685,
+    652,
+    64,
+    64
+   ],
+   [
+    872,
+    652,
+    64,
+    64
+   ],
+   [
+    1060,
+    652,
+    64,
+    64
+   ],
+   [
+    1247,
+    652,
+    64,
+    64
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (403592)",
+   "QR code (403664)",
+   "QR code (403687)",
+   "QR code (403710)",
+   "QR code (403733)",
+   "QR code (403756)",
+   "QR code (403779)",
+   "QR code (403803)",
+   "QR code (403826)",
+   "QR code (403849)",
+   "QR code (403872)",
+   "QR code (403895)",
+   "QR code (403918)",
+   "nav items of later modules (band) (403466)"
+  ]
+ },
+ "tables-edit": {
+  "frame": "Tables / Edit table",
+  "page": "25 Screens · Tables",
+  "node": 403936,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/tables",
+  "state": "edit side panel",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    311,
+    416,
+    64,
+    64
+   ],
+   [
+    498,
+    416,
+    64,
+    64
+   ],
+   [
+    685,
+    416,
+    64,
+    64
+   ],
+   [
+    872,
+    417,
+    64,
+    64
+   ],
+   [
+    1060,
+    416,
+    64,
+    64
+   ],
+   [
+    1247,
+    416,
+    64,
+    64
+   ],
+   [
+    311,
+    652,
+    64,
+    64
+   ],
+   [
+    498,
+    652,
+    64,
+    64
+   ],
+   [
+    685,
+    652,
+    64,
+    64
+   ],
+   [
+    872,
+    652,
+    64,
+    64
+   ],
+   [
+    1060,
+    652,
+    64,
+    64
+   ],
+   [
+    1247,
+    652,
+    64,
+    64
+   ],
+   [
+    928,
+    173,
+    484,
+    174
+   ],
+   [
+    945,
+    190,
+    140,
+    140
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (404065)",
+   "QR code (404137)",
+   "QR code (404160)",
+   "QR code (404183)",
+   "QR code (404206)",
+   "QR code (404229)",
+   "QR code (404252)",
+   "QR code (404276)",
+   "QR code (404299)",
+   "QR code (404322)",
+   "QR code (404345)",
+   "QR code (404368)",
+   "QR code (404391)",
+   "QR code (404445)",
+   "QR code (404446)",
+   "nav items of later modules (band) (403945)"
+  ]
+ },
+ "tables-print": {
+  "frame": "Tables / Print QR",
+  "page": "25 Screens · Tables",
+  "node": 404505,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/tables/print",
+  "state": "print QR dialog (route may be a dialog on /tables)",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    311,
+    416,
+    64,
+    64
+   ],
+   [
+    498,
+    416,
+    64,
+    64
+   ],
+   [
+    685,
+    416,
+    64,
+    64
+   ],
+   [
+    872,
+    417,
+    64,
+    64
+   ],
+   [
+    1060,
+    416,
+    64,
+    64
+   ],
+   [
+    1247,
+    416,
+    64,
+    64
+   ],
+   [
+    311,
+    652,
+    64,
+    64
+   ],
+   [
+    498,
+    652,
+    64,
+    64
+   ],
+   [
+    685,
+    652,
+    64,
+    64
+   ],
+   [
+    872,
+    652,
+    64,
+    64
+   ],
+   [
+    1060,
+    652,
+    64,
+    64
+   ],
+   [
+    1247,
+    652,
+    64,
+    64
+   ],
+   [
+    453,
+    295,
+    150,
+    150
+   ],
+   [
+    30,
+    323,
+    208,
+    664
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (404634)",
+   "QR code (404706)",
+   "QR code (404729)",
+   "QR code (404752)",
+   "QR code (404775)",
+   "QR code (404798)",
+   "QR code (404821)",
+   "QR code (404845)",
+   "QR code (404868)",
+   "QR code (404891)",
+   "QR code (404914)",
+   "QR code (404937)",
+   "QR code (404960)",
+   "QR code (404993)",
+   "nav items of later modules (band) (404514)"
+  ]
+ },
+ "goods-receipts-all": {
+  "frame": "Goods Receipt / All receipts",
+  "page": "28 Screens · Goods Receipt",
+  "node": 428969,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/goods-receipts",
+  "state": "list",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1061,
+    292,
+    360,
+    648
+   ],
+   [
+    30,
+    323,
+    208,
+    790
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (429114)",
+   "suggested to buy card (429274)",
+   "nav items of later modules (band) (428978)"
+  ]
+ },
+ "goods-receipts-new": {
+  "frame": "Goods Receipt / New receipt",
+  "page": "28 Screens · Goods Receipt",
+  "node": 429329,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/goods-receipts",
+  "state": "new receipt form (create is a panel/page on this route)",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    790
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (429474)",
+   "nav items of later modules (band) (429338)"
+  ]
+ },
+ "stock-history": {
+  "frame": "Stock History / All movements",
+  "page": "27 Screens · Stock History",
+  "node": 406009,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/stock-history",
+  "state": "list",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    790
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (406154)",
+   "nav items of later modules (band) (406018)"
+  ]
+ },
+ "settings-general": {
+  "frame": "Settings / General",
+  "page": "31 Screens · Settings",
+  "node": 411564,
+  "viewport": [
+   1440,
+   1040
+  ],
+  "route": "/settings",
+  "state": "General tab",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (411693)",
+   "nav items of later modules (band) (411573)"
+  ]
+ },
+ "settings-printer-receipt": {
+  "frame": "Settings / Printer & receipt",
+  "page": "31 Screens · Settings",
+  "node": 412700,
+  "viewport": [
+   1440,
+   1180
+  ],
+  "route": "/settings",
+  "state": "Printer & receipt tab",
+  "masks": [
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    30,
+    323,
+    208,
+    328
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "header bell (412829)",
+   "nav items of later modules (band) (412709)"
+  ]
+ }
+}
