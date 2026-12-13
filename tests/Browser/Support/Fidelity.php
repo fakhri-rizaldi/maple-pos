@@ -44,6 +44,7 @@ class Fidelity
         $result = json_decode($out[0], true);
         expect($result['compared'])->toBeGreaterThan(0, "$key: every pixel is masked");
         $threshold = self::THRESHOLDS[$key] ?? self::DEFAULT_THRESHOLD;
+        file_put_contents("$root/tests/Browser/Fidelity/diffs/ratios.jsonl", json_encode(['key' => $key, 'ratio' => $result['ratio'], 'threshold' => $threshold])."\n", FILE_APPEND); // read by docs/design/1x/REPORT.md
         expect($result['ratio'])->toBeLessThanOrEqual($threshold, sprintf('%s: %.2f%% differs (limit %.2f%%), diff at %s', $key, $result['ratio'] * 100, $threshold * 100, $diff));
     }
 }
