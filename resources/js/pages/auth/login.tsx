@@ -13,6 +13,7 @@ import { store } from '@/routes/login';
 export default function Login() {
     const form = useForm({ username: '', pin: '', remember: false });
     const { errors } = form;
+    const wrongPin = errors.pin?.startsWith('Incorrect PIN');
 
     const submit = (e?: FormEvent) => {
         e?.preventDefault();
@@ -63,8 +64,8 @@ export default function Login() {
                         {errors.pin && (
                             <Alert variant="destructive" data-test="login-error" className="gap-x-2 rounded-xl border-0 bg-error-100 px-4 py-3.5">
                                 <XCircleIcon />
-                                <AlertTitle className="text-body-strong text-error-700">{errors.pin}</AlertTitle>
-                                {errors.pin === 'Incorrect PIN' && (
+                                <AlertTitle className="text-body-strong text-error-700">{wrongPin ? 'Incorrect PIN' : errors.pin}</AlertTitle>
+                                {wrongPin && (
                                     <AlertDescription className="text-body-sm text-foreground">
                                         Check your PIN and try again. The account locks after 5 failed attempts.
                                     </AlertDescription>

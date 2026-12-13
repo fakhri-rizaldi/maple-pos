@@ -136,11 +136,11 @@ it('voids after cooking only with a valid approver PIN', function () {
     $void([])->assertSessionHasErrors(['approver_username', 'approver_pin']);
     $nothingWritten();
 
-    $void(['approver_username' => $this->owner->username, 'approver_pin' => '999999'])->assertSessionHasErrors(['approver_pin' => 'Approver PIN is incorrect']);
+    $void(['approver_username' => $this->owner->username, 'approver_pin' => '999999'])->assertSessionHasErrors(['approver_pin' => 'Approver PIN is incorrect. 4 attempts left.']);
     $nothingWritten();
     expect($this->owner->fresh()->failed_pin_attempts)->toBe(1);
 
-    $void(['approver_username' => 'nobody', 'approver_pin' => '123456'])->assertSessionHasErrors(['approver_pin' => 'Approver PIN is incorrect']);
+    $void(['approver_username' => 'nobody', 'approver_pin' => '123456'])->assertSessionHasErrors(['approver_pin' => 'Approver PIN is incorrect. 4 attempts left.']);
     $nothingWritten();
 
     // A right PIN from a user who may not approve voids.

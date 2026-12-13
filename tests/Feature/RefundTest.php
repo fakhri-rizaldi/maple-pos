@@ -120,7 +120,7 @@ it('needs an open shift', function () {
 it('needs a correct PIN from a user who can approve refunds', function () {
     $p = paidTakeaway();
 
-    refundPost($p, ['approver_pin' => '000000'])->assertStatus(422)->assertJsonValidationErrors(['approver_pin' => 'Approver PIN is incorrect']);
+    refundPost($p, ['approver_pin' => '000000'])->assertStatus(422)->assertJsonValidationErrors(['approver_pin' => 'Approver PIN is incorrect. 4 attempts left.']);
     expect($this->manager->fresh()->failed_pin_attempts)->toBe(1)->and($p->fresh()->refunded_at)->toBeNull();
 
     refundPost($p, ['approver_username' => $this->kasir->username])->assertForbidden();

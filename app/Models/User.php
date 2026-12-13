@@ -10,8 +10,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
@@ -85,10 +87,13 @@ class User extends Authenticatable
         $result = DB::transaction(function () use ($username, $pin) {
             $user = self::where('username', $username)->lockForUpdate()->first();
             if (! $user) {
-                // Same bcrypt cost as a wrong PIN, so response time does not reveal which usernames exist.
+                // Same bcrypt cost, counter and wording as a wrong PIN, so neither timing nor text reveals which usernames exist.
                 Hash::make($pin);
+                $key = 'pin-attempts:'.strtolower($username);
+                Cache::add($key, 0, now()->addDay());
+                $failed = Cache::increment($key);
 
-                return null;
+                return $failed >= self::MAX_PIN_ATTEMPTS ? 'locked' : self::MAX_PIN_ATTEMPTS - $failed;
             }
             if ($user->locked_at) {
                 return 'locked';
@@ -98,17 +103,25 @@ class User extends Authenticatable
                 if ($user->failed_pin_attempts >= self::MAX_PIN_ATTEMPTS) {
                     $user->forceFill(['locked_at' => now()])->save();
                     Audit::log('auth.locked', $user);
+
+                    return 'locked';
                 }
 
-                return null;
+                return self::MAX_PIN_ATTEMPTS - $user->failed_pin_attempts;
             }
             $user->forceFill(['failed_pin_attempts' => 0])->save();
 
             return $user;
         });
 
-        return $result instanceof self ? $result : throw ValidationException::withMessages([
-            $field => $result === 'locked' ? 'Account locked. Ask the Owner to reset your PIN.' : $wrongMessage,
+        if ($result instanceof self) {
+            return $result;
+        }
+
+        throw ValidationException::withMessages([
+            $field => $result === 'locked'
+                ? 'Account locked. Ask the Owner to reset your PIN.'
+                : "$wrongMessage. $result ".Str::plural('attempt', $result).' left.',
         ]);
     }
 }

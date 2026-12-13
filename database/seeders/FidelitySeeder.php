@@ -31,8 +31,9 @@ class FidelitySeeder extends Seeder
     public static function state(string $key): void
     {
         match ($key) {
-            // The login error is produced by the test submitting a wrong PIN; no extra rows needed.
-            'login-desktop-default', 'login-desktop-error', 'login-tablet-default' => null,
+            'login-desktop-default', 'login-tablet-default' => null,
+            // The test submits one wrong PIN on top of 2 earlier failures: "Incorrect PIN. 2 attempts left."
+            'login-desktop-error' => User::where('username', 'tazrin.nahar')->update(['failed_pin_attempts' => 2]),
             // The shell diff signs in as the design's sample user; the dashboard body is masked.
             'shell-dashboard' => null,
             'dashboard-before-clock-in' => self::dashboard(false),
