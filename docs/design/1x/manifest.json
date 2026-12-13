@@ -1,7 +1,7 @@
 {
  "login-desktop-default": {
-  "frame": "Desktop \u00b7 Default",
-  "page": "10 Screens \u00b7 Login",
+  "frame": "Desktop · Default",
+  "page": "10 Screens · Login",
   "node": 377798,
   "viewport": [
    1440,
@@ -23,8 +23,8 @@
   ]
  },
  "login-desktop-error": {
-  "frame": "Desktop \u00b7 Error",
-  "page": "10 Screens \u00b7 Login",
+  "frame": "Desktop · Error",
+  "page": "10 Screens · Login",
   "node": 378048,
   "viewport": [
    1440,
@@ -46,8 +46,8 @@
   ]
  },
  "login-tablet-default": {
-  "frame": "Tablet \u00b7 Default",
-  "page": "10 Screens \u00b7 Login",
+  "frame": "Tablet · Default",
+  "page": "10 Screens · Login",
   "node": 378349,
   "viewport": [
    1024,
@@ -70,7 +70,7 @@
  },
  "dashboard-before-clock-in": {
   "frame": "Dashboard / Before clock in",
-  "page": "12 Screens \u00b7 Dashboard",
+  "page": "12 Screens · Dashboard",
   "node": 379655,
   "viewport": [
    1440,
@@ -135,7 +135,7 @@
  },
  "dashboard-shift-active": {
   "frame": "Dashboard / Shift active",
-  "page": "12 Screens \u00b7 Dashboard",
+  "page": "12 Screens · Dashboard",
   "node": 379210,
   "viewport": [
    1440,
@@ -207,7 +207,7 @@
  },
  "pos-order-at-cashier": {
   "frame": "POS Menu / Order at cashier",
-  "page": "13 Screens \u00b7 POS Menu",
+  "page": "13 Screens · POS Menu",
   "node": 380467,
   "viewport": [
    1440,
@@ -356,7 +356,7 @@
  },
  "pos-takeaway-order-at-cashier": {
   "frame": "Takeaway / Order at cashier",
-  "page": "13 Screens \u00b7 POS Menu",
+  "page": "13 Screens · POS Menu",
   "node": 386266,
   "viewport": [
    1440,
@@ -505,7 +505,7 @@
  },
  "pos-incoming-orders": {
   "frame": "POS Menu / Incoming orders",
-  "page": "13 Screens \u00b7 POS Menu",
+  "page": "13 Screens · POS Menu",
   "node": 380915,
   "viewport": [
    1440,
@@ -661,7 +661,7 @@
  },
  "pos-open-bills": {
   "frame": "POS Menu / Open bills",
-  "page": "13 Screens \u00b7 POS Menu",
+  "page": "13 Screens · POS Menu",
   "node": 381477,
   "viewport": [
    1440,
@@ -810,7 +810,7 @@
  },
  "pos-ready-panel": {
   "frame": "Ready to serve / Panel",
-  "page": "13 Screens \u00b7 POS Menu",
+  "page": "13 Screens · POS Menu",
   "node": 388226,
   "viewport": [
    1440,
@@ -966,7 +966,7 @@
  },
  "pos-ready-toast": {
   "frame": "Ready to serve / Toast",
-  "page": "13 Screens \u00b7 POS Menu",
+  "page": "13 Screens · POS Menu",
   "node": 387774,
   "viewport": [
    1440,
@@ -1114,8 +1114,8 @@
   ]
  },
  "pos-payment-cash": {
-  "frame": "POS Menu / Payment \u00b7 Cash",
-  "page": "13 Screens \u00b7 POS Menu",
+  "frame": "POS Menu / Payment · Cash",
+  "page": "13 Screens · POS Menu",
   "node": 382008,
   "viewport": [
    1440,
@@ -1278,7 +1278,7 @@
  },
  "pos-payment-with-discount": {
   "frame": "POS Menu / Payment with discount",
-  "page": "33 Screens \u00b7 Bundles & Discounts",
+  "page": "33 Screens · Bundles & Discounts",
   "node": 433955,
   "viewport": [
    1440,
@@ -1447,8 +1447,8 @@
   ]
  },
  "pos-split-by-item": {
-  "frame": "POS Menu / Split bill \u00b7 by item",
-  "page": "13 Screens \u00b7 POS Menu",
+  "frame": "POS Menu / Split bill · by item",
+  "page": "13 Screens · POS Menu",
   "node": 384173,
   "viewport": [
    1440,
@@ -1603,8 +1603,8 @@
   ]
  },
  "pos-split-pay-share": {
-  "frame": "POS Menu / Split by item \u00b7 Pay on a guest opens Payment for that share",
-  "page": "13 Screens \u00b7 POS Menu",
+  "frame": "POS Menu / Split by item · Pay on a guest opens Payment for that share",
+  "page": "13 Screens · POS Menu",
   "node": 384787,
   "viewport": [
    1440,
@@ -1766,8 +1766,8 @@
   ]
  },
  "pos-split-all-paid": {
-  "frame": "POS Menu / Split by item \u00b7 all shares paid, bill closed",
-  "page": "13 Screens \u00b7 POS Menu",
+  "frame": "POS Menu / Split by item · all shares paid, bill closed",
+  "page": "13 Screens · POS Menu",
   "node": 385331,
   "viewport": [
    1440,
@@ -1916,7 +1916,7 @@
  },
  "pos-takeaway-paid": {
   "frame": "Takeaway / Paid",
-  "page": "13 Screens \u00b7 POS Menu",
+  "page": "13 Screens · POS Menu",
   "node": 387251,
   "viewport": [
    1440,
@@ -2065,7 +2065,7 @@
  },
  "menu-all-items": {
   "frame": "Menu List / All items",
-  "page": "14 Screens \u00b7 Menu List",
+  "page": "14 Screens · Menu List",
   "node": 388792,
   "viewport": [
    1440,
@@ -2093,12 +2093,6 @@
     42
    ],
    [
-    1308,
-    50,
-    60,
-    14
-   ],
-   [
     1298,
     292,
     40,
@@ -2110,13 +2104,12 @@
    "header bell (388921)",
    "sidebar nav list (band; later-module items shift the rest) (388801)",
    "user avatar photo (no avatar feature; initials shown)",
-   "header role text (design sample says Admin; the seeded user is a Kasir)",
    "row \"more\" (...) menu: no per-row actions feature"
   ]
  },
  "menu-add-item": {
   "frame": "Menu List / Add item",
-  "page": "14 Screens \u00b7 Menu List",
+  "page": "14 Screens · Menu List",
   "node": 389237,
   "viewport": [
    1440,
@@ -2144,12 +2137,6 @@
     42
    ],
    [
-    1308,
-    50,
-    60,
-    14
-   ],
-   [
     1298,
     292,
     40,
@@ -2173,15 +2160,14 @@
    "header bell (389366)",
    "sidebar nav list (band; later-module items shift the rest) (389246)",
    "user avatar photo (no avatar feature; initials shown)",
-   "header role text (design sample says Admin; the seeded user is a Kasir)",
    "row \"more\" (...) menu: no per-row actions feature",
    "panel footer \"Delete item\": menu items cannot be deleted (no such feature)",
    "panel tab \"Options\": not in the design, an existing feature kept"
   ]
  },
  "menu-edit-details": {
-  "frame": "Menu List / Edit item \u00b7 Details",
-  "page": "14 Screens \u00b7 Menu List",
+  "frame": "Menu List / Edit item · Details",
+  "page": "14 Screens · Menu List",
   "node": 389771,
   "viewport": [
    1440,
@@ -2209,12 +2195,6 @@
     42
    ],
    [
-    1308,
-    50,
-    60,
-    14
-   ],
-   [
     1298,
     292,
     40,
@@ -2238,15 +2218,14 @@
    "header bell (389900)",
    "sidebar nav list (band; later-module items shift the rest) (389780)",
    "user avatar photo (no avatar feature; initials shown)",
-   "header role text (design sample says Admin; the seeded user is a Kasir)",
    "row \"more\" (...) menu: no per-row actions feature",
    "panel footer \"Delete item\": menu items cannot be deleted (no such feature)",
    "panel tab \"Options\": not in the design, an existing feature kept"
   ]
  },
  "menu-edit-recipe": {
-  "frame": "Menu List / Edit item \u00b7 Recipe",
-  "page": "14 Screens \u00b7 Menu List",
+  "frame": "Menu List / Edit item · Recipe",
+  "page": "14 Screens · Menu List",
   "node": 390324,
   "viewport": [
    1440,
@@ -2274,12 +2253,6 @@
     42
    ],
    [
-    1308,
-    50,
-    60,
-    14
-   ],
-   [
     1298,
     292,
     40,
@@ -2303,7 +2276,6 @@
    "header bell (390453)",
    "sidebar nav list (band; later-module items shift the rest) (390333)",
    "user avatar photo (no avatar feature; initials shown)",
-   "header role text (design sample says Admin; the seeded user is a Kasir)",
    "row \"more\" (...) menu: no per-row actions feature",
    "panel footer \"Delete item\": menu items cannot be deleted (no such feature)",
    "panel tab \"Options\": not in the design, an existing feature kept"
@@ -2311,7 +2283,7 @@
  },
  "kitchen-columns": {
   "frame": "Kitchen Display / Columns",
-  "page": "15 Screens \u00b7 Kitchen Display",
+  "page": "15 Screens · Kitchen Display",
   "node": 227092,
   "viewport": [
    1280,
@@ -2390,7 +2362,7 @@
  },
  "kitchen-new-order": {
   "frame": "Kitchen Display / New order",
-  "page": "15 Screens \u00b7 Kitchen Display",
+  "page": "15 Screens · Kitchen Display",
   "node": 227301,
   "viewport": [
    1280,
@@ -2469,7 +2441,7 @@
  },
  "queue-tv": {
   "frame": "Queue Monitor / TV 1920 fullscreen",
-  "page": "11 Screens \u00b7 Queue Monitor",
+  "page": "11 Screens · Queue Monitor",
   "node": 379108,
   "viewport": [
    1920,
@@ -2499,7 +2471,7 @@
  },
  "ingredients-all": {
   "frame": "Master Ingredients / All ingredients",
-  "page": "21 Screens \u00b7 Master Ingredients",
+  "page": "21 Screens · Master Ingredients",
   "node": 398273,
   "viewport": [
    1440,
@@ -2550,7 +2522,7 @@
  },
  "ingredients-edit": {
   "frame": "Master Ingredients / Edit ingredient",
-  "page": "21 Screens \u00b7 Master Ingredients",
+  "page": "21 Screens · Master Ingredients",
   "node": 398692,
   "viewport": [
    1440,
@@ -2608,7 +2580,7 @@
  },
  "suppliers-all": {
   "frame": "Suppliers / All suppliers",
-  "page": "29 Screens \u00b7 Suppliers",
+  "page": "29 Screens · Suppliers",
   "node": 407103,
   "viewport": [
    1440,
@@ -2652,7 +2624,7 @@
  },
  "suppliers-detail": {
   "frame": "Suppliers / Supplier detail",
-  "page": "29 Screens \u00b7 Suppliers",
+  "page": "29 Screens · Suppliers",
   "node": 407444,
   "viewport": [
    1440,
@@ -2696,7 +2668,7 @@
  },
  "users-all": {
   "frame": "Users / All users",
-  "page": "23 Screens \u00b7 Users",
+  "page": "23 Screens · Users",
   "node": 400681,
   "viewport": [
    1440,
@@ -2761,7 +2733,7 @@
  },
  "users-edit": {
   "frame": "Users / Edit user",
-  "page": "23 Screens \u00b7 Users",
+  "page": "23 Screens · Users",
   "node": 401092,
   "viewport": [
    1440,
@@ -2861,7 +2833,7 @@
  },
  "users-reset-pin": {
   "frame": "Users / Reset PIN",
-  "page": "23 Screens \u00b7 Users",
+  "page": "23 Screens · Users",
   "node": 401622,
   "viewport": [
    1440,
@@ -2933,7 +2905,7 @@
  },
  "access-roles": {
   "frame": "User Access / Roles and permissions",
-  "page": "22 Screens \u00b7 User Access",
+  "page": "22 Screens · User Access",
   "node": 431421,
   "viewport": [
    1440,
@@ -2983,7 +2955,7 @@
  },
  "access-add-role": {
   "frame": "User Access / Add role",
-  "page": "22 Screens \u00b7 User Access",
+  "page": "22 Screens · User Access",
   "node": 432300,
   "viewport": [
    1440,
@@ -3041,7 +3013,7 @@
  },
  "tables-all": {
   "frame": "Tables / All tables",
-  "page": "25 Screens \u00b7 Tables",
+  "page": "25 Screens · Tables",
   "node": 403457,
   "viewport": [
    1440,
@@ -3155,7 +3127,7 @@
  },
  "tables-edit": {
   "frame": "Tables / Edit table",
-  "page": "25 Screens \u00b7 Tables",
+  "page": "25 Screens · Tables",
   "node": 403936,
   "viewport": [
    1440,
@@ -3276,7 +3248,7 @@
  },
  "tables-print": {
   "frame": "Tables / Print QR",
-  "page": "25 Screens \u00b7 Tables",
+  "page": "25 Screens · Tables",
   "node": 404505,
   "viewport": [
    1440,
@@ -3397,7 +3369,7 @@
  },
  "goods-receipts-all": {
   "frame": "Goods Receipt / All receipts",
-  "page": "28 Screens \u00b7 Goods Receipt",
+  "page": "28 Screens · Goods Receipt",
   "node": 428969,
   "viewport": [
    1440,
@@ -3434,7 +3406,7 @@
  },
  "goods-receipts-new": {
   "frame": "Goods Receipt / New receipt",
-  "page": "28 Screens \u00b7 Goods Receipt",
+  "page": "28 Screens · Goods Receipt",
   "node": 429329,
   "viewport": [
    1440,
@@ -3478,7 +3450,7 @@
  },
  "stock-history": {
   "frame": "Stock History / All movements",
-  "page": "27 Screens \u00b7 Stock History",
+  "page": "27 Screens · Stock History",
   "node": 406009,
   "viewport": [
    1440,
@@ -3515,7 +3487,7 @@
  },
  "settings-general": {
   "frame": "Settings / General",
-  "page": "31 Screens \u00b7 Settings",
+  "page": "31 Screens · Settings",
   "node": 411564,
   "viewport": [
    1440,
@@ -3537,22 +3509,10 @@
     844
    ],
    [
-    574,
-    310,
-    823,
-    66
-   ],
-   [
     994,
     443,
     403,
     122
-   ],
-   [
-    852,
-    712,
-    545,
-    64
    ],
    [
     574,
@@ -3565,22 +3525,41 @@
     131,
     208,
     520
+   ],
+   [
+    574,
+    310,
+    309,
+    66
+   ],
+   [
+    1217,
+    310,
+    180,
+    66
+   ],
+   [
+    852,
+    712,
+    266,
+    64
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (411693)",
    "settings section list (411711)",
-   "App name and Short name fields (feature not built); Restaurant name sits in the first column",
    "Mark logo card (feature not built)",
-   "WhatsApp field (feature not built); Instagram sits in the second column",
    "Opening hours group and note (feature not built)",
-   "sidebar nav list (band; later-module items shift the rest) (411573)"
+   "sidebar nav list (band; later-module items shift the rest) (411573)",
+   "App name field (feature not built)",
+   "Short name field (feature not built)",
+   "WhatsApp field (feature not built)"
   ]
  },
  "settings-printer-receipt": {
   "frame": "Settings / Printer & receipt",
-  "page": "31 Screens \u00b7 Settings",
+  "page": "31 Screens · Settings",
   "node": 412700,
   "viewport": [
    1440,
@@ -3608,16 +3587,34 @@
     38
    ],
    [
-    574,
-    276,
-    439,
-    640
-   ],
-   [
     30,
     131,
     208,
     520
+   ],
+   [
+    574,
+    325,
+    439,
+    60
+   ],
+   [
+    574,
+    396,
+    262,
+    68
+   ],
+   [
+    574,
+    497,
+    439,
+    172
+   ],
+   [
+    574,
+    727,
+    439,
+    115
    ]
   ],
   "threshold": 0.01,
@@ -3625,8 +3622,11 @@
    "header bell (412829)",
    "settings section list (412847)",
    "Test print button (feature not built)",
-   "Printer status, connection, printing toggles and receipt content checks (features not built); Paper width and Footer text are in the same column in other positions",
-   "sidebar nav list (band; later-module items shift the rest) (412709)"
+   "sidebar nav list (band; later-module items shift the rest) (412709)",
+   "Printer status card (feature not built)",
+   "Connection select (feature not built)",
+   "Printing heading and toggles (features not built)",
+   "Receipt content checkboxes (feature not built)"
   ]
  },
  "component-button": {
@@ -4506,7 +4506,7 @@
  },
  "shell-dashboard": {
   "frame": "Dashboard / Before clock in (shell only)",
-  "page": "12 Screens \u00b7 Dashboard",
+  "page": "12 Screens · Dashboard",
   "node": 379655,
   "reference": "dashboard-before-clock-in",
   "viewport": [
@@ -4521,12 +4521,6 @@
     28,
     42,
     42
-   ],
-   [
-    1308,
-    50,
-    60,
-    14
    ],
    [
     1202,
@@ -4550,7 +4544,6 @@
   "threshold": 0.01,
   "mask_notes": [
    "header avatar photo (initials in the app)",
-   "header role text (design sample says Admin; the seeded user is a Kasir)",
    "header bell (no such feature)",
    "sidebar nav list (band; hidden nav items shift the rest); nav spacing is verified by component-sidebar",
    "content column: the dashboard screen has its own task"
