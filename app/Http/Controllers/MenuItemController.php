@@ -30,6 +30,8 @@ class MenuItemController extends Controller
         $baseUnit = Ingredient::pluck('base_unit_id', 'id');
 
         return Inertia::render('menu/index', [
+            // The server clock decides what "Today" means in the Updated column, not the device's.
+            'now' => now()->toIso8601String(),
             'items' => $items->map(function (MenuItem $m) use ($baseUnit) {
                 $cost = $m->portionCost();
 

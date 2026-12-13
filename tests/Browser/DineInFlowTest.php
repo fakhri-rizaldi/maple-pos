@@ -2,11 +2,15 @@
 
 use App\Models\Bill;
 use App\Models\Ingredient;
+use App\Models\MenuItem;
+use App\Models\Payment;
 use App\Models\Table;
 use App\Services\BillMath;
+use App\Services\OrderService;
 use App\Services\ShiftService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 
 it('takes a guest QR order through the kitchen to a split cash payment', function () {
     $this->seed(DemoSeeder::class);
@@ -48,7 +52,7 @@ it('takes a guest QR order through the kitchen to a split cash payment', functio
 
     // Split by item: Rina's two lines with 10% off the burger and 10% off the bill.
     $pos->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
-        ->click('internal:role=checkbox[name="French Fries"i]')
+        ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=checkbox[name="French Fries"i]')
         ->fill('[aria-label="Discount for Cheese Burger"]', '10%')
         ->fill('[aria-label="Discount for the whole bill"]', '10%')
         ->click('Exact')->click('button:has-text("Pay Rp")');
@@ -67,4 +71,22 @@ it('takes a guest QR order through the kitchen to a split cash payment', functio
 
     expect(Bill::firstWhere('type', 'dine_in')->status)->toBe('paid')
         ->and((float) $cheddar->fresh()->stock_qty)->toBe($cheddarBefore - 2);
+});
+
+it('pays a table bill from the recap when the cashier cannot give discounts', function () {
+    $this->seed(DemoSeeder::class);
+    Role::findByName('Kasir')->revokePermissionTo('pos.discount');
+    ShiftService::open($tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $tazrin, (string) Str::uuid());
+
+    visit('/pos')->resize(1440, 960)
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+        ->assertSee('Total due')->assertDontSee('Discount (whole bill)')
+        // Split bill: untick the salad and the fries alone are due (Rp 22.000 + 10% = Rp 24.200).
+        ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=checkbox[name="Garden Salad"i]')->assertSee('Rp 24.200')
+        ->click('Exact')->click('button:has-text("Confirm cash payment")')
+        ->assertSee('PAID')->assertNoJavaScriptErrors();
+
+    expect(Payment::sum('total'))->toBe(24_200);
 });

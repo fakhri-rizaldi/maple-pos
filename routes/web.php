@@ -123,6 +123,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).
     Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
     Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+    Route::post('settings/appearance', [SettingController::class, 'appearance'])->name('settings.appearance');
     Route::post('settings/queue-token', [SettingController::class, 'regenerateToken'])->middleware('can:settings.outlet')->name('settings.queue-token');
 
     Route::middleware('can:settings.access')->group(function () {

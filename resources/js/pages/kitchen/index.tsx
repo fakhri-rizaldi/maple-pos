@@ -1,44 +1,66 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
 import { Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { BellIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
-import { KitchenTicket } from '@/components/maple/kitchen-ticket';
+import { IconButton } from '@/components/maple/icon-button';
+import { KitchenTicket, ticketId, ticketWhere } from '@/components/maple/kitchen-ticket';
 import type { Ticket } from '@/components/maple/kitchen-ticket';
-import { PageHeader } from '@/components/maple/page-header';
+import { Logo } from '@/components/maple/logo';
+import { Toast } from '@/components/maple/toast';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tabs } from '@/components/ui/tabs';
+import { UserMenuContent } from '@/components/user-menu-content';
+import { useInitials } from '@/hooks/use-initials';
 import { chime } from '@/lib/chime';
+import { outletBrand } from '@/lib/outlet';
+import { dashboard } from '@/routes';
 
-const COLUMNS = [['pending', 'New'], ['cooking', 'Cooking'], ['ready', 'Ready']] as const;
+const COLUMNS = [['pending', 'Pending', 'warning'], ['cooking', 'Cooking', 'primary'], ['ready', 'Ready', 'success']] as const;
 const reload = () => router.reload({ only: ['orders'] });
+const zone = 'Asia/Jakarta';
 
-export default function Kitchen({ orders, late_minutes }: { orders: Ticket[]; late_minutes: number }) {
+export default function Kitchen({ orders, late_minutes, outlet, now: serverNow }: { orders: Ticket[]; late_minutes: number; outlet: string; now: string }) {
+    const { user } = usePage().props.auth;
+    const getInitials = useInitials();
     const [filter, setFilter] = useState('all');
-    const [now, setNow] = useState(Date.now());
+    // The server clock leads: the page keeps its offset so counters and the clock agree with the outlet, not the tablet.
+    const offset = useRef(new Date(serverNow).getTime() - Date.now());
+    const [now, setNow] = useState(() => new Date(serverNow).getTime());
     const [busy, setBusy] = useState<number | null>(null);
     const [fresh, setFresh] = useState<number[]>([]);
+    const [arrival, setArrival] = useState<string | null>(null);
     // Browsers keep audio silent until the first tap; the tap itself unlocks it.
     // The banner hides on click, not pointerdown: collapsing it mid-tap would move the button under the finger and lose that tap.
     const [muted, setMuted] = useState(!navigator.userActivation?.hasBeenActive);
     const seen = useRef<Set<number> | null>(null);
 
-    // Minute counters tick locally; without Echo the list is polled instead.
+    // Counters tick every second; the list is also polled as a safety net for a dropped websocket (Echo events reload the same prop at once).
     useEffect(() => {
-        const tick = setInterval(() => setNow(Date.now()), 15_000);
-        const poll = echoIsConfigured() ? undefined : setInterval(() => document.visibilityState === 'visible' && reload(), 10_000);
+        const tick = setInterval(() => setNow(Date.now() + offset.current), 1000);
+        const poll = setInterval(() => document.visibilityState === 'visible' && reload(), 10_000);
         return () => { clearInterval(tick); clearInterval(poll); };
     }, []);
 
-    // An order id never seen before (after the first load) is new: chime and highlight it for 15 s.
+    // An order id never seen before (after the first load) is new: chime, toast and highlight it for 15 s.
+    // The clear-out timers are not cancelled when the list reloads, or a poll within 15 s would leave the highlight on for good.
+    const arrivalTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    useEffect(() => () => clearTimeout(arrivalTimer.current), []);
     useEffect(() => {
         const ids = orders.map((o) => o.id);
-        const added = seen.current ? ids.filter((id) => !seen.current!.has(id) && orders.find((o) => o.id === id)?.status === 'pending') : [];
+        const added = seen.current ? orders.filter((o) => !seen.current!.has(o.id) && o.status === 'pending') : [];
         seen.current = new Set(ids);
         if (added.length === 0) return;
+        const last = added[added.length - 1];
         chime();
-        setFresh((f) => [...f, ...added]);
-        const t = setTimeout(() => setFresh((f) => f.filter((id) => !added.includes(id))), 15_000);
-        return () => clearTimeout(t);
+        setFresh((f) => [...f, ...added.map((o) => o.id)]);
+        setArrival(`New order · ${ticketId(last)} · ${ticketWhere(last)}`);
+        setTimeout(() => setFresh((f) => f.filter((id) => !added.some((o) => o.id === id))), 15_000);
+        clearTimeout(arrivalTimer.current);
+        arrivalTimer.current = setTimeout(() => setArrival(null), 15_000);
     }, [orders]);
 
     const shown = orders.filter((o) => filter === 'all' || o.type === filter);
@@ -47,27 +69,54 @@ export default function Kitchen({ orders, late_minutes }: { orders: Ticket[]; la
         setBusy(id);
         router.post(`/orders/${id}/status`, { to }, { preserveScroll: true, only: ['orders'], onFinish: () => setBusy(null) });
     };
+    const date = new Date(now);
 
     return (
         <>
             <Head title="Kitchen" />
             {echoIsConfigured() && <Live />}
-            <div className="flex flex-col gap-4 p-4 md:p-6" onClick={() => muted && setMuted(false)}>
+            <div className="flex min-h-dvh flex-col gap-4 bg-background p-6 font-sans text-foreground landscape:h-dvh landscape:overflow-hidden" onClick={() => muted && setMuted(false)}>
+                <header className="flex shrink-0 flex-wrap items-center gap-4">
+                    <Logo className="size-10" />
+                    <div>
+                        <h1 className="text-h3">Kitchen Display</h1>
+                        <p className="text-caption text-muted-foreground">{outletBrand(outlet).brand} · Kitchen</p>
+                    </div>
+                    <Tabs label="Order type" value={filter} onValueChange={setFilter}
+                        items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />
+                    <div className="ml-auto flex items-center gap-4">
+                        <div className="text-right">
+                            <p className="text-h3">{date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}</p>
+                            <p className="text-caption text-muted-foreground">{`${date.toLocaleDateString('en-US', { weekday: 'long', timeZone: zone })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone })}`}</p>
+                        </div>
+                        <IconButton variant="outline" aria-label="Play the new-order sound" icon={<BellIcon />} onClick={() => { chime(); setMuted(false); }} />
+                        {user && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger className="flex items-center gap-2 rounded-full outline-hidden focus-visible:ring-3 focus-visible:ring-ring/30" aria-label={`Account menu for ${user.name}`}>
+                                    <Avatar size="sm"><AvatarFallback>{getInitials(user.name)}</AvatarFallback></Avatar>
+                                    <span className="text-body-strong">{user.name}</span>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="min-w-56 rounded-lg">
+                                    <DropdownMenuItem asChild><Link href={dashboard()} className="cursor-pointer">Dashboard</Link></DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <UserMenuContent user={user} />
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
+                    </div>
+                </header>
                 {muted && (
-                    <button type="button" className="flex items-center justify-center gap-2 rounded-xl bg-warning-soft p-3 text-body-strong text-warning" onClick={() => { chime(); setMuted(false); }}>
+                    <button type="button" className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center justify-center gap-2 rounded-xl bg-warning-soft p-3 text-body-strong text-warning shadow-e3" onClick={() => { chime(); setMuted(false); }}>
                         <Volume2 className="size-5" /> Tap to enable sound for new orders
                     </button>
                 )}
-                <PageHeader title="Kitchen display" subtitle="Start an order when you begin cooking, mark it Ready when it is plated."
-                    actions={<Tabs label="Order type" value={filter} onValueChange={setFilter}
-                        items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />} />
-                {/* Landscape tablet and desktop: three columns. Portrait: one scrolling column. */}
-                <div className="grid grid-cols-1 items-start gap-4 landscape:grid-cols-3">
-                    {COLUMNS.map(([status, title]) => {
+                {/* Landscape tablet and desktop: three columns that scroll on their own. Portrait: one scrolling column. */}
+                <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 landscape:grid-cols-3">
+                    {COLUMNS.map(([status, title, tone]) => {
                         const list = shown.filter((o) => o.status === status);
                         return (
-                            <section key={status} className="flex flex-col gap-3 rounded-xl bg-secondary/50 p-3" aria-label={title}>
-                                <h3 className="text-h4">{title} <span className="text-muted-foreground">{list.length}</span></h3>
+                            <section key={status} className="flex min-h-0 flex-col gap-3 rounded-[20px] bg-secondary p-3 landscape:overflow-y-auto" aria-label={title}>
+                                <h2 className="flex items-center gap-2 px-1 pt-1 text-h4">{title} <Badge tone={tone} appearance="solid" size="md" className="ml-auto">{list.length}</Badge></h2>
                                 {list.length === 0 && <EmptyState title="Nothing here" description="Orders appear as they move through the kitchen." />}
                                 {list.map((o) => (
                                     <KitchenTicket key={o.id} ticket={o} now={now} lateMinutes={late_minutes} highlight={fresh.includes(o.id)} busy={busy === o.id} onAdvance={(to) => advance(o.id, to)} />
@@ -76,6 +125,7 @@ export default function Kitchen({ orders, late_minutes }: { orders: Ticket[]; la
                         );
                     })}
                 </div>
+                {arrival && <div className="fixed right-6 bottom-6 z-40"><Toast tone="warning">{arrival}</Toast></div>}
             </div>
         </>
     );

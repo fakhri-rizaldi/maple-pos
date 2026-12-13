@@ -36,15 +36,15 @@ class PosController extends Controller
                             'choices' => $g->choices->where('is_active', true)->map(fn ($ch) => $ch->only('id', 'name', 'price_delta'))->values(),
                         ])->values(),
                     ])->values(),
-                ])->filter(fn ($c) => $c['items']->isNotEmpty())->values(),
+                ])->values(),
             'tables' => fn () => Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area']),
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),
             'incoming' => fn () => Order::where('status', 'waiting')->where('source', 'qr')->oldest()
                 ->with(['bill' => fn ($q) => $q->withCount(['orders as orders_on_bill' => fn ($o) => $o->whereIn('status', self::ON_BILL)])], 'bill.diningTable', 'lines')
-                ->get()->map(fn (Order $o) => $this->card($o) + ['new_table' => $o->bill->orders_on_bill === 0]),
+                ->get()->map(fn (Order $o) => $this->card($o) + ['new_table' => $o->bill->orders_on_bill === 0, 'bill_orders' => $o->bill->orders_on_bill]),
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
-            'open_bills' => fn () => Bill::where('status', 'open')->oldest('opened_at')
+            'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
                 ->with(['diningTable', 'orders' => fn ($q) => $payable($q)->with('bill.diningTable', 'lines')])->get()
                 ->map(fn (Bill $b) => [

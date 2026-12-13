@@ -1,21 +1,24 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { CheckIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
-import { PageHeader } from '@/components/maple/page-header';
+import { FormattedInput } from '@/components/maple/formatted-input';
+import { IconButton } from '@/components/maple/icon-button';
 import { SearchBar } from '@/components/maple/search-bar';
-import { StatCard } from '@/components/maple/stat-card';
+import { SummaryCard } from '@/components/maple/summary-card';
+import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Pagination } from '@/components/ui/pagination';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
 
 type PurchaseUnit = { id: number; name: string; contains_qty: number; last_price: number | null };
+const PAGE_SIZE = 8;
 type Row = {
     id: number;
     name: string;
@@ -33,6 +36,7 @@ type Row = {
     effective_lead_time: number;
     is_active: boolean;
     purchase_units: PurchaseUnit[];
+    menu_items_count: number;
 };
 type UnitRow = { id: number; name: string; symbol: string; type: string; factor: number; is_base: boolean };
 type SupplierRow = { id: number; name: string; lead_time_days: number };
@@ -41,6 +45,14 @@ const num = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 
 const cost = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const NONE = 'none';
+const cell = 'px-0! first:pl-4! last:pr-4!';
+
+/** Stock as the kitchen says it: grams and millilitres switch to kg and L from 1000. */
+function stockText(qty: number, unit: string) {
+    if (Math.abs(qty) >= 1000 && unit === 'g') return `${num(qty / 1000)} kg`;
+    if (Math.abs(qty) >= 1000 && unit === 'ml') return `${num(qty / 1000)} L`;
+    return `${num(qty)} ${unit}`;
+}
 
 export default function Ingredients({
     ingredients,
@@ -55,6 +67,7 @@ export default function Ingredients({
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('all');
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
+    const [page, setPage] = useState(1);
 
     const active = ingredients.filter((i) => i.is_active);
     const low = active.filter((i) => i.low_stock && i.stock_qty > 0);
@@ -70,27 +83,33 @@ export default function Ingredients({
             i.name.toLowerCase().includes(query.toLowerCase()),
     );
 
+    const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+    const current = Math.min(page, pageCount);
+    const rows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+    useEffect(() => setPage(1), [tab, query, category]);
+    const inactive = ingredients.length - active.length;
+
     return (
         <>
             <Head title="Master Ingredients" />
-            <div className="flex flex-col gap-5 p-4 md:p-6">
-                <PageHeader
-                    title="Master Ingredients"
-                    subtitle="Raw materials used in recipes · stock, units, cost and suppliers"
-                    actions={
-                        <Button onClick={() => setEditing('new')}>
-                            <Plus /> Add ingredient
-                        </Button>
-                    }
-                />
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                    <StatCard label="Ingredients" value={active.length} helper={`in ${categories.length} categories`} />
-                    <StatCard label="Low stock" value={low.length} helper="below minimum stock" tone="amber" />
-                    <StatCard label="Out of stock" value={out.length} helper="at or below zero" tone="crimson" />
-                    <StatCard label="Stock value" value={formatRupiah(stockValue)} helper="at average cost" />
+            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <h1 className="text-h1 text-foreground">Master Ingredients</h1>
+                        <p className="text-body text-muted-foreground">Raw materials used in recipes · stock, units, cost and suppliers</p>
+                    </div>
+                    <Button onClick={() => setEditing('new')}>
+                        <PlusIcon /> Add ingredient
+                    </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                    <SummaryCard label="Ingredients" value={active.length} caption={`in ${categories.length} categories`} />
+                    <SummaryCard label="Low stock" value={low.length} caption="below minimum stock" tone="warning" />
+                    <SummaryCard label="Out of stock" value={out.length} caption="menus using it are sold out" tone="destructive" />
+                    <SummaryCard label="Stock value" value={formatRupiah(stockValue)} caption="at average cost" />
                 </div>
 
-                <div className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
+                <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <div className="flex flex-wrap items-center gap-3">
                         <Tabs
                             label="Stock status"
@@ -100,13 +119,13 @@ export default function Ingredients({
                                 { value: 'all', label: `All ${active.length}` },
                                 { value: 'low', label: `Low stock ${low.length}` },
                                 { value: 'out', label: `Out of stock ${out.length}` },
-                                { value: 'inactive', label: `Inactive ${ingredients.length - active.length}` },
+                                ...(inactive || tab === 'inactive' ? [{ value: 'inactive', label: `Inactive ${inactive}` }] : []),
                             ]}
                         />
                         <div className="ml-auto flex items-center gap-3">
                             <SearchBar value={query} onValueChange={setQuery} placeholder="Search ingredients..." className="w-60" />
                             <Select value={category} onValueChange={setCategory}>
-                                <SelectTrigger className="w-40" aria-label="Filter by category">
+                                <SelectTrigger className="w-auto" aria-label="Filter by category">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -128,35 +147,42 @@ export default function Ingredients({
                             description={ingredients.length ? 'Try another search or filter.' : 'Add the raw materials your recipes use.'}
                         />
                     ) : (
-                        <div className="overflow-x-auto rounded-lg border border-border">
-                            <Table>
+                        <div className="overflow-hidden rounded-md border border-border">
+                            <Table className="table-fixed border-separate border-spacing-0">
+                                <colgroup>
+                                    {[246, 120, 130, 110, 170, 150, 105].map((w) => (
+                                        <col key={w} style={{ width: w }} />
+                                    ))}
+                                    <col />
+                                </colgroup>
                                 <TableHeader>
-                                    <TableRow className="h-10 hover:bg-transparent">
-                                        <TableHead>Ingredient</TableHead>
-                                        <TableHead>Stock</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Min stock</TableHead>
-                                        <TableHead>Purchase unit</TableHead>
-                                        <TableHead>Cost / base unit</TableHead>
-                                        <TableHead>Lead time</TableHead>
-                                        <TableHead />
+                                    <TableRow>
+                                        {['Ingredient', 'Stock', 'Status', 'Min stock', 'Purchase unit', 'Cost / base unit', 'Lead time'].map((h) => (
+                                            <TableHead key={h} className={cell}>
+                                                {h}
+                                            </TableHead>
+                                        ))}
+                                        <TableHead className={cell}>
+                                            <span className="sr-only">Actions</span>
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {shown.map((i) => {
+                                    {rows.map((i) => {
                                         const pu = i.purchase_units[0];
                                         return (
-                                            <TableRow key={i.id} className={i.is_active ? '' : 'opacity-60'}>
-                                                <TableCell>
-                                                    <div className="leading-tight">
-                                                        <div className="font-medium">{i.name}</div>
-                                                        <div className="text-caption text-muted-foreground">{i.category}</div>
+                                            <TableRow
+                                                key={i.id}
+                                                className={`h-14 border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border ${i.is_active ? '' : 'opacity-60'} ${editing !== 'new' && editing?.id === i.id ? 'bg-secondary' : ''}`}
+                                            >
+                                                <TableCell className={cell}>
+                                                    <div className="flex flex-col">
+                                                        <span className="text-body-strong">{i.name}</span>
+                                                        <span className="text-caption text-muted-foreground">{i.category}</span>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    {num(i.stock_qty)} {i.unit}
-                                                </TableCell>
-                                                <TableCell>
+                                                <TableCell className={`${cell} tabular-nums`}>{stockText(i.stock_qty, i.unit)}</TableCell>
+                                                <TableCell className={cell}>
                                                     {i.stock_qty <= 0 ? (
                                                         <Badge tone="danger">Out of stock</Badge>
                                                     ) : i.low_stock ? (
@@ -165,18 +191,14 @@ export default function Ingredients({
                                                         <Badge tone="success">In stock</Badge>
                                                     )}
                                                 </TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    {num(i.min_stock)} {i.unit}
+                                                <TableCell className={`${cell} tabular-nums text-subtle-foreground`}>{stockText(i.min_stock, i.unit)}</TableCell>
+                                                <TableCell className={cell}>{pu ? `${pu.name} · ${num(pu.contains_qty)} ${i.unit}` : '—'}</TableCell>
+                                                <TableCell className={`${cell} text-body-strong tabular-nums`}>
+                                                    Rp {cost(i.recipe_cost)} / {i.unit}
                                                 </TableCell>
-                                                <TableCell>{pu ? `${pu.name} · ${num(pu.contains_qty)} ${i.unit}` : '—'}</TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    Rp {cost(i.avg_cost)} / {i.unit}
-                                                </TableCell>
-                                                <TableCell>{days(i.effective_lead_time)}</TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button variant="ghost" size="icon" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
-                                                        <Pencil />
-                                                    </Button>
+                                                <TableCell className={`${cell} text-subtle-foreground`}>{days(i.effective_lead_time)}</TableCell>
+                                                <TableCell className={`${cell} text-right`}>
+                                                    <IconButton variant="ghost" size="sm" className="text-muted-foreground" aria-label={`Edit ${i.name}`} icon={<EditIcon />} onClick={() => setEditing(i)} />
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -185,9 +207,12 @@ export default function Ingredients({
                             </Table>
                         </div>
                     )}
-                    <p className="text-caption text-muted-foreground">
-                        Showing {shown.length} of {ingredients.length} ingredients
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                        <p className="flex-1 text-caption text-muted-foreground">
+                            Showing {rows.length} of {shown.length} ingredients
+                        </p>
+                        {pageCount > 1 && <Pagination page={current} pageCount={pageCount} onPageChange={setPage} />}
+                    </div>
                 </div>
             </div>
 
@@ -236,47 +261,54 @@ function IngredientSheet({
             unit_id: ingredient!.base_unit_id,
         })),
     });
+    // Saved units read as a plain table; the pencil on a name turns that row into inputs again.
+    const [open, setOpen] = useState<number[]>([]);
     const base = units.find((u) => u.id === form.data.base_unit_id);
     const sameType = units.filter((u) => u.type === base?.type);
     const supplier = suppliers.find((s) => s.id === form.data.supplier_id);
+    const unit = base?.symbol ?? '';
     const setLine = (n: number, patch: Partial<(typeof form.data.purchase_units)[number]>) =>
         form.setData('purchase_units', form.data.purchase_units.map((p, k) => (k === n ? { ...p, ...patch } : p)));
     const err = form.errors as Record<string, string>;
+    const saved = ingredient?.purchase_units ?? [];
+    const subtitle = ingredient
+        ? [ingredient.name, ingredient.category, ingredient.menu_items_count > 0 && `used in ${ingredient.menu_items_count} menu ${ingredient.menu_items_count === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ')
+        : 'Raw material used in recipes';
 
     return (
-        <Sheet open onOpenChange={(o) => !o && onClose()}>
-            <SheetContent>
-                <SheetHeader>
-                    <SheetTitle>{ingredient ? 'Edit ingredient' : 'Add ingredient'}</SheetTitle>
-                    <SheetDescription>{ingredient ? [ingredient.name, ingredient.category].filter(Boolean).join(' · ') : 'Raw material used in recipes'}</SheetDescription>
-                </SheetHeader>
-                <form
-                    className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        const options = { preserveScroll: true, onSuccess: onClose };
-                        if (ingredient) form.put(`/ingredients/${ingredient.id}`, options);
-                        else form.post('/ingredients', options);
-                    }}
-                >
-                    <div className="grid grid-cols-2 gap-3">
-                        <Input label="Name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
-                        <Input
-                            label="Category"
-                            list="ingredient-categories"
-                            value={form.data.category}
-                            onChange={(e) => form.setData('category', e.target.value)}
-                            error={form.errors.category}
-                        />
+        <PosSheet open onOpenChange={(o) => !o && onClose()} width={600} title={ingredient ? 'Edit ingredient' : 'Add ingredient'} subtitle={subtitle}>
+            <form
+                className="flex flex-1 flex-col gap-5"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    const options = { preserveScroll: true, onSuccess: onClose };
+                    if (ingredient) form.put(`/ingredients/${ingredient.id}`, options);
+                    else form.post('/ingredients', options);
+                }}
+            >
+                <div className="flex flex-col gap-4">
+                    <div className="flex gap-3">
+                        <div className="flex-1">
+                            <Input label="Name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
+                        </div>
+                        <div className="w-[180px] shrink-0">
+                            <Input
+                                label="Category"
+                                list="ingredient-categories"
+                                value={form.data.category}
+                                onChange={(e) => form.setData('category', e.target.value)}
+                                error={form.errors.category}
+                            />
+                        </div>
                         <datalist id="ingredient-categories">
                             {categories.map((c) => (
                                 <option key={c} value={c} />
                             ))}
                         </datalist>
                     </div>
-                    <div className="grid grid-cols-3 gap-3">
-                        <div className="flex flex-col gap-1.5">
-                            <span className="text-body font-medium">Base unit</span>
+                    <div className="flex gap-3">
+                        <div className="flex flex-1 flex-col gap-1.5">
+                            <span className="text-body-strong">Base unit</span>
                             <Select
                                 value={String(form.data.base_unit_id)}
                                 onValueChange={(v) =>
@@ -298,64 +330,52 @@ function IngredientSheet({
                                     ))}
                                 </SelectContent>
                             </Select>
-                            {ingredient && ingredient.stock_qty !== 0 && (
-                                <span className="text-caption text-muted-foreground">Locked while there is stock.</span>
-                            )}
                             {form.errors.base_unit_id && <span className="text-caption text-destructive">{form.errors.base_unit_id}</span>}
                         </div>
-                        <Input
-                            label={`Min stock (${base?.symbol ?? ''})`}
-                            type="number"
-                            min={0}
-                            step="any"
-                            value={form.data.min_stock}
-                            onChange={(e) => form.setData('min_stock', e.target.value as unknown as number)}
-                            error={form.errors.min_stock}
-                        />
-                        <Input
-                            label="Yield (%)"
-                            type="number"
-                            min={1}
-                            max={100}
-                            value={form.data.yield_pct}
-                            onChange={(e) => form.setData('yield_pct', e.target.value as unknown as number)}
-                            error={form.errors.yield_pct}
-                        />
+                        <div className="flex-1">
+                            <FormattedInput
+                                label="Min stock"
+                                value={form.data.min_stock}
+                                format={(v) => `${num(v)} ${unit}`}
+                                onValue={(v) => form.setData('min_stock', v as unknown as number)}
+                                error={form.errors.min_stock}
+                            />
+                        </div>
+                        <div className="w-[120px] shrink-0">
+                            <FormattedInput label="Yield" value={form.data.yield_pct} format={(v) => `${v}%`} onValue={(v) => form.setData('yield_pct', v as unknown as number)} error={form.errors.yield_pct} />
+                        </div>
                     </div>
                     <p className="text-caption text-muted-foreground">
-                        Base unit: recipes, stock and costs use it. Yield: usable part after trimming; 1 kg bought gives {(10 * Number(form.data.yield_pct || 0)).toLocaleString('id-ID')} g for recipes.
+                        Base unit: recipes, stock and costs use it. Yield: usable part after trimming, 1 kg bought gives {(10 * Number(form.data.yield_pct || 0)).toLocaleString('id-ID')} g for recipes.
+                        {ingredient && ingredient.stock_qty !== 0 && ' The base unit is locked while there is stock.'}
                     </p>
 
                     {ingredient && (
-                        <div className="grid grid-cols-3 gap-3 rounded-lg border border-border px-4 py-3">
-                            <div>
-                                <div className="text-caption text-muted-foreground">Current stock</div>
-                                <div className="font-medium tabular-nums">
+                        <div className="flex items-center gap-3 rounded-xl border border-border px-4 py-3">
+                            <div className="flex flex-1 flex-col">
+                                <span className="text-caption text-muted-foreground">Current stock</span>
+                                <span className="text-body-strong tabular-nums whitespace-pre">
                                     {num(ingredient.stock_qty)} {ingredient.unit}
-                                </div>
+                                    {Math.abs(ingredient.stock_qty) >= 1000 && ['g', 'ml'].includes(ingredient.unit) && `  (${stockText(ingredient.stock_qty, ingredient.unit)})`}
+                                </span>
                             </div>
-                            <div>
-                                <div className="text-caption text-muted-foreground">Average cost</div>
-                                <div className="font-medium tabular-nums">
-                                    Rp {cost(ingredient.avg_cost)} / {ingredient.unit}
-                                </div>
-                            </div>
-                            <div>
-                                <div className="text-caption text-muted-foreground">Cost in recipes</div>
-                                <div className="font-medium tabular-nums">
-                                    Rp {cost(ingredient.avg_cost / ((form.data.yield_pct || 100) / 100))} / {ingredient.unit}
-                                </div>
-                            </div>
-                            <p className="col-span-3 text-caption text-muted-foreground">Changed by goods receipts and sales. Not edited by hand.</p>
+                            {ingredient.stock_qty <= 0 ? (
+                                <Badge tone="danger">Out of stock</Badge>
+                            ) : ingredient.low_stock ? (
+                                <Badge tone="warning">Low stock</Badge>
+                            ) : (
+                                <Badge tone="success">In stock</Badge>
+                            )}
+                            <span className="w-[166px] shrink-0" aria-hidden />
                         </div>
                     )}
 
                     <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">
-                            <span className="text-body font-medium">Purchase units</span>
+                            <span className="text-body-strong">Purchase units</span>
                             <Button
                                 type="button"
-                                variant="link"
+                                variant="ghost"
                                 size="sm"
                                 onClick={() =>
                                     form.setData('purchase_units', [
@@ -364,63 +384,112 @@ function IngredientSheet({
                                     ])
                                 }
                             >
-                                <Plus /> Add unit
+                                <PlusIcon /> Add unit
                             </Button>
                         </div>
-                        {form.data.purchase_units.map((p, n) => (
-                            <div key={p.id ?? `new-${n}`} className="grid grid-cols-[1fr_6rem_6rem_auto] items-end gap-2">
-                                <Input
-                                    aria-label="Purchase unit name"
-                                    placeholder="e.g. Bag 5 kg"
-                                    value={p.name}
-                                    onChange={(e) => setLine(n, { name: e.target.value })}
-                                    error={err[`purchase_units.${n}.name`]}
-                                />
-                                <Input
-                                    aria-label="Contains"
-                                    type="number"
-                                    min={0}
-                                    step="any"
-                                    value={p.contains_qty}
-                                    onChange={(e) => setLine(n, { contains_qty: e.target.value as unknown as number })}
-                                    error={err[`purchase_units.${n}.contains_qty`]}
-                                />
-                                <div>
-                                    <Select value={String(p.unit_id)} onValueChange={(v) => setLine(n, { unit_id: Number(v) })}>
-                                        <SelectTrigger aria-label="Contains unit">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {sameType.map((u) => (
-                                                <SelectItem key={u.id} value={String(u.id)}>
-                                                    {u.symbol}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    {err[`purchase_units.${n}.unit_id`] && (
-                                        <span className="text-caption text-destructive">{err[`purchase_units.${n}.unit_id`]}</span>
-                                    )}
+                        {form.data.purchase_units.length > 0 && (
+                            <div className="overflow-hidden rounded-md border border-border">
+                                <div className="flex h-10 items-center bg-muted px-4 text-overline font-medium text-muted-foreground">
+                                    <span className="flex-1">Unit</span>
+                                    <span className="w-[110px]">Contains</span>
+                                    <span className="w-[110px] text-right">Last price</span>
+                                    <span className="w-[70px] text-right">Per {unit}</span>
+                                    <span className="w-9" />
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label="Remove unit"
-                                    onClick={() => form.setData('purchase_units', form.data.purchase_units.filter((_, k) => k !== n))}
-                                >
-                                    <Trash2 />
-                                </Button>
+                                {form.data.purchase_units.map((p, n) => {
+                                    const last = saved.find((u) => u.id === p.id)?.last_price ?? null;
+                                    const editable = p.id === undefined || open.includes(n);
+                                    const remove = (
+                                        <IconButton
+                                            variant="ghost"
+                                            size="sm"
+                                            className="text-muted-foreground"
+                                            aria-label="Remove unit"
+                                            icon={<TrashIcon />}
+                                            onClick={() => (form.setData('purchase_units', form.data.purchase_units.filter((_, k) => k !== n)), setOpen(open.filter((k) => k < n)))}
+                                        />
+                                    );
+                                    return editable ? (
+                                        <div key={p.id ?? `new-${n}`} className="grid grid-cols-[1fr_6rem_6rem_auto] items-start gap-2 border-t border-border p-2">
+                                            <Input
+                                                aria-label="Purchase unit name"
+                                                placeholder="e.g. Bag 5 kg"
+                                                value={p.name}
+                                                onChange={(e) => setLine(n, { name: e.target.value })}
+                                                error={err[`purchase_units.${n}.name`]}
+                                            />
+                                            <Input
+                                                aria-label="Contains"
+                                                type="number"
+                                                min={0}
+                                                step="any"
+                                                value={p.contains_qty}
+                                                onChange={(e) => setLine(n, { contains_qty: e.target.value as unknown as number })}
+                                                error={err[`purchase_units.${n}.contains_qty`]}
+                                            />
+                                            <div>
+                                                <Select value={String(p.unit_id)} onValueChange={(v) => setLine(n, { unit_id: Number(v) })}>
+                                                    <SelectTrigger aria-label="Contains unit">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {sameType.map((u) => (
+                                                            <SelectItem key={u.id} value={String(u.id)}>
+                                                                {u.symbol}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                {err[`purchase_units.${n}.unit_id`] && <span className="text-caption text-destructive">{err[`purchase_units.${n}.unit_id`]}</span>}
+                                            </div>
+                                            <div className="flex h-[38px] items-center">{remove}</div>
+                                        </div>
+                                    ) : (
+                                        <div key={p.id} className="flex h-11 items-center border-t border-border px-4">
+                                            <button type="button" aria-label={`Edit unit ${p.name}`} onClick={() => setOpen([...open, n])} className="flex-1 text-left text-body-strong outline-none focus-visible:underline">
+                                                {p.name}
+                                            </button>
+                                            <span className="w-[110px] tabular-nums">
+                                                {num(Number(p.contains_qty))} {unit}
+                                            </span>
+                                            <span className="w-[110px] text-right tabular-nums">{last ? formatRupiah(last) : '—'}</span>
+                                            <span className="w-[70px] text-right tabular-nums text-subtle-foreground">{last ? `Rp ${cost(last / Number(p.contains_qty))}` : '—'}</span>
+                                            <span className="flex w-9 justify-end">{remove}</span>
+                                        </div>
+                                    );
+                                })}
                             </div>
-                        ))}
-                        {form.data.purchase_units.length === 0 && (
-                            <p className="text-caption text-muted-foreground">Add the way you buy it, e.g. Bag 5 kg.</p>
                         )}
+                        {form.data.purchase_units.length === 0 && <p className="text-caption text-muted-foreground">Add the way you buy it, e.g. Bag 5 kg.</p>}
+                        {err.purchase_units && <span className="text-caption text-destructive">{err.purchase_units}</span>}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3">
-                        <div className="col-span-2 flex flex-col gap-1.5">
-                            <span className="text-body font-medium">Main supplier</span>
+                    {ingredient && (
+                        <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary p-4">
+                            <div className="flex gap-3">
+                                {[
+                                    ['Average cost', ingredient.avg_cost, 'weighted, as bought'],
+                                    ['Cost in recipes', ingredient.avg_cost / ((form.data.yield_pct || 100) / 100), `average ÷ ${form.data.yield_pct || 100}% yield`],
+                                ].map(([label, value, sub]) => (
+                                    <div key={label as string} className="flex flex-1 flex-col">
+                                        <span className="text-caption text-muted-foreground">{label}</span>
+                                        <span className="text-h4 tabular-nums">
+                                            Rp {cost(value as number)} / {ingredient.unit}
+                                        </span>
+                                        <span className="text-caption text-subtle-foreground">{sub}</span>
+                                    </div>
+                                ))}
+                                <div className="flex-1" aria-hidden />
+                            </div>
+                            <p className="text-caption text-muted-foreground">
+                                Updated on every goods receipt: (stock value + purchase value) ÷ (stock qty + purchase qty). Not edited by hand.
+                            </p>
+                        </div>
+                    )}
+
+                    <div className="flex gap-3">
+                        <div className="flex flex-1 flex-col gap-1.5">
+                            <span className="text-body-strong">Main supplier</span>
                             <Select
                                 value={form.data.supplier_id ? String(form.data.supplier_id) : NONE}
                                 onValueChange={(v) => form.setData('supplier_id', v === NONE ? null : Number(v))}
@@ -438,49 +507,51 @@ function IngredientSheet({
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Input
-                            label="Lead time (days)"
-                            type="number"
-                            min={0}
-                            placeholder={supplier ? String(supplier.lead_time_days) : '1'}
-                            value={form.data.lead_time_days ?? ''}
-                            onChange={(e) => form.setData('lead_time_days', e.target.value === '' ? null : Number(e.target.value))}
-                            error={form.errors.lead_time_days}
-                        />
+                        <div className="w-[110px] shrink-0">
+                            <FormattedInput
+                                label="Lead time"
+                                value={form.data.lead_time_days}
+                                format={days}
+                                placeholder={supplier ? days(supplier.lead_time_days) : '1 day'}
+                                onValue={(v) => form.setData('lead_time_days', v === '' ? null : (v as unknown as number))}
+                                error={form.errors.lead_time_days}
+                            />
+                        </div>
+                        <div className="w-[110px] shrink-0" aria-hidden />
                     </div>
                     <p className="text-caption text-muted-foreground">
                         Lead time follows the main supplier (Master Data &gt; Suppliers); change it here only for this ingredient.
                     </p>
 
-                    {ingredient && (
+                    {ingredient && !ingredient.is_active && (
                         <div className="flex items-center gap-3 rounded-lg border border-border px-4 py-3">
                             <div className="flex-1">
-                                <div className="font-medium">Active</div>
+                                <div className="text-body-strong">Active</div>
                                 <div className="text-caption text-muted-foreground">Off: hidden from new recipes and receipts; history stays</div>
                             </div>
                             <Switch aria-label="Active" checked={form.data.is_active} onCheckedChange={(v) => form.setData('is_active', v)} />
                         </div>
                     )}
-                    <div className="mt-auto flex items-center justify-end gap-3">
-                        {ingredient?.is_active && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                className="mr-auto"
-                                onClick={() => router.delete(`/ingredients/${ingredient.id}`, { preserveScroll: true, onSuccess: onClose })}
-                            >
-                                Deactivate
-                            </Button>
-                        )}
-                        <Button type="button" variant="secondary" onClick={onClose}>
-                            Cancel
+                </div>
+                <div className="mt-auto flex items-center justify-end gap-2.5">
+                    {ingredient?.is_active && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className="mr-auto"
+                            onClick={() => router.delete(`/ingredients/${ingredient.id}`, { preserveScroll: true, onSuccess: onClose })}
+                        >
+                            Deactivate
                         </Button>
-                        <Button type="submit" loading={form.processing}>
-                            {ingredient ? 'Save changes' : 'Add ingredient'}
-                        </Button>
-                    </div>
-                </form>
-            </SheetContent>
-        </Sheet>
+                    )}
+                    <Button type="button" variant="secondary" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" loading={form.processing}>
+                        <CheckIcon /> {ingredient ? 'Save changes' : 'Add ingredient'}
+                    </Button>
+                </div>
+            </form>
+        </PosSheet>
     );
 }

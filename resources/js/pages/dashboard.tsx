@@ -1,15 +1,7 @@
-import { Head, router, usePage } from "@inertiajs/react";
-import {
-    Clock,
-    CookingPot,
-    LogOut,
-    Receipt,
-    ShoppingBag,
-    Wallet,
-} from "lucide-react";
-import { useRef, useState } from "react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
 import { Money } from "@/components/maple/money";
-import { PageHeader } from "@/components/maple/page-header";
 import { StatCard } from "@/components/maple/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,8 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatRupiah } from "@/lib/money";
-import { dashboard } from "@/routes";
 import { cn, uuid } from "@/lib/utils";
+import pos from "@/routes/pos";
 
 type Shift = {
     id: number;
@@ -35,10 +27,23 @@ type Shift = {
     cash_refunds: number;
     expected_cash: number;
 };
+type Stat = { value: number; change_pct: number | null };
+type RecentOrder = {
+    number: string;
+    table_or_pickup: string;
+    guest: string;
+    items: number;
+    total: number;
+    status: keyof typeof AGO_TONE;
+    photo_url: string | null;
+    time: string;
+};
 type Props = {
-    stats: { orders: number; revenue?: number };
+    now: string;
+    stats: { orders: Stat; revenue?: Stat };
     kitchen: { pending: number; cooking: number; ready: number };
     sales_by_hour?: { hour: number; total: number }[];
+    recent_orders: RecentOrder[];
     shift: Shift | null;
 };
 
@@ -81,140 +86,265 @@ function CashInput({
     );
 }
 
-export default function Dashboard({
-    stats,
-    kitchen,
-    sales_by_hour,
-    shift,
-}: Props) {
-    const canShift =
-        usePage().props.auth.user.permissions.includes("pos.shift");
+const AGO_TONE = { served: "success", picked_up: "success", ready: "success", cooking: "warning", pending: "info", waiting: "neutral", rejected: "danger", voided: "danger" } as const;
+const AGO_LABEL: Record<string, string> = { served: "Completed", picked_up: "Completed", ready: "Ready", cooking: "Cooking", pending: "Pending", waiting: "Waiting", rejected: "Cancelled", voided: "Cancelled" };
+
+/** Vs-yesterday trend next to a figure; null (no sales yesterday) draws nothing. */
+function Trend({ pct }: { pct: number | null }) {
+    if (pct === null) return null;
+    const tone = pct > 0 ? "text-success" : pct < 0 ? "text-destructive" : "text-muted-foreground";
+    return (
+        <span className={cn("inline-flex items-center gap-0.5 text-overline font-medium", tone)} aria-label={`${pct}% vs yesterday`}>
+            {pct !== 0 && (pct > 0 ? <ArrowUpIcon size={12} className="stroke-[2.4]" /> : <ArrowDownIcon size={12} className="stroke-[2.4]" />)}
+            {Math.abs(pct)}%
+        </span>
+    );
+}
+
+/** "Rp 8,4 jt" for millions (the design's short form), full rupiah below 100 rb. */
+const jt = (n: number) => (n >= 100_000 ? `Rp ${(n / 1e6).toFixed(1).replace(".", ",")} jt` : formatRupiah(n));
+
+/** Axis ceiling for the hourly bars: the peak rounded up to 1, 2, 2.5, 5 or 10 times a power of ten. */
+const niceCeil = (n: number) => {
+    const p = 10 ** Math.floor(Math.log10(n));
+    return p * ([1, 2, 2.5, 5, 10].find((m) => m * p >= n) ?? 10);
+};
+
+function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; now: number; onOpen: () => void; onClose: () => void }) {
+    if (!shift)
+        return (
+            <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full bg-neutral-400" />
+                    <div className="flex flex-col">
+                        <span className="text-body-strong text-foreground">Not clocked in</span>
+                        <span className="text-caption text-muted-foreground">Clock in to start taking orders</span>
+                    </div>
+                </div>
+                <Button onClick={onOpen}>
+                    <ClockIcon /> Clock In
+                </Button>
+            </div>
+        );
+    const mins = Math.max(0, Math.floor((now - new Date(shift.opened_at).getTime()) / 60000));
+    return (
+        <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 rounded-full bg-success-soft py-1.5 pr-4 pl-3">
+                <span className="size-2.5 rounded-full bg-success ring-4 ring-success/20" />
+                <div className="flex flex-col">
+                    <span className="text-body-strong text-success">Shift active</span>
+                    <span className="text-caption text-subtle-foreground">
+                        Since {clock(shift.opened_at)} · {Math.floor(mins / 60)}h {mins % 60}m
+                    </span>
+                </div>
+            </div>
+            <Button variant="outline" onClick={onClose}>
+                <LogoutIcon /> Close Shift
+            </Button>
+        </div>
+    );
+}
+
+/** Today's Overview: orders and revenue with the hourly sales line. Customers and the period picker do not exist yet. */
+function Overview({ stats, sales }: { stats: Props["stats"]; sales?: { hour: number; total: number }[] }) {
+    const kpis = [
+        { label: "Total Orders", value: String(stats.orders.value), pct: stats.orders.change_pct, icon: <UtensilsIcon size={20} />, tone: "bg-orange-100 text-orange-500" },
+        ...(stats.revenue ? [{ label: "Total Revenue", value: jt(stats.revenue.value), pct: stats.revenue.change_pct, icon: <WalletIcon size={20} />, tone: "bg-warning-100 text-warning-400" }] : []),
+    ];
+    const max = Math.max(1, ...(sales ?? []).map((s) => s.total));
+    const pts = (sales ?? []).length > 1 ? sales!.map((s, i) => [2 + (i * 299) / (sales!.length - 1), 80 - (s.total / max) * 60] as const) : [];
+    const line = pts.map(([x, y]) => `${x} ${y}`).join(" L");
+    return (
+        <section aria-label="Today's overview" className="flex flex-col gap-3 overflow-hidden rounded-xl bg-card p-4 shadow-e1 xl:h-[292px] xl:shrink-0 [&>*]:shrink-0">
+            <div className="flex h-[28px] items-center">
+                <h3 className="text-h4 text-foreground">Today's Overview</h3>
+            </div>
+            <hr className="border-border" />
+            <div className="flex">
+                {kpis.map((k, i) => (
+                    <div key={k.label} className={cn("flex-1 basis-0 flex flex-col items-center gap-0.5", i > 0 && "border-l border-border")}>
+                        <span className={cn("flex size-9 items-center justify-center rounded-full", k.tone)}>{k.icon}</span>
+                        <span className="text-numeric text-foreground">{k.value}</span>
+                        <span className="text-caption text-subtle-foreground">{k.label}</span>
+                        {k.pct !== null && (
+                            <span className={cn("flex items-center gap-0.5 pt-1.5 text-[12px] font-semibold", k.pct > 0 ? "text-success" : k.pct < 0 ? "text-destructive" : "text-muted-foreground")}>
+                                {k.pct !== 0 && (k.pct > 0 ? <ArrowUpIcon size={12} className="stroke-[2.4]" /> : <ArrowDownIcon size={12} className="stroke-[2.4]" />)}
+                                {Math.abs(k.pct)}%
+                            </span>
+                        )}
+                    </div>
+                ))}
+                {/* New Customers (design's third column) is not built yet: the slot stays empty so the other two keep the design's positions. */}
+                <div className="hidden flex-1 basis-0 border-l border-border xl:block" aria-hidden="true" />
+            </div>
+            <hr className="border-border" />
+            {pts.length > 0 && (
+                <div className="relative h-[82px]">
+                    <svg viewBox="0 0 303 82" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="spark-area" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stopColor="var(--color-chart-1)" stopOpacity="0.22" />
+                                <stop offset="1" stopColor="var(--color-chart-1)" stopOpacity="0" />
+                            </linearGradient>
+                        </defs>
+                        <path d={`M${line} L301 82 L2 82 Z`} fill="url(#spark-area)" />
+                        <path d={`M${line}`} fill="none" stroke="var(--color-chart-1)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+                    </svg>
+                    {pts.slice(1, -1).map(([x, y]) => (
+                        <span key={x} className="absolute size-1.5 rounded-full bg-chart-1" style={{ left: `calc(${(x / 303) * 100}% - 3px)`, top: y - 3 }} />
+                    ))}
+                    {stats.revenue?.change_pct != null && (
+                        <Badge tone="primary" appearance="solid" className="absolute -top-1.5 right-0">
+                            {stats.revenue.change_pct > 0 ? "+" : ""}
+                            {stats.revenue.change_pct}%
+                        </Badge>
+                    )}
+                </div>
+            )}
+        </section>
+    );
+}
+
+export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hour, recent_orders, shift }: Props) {
+    const perms = usePage().props.auth.user.permissions;
+    const canShift = perms.includes("pos.shift");
     const [dialog, setDialog] = useState<"open" | "close" | null>(null);
-    const peak = Math.max(1, ...(sales_by_hour ?? []).map((h) => h.total));
+    // The server clock leads: the page keeps its offset so the date line and shift timer agree with the outlet, not the device.
+    const offset = useRef(new Date(serverNow).getTime() - Date.now());
+    const [now, setNow] = useState(() => new Date(serverNow).getTime());
+    useEffect(() => {
+        const t = setInterval(() => setNow(Date.now() + offset.current), 30_000);
+        return () => clearInterval(t);
+    }, []);
+    const date = new Date(now);
+    const dateLine = `${date.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Jakarta" })}, ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })} · ${clock(date.toISOString())}`;
+    const ceiling = niceCeil(Math.max(1, ...(sales_by_hour ?? []).map((h) => h.total)));
+    const peak = (sales_by_hour ?? []).reduce<{ hour: number; total: number } | null>((p, h) => (!p || h.total > p.total ? h : p), null);
 
     return (
         <>
             <Head title="Dashboard" />
-            <div className="flex flex-col gap-5 p-4 md:p-6">
-                <PageHeader
-                    title="Dashboard"
-                    subtitle="Today's trading day"
-                    actions={
-                        canShift &&
-                        (shift ? (
-                            <>
-                                <Badge tone="success">
-                                    Shift active · since{" "}
-                                    {clock(shift.opened_at)}
-                                </Badge>
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setDialog("close")}
-                                >
-                                    <LogOut /> Close Shift
-                                </Button>
-                            </>
-                        ) : (
-                            <Button onClick={() => setDialog("open")}>
-                                <Clock /> Clock In
-                            </Button>
-                        ))
-                    }
-                />
-
-                <img
-                    src="/images/hero-food.png"
-                    alt=""
-                    className="h-40 w-full rounded-xl object-cover md:h-52"
-                />
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-                    <StatCard
-                        label="Orders today"
-                        value={stats.orders}
-                        icon={<ShoppingBag />}
-                    />
-                    {stats.revenue !== undefined && (
-                        <StatCard
-                            label="Revenue today"
-                            value={<Money amount={stats.revenue} />}
-                            tone="orange"
-                            icon={<Wallet />}
-                        />
-                    )}
-                    <StatCard
-                        label="Pending"
-                        value={kitchen.pending}
-                        tone="plum"
-                        icon={<Receipt />}
-                        helper="kitchen"
-                    />
-                    <StatCard
-                        label="Cooking"
-                        value={kitchen.cooking}
-                        tone="amber"
-                        icon={<CookingPot />}
-                        helper="kitchen"
-                    />
-                    <StatCard
-                        label="Ready"
-                        value={kitchen.ready}
-                        tone="leaf"
-                        icon={<Receipt />}
-                        helper="to serve"
-                    />
-                </div>
-
-                {sales_by_hour && (
-                <div className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
-                    <h3 className="text-h4">Sales by hour</h3>
-                    {sales_by_hour.length === 0 ? (
-                        <p className="py-8 text-center text-body text-muted-foreground">
-                            No sales yet today.
+            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <h1 className="text-h1 text-foreground">Dashboard</h1>
+                        <p className="flex items-center gap-2 text-body text-muted-foreground">
+                            <CalendarDIcon size={16} /> {dateLine}
                         </p>
-                    ) : (
-                        <ul
-                            className="flex h-48 items-end gap-2"
-                            aria-label="Sales by hour"
-                        >
-                            {sales_by_hour.map((h) => (
-                                <li
-                                    key={h.hour}
-                                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                                    title={formatRupiah(h.total)}
-                                >
-                                    <div
-                                        className={cn(
-                                            "w-full rounded-t-md",
-                                            h.total === peak
-                                                ? "bg-orange-500"
-                                                : "bg-primary",
-                                        )}
-                                        style={{
-                                            height: `${(h.total / peak) * 100}%`,
-                                        }}
-                                    />
-                                    <span className="text-caption text-muted-foreground">
-                                        {String(h.hour).padStart(2, "0")}:00
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                    </div>
+                    {canShift && <ShiftControl shift={shift} now={now} onOpen={() => setDialog("open")} onClose={() => setDialog("close")} />}
                 </div>
-                )}
+
+                <div className="flex flex-1 flex-col gap-6 xl:flex-row">
+                    <div className="flex min-w-0 flex-col gap-5 xl:flex-1">
+                        <section className="relative flex h-[253px] flex-col items-start justify-start gap-3 overflow-hidden rounded-xl bg-hero bg-[image:var(--gradient-hero-warm)] pt-10 pl-8">
+                            <img src="/images/hero-food.png" alt="" className="absolute top-0 right-0 hidden h-full w-[448px] object-cover md:block" />
+                            <div className="absolute top-0 right-[448px] hidden h-full w-[72px] translate-x-[72px] bg-gradient-to-r from-[#FCEFE3] to-[#FCEFE300] md:block" />
+                            <h2 className="relative text-display text-foreground">
+                                Good Food,
+                                <br />
+                                Good <span className="text-link">Mood!</span>
+                            </h2>
+                            <p className="relative text-body-lg text-foreground">Delicious meals, delivered with love.</p>
+                            {perms.includes("pos.order") && (
+                                <Button asChild className="relative">
+                                    <Link href={pos.index()}>
+                                        View Menu <ArrowRightIcon />
+                                    </Link>
+                                </Button>
+                            )}
+                        </section>
+
+                        {sales_by_hour && (
+                            <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex-1">
+                                <div className="flex items-center gap-2">
+                                    <h3 className="flex-1 text-h4 text-foreground">Sales by hour</h3>
+                                    {peak && <Badge tone="primary">Peak {String(peak.hour).padStart(2, "0")}:00</Badge>}
+                                </div>
+                                {sales_by_hour.length === 0 ? (
+                                    <p className="py-8 text-center text-body text-muted-foreground">No sales yet today.</p>
+                                ) : (
+                                    <ul className="flex items-end justify-between" aria-label="Sales by hour">
+                                        {sales_by_hour.map((h) => (
+                                            <li key={h.hour} className="group flex min-w-0 flex-col items-center gap-2" title={formatRupiah(h.total)}>
+                                                <span className="rounded-full bg-inverse px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-inverse-foreground opacity-0 group-hover:opacity-100">
+                                                    {jt(h.total)}
+                                                </span>
+                                                <div className="flex h-40 w-10 flex-col justify-end rounded-[12px] bg-secondary">
+                                                    <div className={cn("rounded-[12px]", h === peak ? "bg-chart-2" : "bg-chart-1")} style={{ height: `${(h.total / ceiling) * 100}%` }} />
+                                                </div>
+                                                <span className="text-caption text-muted-foreground">{String(h.hour).padStart(2, "0")}:00</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
+                        )}
+                    </div>
+
+                    <div className="flex flex-col gap-5 xl:w-[335px] xl:shrink-0">
+                        <Overview stats={stats} sales={sales_by_hour} />
+                        {recent_orders.length > 0 && (
+                            <section aria-label="Recent orders" className="flex flex-col gap-1 rounded-xl bg-card p-4 pb-0 shadow-e1 xl:min-h-0 xl:flex-[1_1_0px]">
+                                <h3 className="box-content flex min-h-[26px] items-center border-b border-border pb-3.5 text-h4 text-foreground">Recent Orders</h3>
+                                <ul className="flex min-h-0 flex-col overflow-y-auto">
+                                    {recent_orders.map((o) => (
+                                        <li key={o.number} className="flex items-center gap-3.5 py-2">
+                                            {o.photo_url ? <img src={o.photo_url} alt="" className="mt-px size-12 shrink-0 self-start rounded-full object-cover" /> : <span className="mt-px flex size-12 shrink-0 items-center justify-center self-start rounded-full bg-primary-soft text-link"><BagIcon size={20} /></span>}
+                                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                                <span className="text-[13px] leading-[18px] font-semibold text-foreground">{o.number}</span>
+                                                <span className="truncate text-caption leading-4 text-subtle-foreground">{o.table_or_pickup}</span>
+                                                <span className="text-caption leading-4 text-muted-foreground">{o.time}</span>
+                                            </div>
+                                            <div className="flex flex-col items-end gap-1.5">
+                                                <Money amount={o.total} className="text-[13px] font-semibold text-foreground" />
+                                                <Badge tone={AGO_TONE[o.status]}>{AGO_LABEL[o.status]}</Badge>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
+                    </div>
+                </div>
+
+                <div className="flex flex-col gap-4 xl:flex-row">
+                    <StatCard className="xl:w-[280px]" label="Total Orders" value={stats.orders.value} tone="maple" icon={<CartIcon />} helper={<Trend pct={stats.orders.change_pct} />} />
+                    {stats.revenue && <StatCard className="xl:w-[280px]" label="Total Revenue" value={<Money amount={stats.revenue.value} />} tone="orange" icon={<WalletIcon />} helper={<Trend pct={stats.revenue.change_pct} />} />}
+                    <KitchenStrip kitchen={kitchen} />
+                </div>
             </div>
 
-            {dialog === "open" && (
-                <ClockInDialog onClose={() => setDialog(null)} />
-            )}
-            {dialog === "close" && shift && (
-                <CloseShiftDialog
-                    shift={shift}
-                    onClose={() => setDialog(null)}
-                />
-            )}
+            {dialog === "open" && <ClockInDialog onClose={() => setDialog(null)} />}
+            {dialog === "close" && shift && <CloseShiftDialog shift={shift} onClose={() => setDialog(null)} />}
         </>
+    );
+}
+
+function KitchenStrip({ kitchen }: { kitchen: Props["kitchen"] }) {
+    const segs = [
+        { label: "Pending", n: kitchen.pending, icon: <ClockIcon size={20} />, tone: "bg-info-soft text-info" },
+        { label: "Cooking", n: kitchen.cooking, icon: <FlameIcon size={20} />, tone: "bg-warning-soft text-warning" },
+        { label: "Ready", n: kitchen.ready, icon: <CheckCircleIcon size={20} />, tone: "bg-success-soft text-success" },
+    ];
+    return (
+        <section aria-label="Kitchen status" className="flex h-[90px] flex-1 items-center gap-3 rounded-xl bg-card px-5 shadow-e1">
+            <div className="flex w-[104px] shrink-0 flex-col gap-0.5">
+                <span className="text-body-sm text-subtle-foreground">Kitchen Status</span>
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-success">
+                    <span className="size-1.5 rounded-full bg-success" /> Live
+                </span>
+            </div>
+            {segs.map((s) => (
+                <div key={s.label} className="flex flex-1 items-center gap-3 border-l border-border pl-4">
+                    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", s.tone)}>{s.icon}</span>
+                    <div className="flex flex-col">
+                        <span className="text-h2 text-foreground">{s.n}</span>
+                        <span className="text-caption text-subtle-foreground">{s.label}</span>
+                    </div>
+                </div>
+            ))}
+        </section>
     );
 }
 
@@ -286,7 +416,7 @@ function ClockInDialog({ onClose }: { onClose: () => void }) {
                         onClick={submit}
                         disabled={sending || cash === null}
                     >
-                        <Clock /> Clock In
+                        <ClockIcon /> Clock In
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -399,19 +529,10 @@ function CloseShiftDialog({
                             (diff !== 0 && note.trim() === "")
                         }
                     >
-                        <LogOut /> Close Shift
+                        <LogoutIcon /> Close Shift
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
     );
 }
-
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: "Dashboard",
-            href: dashboard(),
-        },
-    ],
-};

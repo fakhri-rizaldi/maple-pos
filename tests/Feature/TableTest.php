@@ -83,3 +83,25 @@ it('blocks tables pages without master.tables', function () {
     $this->get('/tables/print')->assertForbidden();
     $this->post('/tables', ['name' => 'T1', 'area' => 'A', 'seats' => 2])->assertForbidden();
 });
+
+it('lists the open bill total per table and the QR share of today\'s dine-in orders', function () {
+    $table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => true]);
+    $bill = Bill::forceCreate(['number' => 'B-1', 'type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => 'Guest', 'business_date' => today(), 'opened_at' => now()]);
+    $item = App\Models\MenuItem::create(['name' => 'Burger', 'menu_category_id' => App\Models\MenuCategory::create(['name' => 'Food'])->id, 'price' => 35000]);
+    foreach (['qr' => 'served', 'cashier' => 'served', 'rejected-qr' => 'rejected'] as $i => $status) {
+        $order = App\Models\Order::forceCreate(['bill_id' => $bill->id, 'number' => "#O$i", 'source' => str_replace('rejected-', '', $i), 'status' => $status]);
+        $order->lines()->forceCreate(['menu_item_id' => $item->id, 'name' => 'Burger', 'qty' => 2, 'unit_price' => 35000, 'options' => [], 'choice_ids' => [], 'discount_amount' => 0]);
+    }
+
+    $this->get('/tables')->assertInertia(fn ($page) => $page
+        ->where('tables.0.open_total', 140000) // the rejected order is not on the bill
+        ->where('qr_orders_today', 1)->where('qr_share', 50));
+});
+
+it('prints inactive tables only when asked and passes the large-name flag', function () {
+    Table::create(['name' => 'T1', 'area' => 'Main hall', 'seats' => 2, 'is_active' => true]);
+    Table::create(['name' => 'T2', 'area' => 'Main hall', 'seats' => 2, 'is_active' => false]);
+
+    $this->get('/tables/print')->assertInertia(fn ($page) => $page->has('tables', 1)->where('large', true));
+    $this->get('/tables/print?inactive=1&large=0')->assertInertia(fn ($page) => $page->has('tables', 2)->where('large', false));
+});

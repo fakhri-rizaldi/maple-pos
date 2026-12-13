@@ -23,7 +23,7 @@ export function Logo({
             <img
                 src={full ? '/maple/logo-full.png' : '/maple/logo-mark.png'}
                 alt="The Maple Board Game Cafe"
-                className={cn(full ? 'h-24 w-auto' : 'size-full object-contain', background === 'transparent' && 'drop-shadow-[0_1px_3px_rgb(43_26_18/0.2)]')}
+                className={cn(full ? 'h-[120px] w-auto' : 'size-full object-contain', background === 'transparent' && 'drop-shadow-[0_1px_3px_rgb(43_26_18/0.2)]')}
             />
         </span>
     )

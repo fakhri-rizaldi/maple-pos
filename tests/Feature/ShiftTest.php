@@ -138,8 +138,8 @@ it('shows today\'s orders, sales and kitchen counts on the dashboard by business
     $this->kasir->givePermissionTo('reports.sales');
     $this->actingAs($this->kasir)->get('/dashboard')->assertOk()->assertInertia(fn ($p) => $p
         ->component('dashboard')
-        ->where('stats.orders', 2)
-        ->where('stats.revenue', 162800)
+        ->where('stats.orders.value', 2)
+        ->where('stats.revenue.value', 162800)
         ->where('kitchen', ['pending' => 2, 'cooking' => 1, 'ready' => 0])
         ->where('sales_by_hour', [['hour' => 10, 'total' => 162800]])
         ->where('shift.opened_by', $this->kasir->name)

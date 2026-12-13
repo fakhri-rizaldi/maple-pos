@@ -1,5 +1,5 @@
 import * as SheetPrimitive from "@radix-ui/react-dialog"
-import { XIcon } from "lucide-react"
+import { XIcon } from "@/components/icons"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -46,9 +46,12 @@ function SheetContent({
   className,
   children,
   side = "right",
+  close = true,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
+  /** false when the sheet draws its own close button in its header. */
+  close?: boolean
 }) {
   return (
     <SheetPortal>
@@ -70,10 +73,12 @@ function SheetContent({
         {...props}
       >
         {children}
-        <SheetPrimitive.Close className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full text-subtle-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30">
-          <XIcon className="size-4" />
-          <span className="sr-only">Close</span>
-        </SheetPrimitive.Close>
+        {close && (
+          <SheetPrimitive.Close className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full text-subtle-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30">
+            <XIcon className="size-4" />
+            <span className="sr-only">Close</span>
+          </SheetPrimitive.Close>
+        )}
       </SheetPrimitive.Content>
     </SheetPortal>
   )

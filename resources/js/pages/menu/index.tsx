@@ -1,15 +1,16 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { CheckIcon, EditIcon, InfoIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
+import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
-import { PageHeader } from '@/components/maple/page-header';
 import { SearchBar } from '@/components/maple/search-bar';
+import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Pagination } from '@/components/ui/pagination';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
@@ -32,6 +33,7 @@ type Item = {
     allow_notes: boolean;
     cost: number;
     margin: number | null;
+    updated_at: string;
     recipe: Line[];
     option_groups: Group[];
 };
@@ -40,13 +42,36 @@ type Ingredient = { id: number; name: string; base_unit_id: number; unit: string
 type UnitRow = { id: number; symbol: string; type: string; factor: number };
 type Catalog = { ingredients: Ingredient[]; units: UnitRow[] };
 
-const num = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+const num = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
 const tone = ['primary', 'info', 'warning', 'success'] as const;
+const PAGE_SIZE = 8;
+const ZONE = 'Asia/Jakarta';
 
-export default function Menu({ items, categories, ingredients, units }: { items: Item[]; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[] }) {
+/** Stock as the kitchen says it: grams and millilitres switch to kg and L from 1000. */
+function stockText(qty: number, unit: string) {
+    if (qty >= 1000 && unit === 'g') return `${num(qty / 1000)} kg`;
+    if (qty >= 1000 && unit === 'ml') return `${num(qty / 1000)} L`;
+    return `${num(qty)} ${unit}`;
+}
+
+/** "Today, 09:12", "Yesterday, 18:40" or "8 Dec 2026", by the outlet's day. */
+function updatedLabel(iso: string, now: string) {
+    const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: ZONE });
+    const at = new Date(iso);
+    const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: ZONE });
+    const today = new Date(now);
+    if (day(at) === day(today)) return `Today, ${time}`;
+    if (day(at) === day(new Date(today.getTime() - 86_400_000))) return `Yesterday, ${time}`;
+    return at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: ZONE });
+}
+
+const cell = 'px-0! first:pl-4! last:pr-4!';
+
+export default function Menu({ now, items, categories, ingredients, units }: { now: string; items: Item[]; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[] }) {
     const [tab, setTab] = useState('all');
     const [status, setStatus] = useState('all');
     const [query, setQuery] = useState('');
+    const [page, setPage] = useState(1);
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
 
     const count = (id?: number) => items.filter((i) => id === undefined || i.menu_category_id === id).length;
@@ -56,22 +81,36 @@ export default function Menu({ items, categories, ingredients, units }: { items:
             (status === 'all' || i.is_available === (status === 'available')) &&
             i.name.toLowerCase().includes(query.toLowerCase()),
     );
+    const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+    const current = Math.min(page, pageCount);
+    const rows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
     const unavailable = items.filter((i) => !i.is_available).length;
+    useEffect(() => setPage(1), [tab, status, query]);
+
+    // The list switch saves like the panel does: the same endpoint with the item's own fields; recipe and options are left out, so they stay as they are.
+    const toggle = (i: Item, is_available: boolean) =>
+        router.put(
+            `/menu/${i.id}`,
+            { menu_category_id: i.menu_category_id, name: i.name, description: i.description ?? '', price: i.price, is_available, show_in_qr: i.show_in_qr, allow_notes: i.allow_notes },
+            { preserveScroll: true },
+        );
 
     return (
         <>
             <Head title="Menu List" />
-            <div className="flex flex-col gap-5 p-4 md:p-6">
-                <PageHeader
-                    title="Menu List"
-                    subtitle={`${items.length} items in ${categories.length} categories · ${unavailable} unavailable`}
-                    actions={
-                        <Button onClick={() => setEditing('new')}>
-                            <Plus /> Add item
-                        </Button>
-                    }
-                />
-                <div className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
+            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <h1 className="text-h1 text-foreground">Menu List</h1>
+                        <p className="text-body text-muted-foreground">
+                            {items.length} items in {categories.length} categories · {unavailable} sold out today
+                        </p>
+                    </div>
+                    <Button onClick={() => setEditing('new')}>
+                        <PlusIcon /> Add item
+                    </Button>
+                </div>
+                <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <div className="flex flex-wrap items-center gap-3">
                         <Tabs
                             label="Category"
@@ -80,9 +119,9 @@ export default function Menu({ items, categories, ingredients, units }: { items:
                             items={[{ value: 'all', label: `All ${count()}` }, ...categories.map((c) => ({ value: String(c.id), label: `${c.name} ${count(c.id)}` }))]}
                         />
                         <div className="ml-auto flex items-center gap-3">
-                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search menu items..." className="w-60" />
+                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search menu items..." className="w-[260px]" />
                             <Select value={status} onValueChange={setStatus}>
-                                <SelectTrigger className="w-36" aria-label="Filter by status">
+                                <SelectTrigger className="w-auto" aria-label="Filter by status">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -101,58 +140,70 @@ export default function Menu({ items, categories, ingredients, units }: { items:
                             description={items.length ? 'Try another search or filter.' : 'Add the dishes and drinks you sell.'}
                         />
                     ) : (
-                        <div className="overflow-x-auto rounded-lg border border-border">
-                            <Table>
+                        <div className="overflow-hidden rounded-md border border-border">
+                            <Table className="table-fixed border-separate border-spacing-0">
+                                <colgroup>
+                                    {[376, 130, 120, 180, 150, 100].map((w) => (
+                                        <col key={w} style={{ width: w }} />
+                                    ))}
+                                    <col />
+                                </colgroup>
                                 <TableHeader>
-                                    <TableRow className="h-10 hover:bg-transparent">
-                                        <TableHead>Item</TableHead>
-                                        <TableHead>Category</TableHead>
-                                        <TableHead>Price</TableHead>
-                                        <TableHead>Cost</TableHead>
-                                        <TableHead>Margin</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead />
+                                    <TableRow>
+                                        {['Item', 'Category', 'Price', 'Availability', 'Updated'].map((h) => (
+                                            <TableHead key={h} className={cell}>
+                                                {h}
+                                            </TableHead>
+                                        ))}
+                                        <TableHead className={cell}>
+                                            <span className="sr-only">Actions</span>
+                                        </TableHead>
+                                        <TableHead className={cell} aria-hidden />
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {shown.map((i) => (
-                                        <TableRow key={i.id}>
-                                            <TableCell>
-                                                <div className="flex items-center gap-3">
+                                    {rows.map((i) => (
+                                        <TableRow key={i.id} className="h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border">
+                                            <TableCell className={cell}>
+                                                <div className="flex items-center gap-3 pr-3">
                                                     {i.photo_url ? (
-                                                        <img src={i.photo_url} alt="" className="size-10 rounded-lg object-cover" />
+                                                        <img src={i.photo_url} alt="" className={`size-12 shrink-0 rounded-md object-cover ${i.is_available ? '' : 'opacity-50'}`} />
                                                     ) : (
-                                                        <div className="size-10 rounded-lg bg-secondary" />
+                                                        <div className="size-12 shrink-0 rounded-md bg-secondary" />
                                                     )}
-                                                    <div className="leading-tight">
-                                                        <div className="font-medium">{i.name}</div>
-                                                        <div className="text-caption text-muted-foreground">{i.description}</div>
+                                                    <div className="min-w-0">
+                                                        <div className="truncate text-body-strong">{i.name}</div>
+                                                        <div className="truncate text-caption text-muted-foreground">{i.description}</div>
                                                     </div>
                                                 </div>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className={cell}>
                                                 <Badge tone={tone[categories.findIndex((c) => c.id === i.menu_category_id) % tone.length]}>{i.category}</Badge>
                                             </TableCell>
-                                            <TableCell className="tabular-nums">{formatRupiah(i.price)}</TableCell>
-                                            <TableCell className="tabular-nums">{i.margin === null ? '—' : formatRupiah(i.cost)}</TableCell>
-                                            <TableCell>
-                                                {i.margin === null ? '—' : <Badge tone={i.margin >= 50 ? 'success' : i.margin >= 30 ? 'warning' : 'danger'}>{i.margin}%</Badge>}
+                                            <TableCell className={`${cell} text-body-strong tabular-nums`}>{formatRupiah(i.price)}</TableCell>
+                                            <TableCell className={cell}>
+                                                <div className="flex items-center gap-3">
+                                                    <Switch size="sm" className="mr-[11px]" aria-label={`${i.name} available`} checked={i.is_available} onCheckedChange={(v) => toggle(i, v)} />
+                                                    {i.is_available ? <span className="text-body-sm text-success">Available</span> : <Badge tone="danger">Sold out</Badge>}
+                                                </div>
                                             </TableCell>
-                                            <TableCell>{i.is_available ? <Badge tone="success">Available</Badge> : <Badge tone="danger">Unavailable</Badge>}</TableCell>
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}>
-                                                    <Pencil />
-                                                </Button>
+                                            <TableCell className={`${cell} text-body-sm text-muted-foreground`}>{updatedLabel(i.updated_at, now)}</TableCell>
+                                            <TableCell className={cell}>
+                                                <IconButton variant="ghost" aria-label={`Edit ${i.name}`} icon={<EditIcon />} onClick={() => setEditing(i)} />
                                             </TableCell>
+                                            <TableCell className={cell} aria-hidden />
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
                     )}
-                    <p className="text-caption text-muted-foreground">
-                        Showing {shown.length} of {items.length} items
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                        <p className="flex-1 text-caption text-muted-foreground">
+                            Showing {rows.length} of {shown.length} items
+                        </p>
+                        {pageCount > 1 && <Pagination page={current} pageCount={pageCount} onPageChange={setPage} />}
+                    </div>
                 </div>
             </div>
 
@@ -172,7 +223,7 @@ export default function Menu({ items, categories, ingredients, units }: { items:
 function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; categories: Category[]; catalog: Catalog; onClose: () => void }) {
     const [tab, setTab] = useState('details');
     const form = useForm({
-        menu_category_id: item?.menu_category_id ?? categories[0]?.id,
+        menu_category_id: item?.menu_category_id ?? ('' as number | string),
         name: item?.name ?? '',
         description: item?.description ?? '',
         price: item?.price ?? ('' as number | string),
@@ -212,14 +263,10 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
     };
 
     return (
-        <Sheet open onOpenChange={(o) => !o && onClose()}>
-            <SheetContent className="sm:max-w-xl">
-                <SheetHeader>
-                    <SheetTitle>{item ? 'Edit item' : 'Add item'}</SheetTitle>
-                    <SheetDescription>{item ? [item.name, category?.name].join(' · ') : 'Dish or drink on the menu'}</SheetDescription>
-                </SheetHeader>
-                <form className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4" onSubmit={submit}>
+        <PosSheet open onOpenChange={(o) => !o && onClose()} width={520} title={item ? 'Edit item' : 'Add item'} subtitle={item ? [item.name, category?.name, tab === 'recipe' && formatRupiah(price)].filter(Boolean).join(' · ') : 'New menu item'}>
+                <form className="flex flex-1 flex-col gap-5" onSubmit={submit}>
                     <Tabs
+                        className="gap-5"
                         variant="underline"
                         label="Item sections"
                         value={tab}
@@ -229,23 +276,22 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                 value: 'details',
                                 label: 'Details',
                                 content: (
-                                    <div className="flex flex-col gap-4">
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="text-body font-medium">Photo</span>
-                                            <ImageUpload
-                                                value={preview}
-                                                error={err.photo}
-                                                onFile={(f) => form.setData((d) => ({ ...d, photo: f, remove_photo: false }))}
-                                                onRemove={() => form.setData((d) => ({ ...d, photo: null, remove_photo: true }))}
-                                            />
-                                        </div>
-                                        <Input label="Name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
+                                    <div className="flex flex-col gap-3.5">
+                                        <span className="text-body-strong">Photo</span>
+                                        <ImageUpload
+                                            zoneClassName="h-40"
+                                            value={preview}
+                                            error={err.photo}
+                                            onFile={(f) => form.setData((d) => ({ ...d, photo: f, remove_photo: false }))}
+                                            onRemove={() => form.setData((d) => ({ ...d, photo: null, remove_photo: true }))}
+                                        />
+                                        <Input label="Name" placeholder="e.g. Chicken Biryani" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="flex flex-col gap-1.5">
-                                                <span className="text-body font-medium">Category</span>
+                                                <span className="text-body-strong">Category</span>
                                                 <Select value={String(form.data.menu_category_id)} onValueChange={(v) => form.setData('menu_category_id', Number(v))}>
                                                     <SelectTrigger aria-label="Category">
-                                                        <SelectValue />
+                                                        <SelectValue placeholder="Choose category" />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {categories.map((c) => (
@@ -258,17 +304,16 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                 {form.errors.menu_category_id && <span className="text-caption text-destructive">{form.errors.menu_category_id}</span>}
                                             </div>
                                             <Input
-                                                label="Price (Rp)"
-                                                type="number"
-                                                min={0}
-                                                step={500}
-                                                value={form.data.price}
-                                                onChange={(e) => form.setData('price', e.target.value)}
+                                                label="Price"
+                                                inputMode="numeric"
+                                                placeholder="Rp 0"
+                                                value={price ? formatRupiah(price) : ''}
+                                                onChange={(e) => form.setData('price', e.target.value.replace(/\D/g, ''))}
                                                 error={form.errors.price}
                                             />
                                         </div>
-                                        <Textarea label="Description" value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={form.errors.description} />
-                                        <div className="flex flex-col rounded-lg border border-border">
+                                        <Textarea label="Description" className="h-[88px] min-h-0 resize-none" placeholder="Short line shown under the name" value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={form.errors.description} />
+                                        <div className="flex flex-col gap-1 rounded-lg border border-border px-4 py-1">
                                             {(
                                                 [
                                                     ['is_available', 'Available', 'Guests and the cashier can order it'],
@@ -276,12 +321,12 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                     ['allow_notes', 'Allow kitchen notes', 'Guests can add a note like "no onion"'],
                                                 ] as const
                                             ).map(([key, title, help]) => (
-                                                <div key={key} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">
+                                                <div key={key} className="flex items-center gap-3 border-t border-border py-3 first:border-t-0">
                                                     <div className="flex-1">
-                                                        <div className="font-medium">{title}</div>
+                                                        <div className="text-body-strong">{title}</div>
                                                         <div className="text-caption text-muted-foreground">{help}</div>
                                                     </div>
-                                                    <Switch aria-label={title} checked={form.data[key]} onCheckedChange={(v) => form.setData(key, v)} />
+                                                    <Switch className="mr-[11px]" aria-label={title} checked={form.data[key]} onCheckedChange={(v) => form.setData(key, v)} />
                                                 </div>
                                             ))}
                                         </div>
@@ -293,11 +338,12 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                 label: <TabLabel text="Recipe" bad={hasErrors('recipe')} />,
                                 content: (
                                     <div className="flex flex-col gap-3">
-                                        <p className="rounded-lg bg-info-soft p-3 text-body-sm text-info">
+                                        <p className="flex items-start gap-2.5 rounded-md bg-info-soft p-3 text-body-sm text-info">
+                                            <InfoIcon className="size-4 shrink-0" />
                                             Ingredients used for one portion. Each sale deducts them from stock; Stock Opname compares this with the physical count.
                                         </p>
                                         <LineRows lines={form.data.recipe} onChange={(l) => form.setData('recipe', l)} catalog={catalog} errors={err} prefix="recipe" showCost />
-                                        <div className="grid grid-cols-3 gap-3 rounded-xl bg-secondary p-4">
+                                        <div className="grid grid-cols-3 gap-3 rounded-lg bg-secondary p-4">
                                             <Summary label="Cost per portion" value={formatRupiah(cost)} />
                                             <Summary label="Selling price" value={formatRupiah(price)} />
                                             <Summary
@@ -314,7 +360,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                 label: <TabLabel text="Options" bad={hasErrors('option_groups')} />,
                                 content: (
                                     <div className="flex flex-col gap-4">
-                                        <p className="rounded-lg bg-info-soft p-3 text-body-sm text-info">
+                                        <p className="rounded-md bg-info-soft p-3 text-body-sm text-info">
                                             Choices guests pick for this item, like temperature or extras. A choice can change the price and add or remove recipe ingredients (use a negative quantity to remove).
                                         </p>
                                         {form.data.option_groups.map((g, gi) => (
@@ -324,7 +370,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                     <Input label="Min" type="number" min={0} value={g.min_select} onChange={(e) => setGroup(gi, { min_select: e.target.value })} error={err[`option_groups.${gi}.min_select`]} />
                                                     <Input label="Max" type="number" min={1} value={g.max_select} onChange={(e) => setGroup(gi, { max_select: e.target.value })} error={err[`option_groups.${gi}.max_select`]} />
                                                     <Button type="button" variant="ghost" size="icon" aria-label="Remove group" onClick={() => form.setData('option_groups', form.data.option_groups.filter((_, k) => k !== gi))}>
-                                                        <Trash2 />
+                                                        <TrashIcon />
                                                     </Button>
                                                 </div>
                                                 <div className="flex items-center gap-2 text-caption text-muted-foreground">
@@ -338,7 +384,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                             <Input aria-label="Choice name" placeholder="Choice, e.g. Extra cheese" value={c.name} onChange={(e) => setChoice(gi, ci, { name: e.target.value })} error={err[`option_groups.${gi}.choices.${ci}.name`]} />
                                                             <Input aria-label="Price change" type="number" step={500} placeholder="+ Rp" value={c.price_delta} onChange={(e) => setChoice(gi, ci, { price_delta: e.target.value })} error={err[`option_groups.${gi}.choices.${ci}.price_delta`]} />
                                                             <Button type="button" variant="ghost" size="icon" aria-label="Remove choice" onClick={() => setGroup(gi, { choices: g.choices.filter((_, k) => k !== ci) })}>
-                                                                <Trash2 />
+                                                                <TrashIcon />
                                                             </Button>
                                                         </div>
                                                         <LineRows
@@ -359,7 +405,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                     className="self-start"
                                                     onClick={() => setGroup(gi, { choices: [...g.choices, { name: '', price_delta: 0, is_active: true, recipe: [] }] })}
                                                 >
-                                                    <Plus /> Add choice
+                                                    <PlusIcon /> Add choice
                                                 </Button>
                                             </div>
                                         ))}
@@ -375,24 +421,23 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                 ])
                                             }
                                         >
-                                            <Plus /> Add option group
+                                            <PlusIcon /> Add option group
                                         </Button>
                                     </div>
                                 ),
                             },
                         ]}
                     />
-                    <div className="mt-auto flex items-center justify-end gap-3">
+                    <div className="mt-auto flex items-center justify-end gap-2.5">
                         <Button type="button" variant="secondary" onClick={onClose}>
                             Cancel
                         </Button>
                         <Button type="submit" loading={form.processing}>
-                            <Check /> {item ? 'Save changes' : 'Add item'}
+                            <CheckIcon /> {item ? 'Save changes' : 'Add item'}
                         </Button>
                     </div>
                 </form>
-            </SheetContent>
-        </Sheet>
+        </PosSheet>
     );
 }
 
@@ -413,7 +458,7 @@ function TabLabel({ text, bad }: { text: string; bad: boolean }) {
 
 function Summary({ label, value, className }: { label: string; value: string; className?: string }) {
     return (
-        <div>
+        <div className="flex flex-col gap-0.5">
             <div className="text-caption text-muted-foreground">{label}</div>
             <div className={`text-h4 tabular-nums ${className ?? ''}`}>{value}</div>
         </div>
@@ -447,64 +492,79 @@ function LineRows({
     addLabel?: string;
 }) {
     const set = (n: number, patch: Partial<Line>) => onChange(lines.map((l, k) => (k === n ? { ...l, ...patch } : l)));
-    const cols = showCost ? 'grid-cols-[1fr_4.5rem_4.5rem_5rem_auto]' : 'grid-cols-[1fr_4.5rem_4.5rem_auto]';
-
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
+            {lines.length > 0 && (
+                <div className="flex items-center gap-2.5 text-overline text-muted-foreground">
+                    <span className="flex-1">Ingredient</span>
+                    <span className="w-16">Qty</span>
+                    <span className="w-[76px]">Unit</span>
+                    {showCost && <span className="w-[72px] text-right">Cost</span>}
+                    <span className="w-6" />
+                </div>
+            )}
+            <div className="flex flex-col">
             {lines.map((l, n) => {
                 const ing = catalog.ingredients.find((i) => i.id === l.ingredient_id);
                 const unitsOfType = catalog.units.filter((u) => u.type === catalog.units.find((b) => b.id === ing?.base_unit_id)?.type);
                 const e = (f: string) => errors[`${prefix}.${n}.${f}`];
                 return (
-                    <div key={n} className={`grid ${cols} items-start gap-2`}>
-                        <div>
-                            <Select
-                                value={l.ingredient_id ? String(l.ingredient_id) : ''}
-                                onValueChange={(v) => {
-                                    const next = catalog.ingredients.find((i) => i.id === Number(v))!;
-                                    set(n, { ingredient_id: next.id, unit_id: next.base_unit_id });
-                                }}
-                            >
-                                <SelectTrigger aria-label="Ingredient">
-                                    <SelectValue placeholder="Ingredient" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {catalog.ingredients.map((i) => (
-                                        <SelectItem key={i.id} value={String(i.id)}>
-                                            {i.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {ing && <div className={`mt-1 text-caption ${ing.low_stock ? 'text-warning' : 'text-muted-foreground'}`}>{ing.low_stock ? 'Low stock' : 'In stock'} · {num(ing.stock_qty)} {ing.unit}</div>}
+                    <div key={n} className="flex items-center gap-2.5 border-b border-border py-2.5">
+                        <div className="min-w-0 flex-1">
+                            {ing ? (
+                                <>
+                                    <div className="truncate text-body-strong">{ing.name}</div>
+                                    <div className={`flex items-center gap-1.5 text-caption ${ing.low_stock ? 'text-warning' : 'text-muted-foreground'}`}>
+                                        {ing.low_stock && <span className="size-1.5 rounded-full bg-warning-400" />}
+                                        {ing.low_stock ? 'Low stock' : 'In stock'} · {stockText(ing.stock_qty, ing.unit)}
+                                    </div>
+                                </>
+                            ) : (
+                                <Select
+                                    value=""
+                                    onValueChange={(v) => {
+                                        const next = catalog.ingredients.find((i) => i.id === Number(v))!;
+                                        set(n, { ingredient_id: next.id, unit_id: next.base_unit_id });
+                                    }}
+                                >
+                                    <SelectTrigger aria-label="Ingredient" className="rounded-sm data-[size=default]:h-8">
+                                        <SelectValue placeholder="Ingredient" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {catalog.ingredients.map((i) => (
+                                            <SelectItem key={i.id} value={String(i.id)}>
+                                                {i.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
                             {e('ingredient_id') && <span className="text-caption text-destructive">{e('ingredient_id')}</span>}
+                            {e('qty') && <span className="block text-caption text-destructive">{e('qty')}</span>}
+                            {e('unit_id') && <span className="block text-caption text-destructive">{e('unit_id')}</span>}
                         </div>
-                        <Input aria-label="Quantity" type="number" step="any" min={allowNegative ? undefined : 0} value={l.qty} onChange={(ev) => set(n, { qty: ev.target.value })} error={e('qty')} />
-                        <div>
-                            <Select value={l.unit_id ? String(l.unit_id) : ''} onValueChange={(v) => set(n, { unit_id: Number(v) })}>
-                                <SelectTrigger aria-label="Unit">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {unitsOfType.map((u) => (
-                                        <SelectItem key={u.id} value={String(u.id)}>
-                                            {u.symbol}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {e('unit_id') && <span className="text-caption text-destructive">{e('unit_id')}</span>}
-                        </div>
-                        {showCost && <div className="pt-2 text-right text-body tabular-nums">{formatRupiah(lineCost(l, catalog))}</div>}
-                        <Button type="button" variant="ghost" size="icon" aria-label="Remove ingredient" onClick={() => onChange(lines.filter((_, k) => k !== n))}>
-                            <Trash2 />
-                        </Button>
+                        <Input aria-label="Quantity" className="h-8 w-16 rounded-sm px-2.5" type="number" step="any" min={allowNegative ? undefined : 0} value={l.qty} onChange={(ev) => set(n, { qty: ev.target.value })} error={!!e('qty')} />
+                        <Select value={l.unit_id ? String(l.unit_id) : ''} onValueChange={(v) => set(n, { unit_id: Number(v) })}>
+                            <SelectTrigger aria-label="Unit" className="w-[76px] rounded-sm pr-2 pl-2.5 data-[size=default]:h-8">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {unitsOfType.map((u) => (
+                                    <SelectItem key={u.id} value={String(u.id)}>
+                                        {u.symbol}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {showCost && <div className="w-[72px] text-right text-body text-subtle-foreground tabular-nums">{formatRupiah(lineCost(l, catalog))}</div>}
+                        <IconButton variant="ghost" size="sm" className="text-muted-foreground" aria-label="Remove ingredient" icon={<TrashIcon />} onClick={() => onChange(lines.filter((_, k) => k !== n))} />
                     </div>
                 );
             })}
+            </div>
             {errors[prefix] && <span className="text-caption text-destructive">{errors[prefix]}</span>}
             <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => onChange([...lines, { ingredient_id: null, qty: '', unit_id: null }])}>
-                <Plus /> {addLabel}
+                <PlusIcon /> {addLabel}
             </Button>
         </div>
     );

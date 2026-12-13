@@ -49,7 +49,9 @@ it('lists pending, cooking and ready orders with lines, options and notes for Da
         ->where('orders.0.lines.0.options', ['Large'])
         ->where('orders.1.id', $cooking->id)
         ->where('orders.2.id', $ready->id)
-        ->where('late_minutes', 12));
+        ->where('late_minutes', 12)
+        ->where('outlet', Setting::get('outlet_name'))
+        ->has('now'));
 
     $this->actingAs($this->kasir)->get('/kitchen')->assertForbidden();
 });
@@ -84,6 +86,20 @@ it('shows the queue only with the right token and only pickup numbers', function
         ->where('ready', ['T-002'])
         ->missing('orders'));
     expect($this->get("/queue?token=$token")->getContent())->not->toContain('Budi')->not->toContain('Cheese Burger');
+});
+
+it('lists ready pickup numbers newest first and flags the one that turned ready in the last minute', function () {
+    $token = Setting::get('queue_display_token');
+    foreach (['T-001' => 5, 'T-002' => 3, 'T-003' => 0.5] as $pickup => $minutesAgo) {
+        $o = kitchenOrder('takeaway', 'ready');
+        $o->forceFill(['ready_at' => now()->subSeconds((int) ($minutesAgo * 60))])->save();
+        Bill::whereKey($o->bill_id)->update(['pickup_number' => $pickup]);
+    }
+
+    $this->get("/queue?token=$token")->assertInertia(fn ($p) => $p->where('ready', ['T-003', 'T-002', 'T-001'])->where('just_ready', 'T-003')->has('now'));
+
+    $this->travel(2)->minutes();
+    $this->get("/queue?token=$token")->assertInertia(fn ($p) => $p->where('ready', ['T-003', 'T-002', 'T-001'])->where('just_ready', null));
 });
 
 it('keeps the takeaway queue broadcast back until the order has a pickup number', function () {

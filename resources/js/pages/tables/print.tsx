@@ -1,5 +1,5 @@
 import { Head, Link } from "@inertiajs/react";
-import { Printer } from "lucide-react";
+import { PrinterIcon } from "@/components/icons";
 import { Logo } from "@/components/maple/logo";
 import { QrCode } from "@/components/maple/qr-code";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ type Row = {
 };
 
 // A6 tents, four per A4 sheet (2 x 2). Screen shows the same sheet so the preview matches the print.
-export default function PrintTables({ tables }: { tables: Row[] }) {
+export default function PrintTables({ tables, large }: { tables: Row[]; large: boolean }) {
     return (
         <>
             <Head title="Print QR codes" />
@@ -27,7 +27,7 @@ export default function PrintTables({ tables }: { tables: Row[] }) {
                     the dashed lines
                 </span>
                 <Button className="ml-auto" onClick={() => window.print()}>
-                    <Printer /> Print
+                    <PrinterIcon /> Print
                 </Button>
             </div>
             {/* One A4 sheet = 2 x 2 A6 tents (105 x 148.5 mm, border-box so padding and border stay inside); a page break follows every sheet. */}
@@ -44,7 +44,7 @@ export default function PrintTables({ tables }: { tables: Row[] }) {
                             className="box-border flex h-[148.5mm] w-[105mm] break-inside-avoid flex-col items-center justify-center gap-3 border border-dashed border-neutral-400 p-[8mm] text-center"
                         >
                             <Logo variant="full" className="[&_img]:h-16" />
-                            <h1 className="text-4xl font-bold">
+                            <h1 className={large ? "text-4xl font-bold" : "text-xl font-semibold"}>
                                 Table {t.name}
                             </h1>
                             <QrCode value={t.qr_url} size={190} />

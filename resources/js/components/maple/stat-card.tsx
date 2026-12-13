@@ -26,6 +26,7 @@ export function StatCard({
     helper,
     tone,
     icon,
+    variant = 'default',
     className,
 }: {
     label: React.ReactNode
@@ -33,19 +34,23 @@ export function StatCard({
     helper?: React.ReactNode
     tone?: Tone
     icon?: React.ReactNode
+    /** Brand fills the card with the primary colour; the icon tone is ignored. */
+    variant?: 'default' | 'brand'
     className?: string
 }) {
     return (
-        <div className={cn('flex h-[90px] items-center gap-3.5 rounded-lg bg-card pr-3 pl-4 text-card-foreground shadow-e1', className)}>
+        <div className={cn('flex h-[90px] items-center gap-3.5 rounded-lg pr-3 pl-4', variant === 'brand' ? 'bg-primary text-primary-foreground shadow-glow' : 'bg-card text-card-foreground shadow-e1', className)}>
             {icon && (
-                <span aria-hidden="true" className={iconTone({ tone })}>
+                <span aria-hidden="true" className={variant === 'brand' ? 'flex size-12 shrink-0 items-center justify-center rounded-full bg-white/20 [&_svg]:size-6' : iconTone({ tone })}>
                     {icon}
                 </span>
             )}
-            <div className="min-w-0">
-                <span className="block text-body-sm text-subtle-foreground">{label}</span>
-                <span className="text-h2">{value}</span>
-                {helper && <span className="ml-1.5 text-overline font-normal text-subtle-foreground">{helper}</span>}
+            <div className="flex min-w-0 flex-col gap-0.5">
+                <span className={cn('block text-body-sm', variant !== 'brand' && 'text-subtle-foreground')}>{label}</span>
+                <div className="flex items-baseline gap-1.5">
+                    <span className="text-h2">{value}</span>
+                    {helper && <span className={cn('text-overline font-medium', variant !== 'brand' && 'text-subtle-foreground')}>{helper}</span>}
+                </div>
             </div>
         </div>
     )

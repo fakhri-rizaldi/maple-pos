@@ -23,6 +23,8 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature', 'Browser');
 
+pest()->group('fidelity')->in('Browser/Fidelity');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
@@ -50,6 +52,9 @@ expect()->extend('toBeOne', function () {
 */
 
 /** Ingredient in pcs with a stock level (needs UnitSeeder). */
+// Every staff screen reachable from the sidebar; add new routes here.
+const STAFF_ROUTES = ['/dashboard', '/pos', '/kitchen', '/menu', '/ingredients', '/suppliers', '/users', '/tables', '/access', '/goods-receipts', '/stock-history', '/settings'];
+
 function stocked(string $name, float $stock): Ingredient
 {
     $i = Ingredient::create(['name' => $name, 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);

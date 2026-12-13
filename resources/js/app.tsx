@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import './echo';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { initializeTheme } from '@/hooks/use-appearance';
+import { syncAppearance, type Appearance } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import GuestLayout from '@/layouts/guest-layout';
 
@@ -15,6 +15,7 @@ void createInertiaApp({
         switch (true) {
             case name.startsWith('auth/'):
             case name.startsWith('dev/'):
+            case name.startsWith('kitchen/'): // full-screen tablet board with its own top bar
             case name.startsWith('queue/'):
             case name.startsWith('receipts/'):
                 return null;
@@ -62,5 +63,5 @@ router.on('httpException', (event) => {
     event.preventDefault();
 });
 
-// This will set light / dark mode on load...
-initializeTheme();
+// Inertia visits don't re-render the server HTML, so follow the theme each page resolves (login and the TV are always light).
+router.on('navigate', (e) => syncAppearance((e.detail.page.props.appearance as Appearance | undefined) ?? 'light'));

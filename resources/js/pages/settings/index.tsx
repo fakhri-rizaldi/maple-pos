@@ -1,12 +1,15 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
-import { ImageUpload } from '@/components/maple/image-upload';
-import { PageHeader } from '@/components/maple/page-header';
+import { useRef, useState } from 'react';
+import { CheckIcon, UploadIcon } from '@/components/icons';
+import { Logo } from '@/components/maple/logo';
+import { ReceiptPaper, type ReceiptData, type ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs } from '@/components/ui/tabs';
+import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 
 type S = {
@@ -27,20 +30,44 @@ type S = {
 type Key = Exclude<keyof S, 'logo_url' | 'queue_display_token'>;
 
 const SECTIONS = [
-    { id: 'general', title: 'General', hint: 'Name, logo, address', outlet: true },
-    { id: 'tax', title: 'Tax & rounding', hint: 'Tax, service charge, rounding', outlet: true },
-    { id: 'printer', title: 'Printer & receipt', hint: 'Paper width, footer', outlet: false },
-    { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', outlet: true },
-    { id: 'queue', title: 'Queue display', hint: 'TV link', outlet: true },
+    { id: 'general', title: 'General', hint: 'Name, logo, address, hours', sub: 'How the outlet appears in the app, on receipts and on the table QR tents.', outlet: true },
+    { id: 'printer', title: 'Printer & receipt', hint: 'Thermal printer, receipt layout', sub: 'Thermal printer at the cashier and what the receipt shows. The preview updates as you change options.', outlet: false },
+    { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },
+    { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', sub: 'When an order counts as late on the Kitchen Display.', outlet: true },
+    { id: 'queue', title: 'Queue display', hint: 'TV link', sub: 'The link the pickup TV opens.', outlet: true },
+    { id: 'appearance', title: 'Appearance', hint: 'Light or dark', sub: 'Stored on this device only.', outlet: null },
 ];
 
-export default function Settings({ settings, can }: { settings: S; can: { outlet: boolean; printer: boolean } }) {
-    const sections = SECTIONS.filter((s) => (s.outlet ? can.outlet : can.printer));
+// The design's sample bill; the preview shows how the saved outlet details and footer print.
+const SAMPLE: ReceiptData = {
+    bill_number: '#MK10265', orders: [], date: '10 Dec 2026 · 13:05', cashier: 'Nadia', table: 'T4', guest_name: 'Tazrin N.', pickup_number: null,
+    lines: [
+        { name: 'Margherita Pizza', qty: 1, unit_price: 55000, options: [], discount: 0, total: 55000 },
+        { name: 'Iced Orange', qty: 2, unit_price: 25000, options: [], discount: 0, total: 50000 },
+        { name: 'Chicken Biryani', qty: 1, unit_price: 45000, options: [], discount: 0, total: 45000 },
+    ],
+    subtotal: 150000, bill_discount: 0, service: 0, tax: 15000, rounding: 0, total: 165000, received: 165000, change: 0, refunded: false,
+};
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+    return (
+        <section className="flex flex-col gap-3 border-t border-border pt-4">
+            <h3 className="text-body-strong">{title}</h3>
+            {children}
+        </section>
+    );
+}
+
+export default function Settings({ settings, can, outlet }: { settings: S; can: { outlet: boolean; printer: boolean }; outlet: ReceiptOutlet }) {
+    const { appearance, updateAppearance } = useAppearance();
+    const sections = SECTIONS.filter((s) => (s.outlet === null || (s.outlet ? can.outlet : can.printer)));
     const [active, setActive] = useState(sections[0].id);
     const { logo_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
     const form = useForm<Record<string, string | number | File | null>>({ ...values, logo: null, _method: 'put' } as Record<string, string | number | File | null>);
     const [logoPreview, setLogoPreview] = useState<string>();
+    const logoInput = useRef<HTMLInputElement>(null);
+    const section = sections.find((s) => s.id === active);
     const text = (key: Key, label: string, props: React.ComponentProps<typeof Input> = {}) => (
         <Input label={label} value={String(form.data[key] ?? '')} onChange={(e) => form.setData(key, e.target.value)} error={form.errors[key]} {...props} />
     );
@@ -65,20 +92,26 @@ export default function Settings({ settings, can }: { settings: S; can: { outlet
     );
     const queueUrl = `${window.location.origin}/queue?token=${queue_display_token}`;
 
+    const logo = logoPreview ?? logo_url ?? undefined;
+    const paperWidth = Number(form.data.paper_width ?? 80);
+
     return (
         <>
             <Head title="Settings" />
-            <div className="flex flex-col gap-5 p-4 md:p-6">
-                <PageHeader title="Settings" subtitle="Outlet settings · changes apply to every device after saving" />
-                <div className="flex flex-col gap-4 md:flex-row">
-                    <nav aria-label="Settings sections" className="flex shrink-0 flex-row gap-1 overflow-x-auto md:w-60 md:flex-col">
+            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="-mb-px flex flex-col gap-[5px]">
+                    <h1 className="text-h1 text-foreground">Settings</h1>
+                    <p className="text-body text-muted-foreground">Outlet settings · changes apply to every device after saving</p>
+                </div>
+                <div className="flex flex-1 flex-col gap-4 md:flex-row">
+                    <nav aria-label="Settings sections" className="flex shrink-0 flex-row gap-1 overflow-x-auto rounded-xl bg-card p-3 shadow-e1 md:w-[260px] md:flex-col">
                         {sections.map((s) => (
                             <button
                                 key={s.id}
                                 type="button"
                                 onClick={() => setActive(s.id)}
                                 aria-current={active === s.id ? 'page' : undefined}
-                                className={cn('flex flex-col rounded-lg px-3.5 py-2.5 text-left', active === s.id ? 'bg-accent text-primary' : 'hover:bg-secondary')}
+                                className={cn('flex flex-col rounded-md px-3 py-2.5 text-left', active === s.id ? 'bg-accent text-link' : 'hover:bg-secondary')}
                             >
                                 <span className="text-body-strong">{s.title}</span>
                                 <span className="text-caption text-muted-foreground">{s.hint}</span>
@@ -97,61 +130,144 @@ export default function Settings({ settings, can }: { settings: S; can: { outlet
                                 },
                             });
                         }}
-                        className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl bg-card p-5 shadow-e1"
+                        className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl bg-card p-6 shadow-e1"
                     >
-                        <div className="flex items-start justify-between gap-4">
-                            <h3 className="text-h4">{sections.find((s) => s.id === active)?.title}</h3>
-                            <Button type="submit" disabled={form.processing || !form.isDirty}>
-                                Save changes
-                            </Button>
+                        <div className="flex items-center gap-3">
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <h2 className="text-h3">{section?.title}</h2>
+                                {/* 31rem: the design's text column beside its Test print + Save buttons. */}
+                                <p className="max-w-[31rem] text-caption text-muted-foreground">{section?.sub}</p>
+                            </div>
+                            {active !== 'appearance' && (
+                                <Button type="submit" disabled={form.processing}>
+                                    <CheckIcon /> Save changes
+                                </Button>
+                            )}
                         </div>
 
-                        <div className="flex max-w-xl flex-col gap-4">
-                            {active === 'general' && (
-                                <>
-                                    {text('outlet_name', 'Outlet name')}
-                                    <ImageUpload
-                                        value={logoPreview ?? logo_url ?? undefined}
-                                        error={form.errors.logo}
-                                        onFile={(f) => {
-                                            form.setData('logo', f);
-                                            setLogoPreview(URL.createObjectURL(f));
-                                        }}
-                                    />
+                        {active === 'general' && (
+                            <>
+                                <Group title="App identity">
+                                    <div className="grid gap-3 md:grid-cols-3">
+                                        <div aria-hidden /> {/* App name: not built */}
+                                        {text('outlet_name', 'Restaurant name')}
+                                        <div aria-hidden /> {/* Short name: not built */}
+                                    </div>
+                                </Group>
+                                <Group title="Logo">
+                                    <div className="grid gap-4 md:grid-cols-2">
+                                        <div className="flex items-center gap-4 rounded-lg border border-border p-4">
+                                            <div className="flex h-[88px] w-[120px] shrink-0 items-center justify-center rounded-md bg-secondary">
+                                                {logo ? <img src={logo} alt="Current logo" className="max-h-[60px] max-w-[100px] object-contain" /> : <Logo variant="full" className="[&_img]:h-[30px]" />}
+                                            </div>
+                                            <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+                                                <span className="text-body-strong">Full logo · transparent</span>
+                                                <span className="text-caption text-muted-foreground">Shown on receipts. PNG or JPG, at least 512 px wide, up to 2 MB.</span>
+                                                <input
+                                                    ref={logoInput}
+                                                    type="file"
+                                                    accept="image/png,image/jpeg"
+                                                    className="sr-only"
+                                                    aria-label="Upload logo"
+                                                    onChange={(e) => {
+                                                        const f = e.target.files?.[0];
+                                                        if (!f) return;
+                                                        form.setData('logo', f);
+                                                        setLogoPreview(URL.createObjectURL(f));
+                                                    }}
+                                                />
+                                                <Button type="button" variant="outline" size="sm" onClick={() => logoInput.current?.click()}>
+                                                    <UploadIcon /> Replace
+                                                </Button>
+                                                {form.errors.logo && (
+                                                    <span role="alert" className="text-caption text-destructive">
+                                                        {form.errors.logo}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </Group>
+                                <Group title="Address and contact">
                                     {text('outlet_address', 'Address')}
-                                    {text('outlet_phone', 'Phone', { type: 'tel' })}
-                                    {text('outlet_instagram', 'Instagram', { placeholder: '@themaple.bgc' })}
-                                </>
-                            )}
-                            {active === 'tax' && (
-                                <>
+                                    <div className="grid gap-3 md:grid-cols-3">
+                                        {text('outlet_phone', 'Phone', { type: 'tel' })}
+                                        <div aria-hidden /> {/* WhatsApp: not built */}
+                                        {text('outlet_instagram', 'Instagram', { placeholder: '@themaple.bgc' })}
+                                    </div>
+                                </Group>
+                            </>
+                        )}
+                        {active === 'tax' && (
+                            <Group title="Tax and service">
+                                <div className="flex max-w-xl flex-col gap-4">
                                     {number('tax_rate', 'Tax rate (%)', { min: 0, max: 100, step: 1, helper: 'Applied on the discounted amount; prices exclude tax' })}
                                     {number('service_rate', 'Service charge (%)', { min: 0, max: 100, step: 1 })}
                                     {choice('rounding', 'Round bill to nearest (Rp)', [1, 100, 500, 1000], '')}
                                     {text('business_day_start', 'Business day starts at', { type: 'time', helper: 'Orders before this time belong to the previous day' })}
-                                </>
-                            )}
-                            {active === 'printer' && (
-                                <>
-                                    {choice('paper_width', 'Paper width', [58, 80], ' mm')}
-                                    {text('receipt_footer', 'Receipt footer')}
-                                </>
-                            )}
-                            {active === 'kitchen' && number('kitchen_late_minutes', 'Mark an order late after (minutes)', { min: 1, max: 240 })}
-                            {active === 'queue' && (
-                                <>
-                                    <Input label="TV display link" readOnly value={queueUrl} helper="Open on the TV. Anyone with the link can see pickup numbers." />
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        className="self-start"
-                                        onClick={() => confirm('Renew the link? The TV must be reopened with the new link.') && router.post('/settings/queue-token', {}, { preserveScroll: true })}
-                                    >
-                                        <RefreshCw /> Regenerate link
-                                    </Button>
-                                </>
-                            )}
-                        </div>
+                                </div>
+                            </Group>
+                        )}
+                        {active === 'printer' && (
+                            <div className="flex flex-1 flex-col gap-6 md:flex-row">
+                                <div className="flex min-w-0 flex-1 flex-col gap-5">
+                                    <Group title="Printer">
+                                        <div aria-hidden className="h-[60px]" /> {/* Printer status: not built */}
+                                        <div className="flex gap-3">
+                                            <div aria-hidden className="w-[257px] shrink-0" /> {/* Connection: not built */}
+                                            <div className="flex w-[155px] flex-col gap-1.5">
+                                                <span className="text-body-strong">Paper width</span>
+                                                <Tabs label="Paper width" value={String(paperWidth)} onValueChange={(v) => form.setData('paper_width', Number(v))} items={[{ value: '58', label: '58 mm' }, { value: '80', label: '80 mm' }]} />
+                                            </div>
+                                        </div>
+                                    </Group>
+                                    <section aria-hidden className="border-t border-border pt-4">
+                                        <div className="h-[161px]" /> {/* Printing toggles: not built */}
+                                    </section>
+                                    <Group title="Receipt content">
+                                        <div aria-hidden className="h-[105px]" /> {/* Receipt content checks: not built */}
+                                        {text('receipt_footer', 'Footer text')}
+                                    </Group>
+                                </div>
+                                <div className="flex w-full flex-col items-center gap-2.5 rounded-lg bg-secondary p-5 md:w-[360px] md:shrink-0">
+                                    <span className="text-caption text-muted-foreground">Preview · {paperWidth} mm</span>
+                                    <ReceiptPaper
+                                        outlet={outlet}
+                                        paperWidth={paperWidth}
+                                        footer={String(form.data.receipt_footer ?? '')}
+                                        receipt={SAMPLE}
+                                        taxLabel={settings.tax_rate === undefined ? 'Tax' : `Tax ${settings.tax_rate}%`}
+                                        method="QRIS"
+                                    />
+                                    <span className="text-caption text-muted-foreground">Printed in black on thermal paper.</span>
+                                </div>
+                            </div>
+                        )}
+                        {active === 'appearance' && (
+                            <Tabs
+                                label="Appearance"
+                                value={appearance}
+                                onValueChange={(v) => updateAppearance(v as Appearance)}
+                                items={[
+                                    { value: 'light', label: 'Light' },
+                                    { value: 'dark', label: 'Dark' },
+                                ]}
+                            />
+                        )}
+                        {active === 'kitchen' && <div className="max-w-xl">{number('kitchen_late_minutes', 'Mark an order late after (minutes)', { min: 1, max: 240 })}</div>}
+                        {active === 'queue' && (
+                            <div className="flex max-w-xl flex-col gap-4">
+                                <Input label="TV display link" readOnly value={queueUrl} helper="Open on the TV. Anyone with the link can see pickup numbers." />
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    className="self-start"
+                                    onClick={() => confirm('Renew the link? The TV must be reopened with the new link.') && router.post('/settings/queue-token', {}, { preserveScroll: true })}
+                                >
+                                    <RefreshCw /> Regenerate link
+                                </Button>
+                            </div>
+                        )}
                     </form>
                 </div>
             </div>

@@ -1,10 +1,10 @@
-import { Minus, Plus } from 'lucide-react'
+import { MinusIcon, PlusIcon } from '@/components/icons'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
 const step =
-    'flex shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50'
+    'flex shrink-0 items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none'
 
 export function QuantityStepper({
     value,
@@ -31,20 +31,20 @@ export function QuantityStepper({
             role="group"
             aria-label={`Quantity of ${itemLabel}`}
             className={cn(
-                'inline-flex items-center gap-1 rounded-full bg-secondary p-0.5 text-foreground',
-                size === 'sm' ? 'h-[26px] text-body-sm font-semibold [&_button]:size-[22px] [&_svg]:size-3' : 'h-[38px] text-button [&_button]:size-[34px] [&_svg]:size-[15px]',
+                'inline-flex items-center rounded-full bg-secondary p-0.5 text-foreground focus-within:ring-3 focus-within:ring-ring/30',
+                size === 'sm' ? 'h-[26px] gap-2 text-body-sm font-semibold [&_button]:size-[22px] [&_svg]:size-3' : 'h-9 gap-3 text-[14px] font-semibold [&_button]:size-8 [&_svg]:size-4',
                 disabled && 'opacity-50',
                 className,
             )}
         >
-            <button type="button" aria-label={`Remove one ${itemLabel}`} disabled={disabled || value <= min} onClick={() => set(value - 1)} className={cn(step, 'bg-card hover:bg-accent hover:text-accent-foreground')}>
-                <Minus />
+            <button type="button" aria-label={`Remove one ${itemLabel}`} disabled={disabled || value <= min} onClick={() => set(value - 1)} className={cn(step, 'bg-card hover:bg-accent hover:text-accent-foreground', !disabled && value <= min && 'opacity-50')}>
+                <MinusIcon />
             </button>
-            <output aria-live="polite" className="min-w-5 text-center tabular-nums">
+            <output aria-live="polite" className="text-center tabular-nums">
                 {value}
             </output>
-            <button type="button" aria-label={`Add one ${itemLabel}`} disabled={disabled || value >= max} onClick={() => set(value + 1)} className={cn(step, 'bg-primary text-primary-foreground hover:bg-primary-hover')}>
-                <Plus />
+            <button type="button" aria-label={`Add one ${itemLabel}`} disabled={disabled || value >= max} onClick={() => set(value + 1)} className={cn(step, 'bg-primary text-primary-foreground hover:bg-primary-hover', !disabled && value >= max && 'opacity-50')}>
+                <PlusIcon />
             </button>
         </div>
     )

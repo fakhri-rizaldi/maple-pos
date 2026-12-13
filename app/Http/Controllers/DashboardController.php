@@ -7,8 +7,10 @@ use App\Models\Setting;
 use App\Services\BusinessDay;
 use App\Services\ShiftService;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,17 +21,40 @@ class DashboardController extends Controller
         // "Today" is the business day: it starts at business_day_start, not at midnight.
         $start = BusinessDay::date()->setTimeFromTimeString(Setting::get('business_day_start'));
         $end = $start->addDay();
+        // The same window yesterday: the previous business day up to this time of day.
+        $now = CarbonImmutable::now();
+        $yStart = $start->subDay();
+        $yEnd = $now->subDay();
+        $stat = fn (int $today, int $yesterday) => ['value' => $today, 'change_pct' => $yesterday === 0 ? null : round(($today - $yesterday) / $yesterday * 100, 1)];
+        $orderCount = fn ($from, $to) => Order::whereNotIn('status', ['waiting', 'rejected', 'voided'])->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
+        $revenue = fn ($from, $to) => (int) DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $from)->where('created_at', '<', $to)->sum('total');
         // Refunded payments are not revenue.
         $user = $request->user();
         $canSales = $user->can('reports.sales');
         $sales = DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $start)->where('created_at', '<', $end)->get(['created_at', 'total']);
         $shift = $user->can('pos.shift') ? ShiftService::current() : null;
 
+        $recent = $user->can('reports.orders') || $user->can('pos.order')
+            ? Order::with(['bill.diningTable', 'lines.menuItem'])->where('created_at', '>=', $start)->where('created_at', '<', $end)->orderByDesc('created_at')->orderByDesc('id')->limit(6)->get()
+                ->map(fn ($o) => [
+                    'number' => $o->number,
+                    'table_or_pickup' => $o->bill->type === 'dine_in' ? "Table {$o->bill->diningTable?->name} · Dine in" : 'Pickup '.($o->bill->pickup_number ?? '').' · Takeaway',
+                    'guest' => $o->bill->guest_name,
+                    'items' => (int) $o->lines->whereNull('voided_at')->sum('qty'),
+                    'total' => (int) $o->lines->whereNull('voided_at')->sum(fn ($l) => $l->qty * $l->unit_price - $l->discount_amount),
+                    'status' => $o->status,
+                    'photo_url' => ($path = $o->lines->first()?->menuItem?->photo_path) ? Storage::disk('public')->url($path) : null,
+                    'time' => self::ago($o->created_at, $now),
+                ])->values()
+            : [];
+
         return Inertia::render('dashboard', [
+            'now' => $now->toIso8601String(),
             'stats' => [
-                'orders' => Order::whereNotIn('status', ['waiting', 'rejected', 'voided'])->where('created_at', '>=', $start)->where('created_at', '<', $end)->count(),
-                ...($canSales ? ['revenue' => (int) $sales->sum('total')] : []),
+                'orders' => $stat($orderCount($start, $end), $orderCount($yStart, $yEnd)),
+                ...($canSales ? ['revenue' => $stat((int) $sales->sum('total'), $revenue($yStart, $yEnd))] : []),
             ],
+            'recent_orders' => $recent,
             'kitchen' => collect(['pending', 'cooking', 'ready'])->mapWithKeys(fn ($s) => [$s => Order::where('status', $s)->count()]),
             // App timezone is Asia/Jakarta, so created_at hours are shop clock hours; trading order puts 00:00 after 23:00.
             ...($canSales ? ['sales_by_hour' => $sales->groupBy(fn ($p) => CarbonImmutable::parse($p->created_at)->startOfHour()->timestamp)->sortKeys()
@@ -42,5 +67,12 @@ class DashboardController extends Controller
                 'expected_cash' => ShiftService::expectedCash($shift),
             ] : null,
         ]);
+    }
+
+    private static function ago(CarbonInterface $at, CarbonInterface $now): string
+    {
+        $min = max(0, (int) $at->diffInMinutes($now));
+
+        return $min < 60 ? "$min min ago" : intdiv($min, 60).' hr ago';
     }
 }

@@ -1,3 +1,4 @@
+import { ToastDot, toastSurface } from '@/components/maple/toast';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useAppearance } from '@/hooks/use-appearance';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
@@ -20,7 +21,8 @@ function Toaster({ ...props }: ToasterProps) {
                     '--border-radius': 'var(--radius-md)',
                 } as React.CSSProperties
             }
-            toastOptions={{ classNames: { toast: 'font-sans text-body shadow-e3', description: 'opacity-80' } }}
+            icons={{ success: <ToastDot tone="success" />, warning: <ToastDot tone="warning" />, error: <ToastDot tone="danger" />, info: <ToastDot /> }}
+            toastOptions={{ classNames: { toast: toastSurface, description: 'opacity-80' } }}
             {...props}
         />
     );

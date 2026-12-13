@@ -160,3 +160,25 @@ it('values a goods receipt movement at its purchase price', function () {
         ->where('stats.goods_receipt.value', 435000)
         ->where('stats.goods_receipt.refs', 1));
 });
+
+it('lists receipts newest number first with the time they were posted or started', function () {
+    $first = draftReceipt();
+    $this->post("/goods-receipts/{$first->id}/post", receiptPayload(['idempotency_key' => (string) Str::uuid()]));
+    $second = draftReceipt();
+
+    $this->get('/goods-receipts')->assertOk()->assertInertia(fn ($p) => $p
+        ->where('receipts.0.number', $second->number)
+        ->where('receipts.0.at', $second->created_at->toIso8601String())
+        ->where('receipts.1.at', $first->fresh()->posted_at->toIso8601String())
+        ->has('today'));
+});
+
+it('pages stock history by 8 and names the latest adjustment', function () {
+    foreach (range(1, 9) as $n) {
+        StockMovement::forceCreate(['ingredient_id' => $this->beef->id, 'type' => 'adjustment', 'qty_change' => -$n, 'balance_after' => 100, 'unit_cost' => 10, 'note' => "SO-{$n}"]);
+    }
+
+    $this->get('/stock-history')->assertInertia(fn ($p) => $p
+        ->has('movements.data', 8)->where('movements.total', 9)->where('movements.last_page', 2)
+        ->where('stats.adjustment.latest.note', 'SO-9')->where('stats.sale.value', 0)->has('today'));
+});

@@ -88,7 +88,7 @@ export function PinInput({
     return (
         <div role="group" aria-labelledby={label ? `${id}-label` : undefined} className={cn('flex flex-col gap-2 font-sans', disabled && 'opacity-50', className)}>
             {label && (
-                <span id={`${id}-label`} className="text-body-sm font-medium text-foreground">
+                <span id={`${id}-label`} className="text-body-strong text-foreground">
                     {label}
                 </span>
             )}
@@ -117,7 +117,7 @@ export function PinInput({
                             else e.currentTarget.select()
                         }}
                         className={cn(
-                            'h-14 w-12 rounded-md border border-input bg-card text-center font-sans text-h3 text-foreground caret-primary outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none',
+                            'h-14 w-12 rounded-md border border-input bg-card text-center font-sans text-[32px] leading-none text-foreground caret-primary outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none',
                             error && 'border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30',
                         )}
                     />

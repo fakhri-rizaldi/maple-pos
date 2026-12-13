@@ -1,16 +1,10 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Check, Plus } from 'lucide-react';
+import { CheckIcon, InfoIcon, PlusIcon } from '@/components/icons';
 import { Fragment, useState } from 'react';
-import { PageHeader } from '@/components/maple/page-header';
+import { PosDialog } from '@/components/pos/pos-panel';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -19,6 +13,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+
+const cell = 'px-0! first:pl-4! last:pr-4!';
 
 type Perm = { key: string; label: string; description: string };
 type Role = { name: string; users: number; permissions: string[] };
@@ -56,36 +54,35 @@ export default function Access({
                 : current(role).filter((k) => k !== key),
         });
 
+    const changed = (key: string) => roles.some((r) => r.name !== 'Owner' && current(r.name).includes(key) !== saved[r.name].includes(key));
+    const cols = roles.length;
+
     return (
         <>
             <Head title="User Access" />
-            <div className="flex flex-col gap-5 p-4 md:p-6">
-                <PageHeader
-                    title="User Access"
-                    subtitle={`${roles.length} roles · ${roles.reduce((n, r) => n + r.users, 0)} users · what each role can do in Maple`}
-                    actions={
-                        <>
-                            <Button variant="outline" onClick={() => setAdding(true)}>
-                                <Plus /> Add role
-                            </Button>
-                            <Button
-                                loading={form.processing}
-                                disabled={changes === 0}
-                                onClick={() => form.put('/access', { preserveScroll: true })}
-                            >
-                                <Check /> Save changes
-                            </Button>
-                        </>
-                    }
-                />
-                <div className="grid gap-3 md:grid-cols-3">
+            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <h1 className="text-h1 text-foreground">User Access</h1>
+                        <p className="text-body text-muted-foreground">
+                            {roles.length} roles · {roles.reduce((n, r) => n + r.users, 0)} users · what each role can do in Maple
+                        </p>
+                    </div>
+                    <Button variant="outline" onClick={() => setAdding(true)}>
+                        <PlusIcon /> Add role
+                    </Button>
+                    <Button loading={form.processing} disabled={changes === 0} onClick={() => form.put('/access', { preserveScroll: true })}>
+                        <CheckIcon /> Save changes
+                    </Button>
+                </div>
+                <div className="grid grid-cols-3 gap-4">
                     {roles.map((r) => (
-                        <div key={r.name} className="rounded-lg bg-card px-4 py-3 shadow-e1">
-                            <div className="flex items-center justify-between">
-                                <span className="font-semibold">{r.name}</span>
-                                <span className="text-caption text-muted-foreground">
+                        <div key={r.name} className="flex flex-col gap-1.5 rounded-2xl bg-card p-4 shadow-e1">
+                            <div className="flex items-center gap-2">
+                                <h2 className="flex-1 text-h4 text-foreground">{r.name}</h2>
+                                <Badge tone={r.name === 'Owner' ? 'primary' : 'neutral'}>
                                     {r.users} {r.users === 1 ? 'user' : 'users'}
-                                </span>
+                                </Badge>
                             </div>
                             <p className="text-caption text-muted-foreground">
                                 {r.name === 'Owner' ? 'Full access, cannot be changed' : `${r.permissions.length} permissions`}
@@ -94,64 +91,75 @@ export default function Access({
                     ))}
                 </div>
 
-                <div className="rounded-xl bg-card p-5 shadow-e1">
-                    <div className="mb-3 flex items-center justify-between">
-                        <h3 className="font-semibold">Permissions</h3>
+                <div className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
+                    <div className="flex items-center gap-2">
+                        <h2 className="flex-1 text-h4 text-foreground">Permissions</h2>
                         {changes > 0 && (
-                            <span className="text-caption text-primary">
+                            <span className="text-caption text-warning">
                                 {changes} unsaved {changes === 1 ? 'change' : 'changes'}
                             </span>
                         )}
                     </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead>
-                                <tr className="bg-secondary text-caption text-muted-foreground">
-                                    <th className="h-10 pl-4 font-medium">Permission</th>
+                    <div className="overflow-hidden rounded-md border border-border">
+                        <Table className="table-fixed border-separate border-spacing-0">
+                            <colgroup>
+                                <col />
+                                {roles.map((r, i) => (
+                                    // The last column also holds the row's right padding.
+                                    <col key={r.name} style={{ width: i === roles.length - 1 ? 166 : 150 }} />
+                                ))}
+                            </colgroup>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className={cell}>Permission</TableHead>
                                     {roles.map((r) => (
-                                        <th key={r.name} className="w-28 text-center font-medium">
+                                        <TableHead key={r.name} className={`${cell} text-center`}>
                                             {r.name}
-                                        </th>
+                                        </TableHead>
                                     ))}
-                                </tr>
-                            </thead>
-                            <tbody>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {Object.entries(groups).map(([group, perms]) => (
                                     <Fragment key={group}>
-                                        <tr className="bg-secondary/60">
-                                            <td colSpan={roles.length + 1} className="h-8 pl-4 text-caption font-medium text-muted-foreground">
+                                        <TableRow className="h-8 border-t-0 bg-secondary hover:bg-secondary [&>td]:border-b [&>td]:border-border">
+                                            <TableCell colSpan={cols + 1} className={`${cell} text-overline font-medium text-subtle-foreground`}>
                                                 {group}
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
                                         {perms.map((p) => (
-                                            <tr key={p.key} className="h-14 border-t border-border">
-                                                <td className="pl-4">
-                                                    <div className="font-medium">{p.label}</div>
-                                                    <div className="text-caption text-muted-foreground">{p.description}</div>
-                                                </td>
+                                            <TableRow key={p.key} className={cn('h-12 border-t-0 hover:bg-card [&>td]:border-b [&>td]:border-border', changed(p.key) && 'bg-accent hover:bg-accent')}>
+                                                <TableCell className={cell}>
+                                                    <div className="flex flex-col">
+                                                        <span className="text-body-strong">{p.label}</span>
+                                                        <span className="text-caption text-muted-foreground">{p.description}</span>
+                                                    </div>
+                                                </TableCell>
                                                 {roles.map((r) => (
-                                                    <td key={r.name} className="text-center">
-                                                        <Checkbox
-                                                            aria-label={`${r.name}: ${p.label}`}
-                                                            disabled={r.name === 'Owner'}
-                                                            checked={
-                                                                r.name === 'Owner' ||
-                                                                current(r.name).includes(p.key)
-                                                            }
-                                                            onCheckedChange={(v) => toggle(r.name, p.key, v === true)}
-                                                        />
-                                                    </td>
+                                                    <TableCell key={r.name} className={cell}>
+                                                        <div className="flex justify-center">
+                                                            <Checkbox
+                                                                aria-label={`${r.name}: ${p.label}`}
+                                                                disabled={r.name === 'Owner'}
+                                                                checked={r.name === 'Owner' || current(r.name).includes(p.key)}
+                                                                onCheckedChange={(v) => toggle(r.name, p.key, v === true)}
+                                                            />
+                                                        </div>
+                                                    </TableCell>
                                                 ))}
-                                            </tr>
+                                            </TableRow>
                                         ))}
                                     </Fragment>
                                 ))}
-                            </tbody>
-                        </table>
+                            </TableBody>
+                        </Table>
                     </div>
-                    <p className="mt-3 text-caption text-muted-foreground">
-                        Owner always has every permission. Changes apply on the next action of each user and are written to the audit log. Assign roles in Master Data &gt; Users.
-                    </p>
+                    <div className="flex items-center gap-2">
+                        <InfoIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                        <p className="text-caption text-muted-foreground">
+                            Owner always has every permission. Changes apply on the next action of each user and are written to the audit log. Assign roles in Master Data &gt; Users.
+                        </p>
+                    </div>
                 </div>
             </div>
             {adding && <AddRoleDialog roles={roles.map((r) => r.name)} onClose={() => setAdding(false)} />}
@@ -163,39 +171,37 @@ function AddRoleDialog({ roles, onClose }: { roles: string[]; onClose: () => voi
     const form = useForm({ name: '', copy_from: 'Kasir' });
 
     return (
-        <Dialog open onOpenChange={(o) => !o && onClose()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Add role</DialogTitle>
-                </DialogHeader>
-                <Input label="Role name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
-                <div className="flex flex-col gap-1.5">
-                    <span className="text-body font-medium">Copy permissions from</span>
-                    <Select value={form.data.copy_from} onValueChange={(v) => form.setData('copy_from', v)}>
-                        <SelectTrigger aria-label="Copy permissions from">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {roles.map((r) => (
-                                <SelectItem key={r} value={r}>
-                                    {r}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <DialogFooter>
-                    <Button variant="secondary" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button
-                        loading={form.processing}
-                        onClick={() => form.post('/access/roles', { preserveScroll: true, onSuccess: onClose })}
-                    >
-                        Add role
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <PosDialog onOpenChange={(o) => !o && onClose()} width={520} title="Add role" subtitle="Start from an existing role, then adjust the checkboxes" className="gap-4">
+            <Input label="Role name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
+            {/* Role descriptions are not built yet; the slot stays empty. */}
+            <div aria-hidden className="h-[66px]" />
+            <div className="flex flex-col gap-1.5">
+                <span className="text-body-strong">Copy permissions from</span>
+                <Select value={form.data.copy_from} onValueChange={(v) => form.setData('copy_from', v)}>
+                    <SelectTrigger aria-label="Copy permissions from">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {roles.map((r) => (
+                            <SelectItem key={r} value={r}>
+                                {r}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="flex items-start gap-2.5 rounded-xl bg-info-soft p-3 text-info">
+                <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <p className="text-body-sm">The new role appears as a column in the matrix. Give it to staff in Master Data &gt; Users.</p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5">
+                <Button variant="secondary" onClick={onClose}>
+                    Cancel
+                </Button>
+                <Button loading={form.processing} onClick={() => form.post('/access/roles', { preserveScroll: true, onSuccess: onClose })}>
+                    <CheckIcon /> Create role
+                </Button>
+            </div>
+        </PosDialog>
     );
 }

@@ -1,8 +1,10 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { Logo } from '@/components/maple/logo';
+import { MapleLeaf } from '@/components/maple/maple-leaf';
 import { PinInput } from '@/components/maple/pin-input';
-import { Alert } from '@/components/ui/alert';
+import { AlertIcon, ArrowRightIcon, UserIcon, XCircleIcon } from '@/components/icons';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -12,36 +14,47 @@ import { store } from '@/routes/login';
 export default function Login() {
     const form = useForm({ username: '', pin: '', remember: false });
     const { errors } = form;
+    const wrongPin = errors.pin?.startsWith('Incorrect PIN');
 
     const submit = (e?: FormEvent) => {
         e?.preventDefault();
         form.submit(store(), { onError: () => form.setData('pin', '') });
     };
 
+    // Fewer than 6 digits: send the user to the PIN cells instead of posting.
+    const onSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        if (form.data.pin.length === 6) submit();
+        else document.querySelector<HTMLInputElement>('input[aria-label="Digit 1 of 6"]')?.focus();
+    };
+
     return (
         <>
             <Head title="Log in" />
-            <div className="flex min-h-svh items-center justify-center bg-hero bg-[image:var(--gradient-hero-warm)] p-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-4 lg:bg-background lg:p-4">
-                <aside className="hidden h-full flex-col gap-6 rounded-[28px] bg-[image:var(--gradient-hero-warm)] p-10 lg:flex">
-                    <Logo variant="full" />
-                    <h2 className="mt-6 text-display text-foreground">
+            <div className="relative flex min-h-svh flex-col items-center justify-center gap-6 overflow-hidden bg-hero bg-[image:var(--gradient-hero-warm)] p-6 xl:grid xl:grid-cols-[minmax(0,688fr)_minmax(0,720fr)] xl:gap-0 xl:bg-background xl:bg-none xl:p-4">
+                <aside className="relative hidden h-full flex-col gap-6 overflow-hidden rounded-[28px] bg-[image:var(--gradient-hero-warm)] p-10 xl:flex">
+                    <Logo variant="full" className="self-start [&_img]:h-[139px]" />
+                    <MapleLeaf className="absolute top-[53px] right-[41px] size-[56px] rotate-[10deg]" />
+                    <MapleLeaf className="absolute top-[158px] left-[490px] size-[30px] -rotate-12" />
+                    <h2 className="mt-[38px] text-display text-foreground">
                         Good Food,
                         <br />
                         Good <span className="text-link">Mood!</span>
                     </h2>
-                    <p className="max-w-sm text-body-lg text-muted-foreground">
-                        Take orders, run the kitchen and close the till from one screen.
-                    </p>
+                    <p className="text-body-lg text-foreground">Take orders, run the kitchen and close the till from one screen.</p>
                     <img
                         src="/images/hero-food.png"
                         alt="A bowl of spiced rice with grilled chicken"
-                        className="mt-auto w-full rounded-[20px] object-cover shadow-md"
+                        className="mt-auto h-[342px] w-full rounded-[20px] object-cover shadow-md"
                     />
                 </aside>
 
-                <main className="flex w-full max-w-[400px] flex-col gap-5 rounded-[28px] bg-card p-8 shadow-lg lg:max-w-none lg:items-center lg:bg-transparent lg:p-0 lg:shadow-none">
-                    <form onSubmit={submit} className="flex w-full max-w-[400px] flex-col gap-5">
-                        <Logo variant="full" className="self-center lg:hidden" />
+                <Logo variant="full" className="xl:hidden [&_img]:h-[102px]" />
+                <MapleLeaf className="absolute top-[60px] right-[78px] size-[62px] rotate-[8deg] xl:hidden" />
+                <MapleLeaf className="absolute bottom-[130px] left-[72px] size-[48px] -rotate-12 xl:hidden" />
+                <MapleLeaf className="absolute right-[50px] bottom-[104px] size-[32px] rotate-12 xl:hidden" />
+                <main className="flex w-full max-w-[464px] flex-col gap-5 rounded-[28px] bg-card p-8 shadow-e1 xl:max-w-none xl:items-center xl:justify-center xl:bg-transparent xl:p-0 xl:shadow-none">
+                    <form onSubmit={onSubmit} className="flex w-full max-w-[400px] flex-col gap-5">
                         <div className="flex flex-col gap-1.5">
                             <h1 className="text-h1 text-foreground">Welcome back</h1>
                             <p className="text-body text-muted-foreground">
@@ -50,55 +63,87 @@ export default function Login() {
                         </div>
 
                         {errors.pin && (
-                            <Alert variant="destructive" data-test="login-error">
-                                {errors.pin}
+                            <Alert variant="destructive" data-test="login-error" className="gap-x-2 rounded-xl border-0 bg-error-100 px-4 py-3.5">
+                                <XCircleIcon />
+                                <AlertTitle className="text-body-strong text-error-700">{wrongPin ? 'Incorrect PIN' : errors.pin}</AlertTitle>
+                                {wrongPin && (
+                                    <AlertDescription className="text-body-sm text-foreground">
+                                        Check your PIN and try again. The account locks after 5 failed attempts.
+                                    </AlertDescription>
+                                )}
                             </Alert>
                         )}
 
-                        <Input
-                            label="Username"
-                            name="username"
-                            value={form.data.username}
-                            onChange={(e) => form.setData('username', e.target.value)}
-                            error={errors.username}
-                            placeholder="Enter your username"
-                            autoComplete="username"
-                            autoCapitalize="none"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            autoFocus
-                            required
-                        />
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="username" className="text-body-strong">
+                                Username
+                            </Label>
+                            <div className="relative">
+                                <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                                <Input
+                                    id="username"
+                                    name="username"
+                                    value={form.data.username}
+                                    onChange={(e) => form.setData('username', e.target.value)}
+                                    error={errors.username}
+                                    placeholder="Enter your username"
+                                    autoComplete="username"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    autoFocus
+                                    required
+                                    className="h-11 rounded-xl border-input/50 pl-9"
+                                />
+                            </div>
+                        </div>
                         <PinInput
-                            label="PIN"
+                            label={
+                                <span className="flex w-[338px] items-baseline justify-between text-body-strong">
+                                    PIN <span className="text-caption font-normal text-muted-foreground">6 digits</span>
+                                </span>
+                            }
                             value={form.data.pin}
                             onChange={(pin) => form.setData('pin', pin)}
                             onComplete={() => form.data.username && submit()}
                             error={Boolean(errors.pin)}
+                            helper={
+                                errors.pin && (
+                                    <span className="flex items-center gap-1.5">
+                                        <AlertIcon className="size-3" aria-hidden />
+                                        {errors.pin}
+                                    </span>
+                                )
+                            }
                             disabled={form.processing}
                         />
 
-                        <div className="flex items-center gap-2">
-                            <Checkbox
-                                id="remember"
-                                checked={form.data.remember}
-                                onCheckedChange={(v) => form.setData('remember', v === true)}
-                            />
-                            <Label htmlFor="remember">Remember this device</Label>
-                        </div>
+                        <div className="mt-[3px] mb-px flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                                <Checkbox
+                                    id="remember"
+                                    checked={form.data.remember}
+                                    onCheckedChange={(v) => form.setData('remember', v === true)}
+                                    className="size-5 rounded-[6px]"
+                                />
+                                <Label htmlFor="remember" className="text-body font-normal">
+                                    Remember this device
+                                </Label>
+                            </div>
+                                                    </div>
 
                         <Button
                             type="submit"
                             size="lg"
                             className="w-full"
                             loading={form.processing}
-                            disabled={form.data.pin.length !== 6}
                             data-test="login-button"
                         >
                             {form.processing ? 'Signing in...' : 'Sign In'}
+                            {!form.processing && <ArrowRightIcon />}
                         </Button>
                         <p className="text-center text-caption text-muted-foreground">
-                            Forgot your PIN? Ask the Owner to reset it.
+                            Forgot your PIN? Ask the outlet manager to reset it.
                         </p>
                     </form>
                 </main>

@@ -1,4 +1,4 @@
-import { CircleAlert, Image as ImageIcon, Trash2, Upload } from 'lucide-react'
+import { AlertIcon, ImageIcon, TrashIcon, UploadIcon } from '@/components/icons'
 import * as React from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ export function ImageUpload({
     error,
     maxSizeMb = 2,
     className,
+    zoneClassName,
 }: {
     /** URL of the current image; shows the filled state. */
     value?: string
@@ -21,6 +22,8 @@ export function ImageUpload({
     error?: string
     maxSizeMb?: number
     className?: string
+    /** Overrides for the drop zone itself, e.g. a shorter height inside a side panel. */
+    zoneClassName?: string
 }) {
     const input = React.useRef<HTMLInputElement>(null)
     const [dragging, setDragging] = React.useState(false)
@@ -50,9 +53,16 @@ export function ImageUpload({
                 }}
                 className={cn(
                     'relative flex h-[200px] flex-col items-center justify-center gap-2 overflow-hidden rounded-lg p-5 text-center',
-                    value ? 'bg-secondary' : cn('border-[1.5px] border-dashed', dragging ? 'border-primary bg-accent' : message ? 'border-destructive bg-card' : 'border-input bg-secondary'),
+                    value ? 'bg-secondary' : dragging ? 'bg-accent' : message ? 'bg-card' : 'bg-secondary',
+                    zoneClassName,
                 )}
             >
+                {!value && (
+                    // An SVG stroke, not a CSS border: the design's dash is 6 on / 4 off at 1.5px.
+                    <svg aria-hidden="true" className={cn('pointer-events-none absolute inset-0 size-full', dragging ? 'text-primary' : message ? 'text-destructive' : 'text-input')}>
+                        <rect x=".75" y=".75" rx="15.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="6 4" style={{ width: 'calc(100% - 1.5px)', height: 'calc(100% - 1.5px)' }} />
+                    </svg>
+                )}
                 <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Upload photo" onChange={(e) => accept(e.target.files?.[0])} />
                 {value ? (
                     <>
@@ -62,7 +72,7 @@ export function ImageUpload({
                                 Change
                             </Button>
                             <Button variant="secondary" size="sm" onClick={onRemove}>
-                                <Trash2 />
+                                <TrashIcon />
                                 Remove
                             </Button>
                         </div>
@@ -70,16 +80,16 @@ export function ImageUpload({
                 ) : (
                     <button type="button" onClick={() => input.current?.click()} className="flex flex-col items-center gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                         <span className="flex size-12 items-center justify-center rounded-full bg-card">
-                            {dragging ? <Upload className={cn('size-[22px]', 'text-primary')} /> : <ImageIcon className={cn('size-[22px]', message ? 'text-destructive' : 'text-primary')} />}
+                            {dragging ? <UploadIcon className={cn('size-[22px]', 'text-primary')} /> : <ImageIcon className={cn('size-[22px]', message ? 'text-destructive' : 'text-primary')} />}
                         </span>
                         <span className={cn('text-body-strong', dragging ? 'text-link' : 'text-foreground')}>{dragging ? 'Drop to upload' : 'Drop a photo here or browse'}</span>
-                        <span className="text-caption text-muted-foreground">JPG, PNG or WebP, square, up to {maxSizeMb} MB</span>
+                        <span className="text-caption text-muted-foreground">JPG or PNG, square, up to {maxSizeMb} MB</span>
                     </button>
                 )}
             </div>
             {message && (
                 <p role="alert" className="flex items-center gap-1.5 text-caption text-destructive">
-                    <CircleAlert className="size-3.5" />
+                    <AlertIcon className="size-3.5" />
                     {message}
                 </p>
             )}

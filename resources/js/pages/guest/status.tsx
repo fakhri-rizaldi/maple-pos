@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Check } from 'lucide-react';
+import { CheckIcon } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { BillSheet } from '@/components/guest/bill-sheet';
 import { Money } from '@/components/maple/money';
@@ -60,7 +60,7 @@ export default function Status({ order }: { order: Order }) {
                         {STEPS.map(([s, label, hint], i) => (
                             <li key={s} aria-current={i === at ? 'step' : undefined} className={cn('flex items-center gap-3', i > at && 'opacity-40')}>
                                 <span className={cn('flex size-6 items-center justify-center rounded-full text-caption', i <= at ? 'bg-primary text-primary-foreground' : 'bg-secondary')}>
-                                    {i < at || (i === at && final) ? <Check className="size-3.5" /> : i + 1}
+                                    {i < at || (i === at && final) ? <CheckIcon className="size-3.5" /> : i + 1}
                                 </span>
                                 <span>
                                     <span className="block text-body-strong">{label}</span>

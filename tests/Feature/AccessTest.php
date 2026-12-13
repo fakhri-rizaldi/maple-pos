@@ -70,11 +70,14 @@ it('shows the access page to the owner', function () {
 });
 
 it('shares only the sidebar items the user may open', function () {
-    $titles = fn (User $u) => collect($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav'])
-        ->flatMap(fn ($n) => $n['children'] ?? [$n])->pluck('title')->all();
+    $leaves = function (array $nodes) use (&$leaves) {
+        return collect($nodes)->flatMap(fn ($n) => isset($n['children']) ? $leaves($n['children']) : [$n])->all();
+    };
+    $titles = fn (User $u) => collect($leaves($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav']))->pluck('title')->all();
 
-    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Master Ingredients', 'Suppliers', 'Users', 'Tables', 'User Access', 'Goods Receipt', 'Stock History', 'Settings'])
-        ->and($titles(withRole('Kasir')))->toBe(['Dashboard', 'POS Menu', 'Settings']);
+    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Master Ingredients', 'Suppliers', 'Users', 'Tables', 'User Access (RBAC)', 'Goods Receipt', 'Stock History', 'Settings'])
+        ->and($titles(withRole('Kasir')))->toBe(['Dashboard', 'POS Menu', 'Settings'])
+        ->and($titles(withRole('Dapur')))->toBe(['Dashboard', 'Kitchen Display', 'Goods Receipt', 'Stock History', 'Settings']);
 });
 
 // "Shift lead": may manage users and access, but holds only part of the permissions.

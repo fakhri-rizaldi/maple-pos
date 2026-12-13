@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -47,6 +48,8 @@ class HandleInertiaRequests extends Middleware
                     'permissions' => $request->user()->getAllPermissions()->pluck('name')->all(),
                 ] : null,
             ],
+            // Resolved theme (guest pages and the TV are forced light), so the client can sync the <html> class on every visit.
+            'appearance' => fn () => View::shared('appearance', 'light'),
             'nav' => fn () => $request->user() ? $this->nav($request) : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
@@ -59,34 +62,39 @@ class HandleInertiaRequests extends Middleware
      */
     private function nav(Request $request): array
     {
-        // [title, icon, route name, permission]; groups carry children.
+        // [title, icon, route name, permission]; groups carry children. Titles, order and nesting follow the design's nav tree; only top-level items get an icon.
         $tree = [
-            ['Dashboard', 'dashboard', 'dashboard', null],
-            ['POS', 'pos', [
-                ['POS Menu', 'pos', 'pos.index', 'pos.order'],
-                ['Menu List', 'menu', 'menu.index', 'master.menu'],
-                ['Order TV Display', 'tv', 'queue.index', 'settings.outlet'],
-                ['Kitchen Display', 'kitchen', 'kitchen.index', 'kitchen.view'],
+            ['Dashboard', 'home', 'dashboard', null],
+            ['POS', 'cart', [
+                ['POS Menu', null, 'pos.index', 'pos.order'],
+                ['Menu List', null, 'menu.index', 'master.menu'],
+                ['Order TV Display', null, 'queue.index', 'settings.outlet'],
+                ['Kitchen Display', null, 'kitchen.index', 'kitchen.view'],
             ]],
             ['Master Data', 'data', [
-                ['Master Ingredients', 'ingredients', 'ingredients.index', 'master.ingredients'],
-                ['Suppliers', 'suppliers', 'suppliers.index', 'master.suppliers'],
-                ['Users', 'users', 'users.index', 'master.users'],
-                ['Tables', 'tables', 'tables.index', 'master.tables'],
-                ['User Access', 'access', 'access.index', 'settings.access'],
+                ['Master Ingredients', null, 'ingredients.index', 'master.ingredients'],
+                ['Suppliers', null, 'suppliers.index', 'master.suppliers'],
+                ['Users', null, 'users.index', 'master.users'],
+                ['Tables', null, 'tables.index', 'master.tables'],
+                ['User Access (RBAC)', null, 'access.index', 'settings.access'],
+                ['Stock', null, [
+                    ['Goods Receipt', null, 'goods-receipts.index', 'stock.receive'],
+                    ['Stock History', null, 'stock.history', 'stock.history'],
+                ]],
             ]],
-            ['Stock', 'stock', [
-                ['Goods Receipt', 'receipt', 'goods-receipts.index', 'stock.receive'],
-                ['Stock History', 'history', 'stock.history', 'stock.history'],
-            ]],
-            ['Settings', 'settings', 'settings.index', ['settings.outlet', 'settings.printer']],
+            ['Settings', 'settings', 'settings.index', null],
         ];
-        $item = fn (array $i) => Route::has($i[2]) && (! $i[3] || collect($i[3])->contains(fn ($p) => $request->user()->can($p)))
-            ? ['title' => $i[0], 'icon' => $i[1], 'href' => route($i[2], $i[2] === 'queue.index' && $request->user()->can('settings.outlet') ? ['token' => Setting::get('queue_display_token')] : [], absolute: false)] : null;
+        $build = function (array $i) use (&$build, $request) {
+            if (is_array($i[2])) {
+                $children = collect($i[2])->map($build)->filter()->values()->all();
 
-        return collect($tree)->map(fn ($n) => is_array($n[2])
-            ? ['title' => $n[0], 'icon' => $n[1], 'children' => collect($n[2])->map($item)->filter()->values()->all()]
-            : $item($n))
-            ->filter(fn ($n) => $n && (! isset($n['children']) || $n['children']))->values()->all();
+                return $children ? ['title' => $i[0], 'icon' => $i[1], 'children' => $children] : null;
+            }
+
+            return Route::has($i[2]) && (! $i[3] || collect($i[3])->contains(fn ($p) => $request->user()->can($p)))
+                ? ['title' => $i[0], 'icon' => $i[1], 'href' => route($i[2], $i[2] === 'queue.index' && $request->user()->can('settings.outlet') ? ['token' => Setting::get('queue_display_token')] : [], absolute: false)] : null;
+        };
+
+        return collect($tree)->map($build)->filter()->values()->all();
     }
 }

@@ -115,3 +115,18 @@ it('blocks a base unit change once the ingredient has stock movements', function
         'base_unit_id' => $this->ml->id, 'purchase_units' => [['name' => 'Bottle', 'contains_qty' => 1, 'unit_id' => $this->ml->id]],
     ]))->assertSessionHasErrors(['base_unit_id' => 'The base unit cannot change once the ingredient has stock movements.']);
 });
+
+it('counts the menu items whose recipe uses an ingredient, once each, and lists in creation order', function () {
+    $cat = App\Models\MenuCategory::create(['name' => 'Food']);
+    $lettuce = Ingredient::create(['name' => 'Lettuce', 'base_unit_id' => $this->g->id]);
+    $beef = Ingredient::create(['name' => 'Beef', 'base_unit_id' => $this->g->id]);
+    foreach (['Burger', 'Salad'] as $name) {
+        $item = App\Models\MenuItem::create(['name' => $name, 'menu_category_id' => $cat->id, 'price' => 1000]);
+        $item->recipeLines()->create(['ingredient_id' => $lettuce->id, 'qty' => 10, 'unit_id' => $this->g->id, 'base_qty' => 10]);
+        $item->recipeLines()->create(['ingredient_id' => $lettuce->id, 'qty' => 5, 'unit_id' => $this->g->id, 'base_qty' => 5]); // twice in one recipe still counts one menu item
+    }
+
+    $rows = $this->get('/ingredients')->assertOk()->viewData('page')['props']['ingredients'];
+
+    expect(collect($rows)->pluck('menu_items_count', 'name')->all())->toBe(['Lettuce' => 2, 'Beef' => 0]);
+});

@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { ShoppingBag } from 'lucide-react';
+import { BagIcon } from '@/components/icons';
 import { useRef, useState } from 'react';
 import { BillSheet } from '@/components/guest/bill-sheet';
 import { ItemSheet, unit } from '@/components/item-sheet';
@@ -95,7 +95,7 @@ export default function Menu({ categories }: { categories: Category[] }) {
             <div data-test="cart-bar" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md gap-2 border-t bg-background p-3">
                 <Button variant="outline" size="lg" onClick={() => setBillOpen(true)}>My table's bill</Button>
                 <Button size="lg" className="flex-1" disabled={cart.length === 0} onClick={() => setCartOpen(true)}>
-                    <ShoppingBag /> {count > 0 ? <>Cart · {count} · <Money amount={total} /></> : 'Cart is empty'}
+                    <BagIcon /> {count > 0 ? <>Cart · {count} · <Money amount={total} /></> : 'Cart is empty'}
                 </Button>
             </div>
 

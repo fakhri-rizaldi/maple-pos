@@ -16,7 +16,7 @@ export type NavItem = {
 /** Sidebar tree shared by the server: only routes that exist and the user may open. */
 export type ServerNavItem = {
     title: string;
-    icon: string;
+    icon: string | null;
     href?: string;
     children?: ServerNavItem[];
 };

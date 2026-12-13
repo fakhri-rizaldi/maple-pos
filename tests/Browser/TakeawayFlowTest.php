@@ -11,10 +11,10 @@ it('pays a takeaway and follows its pickup number on the TV until it is picked u
         ->click('Clock In')->click('Rp 500.000')->click('[role=dialog] button:has-text("Clock In")')->assertSee('Shift active');
 
     $page->navigate('/pos')
-        ->click('internal:role=radio[name="Takeaway"s]')
+        ->click('button:has-text("Takeaway")')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
-        ->click('internal:role=button[name="Pay"s]')
+        ->click('button:has-text("Pay now")')
         ->click('Exact')->click('button:has-text("Pay Rp")')
         ->assertSee('T-001 · Dimas')->assertSee('PAID');
 

@@ -44,5 +44,7 @@ it('voids a pending line back into stock and a cooking line as waste with a supe
     expect((float) $patty->fresh()->stock_qty)->toBe($stock - 1);
 
     actingAsDemo('hendra');
-    visit('/stock-history')->assertSee('Waste (void)')->assertSee('Return (void)');
+    // The ledger pages by 8, so each kind is read on its own tab.
+    visit('/stock-history?type=waste')->assertSee('Waste (void)');
+    visit('/stock-history?type=in')->assertSee('Return (void)');
 });

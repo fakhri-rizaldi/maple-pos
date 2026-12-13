@@ -39,17 +39,18 @@ class GoodsReceiptController extends Controller
 
         return Inertia::render('goods-receipts/index', [
             // shortcut: loads every receipt for client-side tabs/filter; paginate once there are thousands.
-            'receipts' => GoodsReceipt::with('supplier:id,name')->withCount('lines')->latest('id')->get()->map(fn (GoodsReceipt $gr) => [
+            'receipts' => GoodsReceipt::with('supplier:id,name')->withCount('lines')->orderByDesc('number')->get()->map(fn (GoodsReceipt $gr) => [
                 'id' => $gr->id,
                 'number' => $gr->number,
                 'received_on' => $gr->received_on->toDateString(),
-                'created_at' => $gr->created_at->toIso8601String(),
+                'at' => ($gr->posted_at ?? $gr->created_at)->toIso8601String(),
                 'supplier_id' => $gr->supplier_id,
                 'supplier' => $gr->supplier?->name,
                 'items' => $gr->lines_count,
                 'total' => $gr->total,
                 'status' => $gr->status,
             ]),
+            'today' => BusinessDay::date()->toDateString(),
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
             'stats' => [
                 'received' => (int) (clone $month)->sum('total'),

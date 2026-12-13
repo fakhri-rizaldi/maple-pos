@@ -24,14 +24,51 @@ it('signs in with username and 6-digit PIN', function () {
 it('rejects a wrong PIN and counts attempts', function () {
     $user = staff();
 
-    signIn('000000')->assertSessionHasErrors(['pin' => 'Incorrect PIN']);
+    signIn('000000')->assertSessionHasErrors(['pin' => 'Incorrect PIN. 4 attempts left.']);
 
     expect($user->fresh()->failed_pin_attempts)->toBe(1);
     $this->assertGuest();
 });
 
-it('rejects an unknown username with the same error', function () {
-    signIn('123456', 'nobody')->assertSessionHasErrors(['pin' => 'Incorrect PIN']);
+it('counts down attempts left, then shows the locked message', function () {
+    staff();
+    $expected = ['Incorrect PIN. 4 attempts left.', 'Incorrect PIN. 3 attempts left.', 'Incorrect PIN. 2 attempts left.', 'Incorrect PIN. 1 attempt left.', 'Account locked. Ask the Owner to reset your PIN.'];
+
+    foreach ($expected as $message) {
+        signIn('000000')->assertSessionHasErrors(['pin' => $message]);
+    }
+});
+
+it('shows an unknown username the same message sequence as a known one, so usernames cannot be enumerated', function () {
+    staff();
+    $messages = fn (string $username) => collect(range(1, 5))->map(function () use ($username) {
+        $response = signIn('000000', $username)->assertRedirect();
+
+        return data_get($response->baseResponse->getSession()->all(), 'errors.default.messages.pin.0');
+    })->all();
+
+    $unknown = $messages('nobody');
+
+    expect($unknown)->toBe($messages('tazrin'))->toHaveCount(5)->and($unknown[0])->toBe('Incorrect PIN. 4 attempts left.');
+});
+
+it('keeps unknown-username counters per exact string, like the case-sensitive lookup', function () {
+    staff();
+    $messages = fn (string $username, int $n) => collect(range(1, $n))->map(
+        fn () => data_get(signIn('000000', $username)->baseResponse->getSession()->all(), 'errors.default.messages.pin.0')
+    )->all();
+
+    $expected = ['Incorrect PIN. 4 attempts left.', 'Incorrect PIN. 3 attempts left.'];
+
+    // A differently-cased variant of a real username is just another unknown name: it must not share a counter with 'nobody' or leak the real one.
+    expect($messages('Nobody', 2))->toBe($expected)
+        ->and($messages('nobody', 2))->toBe($expected)
+        ->and($messages('TAZRIN', 2))->toBe($expected)
+        ->and($messages('tazrin', 2))->toBe($expected);
+});
+
+it('rejects an oversized username', function () {
+    $this->postJson('/login', ['username' => str_repeat('a', 256), 'pin' => '123456'])->assertJsonValidationErrors('username');
 });
 
 it('locks the account after 5 wrong PINs', function () {

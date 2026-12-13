@@ -166,3 +166,22 @@ it('keeps the old photo file when the save fails', function () {
 it('links uploaded photos root-relative so they load on any host the staff or guests use', function () {
     expect(Storage::disk('public')->url('menu/burger.png'))->toBe('/storage/menu/burger.png');
 });
+
+it('sends the server clock and each item\'s last update for the Updated column', function () {
+    $this->travelTo(now()->setTime(9, 12));
+    MenuItem::create(['name' => 'Cheese Burger', 'menu_category_id' => MenuCategory::where('name', 'Food')->value('id'), 'price' => 35000]);
+
+    $this->get('/menu')->assertInertia(fn ($p) => $p->where('now', now()->toIso8601String())->where('items.0.updated_at', now()->toIso8601String()));
+});
+
+it('toggles availability from the list without touching the recipe or options', function () {
+    $this->post('/menu', itemPayload(['recipe' => burgerRecipe(), 'option_groups' => [['name' => 'Extras', 'min_select' => 0, 'max_select' => 1, 'choices' => [['name' => 'Extra cheese', 'price_delta' => 5000]]]]]))->assertSessionHasNoErrors();
+    $item = MenuItem::firstOrFail();
+
+    // The list switch sends only the item's own fields: no recipe, no option_groups.
+    $this->put("/menu/{$item->id}", collect(itemPayload(['is_available' => false]))->except(['recipe', 'option_groups'])->all())->assertSessionHasNoErrors();
+
+    expect($item->fresh()->is_available)->toBeFalse()
+        ->and($item->recipeLines()->count())->toBe(7)
+        ->and($item->optionGroups()->count())->toBe(1);
+});

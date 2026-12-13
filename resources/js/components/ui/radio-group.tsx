@@ -43,10 +43,10 @@ function RadioGroup({
               id={id}
               value={option.value}
               disabled={option.disabled}
-              className="peer size-5 shrink-0 rounded-full border border-input bg-card outline-none transition-colors hover:border-maple-300 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[6px] data-[state=checked]:border-primary"
+              className="peer size-5 shrink-0 rounded-full border-[1.5px] border-input bg-card outline-none transition-colors hover:border-maple-300 focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[6px] data-[state=checked]:border-primary data-[state=checked]:hover:border-primary-hover"
             />
             <div className="grid gap-0.5 peer-disabled:opacity-50">
-              <label htmlFor={id} className="text-body font-medium text-foreground select-none">
+              <label htmlFor={id} className="text-body text-foreground select-none">
                 {option.label}
               </label>
               {option.description && <p className="text-caption text-muted-foreground">{option.description}</p>}

@@ -14,6 +14,19 @@ it('lists users for the owner', function () {
     $this->get('/users')->assertOk();
 });
 
+it('lists users in creation order with their start date and lock time, and never a PIN', function () {
+    $rafi = User::factory()->create(['name' => 'Aaa first alphabetically']);
+    $rafi->forceFill(['locked_at' => now()->setTime(11, 40), 'failed_pin_attempts' => 5])->save();
+
+    $this->get('/users')->assertInertia(fn ($page) => $page
+        ->where('users.0.id', $this->owner->id)
+        ->where('users.1.id', $rafi->id)
+        ->where('users.1.locked_at', 'today at 11:40')
+        ->where('users.0.since', $this->owner->created_at->format('j M Y'))
+        ->missing('users.0.pin')
+        ->where('roles', ['Owner', 'Kasir', 'Dapur']));
+});
+
 it('creates a user with a role and PIN', function () {
     $this->post('/users', ['name' => 'Rafi', 'username' => 'rafi', 'role' => 'Kasir', 'pin' => '246810'])->assertRedirect();
 

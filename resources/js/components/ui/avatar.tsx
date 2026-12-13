@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils"
 const avatarVariants = cva("relative flex shrink-0 overflow-hidden rounded-full font-semibold", {
   variants: {
     size: {
-      xs: "size-6 text-overline",
-      sm: "size-8 text-caption",
-      md: "size-[42px] text-body-sm",
-      lg: "size-[57px] text-label",
-      xl: "size-[72px] text-h3",
+      xs: "size-6 text-[10px]",
+      sm: "size-8 text-xs",
+      md: "size-[42px] text-[15px]",
+      lg: "size-14 text-xl",
+      xl: "size-[72px] text-[26px]",
     },
   },
   defaultVariants: { size: "sm" },
