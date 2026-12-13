@@ -19,7 +19,7 @@ class AccessController extends Controller
         return Inertia::render('access/index', [
             'groups' => collect(PermissionSeeder::PERMISSIONS)->map(fn ($perms) => collect($perms)
                 ->map(fn ($p, $key) => ['key' => $key, 'label' => $p[0], 'description' => $p[1]])->values())->all(),
-            'roles' => Role::with('permissions')->withCount('users')->orderByRaw("name = 'Owner' desc")->orderBy('name')->get()
+            'roles' => Role::with('permissions')->withCount('users')->orderByRaw("name = 'Owner' desc")->orderBy('id')->get()
                 ->map(fn (Role $r) => ['name' => $r->name, 'users' => $r->users_count, 'permissions' => $r->permissions->pluck('name')->all()]),
         ]);
     }

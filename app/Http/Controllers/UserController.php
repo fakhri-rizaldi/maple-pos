@@ -16,16 +16,18 @@ class UserController extends Controller
     public function index(): Response
     {
         return Inertia::render('users/index', [
-            'users' => User::with('roles')->orderBy('name')->get()->map(fn (User $u) => [
+            'users' => User::with('roles')->orderBy('id')->get()->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->name,
                 'username' => $u->username,
+                'since' => $u->created_at->format('j M Y'),
                 'role' => $u->roles->first()?->name,
                 'is_active' => $u->is_active,
                 'locked' => $u->locked_at !== null,
+                'locked_at' => $u->locked_at?->isToday() ? 'today at '.$u->locked_at->format('H:i') : $u->locked_at?->format('\o\n j M \a\t H:i'),
                 'failed_pin_attempts' => $u->failed_pin_attempts,
             ]),
-            'roles' => Role::orderBy('name')->pluck('name'),
+            'roles' => Role::orderByRaw("name = 'Owner' desc")->orderBy('id')->pluck('name'),
         ]);
     }
 

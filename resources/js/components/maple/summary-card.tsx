@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-const tones = { warning: 'text-warning', destructive: 'text-destructive' };
+const tones = { warning: 'text-warning', destructive: 'text-destructive', muted: 'text-muted-foreground' };
 
 /** Figure card of the master-data pages: label, big value (optionally toned) and a caption. */
 export function SummaryCard({ label, value, caption, tone }: { label: string; value: ReactNode; caption: ReactNode; tone?: keyof typeof tones }) {

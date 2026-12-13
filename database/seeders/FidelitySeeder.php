@@ -50,6 +50,8 @@ class FidelitySeeder extends Seeder
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
+            'users-all', 'users-edit', 'users-reset-pin' => self::staff(true),
+            'access-roles', 'access-add-role' => self::staff(false),
             'kitchen-columns' => self::kitchen(true),
             // Six tickets; T-018 arrives while the page is open (state 'kitchen-arrival').
             'kitchen-new-order' => self::kitchen(false),
@@ -358,6 +360,27 @@ class FidelitySeeder extends Seeder
         $ticket('T-015', 'cooking', '14:09');
         foreach (['#MK10262' => '14:25', 'T-016' => '14:24', '#MK10261' => '14:23', 'T-017' => '14:22', '#MK10260' => '14:21'] as $pickup => $at) {
             $ticket($pickup, 'ready', $at);
+        }
+    }
+
+    /**
+     * The Users / User Access sample: the six demo staff in the design's order (Nadia locked after 5 wrong PINs), plus Yoga (inactive) for the Users screens only.
+     * The design's header says Admin while its table says Tazrin is a Kasir; one account cannot be both, so Tazrin keeps the Kasir role and is let in
+     * through two direct permissions (the roles, the matrix and the counts stay exactly as the design). The matrix itself is the real seeded
+     * permissions; Kasir's "Approve void" is switched on by the test, which is the design's one unsaved change.
+     */
+    private static function staff(bool $withInactive): void
+    {
+        $fixture = User::firstWhere('username', 'tazrin.nahar');
+        $fixture->syncRoles([]);
+        $fixture->delete();
+        $tazrin = User::firstWhere('username', 'tazrin');
+        $tazrin->update(['username' => 'tazrin.nahar']);
+        $tazrin->givePermissionTo('master.users', 'settings.access');
+        $tazrin->forceFill(['created_at' => '2026-03-03 09:00:00'])->save();
+        User::firstWhere('username', 'nadia')->forceFill(['failed_pin_attempts' => 5, 'locked_at' => CarbonImmutable::now()->setTime(11, 40)])->save();
+        if ($withInactive) {
+            User::create(['name' => 'Yoga Pratama', 'username' => 'yoga', 'pin' => '123456', 'is_active' => false])->assignRole('Kasir');
         }
     }
 }
