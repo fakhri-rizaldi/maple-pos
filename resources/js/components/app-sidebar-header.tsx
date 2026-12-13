@@ -25,6 +25,7 @@ export function AppSidebarHeader() {
                     <DropdownMenuTrigger
                         className="ml-auto flex items-center gap-3 rounded-xl text-left outline-hidden focus-visible:ring-3 focus-visible:ring-ring/30"
                         data-test="sidebar-menu-button"
+                        aria-label={`Account menu for ${user.name}`}
                     >
                         <Avatar size="md">
                             <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
