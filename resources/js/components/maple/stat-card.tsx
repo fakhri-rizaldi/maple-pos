@@ -45,10 +45,12 @@ export function StatCard({
                     {icon}
                 </span>
             )}
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-col gap-0.5">
                 <span className={cn('block text-body-sm', variant !== 'brand' && 'text-subtle-foreground')}>{label}</span>
-                <span className="text-h2">{value}</span>
-                {helper && <span className={cn('ml-1.5 text-overline font-medium', variant !== 'brand' && 'text-subtle-foreground')}>{helper}</span>}
+                <div className="flex items-baseline gap-1.5">
+                    <span className="text-h2">{value}</span>
+                    {helper && <span className={cn('text-overline font-medium', variant !== 'brand' && 'text-subtle-foreground')}>{helper}</span>}
+                </div>
             </div>
         </div>
     )

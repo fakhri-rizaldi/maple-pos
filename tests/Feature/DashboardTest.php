@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Bill;
+use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,5 +38,98 @@ class DashboardTest extends TestCase
                     ->{$sees ? 'has' : 'missing'}('stats.revenue')
                     ->{$sees ? 'has' : 'missing'}('sales_by_hour'));
         }
+    }
+
+    private function owner(): User
+    {
+        $this->seed(\Database\Seeders\PermissionSeeder::class);
+
+        return tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    }
+
+    /** A paid-or-not order created at $at (a CarbonInterface), with one line. */
+    private function order(string $at, string $status = 'served', int $amount = 10000): Order
+    {
+        static $n = 0;
+        $n++;
+        $bill = Bill::forceCreate(['number' => "B-$n", 'type' => 'takeaway', 'guest_name' => "Guest $n", 'pickup_number' => "P$n", 'business_date' => today(), 'opened_at' => $at]);
+        $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => "#MK$n", 'source' => 'cashier', 'status' => $status, 'created_at' => $at, 'updated_at' => $at]);
+        $item = \App\Models\MenuItem::first() ?? \App\Models\MenuItem::create(['name' => 'Tea', 'menu_category_id' => \App\Models\MenuCategory::first()->id, 'price' => $amount]);
+        $order->lines()->forceCreate(['menu_item_id' => $item->id, 'name' => 'Tea', 'qty' => 1, 'unit_price' => $amount, 'options' => [], 'choice_ids' => []]);
+
+        return $order;
+    }
+
+    private function pay(string $at, int $total): void
+    {
+        $shift = \App\Models\Shift::first() ?? \App\Models\Shift::forceCreate(['opened_by' => User::first()->id, 'opened_at' => $at, 'opening_cash' => 0, 'idempotency_key' => (string) \Illuminate\Support\Str::uuid()]);
+        $bill = Bill::forceCreate(['number' => 'P'.uniqid(), 'type' => 'takeaway', 'guest_name' => 'G', 'business_date' => today(), 'opened_at' => $at]);
+        DB::table('payments')->insert(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => 1, 'user_id' => User::first()->id, 'idempotency_key' => (string) \Illuminate\Support\Str::uuid(), 'subtotal' => $total, 'total' => $total, 'received' => $total, 'created_at' => $at]);
+    }
+
+    public function test_recent_orders_are_newest_first_max_six_and_today_only()
+    {
+        $this->seed(\Database\Seeders\MenuCategorySeeder::class);
+        $this->travelTo(now('Asia/Jakarta')->setTime(14, 0));
+        $user = $this->owner();
+        $this->order(now()->subDay()->toDateTimeString());
+        foreach (range(1, 7) as $i) {
+            $this->order(now()->subMinutes(80 - $i * 10)->toDateTimeString(), $i === 7 ? 'voided' : 'served', $i * 1000);
+        }
+
+        $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->has('recent_orders', 6)
+            ->where('recent_orders.0.total', 7000)
+            ->where('recent_orders.0.status', 'voided')
+            ->where('recent_orders.0.time', '10 min ago')
+            ->where('recent_orders.0.table_or_pickup', 'Pickup P8 · Takeaway')
+            ->where('recent_orders.5.total', 2000)
+            ->where('recent_orders.5.time', '1 hr ago'));
+    }
+
+    public function test_recent_orders_need_reports_orders_or_pos_order()
+    {
+        $this->seed(\Database\Seeders\PermissionSeeder::class);
+        foreach (['Dapur' => false, 'Kasir' => true, 'Owner' => true] as $role => $sees) {
+            $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole($role)))->get(route('dashboard'))
+                ->assertInertia(fn ($page) => $page->has('recent_orders', 0));
+        }
+        $this->seed(\Database\Seeders\MenuCategorySeeder::class);
+        $this->order(now()->toDateTimeString());
+        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')))->get(route('dashboard'))->assertInertia(fn ($page) => $page->has('recent_orders', 0));
+        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir')))->get(route('dashboard'))->assertInertia(fn ($page) => $page->has('recent_orders', 1));
+    }
+
+    public function test_change_pct_compares_with_the_same_window_yesterday()
+    {
+        $this->seed(\Database\Seeders\MenuCategorySeeder::class);
+        $this->travelTo(now('Asia/Jakarta')->setTime(14, 0));
+        $user = $this->owner();
+        // Yesterday before 14:00: 2 orders, Rp 100.000. After 14:00 yesterday must not count.
+        foreach ([now()->subDay()->setTime(10, 0), now()->subDay()->setTime(11, 0), now()->subDay()->setTime(15, 0)] as $at) {
+            $this->order($at->toDateTimeString());
+            $this->pay($at->toDateTimeString(), $at->hour === 15 ? 900000 : 50000);
+        }
+        // Today: 3 orders, Rp 130.000.
+        foreach ([10, 11, 12] as $h) {
+            $this->order(now()->setTime($h, 0)->toDateTimeString());
+        }
+        $this->pay(now()->setTime(10, 0)->toDateTimeString(), 130000);
+
+        $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->where('stats.orders', ['value' => 3, 'change_pct' => 50])
+            ->where('stats.revenue', ['value' => 130000, 'change_pct' => 30]));
+    }
+
+    public function test_change_pct_is_null_when_yesterday_is_zero_and_hidden_without_reports_sales()
+    {
+        $this->seed(\Database\Seeders\MenuCategorySeeder::class);
+        $user = $this->owner();
+        $this->order(now()->toDateTimeString());
+        $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('stats.orders.change_pct', null)->where('stats.revenue.change_pct', null));
+
+        $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+        $this->actingAs($kasir)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->missing('stats.revenue')->missing('stats.revenue.change_pct')->missing('sales_by_hour')->has('stats.orders'));
     }
 }

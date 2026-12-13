@@ -102,6 +102,24 @@
     131,
     208,
     520
+   ],
+   [
+    1304,
+    234,
+    101,
+    131
+   ],
+   [
+    1326,
+    194,
+    79,
+    28
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -109,7 +127,10 @@
    "header bell (379784)",
    "clock/date (379804)",
    "banner dots (379830)",
-   "sidebar nav list (band; later-module items shift the rest) (379664)"
+   "sidebar nav list (band; later-module items shift the rest) (379664)",
+   "Today's Overview: New Customers column (feature not built)",
+   "Today's Overview: period picker (no period feature yet)",
+   "user avatar photo (no avatar feature; initials shown)"
   ]
  },
  "dashboard-shift-active": {
@@ -152,6 +173,24 @@
     131,
     208,
     520
+   ],
+   [
+    1304,
+    234,
+    101,
+    131
+   ],
+   [
+    1326,
+    194,
+    79,
+    28
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -160,7 +199,10 @@
    "clock/date (379359)",
    "shift elapsed time (379365)",
    "banner dots (379388)",
-   "sidebar nav list (band; later-module items shift the rest) (379219)"
+   "sidebar nav list (band; later-module items shift the rest) (379219)",
+   "Today's Overview: New Customers column (feature not built)",
+   "Today's Overview: period picker (no period feature yet)",
+   "user avatar photo (no avatar feature; initials shown)"
   ]
  },
  "pos-order-at-cashier": {
