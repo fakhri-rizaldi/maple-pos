@@ -1,14 +1,18 @@
 import * as React from 'react';
 
-import { AlertIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BellIcon, CartIcon, ChevronLeftIcon, ChevronRightIcon, HeartIcon, PlusIcon, PrinterIcon, UserIcon } from '@/components/icons';
+import { AlertIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BellIcon, CartIcon, ChevronLeftIcon, ChevronRightIcon, HeartIcon, PlusIcon, PrinterIcon, SearchIcon, UserIcon } from '@/components/icons';
+import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
+import { Logo } from '@/components/maple/logo';
+import { PageHeader } from '@/components/maple/page-header';
 import { PinInput } from '@/components/maple/pin-input';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { SearchBar } from '@/components/maple/search-bar';
 import { StatCard } from '@/components/maple/stat-card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { PageItem } from '@/components/ui/pagination';
@@ -610,6 +614,119 @@ function StatCardSet() {
     );
 }
 
+function CardSet() {
+    const variants = ['default', 'outline', 'elevated', 'brand', 'inverse'] as const;
+
+    return (
+        <Block
+            title="Card"
+            size={[2664, 549]}
+            top={235}
+            cols={variants.map((v) => v[0].toUpperCase() + v.slice(1))}
+            colX={[199, 531, 863, 1195, 1527]}
+            rows={['MD', 'LG']}
+            cell={(r, c) => {
+                const muted = variants[c] === 'brand' || variants[c] === 'inverse' ? 'opacity-80' : 'text-muted-foreground';
+                return (
+                    <Card variant={variants[c]} padding={r === 0 ? 'md' : 'lg'} className="w-[300px]">
+                        <h4 className="text-h4">Recent Orders</h4>
+                        <p className={cn('text-body', muted)}>4 orders in the last 2 hours</p>
+                    </Card>
+                );
+            }}
+        />
+    );
+}
+
+function PageHeaderSet() {
+    const actions = ['None', 'One', 'Two'];
+    const see = (
+        <Button variant="link" size="sm">
+            See All
+            <ArrowRightIcon />
+        </Button>
+    );
+
+    return (
+        <Block
+            title="Page Header"
+            size={[2664, 357]}
+            top={227}
+            cols={actions}
+            colX={[199, 1019, 1838]}
+            cell={(_, c) => (
+                <PageHeader
+                    className="w-[788px]"
+                    title="Explore Categories"
+                    actions={
+                        c === 0 ? undefined : c === 1 ? (
+                            see
+                        ) : (
+                            <>
+                                <Select value="today">
+                                    <SelectTrigger size="sm" className="w-auto">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="today">Today</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                {see}
+                            </>
+                        )
+                    }
+                />
+            )}
+        />
+    );
+}
+
+function EmptyStateSet() {
+    const kinds = ['no-data', 'no-results', 'error'] as const;
+    const copy = [
+        ['No orders yet', 'New orders from the counter and delivery apps appear here.', 'Create order'],
+        ['No matching orders', 'Try another order number or clear the status filter.', 'Clear filter'],
+        ['Orders could not load', 'Check the outlet connection, then retry.', 'Retry'],
+    ];
+
+    return (
+        <Block
+            title="Empty State"
+            size={[2664, 539]}
+            top={201}
+            cols={['No data', 'No results', 'Error']}
+            colX={[199, 551, 903]}
+            cell={(_, c) => (
+                <EmptyState
+                    className="w-[320px] rounded-xl bg-card p-6 shadow-e1"
+                    kind={kinds[c]}
+                    title={copy[c][0]}
+                    description={copy[c][1]}
+                    action={
+                        <Button variant={c === 0 ? 'primary' : 'secondary'} size="sm">
+                            {c === 0 && <PlusIcon />}
+                            {copy[c][2]}
+                        </Button>
+                    }
+                />
+            )}
+        />
+    );
+}
+
+function LogoSet() {
+    return (
+        <Block
+            title="Logo"
+            size={[1440, 595]}
+            top={209}
+            cols={['Mark', 'Full']}
+            rows={['Transparent', 'Tile']}
+            cell={(r, c) => <Logo variant={c === 0 ? 'mark' : 'full'} background={r === 0 ? 'transparent' : 'tile'} />}
+        />
+    );
+}
+
 export const kitSets: Record<string, React.ComponentType> = {
     button: ButtonSet,
     'icon-button': IconButtonSet,
@@ -629,4 +746,8 @@ export const kitSets: Record<string, React.ComponentType> = {
     pagination: PaginationSet,
     'table-row': TableRowSet,
     'stat-card': StatCardSet,
+    card: CardSet,
+    'page-header': PageHeaderSet,
+    'empty-state': EmptyStateSet,
+    logo: LogoSet,
 };

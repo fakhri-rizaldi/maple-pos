@@ -14,12 +14,12 @@ export function PageHeader({
     className?: string
 }) {
     return (
-        <div className={cn('flex items-center justify-between gap-4 font-sans', className)}>
+        <div className={cn('flex items-center justify-between gap-2 font-sans', className)}>
             <div className="flex min-w-0 flex-col gap-1">
                 <h2 className="text-h3 text-foreground">{title}</h2>
                 {subtitle && <p className="text-body text-muted-foreground">{subtitle}</p>}
             </div>
-            {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
+            {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
     )
 }
