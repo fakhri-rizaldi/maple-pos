@@ -270,3 +270,37 @@ it('shows the list with its figures and keeps the query count flat', function ()
     $this->actingAs($this->owner)->get('/stock-opname')->assertOk();
     expect(count(DB::getQueryLog()) - $small)->toBeLessThan(5 * 4); // submitted counts add a few queries each, never one per line
 });
+
+it('keeps a sale made after submit: no phantom difference, stock = counted minus that sale', function () {
+    $o = startCount(['scope' => 'items', 'ingredient_ids' => [$this->beef->id]]);
+    DB::transaction(fn () => StockLedger::move($this->beef, -3, 'sale')); // during the count: part of expected (237)
+    fillCount($o, ['Beef patty' => 235]);
+    DB::transaction(fn () => StockLedger::move($this->beef, -2, 'sale')); // after submit: not part of it
+
+    $this->actingAs($this->owner)->get("/stock-opname/{$o->id}")->assertInertia(fn (Assert $p) => $p->where('lines.0.system', 237)->where('lines.0.difference', -2));
+    $this->post("/stock-opname/{$o->id}/approve", ['reasons' => reasonsFor($o->load('lines'))])->assertSessionHasNoErrors();
+
+    $m = StockMovement::where('type', 'adjustment')->sole();
+    expect($m->qty_change)->toBe(-2.0)->and($this->beef->fresh()->stock_qty)->toBe(233.0) // 235 counted - 2 sold after
+        ->and($o->lines()->first())->difference->toBe(-2.0)->expected_qty->toBe(237.0);
+});
+
+it('uses the new submit bound after a recount', function () {
+    $o = startCount(['scope' => 'items', 'ingredient_ids' => [$this->beef->id]]);
+    fillCount($o, ['Beef patty' => 240]);
+    DB::transaction(fn () => StockLedger::move($this->beef, -4, 'sale')); // between the first submit and the recount
+    $this->actingAs($this->owner)->post("/stock-opname/{$o->id}/reject");
+    $this->actingAs($this->dapur);
+    fillCount($o, ['Beef patty' => 236]);
+
+    $this->actingAs($this->owner)->get("/stock-opname/{$o->id}")->assertInertia(fn (Assert $p) => $p->where('lines.0.system', 236)->where('lines.0.difference', 0));
+});
+
+it('lets a counter cancel only their own running count', function () {
+    $o = startCount();
+    $other = tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur'));
+    $this->actingAs($other)->post("/stock-opname/{$o->id}/cancel")->assertForbidden();
+    expect($o->fresh()->status)->toBe('counting');
+    $this->actingAs($this->dapur)->post("/stock-opname/{$o->id}/cancel")->assertRedirect();
+    expect($o->fresh()->status)->toBe('cancelled');
+});

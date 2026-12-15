@@ -27,13 +27,15 @@ class OpnameController extends Controller
         $posted = DB::table('opname_lines')->whereIn('opname_id', $opnames->where('status', 'posted')->modelKeys())->groupBy('opname_id')
             ->selectRaw('opname_id, count(*) filter (where difference <> 0) as diffs, sum(difference * unit_cost) as net')->get()->keyBy('opname_id');
 
-        $rows = $opnames->map(function (Opname $o) use ($posted, $approver) {
+        $pending = $approver ? $this->pendingTotals($opnames->where('status', 'submitted')->modelKeys()) : collect();
+        $rows = $opnames->map(function (Opname $o) use ($posted, $pending, $approver) {
             $diffs = $net = null;
             if ($o->status === 'posted') {
                 $diffs = (int) $posted[$o->id]->diffs;
                 $net = (int) round($posted[$o->id]->net);
             } elseif ($o->status === 'submitted' && $approver) { // a counter must not learn the system quantity from a pending count
-                [$diffs, $net] = $this->pendingTotals($o);
+                $diffs = (int) $pending[$o->id]->diffs;
+                $net = (int) round($pending[$o->id]->net);
             }
 
             return [
@@ -172,8 +174,9 @@ class OpnameController extends Controller
 
     public function cancel(Request $request, Opname $opname): RedirectResponse
     {
-        // A counter may drop their own running count; once submitted only the approver can.
-        abort_unless($request->user()->can('stock.opname_approve') || ($opname->status === 'counting' && $request->user()->can('stock.opname')), 403);
+        // A counter may drop only their own running count; once submitted only the approver can.
+        $user = $request->user();
+        abort_unless($user->can('stock.opname_approve') || ($opname->status === 'counting' && $opname->user_id === $user->id && $user->can('stock.opname')), 403);
         OpnameService::cancel($opname);
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$opname->number} cancelled"]);
 
@@ -220,18 +223,13 @@ class OpnameController extends Controller
         ]);
     }
 
-    /** @return array{0: int, 1: int} difference count and net value of a submitted count, at the current average cost */
-    private function pendingTotals(Opname $o): array
+    /** Difference count and net value of submitted counts at the current average cost, one query for all of them. */
+    private function pendingTotals(array $opnameIds)
     {
-        $expected = OpnameService::expected($o);
-        $diffs = $net = 0;
-        foreach ($o->lines()->with('ingredient:id,avg_cost')->get() as $l) {
-            $d = round($l->counted_qty - ($expected[$l->id] ?? 0), 3);
-            $diffs += $d != 0;
-            $net += $d * $l->ingredient->avg_cost;
-        }
-
-        return [$diffs, (int) round($net)];
+        return DB::table('opname_lines as l')->join('ingredients as i', 'i.id', '=', 'l.ingredient_id')->whereIn('l.opname_id', $opnameIds)->groupBy('l.opname_id')
+            ->selectRaw('l.opname_id, count(*) filter (where round(l.counted_qty - x.expected, 3) <> 0) as diffs, coalesce(sum((l.counted_qty - x.expected) * i.avg_cost), 0) as net')
+            ->crossJoin(DB::raw('lateral (select l.snapshot_qty + coalesce((select sum(m.qty_change) from stock_movements m where m.ingredient_id = l.ingredient_id and m.id > l.snapshot_movement_id and (l.submit_movement_id is null or m.id <= l.submit_movement_id)), 0) as expected) x'))
+            ->get()->keyBy('opname_id');
     }
 
     /** @return array<int, array{counted_qty: mixed, note: ?string}> */

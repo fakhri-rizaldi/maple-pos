@@ -63,6 +63,13 @@ class OpnameService
                 if ($missing) {
                     throw ValidationException::withMessages(['lines' => "$missing ".($missing === 1 ? 'item is' : 'items are').' not counted yet.']);
                 }
+                // Movements after this point are not part of the count: lock the ingredients and note the last ledger movement each one has now.
+                $ids = $own->pluck('ingredient_id')->sort()->values();
+                Ingredient::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
+                $mark = StockMovement::whereIn('ingredient_id', $ids)->groupBy('ingredient_id')->selectRaw('ingredient_id, max(id) as last')->pluck('last', 'ingredient_id');
+                foreach ($own as $line) {
+                    $line->forceFill(['submit_movement_id' => (int) ($mark[$line->ingredient_id] ?? 0)])->save();
+                }
                 $o->forceFill(['status' => 'submitted', 'submitted_at' => now()])->save();
                 Audit::log('opname.submitted', $o, ['number' => $o->number]);
             }
@@ -89,7 +96,7 @@ class OpnameService
     }
 
     /**
-     * Posts the count: one "Opname adjustment" per line that differs, so stock ends exactly at the counted quantity.
+     * Posts the count: one "Opname adjustment" per line that differs, equal to its recorded difference (counted minus expected at submit).
      * Average cost is not touched; the adjustment is valued at the current average cost. Returns false when it was already posted.
      *
      * @param  array<int, string>  $reasons  Parameters "opname reasons" by line id; a line may keep a reason saved earlier
@@ -125,10 +132,9 @@ class OpnameService
                 $diff = round($line->counted_qty - $expected[$line->id], 3);
                 $reason = $diff != 0 ? ($reasons[$line->id] ?? $line->reason) : null;
                 $line->forceFill(['expected_qty' => $expected[$line->id], 'difference' => $diff, 'unit_cost' => $ingredient->avg_cost, 'reason' => $reason])->save();
-                // Against the locked stock itself, so the result is exactly the counted quantity whatever moved since the count.
-                $adjust = round($line->counted_qty - $ingredient->stock_qty, 3);
-                if ($adjust != 0) {
-                    StockLedger::move($ingredient, $adjust, 'adjustment', $o, trim("{$o->number} · {$reason}", ' ·'));
+                // The recorded difference is posted as a delta on the current stock, so sales after submit are kept.
+                if ($diff != 0) {
+                    StockLedger::move($ingredient, $diff, 'adjustment', $o, trim("{$o->number} · {$reason}", ' ·'));
                 }
             }
             $o->forceFill(['status' => 'posted', 'posted_at' => now(), 'approved_by' => $approver->id])->save();
@@ -138,11 +144,11 @@ class OpnameService
         });
     }
 
-    /** What the system says each line should hold now: the snapshot plus every ledger movement since (sales, waste, receipts). By line id. */
+    /** What the system says each line held when the count was submitted: the snapshot plus the ledger movements between the start and the submit (sales, waste, receipts). By line id. */
     public static function expected(Opname $opname): array
     {
         return DB::table('opname_lines as l')
-            ->leftJoin('stock_movements as m', fn ($j) => $j->on('m.ingredient_id', '=', 'l.ingredient_id')->whereColumn('m.id', '>', 'l.snapshot_movement_id'))
+            ->leftJoin('stock_movements as m', fn ($j) => $j->on('m.ingredient_id', '=', 'l.ingredient_id')->whereColumn('m.id', '>', 'l.snapshot_movement_id')->where(fn ($q) => $q->whereNull('l.submit_movement_id')->orWhereColumn('m.id', '<=', 'l.submit_movement_id')))
             ->where('l.opname_id', $opname->id)->groupBy('l.id', 'l.snapshot_qty')
             ->selectRaw('l.id, l.snapshot_qty + coalesce(sum(m.qty_change), 0) as expected')
             ->pluck('expected', 'id')->map(fn ($v) => round((float) $v, 3))->all();
