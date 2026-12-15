@@ -70,6 +70,7 @@ class FidelitySeeder extends Seeder
             'orders-all', 'orders-detail' => self::orders(false),
             // The void dialog of the design opens on #MK10266 while it is still cooking.
             'orders-void' => self::orders(true),
+            'shifts-all' => self::shifts(),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
@@ -148,6 +149,31 @@ class FidelitySeeder extends Seeder
         $ingredient = \App\Models\Ingredient::first();
         $cookingVoid || \App\Models\StockMovement::forceCreate(['ingredient_id' => $ingredient->id, 'type' => 'waste_void', 'qty_change' => 0, 'balance_after' => $ingredient->stock_qty, 'unit_cost' => 0,
             'reference_type' => $line->getMorphClass(), 'reference_id' => $line->id, 'note' => 'Waste (void) · 1 × French Fries', 'created_at' => $at('14:25')]);
+    }
+
+    /**
+     * Shift Logs sample at 14:32 on Thursday 10 Dec 2026: the design's six shifts (the cards of the design count 12 shifts and Rp 52.680.000, which its six rows cannot add up to).
+     * The viewer is an Owner so the log shows every cashier.
+     */
+    private static function shifts(): void
+    {
+        $at = fn (string $day, string $time) => CarbonImmutable::parse("2026-12-$day $time", 'Asia/Jakarta');
+        Carbon::setTestNow($at('10', '14:32'));
+        CarbonImmutable::setTestNow($at('10', '14:32'));
+
+        $tazrin = User::firstWhere('username', 'tazrin.nahar');
+        $tazrin->syncRoles('Owner');
+        $rafi = User::create(['name' => 'Rafi Ahmed', 'username' => 'rafi.ahmed', 'pin' => '123456'])->assignRole('Kasir');
+        $nadia = User::create(['name' => 'Nadia Islam', 'username' => 'nadia.islam', 'pin' => '123456'])->assignRole('Kasir');
+        $n = 0;
+        // [cashier, day, from, to (null = open), cash sales, expected, counted]
+        foreach ([[$tazrin, '10', '08:00', null, 8_420_000, 0, null], [$rafi, '09', '16:00', '23:05', 9_115_000, 2_310_000, 2_310_000], [$tazrin, '09', '08:00', '16:02', 7_960_000, 1_740_000, 1_725_000],
+            [$nadia, '08', '16:00', '23:10', 8_870_000, 2_105_000, 2_110_000], [$rafi, '08', '12:00', '20:00', 6_540_000, 1_480_000, 1_480_000], [$tazrin, '08', '08:00', '12:00', 3_210_000, 860_000, 860_000]] as [$who, $day, $from, $to, $sales, $expected, $counted]) {
+            $shift = Shift::forceCreate(['opened_by' => $who->id, 'opened_at' => $at($day, $from), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid(),
+                ...($to ? ['closed_by' => $who->id, 'closed_at' => $at($day, $to), 'expected_cash' => $expected, 'counted_cash' => $counted, 'difference' => $counted - $expected] : [])]);
+            $bill = Bill::forceCreate(['number' => 'FB-'.++$n, 'type' => 'takeaway', 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => "2026-12-$day", 'opened_at' => $at($day, $from)]);
+            DB::table('payments')->insert(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => 1, 'user_id' => $who->id, 'idempotency_key' => (string) Str::uuid(), 'subtotal' => $sales, 'total' => $sales, 'received' => $sales, 'created_at' => $at($day, $from)]);
+        }
     }
 
     /** The design header reads "Admin": the sample user is an Admin with every permission. */

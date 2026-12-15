@@ -16,6 +16,7 @@ use App\Http\Controllers\QueueController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShiftController;
+use App\Http\Controllers\ShiftLogController;
 use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TableController;
@@ -53,6 +54,7 @@ Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth'
 Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::middleware('can:pos.shift')->group(function () {
+        Route::get('shifts', ShiftLogController::class)->name('shifts.index');
         Route::post('shifts', [ShiftController::class, 'store'])->name('shifts.store');
         Route::post('shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
     });

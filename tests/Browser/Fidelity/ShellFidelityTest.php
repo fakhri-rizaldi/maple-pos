@@ -38,7 +38,7 @@ JS), true);
         ->and($m['items'][0])->toBe([30, 131, 208, 52])
         ->and($m['items'][1])->toBe([30, 185, 208, 52])          // POS: 2px under Dashboard
         ->and($m['subs'][0])->toBe([30, 239, 208, 40])           // first sub item: 2px under the group
-        ->and($m['items'][2][1])->toBe(323)                       // Settings: 2px under the last sub item (the cashier sees POS Menu and Order History)
+        ->and($m['items'][2][1])->toBe(365)                       // Settings: 2px under the last sub item (the cashier sees POS Menu, Order History and Shift Logs)
         ->and($m['subLabel'])->toBe(96);                          // 12 card padding + 18 + 66 indent
 });
 
