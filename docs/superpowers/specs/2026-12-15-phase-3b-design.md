@@ -1,6 +1,6 @@
 # Phase 3b · Attendance, notifications, staff, full Settings — design
 
-Status: draft 2026-12-15, awaiting user approval. Clock-in approach, forgotten clock-out, extra days and access decided by the user.
+Status: approved by the user 2026-12-16. Clock-in approach, forgotten clock-out, extra days and access decided by the user.
 
 ## Intent
 Finish the "people & ops" half of Phase 3 from the FigCraft design. The owner should be able to see who worked when, and change a day's shift. Each role should hear about the things it must act on. Staff accounts should carry the details the design shows.
