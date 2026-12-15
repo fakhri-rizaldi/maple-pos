@@ -1,4 +1,4 @@
-export type OrderCardLine = { id: number; name: string; qty: number; unit_price: number; note: string | null; options: string[]; paid?: boolean };
+export type OrderCardLine = { id: number; menu_item_id: number; payment_id: number | null; name: string; qty: number; unit_price: number; note: string | null; options: string[]; paid?: boolean };
 
 export type OrderCard = {
     id: number;
@@ -17,7 +17,10 @@ export type OrderCard = {
     bill_orders?: number;
 };
 
-export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number };
+/** A bill being paid in parts; mode, number of guests and who has paid are fixed by the server once the first part is in. */
+export type BillSplit = { mode: 'guest' | 'equal'; parts: number; total: number | null; paid: { payment_id: number; guest: number; total: number }[] };
+
+export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number; split: BillSplit | null };
 
 export type Rates = { tax: number; service: number; rounding: number };
 

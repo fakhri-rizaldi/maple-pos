@@ -177,6 +177,10 @@ class OrderService
             if ($lines->whereNotNull('payment_id')->isNotEmpty()) {
                 throw ValidationException::withMessages(['lines' => 'A paid line cannot be voided']);
             }
+            // An equal split fixes the bill total with its first share; guests paying by item are not affected (their remaining lines just shrink).
+            if ($bill->split_mode === 'equal') {
+                throw ValidationException::withMessages(['lines' => 'The bill is split equally and already partly paid: lines can no longer be voided']);
+            }
             self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver);
         });
     }

@@ -1,0 +1,219 @@
+<?php
+
+use App\Models\Bill;
+use App\Models\Order;
+use App\Models\OrderLine;
+use App\Models\Payment;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\OrderService;
+use App\Services\PaymentService;
+use App\Services\ShiftService;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    Carbon::setTestNow('2026-12-10 12:00:00 Asia/Jakarta');
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    $this->kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $this->owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    $this->manager = tap(User::factory()->create(), fn ($u) => $u->assignRole(Role::create(['name' => 'Supervisor'])->givePermissionTo(['pos.approve_refund', 'pos.approve_void'])));
+    $this->shift = ShiftService::open($this->kasir, 0, (string) Str::uuid());
+    $this->burger = tap(dish('Cheese Burger', []))->update(['price' => 35000]);
+    $this->orange = tap(dish('Iced Orange', []))->update(['price' => 25000]);
+    $this->cupcake = tap(dish('Strawberry Cupcake', []))->update(['price' => 28000]);
+});
+
+/** The design bill as five single-unit lines (2 burgers, 2 oranges, 1 cupcake): 148.000, Rp 162.800 with 10% tax. */
+function splitOrder(string $type = 'dine_in', int $burgerQty = 1): Order
+{
+    $item = fn ($m, $q = 1) => ['menu_item_id' => $m->id, 'qty' => $q, 'choice_ids' => []];
+
+    return OrderService::place([
+        'type' => $type, 'table_id' => $type === 'dine_in' ? Table::create(['name' => 'T'.Str::random(4), 'area' => 'Main', 'seats' => 4])->id : null, 'guest_name' => 'Tazrin',
+        'lines' => [$item(test()->burger, $burgerQty), $item(test()->burger), $item(test()->orange), $item(test()->orange), $item(test()->cupcake)],
+    ], test()->kasir, (string) Str::uuid());
+}
+
+function guestPay(Order $o, int $guest, array $lineIds, int $parts = 3, array $over = [], ?User $as = null)
+{
+    return test()->actingAs($as ?? test()->kasir)->postJson("/bills/{$o->bill_id}/payments", [
+        'idempotency_key' => (string) Str::uuid(), 'line_ids' => $lineIds, 'line_discounts' => [], 'bill_discount' => null, 'received' => 500000,
+        'split' => ['guest' => $guest, 'parts' => $parts], ...$over,
+    ]);
+}
+
+function sharePay(Order $o, int $parts = 3, array $over = [])
+{
+    return test()->actingAs(test()->kasir)->postJson("/bills/{$o->bill_id}/shares", ['idempotency_key' => (string) Str::uuid(), 'parts' => $parts, 'received' => 500000, ...$over]);
+}
+
+it('pays lines per guest: each guest a normal payment, the bill closes with the last guest', function () {
+    $o = splitOrder();
+    [$b1, $b2, $o1, $o2, $c] = $o->lines;
+
+    guestPay($o, 1, [$b1->id, $b2->id])->assertRedirect()->assertInertiaFlash('split_paid.closed', false);
+    guestPay($o, 2, [$o1->id])->assertRedirect();
+    expect($o->bill->fresh())->status->toBe('open')->split_mode->toBe('guest')->split_parts->toBe(3);
+
+    guestPay($o, 3, [$o2->id, $c->id])->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
+
+    expect(Payment::orderBy('id')->get()->map->only('guest_no', 'total')->all())->toBe([
+        ['guest_no' => 1, 'total' => 77000], ['guest_no' => 2, 'total' => 27500], ['guest_no' => 3, 'total' => 58300], // each guest: lines + 10% tax, rounded to 100
+    ])->and($o->bill->fresh())->status->toBe('paid')->closed_at->not->toBeNull()
+        ->and(OrderLine::whereNull('payment_id')->count())->toBe(0);
+});
+
+it('refuses a guest paying twice, a bad guest number, discounts, a plain payment on a split bill and takeaways', function () {
+    $o = splitOrder();
+    [$b1, $b2, $o1] = $o->lines;
+    guestPay($o, 1, [$b1->id])->assertRedirect();
+
+    guestPay($o, 1, [$b2->id])->assertStatus(422)->assertJsonValidationErrors('guest');
+    guestPay($o, 4, [$b2->id])->assertStatus(422)->assertJsonValidationErrors('guest');
+    guestPay($o, 2, [$b2->id], 3, ['bill_discount' => ['type' => 'percent', 'value' => 10]])->assertStatus(422)->assertJsonValidationErrors('discount');
+    payPlain($o, [$b2->id])->assertStatus(422)->assertJsonValidationErrors('bill');
+    sharePay($o)->assertStatus(422)->assertJsonValidationErrors('bill'); // split by item: no equal shares
+    expect(Payment::count())->toBe(1);
+
+    $t = splitOrder('takeaway');
+    guestPay($t, 1, [$t->lines[0]->id])->assertStatus(422)->assertJsonValidationErrors('bill');
+    sharePay($t)->assertStatus(422)->assertJsonValidationErrors('bill');
+});
+
+function payPlain(Order $o, array $ids)
+{
+    return test()->actingAs(test()->kasir)->postJson("/bills/{$o->bill_id}/payments", ['idempotency_key' => (string) Str::uuid(), 'line_ids' => $ids, 'line_discounts' => [], 'bill_discount' => null, 'received' => 500000]);
+}
+
+it('splits equally: total ÷ guests in whole rupiah, the remainder on the last guest, one bill total', function () {
+    $o = splitOrder();
+
+    sharePay($o)->assertRedirect()->assertInertiaFlash('split_paid.closed', false);
+    sharePay($o)->assertRedirect();
+    expect($o->bill->fresh())->status->toBe('open')->split_mode->toBe('equal')->split_total->toBe(162800);
+    sharePay($o)->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
+
+    $p = Payment::orderBy('id')->get();
+    expect($p->pluck('total')->all())->toBe([54266, 54266, 54268])->and($p->sum('total'))->toBe(162800)
+        ->and($p->sum('subtotal'))->toBe(148000)->and($p->sum('tax'))->toBe(14800)->and($p->sum('rounding'))->toBe(0)
+        ->and($p->every(fn ($x) => $x->subtotal + $x->service + $x->tax + $x->rounding === $x->total))->toBeTrue()
+        ->and($p->pluck('guest_no')->all())->toBe([1, 2, 3])
+        ->and($o->bill->fresh())->status->toBe('paid')
+        ->and(OrderLine::whereNull('payment_id')->count())->toBe(0); // items count once, on the last payment
+
+    sharePay($o)->assertStatus(422); // nothing left: no fourth share
+    expect(Payment::count())->toBe(3);
+});
+
+it('never takes more than the balance: a retry returns the same share, a guest or a share beyond the split is refused', function () {
+    $o = splitOrder();
+    $key = (string) Str::uuid();
+
+    sharePay($o, 2, ['idempotency_key' => $key])->assertRedirect();
+    sharePay($o, 2, ['idempotency_key' => $key])->assertRedirect(); // a retry, not a second share
+    expect(Payment::count())->toBe(1);
+
+    sharePay($o, 5)->assertRedirect(); // the number of guests was fixed by the first share: this is share 2 of 2
+    sharePay($o, 2)->assertStatus(422);
+    expect(Payment::sum('total'))->toBe(162800)->and(Payment::pluck('total')->all())->toBe([81400, 81400]);
+    guestPay($o, 1, [$o->lines[0]->id], 2)->assertStatus(422);
+});
+
+it('rejects a share when the cash is short, there is no shift, or the bill is not dine-in', function () {
+    $o = splitOrder();
+    sharePay($o, 3, ['received' => 54265])->assertStatus(422)->assertJsonValidationErrors('received');
+    sharePay($o, 11)->assertStatus(422)->assertJsonValidationErrors('parts');
+    sharePay($o, 1)->assertStatus(422)->assertJsonValidationErrors('parts');
+    expect(Payment::count())->toBe(0)->and($o->bill->fresh()->split_mode)->toBeNull();
+    ShiftService::close($this->shift, $this->kasir, 0, null);
+    sharePay($o)->assertStatus(422)->assertJsonValidationErrors('shift');
+});
+
+it('lets two cashiers race for the last share: the second one is refused and nothing is overpaid', function () {
+    $o = splitOrder();
+    $second = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    PaymentService::payShare($o->bill, 2, 500000, (string) Str::uuid(), $this->kasir);
+
+    // Both read "one share left"; the bill row lock makes the later one see the first payment.
+    PaymentService::payShare($o->bill, 2, 500000, (string) Str::uuid(), $second);
+    expect(fn () => PaymentService::payShare($o->bill, 2, 500000, (string) Str::uuid(), $this->kasir))->toThrow(ValidationException::class);
+    expect(Payment::sum('total'))->toBe(162800);
+});
+
+it('recalculates the remaining guests when an unpaid line is voided after a guest paid; a paid line cannot be voided', function () {
+    $o = splitOrder();
+    [$b1, $b2, $o1, $o2, $c] = $o->lines;
+    guestPay($o, 1, [$b1->id, $b2->id])->assertRedirect();
+
+    expect(fn () => OrderService::voidLines($o, [$b1->id], 'Oops', $this->kasir))->toThrow(ValidationException::class);
+    OrderService::voidLines($o, [$c->id], 'Guest left', $this->kasir); // an unpaid line of a guest still to pay
+    guestPay($o, 2, [$o1->id, $o2->id])->assertRedirect();
+
+    expect($o->bill->fresh()->status)->toBe('paid')   // the voided cupcake no longer keeps it open
+        ->and(Payment::sum('total'))->toBe(77000 + 55000);
+    guestPay($o, 3, [$c->id])->assertStatus(422);
+});
+
+it('blocks voids once an equal split has started (the bill total is locked)', function () {
+    $o = splitOrder();
+    OrderService::voidLines($o, [$o->lines[4]->id], 'Before the split', $this->kasir); // fine before the first share
+    sharePay($o, 2)->assertRedirect();
+
+    expect(fn () => OrderService::voidLines($o, [$o->lines[3]->id], 'Late', $this->kasir))->toThrow(ValidationException::class);
+});
+
+it('cannot refund a split payment: refunds are for paid takeaways only, the bill stays as it was', function () {
+    $o = splitOrder();
+    $p = PaymentService::pay($o->bill, [$o->lines[0]->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2]);
+
+    expect(fn () => PaymentService::cancelTakeaway($p, 'No', $this->kasir, $this->manager))->toThrow(ValidationException::class);
+    expect($p->fresh()->refunded_at)->toBeNull()->and($o->bill->fresh()->status)->toBe('open')->and(ShiftService::expectedCash($this->shift))->toBe(38500);
+});
+
+it('counts a split bill once in the shift cash, the sales report and the order history', function (string $mode) {
+    $o = splitOrder();
+    $mode === 'guest'
+        ? collect([[1, [0, 1]], [2, [2]], [3, [3, 4]]])->each(fn ($g) => PaymentService::pay($o->bill, collect($g[1])->map(fn ($i) => $o->lines[$i]->id)->all(), [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => $g[0], 'parts' => 3]))
+        : collect(range(1, 3))->each(fn () => PaymentService::payShare($o->bill, 3, 500000, (string) Str::uuid(), $this->kasir));
+    $total = (int) Payment::sum('total');
+    expect(Payment::count())->toBe(3);
+
+    // Money: every payment row once.
+    expect(ShiftService::expectedCash($this->shift))->toBe($total);
+    $this->actingAs($this->owner)->get('/reports/sales?range=today')->assertInertia(fn (Assert $p) => $p
+        ->where('kpis.gross.value', 148000)->where('kpis.net.value', $total)->where('kpis.orders.value', 1)->where('kpis.dine_in', 1)
+        ->where('methods.0.total', $total)
+        ->where('top_items.qty', fn ($t) => collect($t)->pluck('qty', 'name')->all() === ['Cheese Burger' => 2, 'Iced Orange' => 2, 'Strawberry Cupcake' => 1]));
+    // As an order: one, completed.
+    $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p
+        ->where('tabs', ['all' => 1, 'completed' => 1, 'open' => 0, 'voided' => 0, 'refunded' => 0])->where('summary.orders', 1)->where('summary.gross', $total));
+})->with(['by guest' => 'guest', 'equally' => 'equal']);
+
+it('shows an open split bill as open, with who has paid, until the last guest', function () {
+    $o = splitOrder();
+    guestPay($o, 1, [$o->lines[0]->id])->assertRedirect();
+
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn (Assert $p) => $p
+        ->where('open_bills.0.split', ['mode' => 'guest', 'parts' => 3, 'total' => null, 'paid' => [['payment_id' => Payment::sole()->id, 'guest' => 1, 'total' => 38500]]]));
+    $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p->where('tabs.open', 1)->where('tabs.completed', 0));
+    expect(Bill::sole()->status)->toBe('open');
+});
+
+it('prints a receipt per guest, and an equal share as one line', function () {
+    $o = splitOrder();
+    guestPay($o, 2, [$o->lines[2]->id], 3)->assertRedirect();
+    $p = Payment::sole();
+    $this->actingAs($this->kasir)->get("/payments/{$p->id}/receipt")->assertInertia(fn (Assert $r) => $r->where('receipt.guest_name', 'Tazrin · Guest 2/3')->where('receipt.lines.0.name', 'Iced Orange')->where('receipt.total', 27500));
+
+    $e = splitOrder();
+    sharePay($e, 2)->assertRedirect();
+    $s = Payment::latest('id')->first();
+    $this->actingAs($this->kasir)->get("/payments/{$s->id}/receipt")->assertInertia(fn (Assert $r) => $r->where('receipt.lines.0.name', 'Equal share 1 of 2')->where('receipt.total', $s->total));
+});

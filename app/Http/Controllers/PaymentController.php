@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PayRequest;
+use App\Http\Requests\ShareRequest;
 use App\Models\Bill;
 use App\Models\Payment;
 use App\Models\User;
@@ -18,8 +19,11 @@ class PaymentController extends Controller
     public function store(PayRequest $request, Bill $bill): RedirectResponse
     {
         $p = PaymentService::pay($bill, array_map('intval', $request->validated('line_ids')), $request->lineDiscounts(), $request->billDiscount(),
-            (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user());
+            (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user(), $request->split());
 
+        if ($request->split()) {
+            return $this->staysInSplit($bill, $p);
+        }
         if ($bill->type === 'takeaway') {
             // Stay on /pos: the page opens the pickup dialog, whose Print receipt opens the receipt with ?print=1.
             Inertia::flash('paid_takeaway', ['payment_id' => $p->id, 'pickup' => $p->bill->pickup_number, 'name' => $bill->guest_name, 'items' => (int) $p->lines()->sum('qty'), 'total' => $p->total, 'change' => $p->change, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name')]);
@@ -31,6 +35,22 @@ class PaymentController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Paid Rp '.number_format($p->total, 0, ',', '.').$change]);
 
         return redirect()->route('payments.receipt', [$p, 'print' => 1]); // the receipt page prints itself
+    }
+
+    /** One equal share of a dine-in bill; the dialog stays open between guests. */
+    public function share(ShareRequest $request, Bill $bill): RedirectResponse
+    {
+        $p = PaymentService::payShare($bill, (int) $request->validated('parts'), (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user());
+
+        return $this->staysInSplit($bill, $p);
+    }
+
+    /** No redirect between guests: the dialog reads this flash, shows who has paid and links each receipt. */
+    private function staysInSplit(Bill $bill, Payment $p): RedirectResponse
+    {
+        Inertia::flash('split_paid', ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total, 'change' => $p->change, 'closed' => ($b = $bill->fresh())->status === 'paid', 'closed_at' => $b->closed_at?->toIso8601String()]);
+
+        return back();
     }
 
     /** Cancel a paid takeaway before the kitchen starts; the cash goes back out of the open shift. */

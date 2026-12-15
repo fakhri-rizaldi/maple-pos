@@ -59,6 +59,7 @@ class FidelitySeeder extends Seeder
             // Table 2's order is still cooking; the test marks it Ready while the page is open.
             'pos-ready-toast' => self::pos(cooking: '#MK10264'),
             'pos-payment-cash' => self::pos(pay: 'cash'),
+            'pos-split-by-item', 'pos-split-pay-share', 'pos-split-all-paid' => tap(self::pos(split: true), fn () => Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // the cashier pays into a shift; Table 4 as five single-unit lines, so each unit goes to its own guest
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17) && Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // T-018 as in the design; the cashier has a shift to pay into
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
@@ -686,7 +687,7 @@ class FidelitySeeder extends Seeder
      * the 4 open bills of the Open bills panel. $pay puts the bill the payment dialog opens first in the list: dine-in "Table 4" (cashier without discount
      * permission) or takeaway T-018.
      */
-    private static function pos(?string $pay = null, ?string $cooking = null): void
+    private static function pos(?string $pay = null, ?string $cooking = null, bool $split = false): void
     {
         $at = fn (string $time) => CarbonImmutable::parse("2026-12-10 $time", 'Asia/Jakarta');
         Carbon::setTestNow($at('14:36'));
@@ -733,6 +734,8 @@ class FidelitySeeder extends Seeder
         if ($pay === 'cash') {
             $order($t4, '#MK10260', 'pending', 'qr', '13:05', [[2, 'Cheese Burger', 35000, null], [2, 'Iced Orange', 25000, null]]);
             $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Strawberry Cupcake', 28000, null]]);
+        } elseif ($split) {
+            $order($t4, '#MK10260', 'served', 'qr', '13:05', [[1, 'Cheese Burger', 35000, null], [1, 'Cheese Burger', 35000, null], [1, 'Iced Orange', 25000, null], [1, 'Iced Orange', 25000, null], [1, 'Strawberry Cupcake', 28000, null]]);
         } else {
             $order($t4, '#MK10260', 'served', 'qr', '13:05', $sample);
             $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Margherita Pizza', 55000, null], [1, 'Chicken Biryani', 45000, null], [1, 'Creamy Alfredo Pasta', 48000, null]]);
@@ -747,7 +750,8 @@ class FidelitySeeder extends Seeder
         $order($bill('takeaway', null, 'Rina', '14:20', 'paid', 'T-017'), '#MK10263', 'ready', 'cashier', '14:32', [[1, 'Cheese Burger', 35000, null]]);
         $order($bill('dine_in', 'Table 7', 'Rafi Ahmed', '14:34'), '#MK10266', 'waiting', 'qr', '14:34', $sample);
         if ($pay !== 'cash') {
-            $order($t4, '#MK10267', 'waiting', 'qr', '14:35', $sample);
+            // A split bill closes once its accepted lines are paid, so the second incoming order of the design waits on another table there.
+            $order($split ? $bill('dine_in', 'Table 1', 'Walk-in', '14:35') : $t4, '#MK10267', 'waiting', 'qr', '14:35', $sample);
         }
     }
 

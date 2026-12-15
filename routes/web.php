@@ -67,6 +67,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
     Route::post('bills/{bill}/payments', [PaymentController::class, 'store'])->middleware('can:pos.order')->name('payments.store');
+    Route::post('bills/{bill}/shares', [PaymentController::class, 'share'])->middleware('can:pos.order')->name('payments.share');
     Route::middleware('can:pos.order')->group(function () {
         Route::get('payments/{payment}/receipt', ReceiptController::class)->name('payments.receipt');
         Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->name('payments.refund');

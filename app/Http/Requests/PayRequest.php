@@ -27,6 +27,9 @@ class PayRequest extends FormRequest
             'bill_discount' => ['nullable', 'array'],
             ...$discount('bill_discount.'),
             'received' => ['required', 'integer', 'min:0', 'max:'.ShiftService::MAX_CASH],
+            'split' => ['nullable', 'array'], // pay as one guest of a split bill
+            'split.parts' => ['required_with:split', 'integer', 'min:2', 'max:10'],
+            'split.guest' => ['required_with:split', 'integer', 'min:1', 'max:10'],
         ];
     }
 
@@ -44,6 +47,14 @@ class PayRequest extends FormRequest
                 }
             }
         }];
+    }
+
+    /** @return array{guest: int, parts: int}|null */
+    public function split(): ?array
+    {
+        $s = $this->validated('split');
+
+        return $s ? ['guest' => (int) $s['guest'], 'parts' => (int) $s['parts']] : null;
     }
 
     /** @return array<int, array{type: ?string, value: int}> keyed by line id */
