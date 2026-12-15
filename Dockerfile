@@ -28,6 +28,7 @@ RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=5000 && npm run build
 FROM php:8.4-fpm-alpine
 COPY --from=ghcr.io/mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 RUN apk add --no-cache nginx su-exec \
+    && chown -R www-data:www-data /var/lib/nginx \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && install-php-extensions pdo_pgsql intl gd pcntl opcache zip
 COPY docker/nginx.conf /etc/nginx/nginx.conf
