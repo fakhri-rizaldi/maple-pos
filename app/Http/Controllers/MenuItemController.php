@@ -132,6 +132,12 @@ class MenuItemController extends Controller
 
     public function restore(MenuItem $menuItem): RedirectResponse
     {
+        $archived = Ingredient::whereNotNull('archived_at')->where(fn ($q) => $q
+            ->whereIn('id', RecipeLine::where('menu_item_id', $menuItem->id)->select('ingredient_id'))
+            ->orWhereIn('id', OptionRecipeLine::whereHas('choice.group', fn ($g) => $g->where('menu_item_id', $menuItem->id))->select('ingredient_id')))
+            ->orderBy('name')->pluck('name');
+        $archived->isNotEmpty() && throw ValidationException::withMessages(['archived' => 'Restore these ingredients first: '.$archived->take(3)->implode(', ').'.']);
+
         $menuItem->update(['archived_at' => null]);
         Audit::log('menu.item_restored', $menuItem, ['name' => $menuItem->name]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item restored']);

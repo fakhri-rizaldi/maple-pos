@@ -195,3 +195,25 @@ it('refuses updates to archived rows and archived ingredients in recipes', funct
         'recipe' => [['ingredient_id' => $i->id, 'qty' => 1, 'unit_id' => $i->base_unit_id]],
     ])->assertJsonValidationErrors('recipe.0.ingredient_id');
 });
+
+it('refuses to restore a menu item while an ingredient in its recipe or options is archived', function () {
+    $a = stocked('Cheese', 5);
+    $b = stocked('Sauce', 5);
+    $item = dish('Dish', [$a->id => 1]);
+    $item->optionGroups()->create(['name' => 'G', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        ->choices()->create(['name' => 'C', 'price_delta' => 0, 'sort' => 0, 'is_active' => true])
+        ->recipeLines()->create(['ingredient_id' => $b->id, 'base_qty' => 1]);
+    $item->forceFill(['archived_at' => now()])->save();
+    foreach ([$a, $b] as $i) {
+        $i->forceFill(['archived_at' => now(), 'is_active' => false])->save();
+    }
+
+    $this->actingAs($this->owner)->postJson("/menu/{$item->id}/restore")->assertUnprocessable()
+        ->assertJsonPath('errors.archived.0', 'Restore these ingredients first: Cheese, Sauce.');
+    expect($item->fresh()->archived_at)->not->toBeNull();
+
+    $a->forceFill(['archived_at' => null])->save();
+    $b->forceFill(['archived_at' => null])->save();
+    $this->postJson("/menu/{$item->id}/restore")->assertRedirect();
+    expect($item->fresh()->archived_at)->toBeNull();
+});
