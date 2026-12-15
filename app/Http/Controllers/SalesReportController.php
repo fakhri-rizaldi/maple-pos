@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,7 +35,9 @@ class SalesReportController extends Controller
             default => [$today->startOfMonth(), $today],
         };
         $days = (int) $from->diffInDays($to) + 1;
-        abort_if($days > 366, 422, 'A range is at most 1 year');
+        if ($days > 366) {
+            throw ValidationException::withMessages(['to' => 'A range is at most 1 year']);
+        }
         $pTo = $from->subDay();
         $pFrom = $pTo->subDays($days - 1);
 

@@ -150,7 +150,7 @@ it('validates the range', function () {
     salesReport(['range' => 'bogus'])->assertSessionHasErrors('range');
     salesReport(['range' => 'custom'])->assertSessionHasErrors(['from', 'to']);
     salesReport(['range' => 'custom', 'from' => '2026-12-10', 'to' => '2026-12-01'])->assertSessionHasErrors('to');
-    salesReport(['range' => 'custom', 'from' => '2025-12-01', 'to' => '2026-12-10'])->assertStatus(422);
+    salesReport(['range' => 'custom', 'from' => '2025-12-01', 'to' => '2026-12-10'])->assertSessionHasErrors('to');
     salesReport(['range' => 'custom', 'from' => '2025-12-10', 'to' => '2026-12-09'])->assertOk(); // exactly one year
 });
 

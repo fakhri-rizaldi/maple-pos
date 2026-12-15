@@ -138,3 +138,16 @@ it('pages 8 at a time and stays within a fixed number of queries', function () {
     shiftLogs($this->owner)->assertInertia(fn (Assert $p) => $p->where('shifts.total', 12)->where('shifts.last_page', 2)->has('shifts.data', 8));
     shiftLogs($this->owner, ['page' => 2])->assertInertia(fn (Assert $p) => $p->has('shifts.data', 4));
 });
+
+it('nets refunds out of sales so opening + net cash sales = expected', function () {
+    $s = ShiftService::open($this->nadia, 100_000, (string) Str::uuid());
+    shiftPayment($s, 60_000);
+    shiftPayment($s, 40_000);
+    DB::table('payments')->where('total', 40_000)->update(['refunded_at' => now(), 'refund_shift_id' => $s->id]);
+
+    shiftLogs($this->owner)->assertInertia(fn (Assert $p) => $p
+        ->where('shifts.data.0.methods', ['Cash' => 60_000])
+        ->where('shifts.data.0.sales', 60_000)
+        ->where('shifts.data.0.expected_cash', 160_000) // 100.000 + 60.000
+        ->where('summary.sales', 60_000));
+});

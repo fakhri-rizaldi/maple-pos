@@ -13,6 +13,7 @@ Catatan: pembayaran hanya **Cash** (QRIS/Debit ditunda ke fase berikutnya). Jang
 ## 1. Persiapan (H-1, Rabu 2026-12-16)
 
 - [ ] Pastikan build terbaru ter-deploy (auto-deploy dari GitHub ke Dokploy). Cek commit terakhir di Dokploy = HEAD branch `phase-1.5` yang sudah di-merge ke branch deploy.
+- [ ] Tutup semua bill & shift dulu (seeder menolak jalan kalau ada bill/shift terbuka).
 - [ ] Isi riwayat demo (Order History, Shift Logs, Sales Report):
   1. Dokploy: set env `MAPLE_DEMO_DATA=true` di aplikasi maple, lalu Redeploy.
   2. Buka terminal Dokploy di container `maple-web`, jalankan:

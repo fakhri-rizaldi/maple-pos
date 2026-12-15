@@ -90,7 +90,7 @@ class OrderHistoryController extends Controller
     {
         $count = (clone $day)->toBase()->join('bills', 'bills.id', '=', 'orders.bill_id')
             ->selectRaw("count(*) as total, count(*) filter (where bills.type = 'dine_in') as dine_in, count(*) filter (where bills.type = 'takeaway') as takeaway")->first();
-        $paid = Payment::whereIn('bill_id', $bills)->selectRaw('coalesce(sum(total), 0) as gross, count(*) filter (where refunded_at is not null) as refunds, coalesce(sum(total) filter (where refunded_at is not null), 0) as refunded')->first();
+        $paid = Payment::whereIn('bill_id', $bills)->selectRaw('coalesce(sum(total) filter (where refunded_at is null), 0) as gross, count(*) filter (where refunded_at is not null) as refunds, coalesce(sum(total) filter (where refunded_at is not null), 0) as refunded')->first();
         // Voids: lines voided on orders that were not refunded (a refund shows in its own card). Waste: the void wrote off stock.
         $void = OrderLine::whereIn('order_id', (clone $day)->select('orders.id'))->whereNotNull('voided_at')
             ->whereNotExists(fn ($e) => $e->selectRaw('1')->from('payments')->whereColumn('payments.id', 'order_lines.payment_id')->whereNotNull('payments.refunded_at'))

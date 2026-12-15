@@ -57,9 +57,15 @@ class ShiftLogController extends Controller
     /** Payments per shift and method: [shift id => [method name => amount]]. */
     private function sales($ids): array
     {
-        return DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->whereIn('payments.shift_id', $ids)
-            ->groupBy('payments.shift_id', 'payment_methods.name')->selectRaw('payments.shift_id, payment_methods.name, sum(payments.total) as total')->get()
-            ->groupBy('shift_id')->map(fn ($g) => $g->pluck('total', 'name')->map(fn ($t) => (int) $t)->all())->all();
+        $by = fn (string $col, int $sign) => DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->whereIn("payments.$col", $ids)
+            ->groupBy("payments.$col", 'payment_methods.name')->selectRaw("payments.$col as shift_id, payment_methods.name, $sign * sum(payments.total) as total")->get();
+        // Net of refunds, which come out of the shift that paid them (refund_shift_id), like ShiftService.
+        $out = [];
+        foreach ($by('shift_id', 1)->concat($by('refund_shift_id', -1)) as $r) {
+            $out[$r->shift_id][$r->name] = ($out[$r->shift_id][$r->name] ?? 0) + (int) $r->total;
+        }
+
+        return $out;
     }
 
     private function row(Shift $s, array $methods, CarbonInterface $today, CarbonInterface $now): array
@@ -103,7 +109,7 @@ class ShiftLogController extends Controller
             'difference' => (int) $agg->diff,
             'short' => (int) $agg->short,
             'over' => (int) $agg->over,
-            'sales' => (int) DB::table('payments')->whereIn('shift_id', $ids)->sum('total'),
+            'sales' => (int) DB::table('payments')->whereIn('shift_id', $ids)->sum('total') - (int) DB::table('payments')->whereIn('refund_shift_id', $ids)->sum('total'),
         ];
     }
 }

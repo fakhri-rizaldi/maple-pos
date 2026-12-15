@@ -131,7 +131,7 @@ export default function OrderHistory({
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard label="Orders" value={summary.orders.toLocaleString('id-ID')} caption={`Dine in ${summary.dine_in} · Takeaway ${summary.takeaway}`} />
-                    <SummaryCard label="Gross sales" value={formatRupiah(summary.gross)} caption="After tax" />
+                    <SummaryCard label="Total paid" value={formatRupiah(summary.gross)} caption="After tax, excluding refunds" />
                     <SummaryCard
                         label="Voids"
                         value={summary.voids}

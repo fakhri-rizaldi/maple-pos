@@ -166,7 +166,7 @@ it('summarises the selected days', function () {
     history('takeaway');
 
     ordersPage()->assertInertia(fn (Assert $page) => $page->where('summary', [
-        'orders' => 4, 'dine_in' => 2, 'takeaway' => 2, 'gross' => 209000,
+        'orders' => 4, 'dine_in' => 2, 'takeaway' => 2, 'gross' => 104500,
         'voids' => 1, 'void_amount' => 70000, 'void_waste' => 0, 'refunds' => 1, 'refund_amount' => 104500,
     ]));
 });

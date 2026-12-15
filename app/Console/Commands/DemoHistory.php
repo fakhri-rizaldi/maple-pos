@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Bill;
+use App\Services\ShiftService;
 use Database\Seeders\DemoHistorySeeder;
 use Illuminate\Console\Command;
 
@@ -15,6 +17,11 @@ class DemoHistory extends Command
     {
         if (! config('maple.demo_data')) {
             $this->error('Refused: set MAPLE_DEMO_DATA=true to allow demo data.');
+
+            return self::FAILURE;
+        }
+        if (Bill::where('status', 'open')->exists() || ShiftService::current()) {
+            $this->error('Refused: close all open bills and the open shift first.');
 
             return self::FAILURE;
         }

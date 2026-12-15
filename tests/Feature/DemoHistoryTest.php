@@ -57,3 +57,16 @@ it('does not duplicate when run twice, and --fresh removes only demo rows', func
     // Same seed, same day count: rebuilt history leaves the same stock as the first run did.
     expect(Ingredient::pluck('stock_qty', 'id')->all())->toEqual($stock);
 });
+
+it('refuses to seed while a bill or a shift is open', function () {
+    config(['maple.demo_data' => true]);
+    $cashier = User::factory()->create();
+
+    $shift = \App\Services\ShiftService::open($cashier, 0, (string) \Illuminate\Support\Str::uuid());
+    $this->artisan('maple:demo-history', ['--days' => 1])->assertFailed();
+
+    $shift->forceFill(['closed_at' => now()])->save();
+    \App\Models\Bill::forceCreate(['number' => 'FB-1', 'type' => 'takeaway', 'guest_name' => 'G', 'status' => 'open', 'business_date' => now()->toDateString(), 'opened_at' => now()]);
+    $this->artisan('maple:demo-history', ['--days' => 1])->assertFailed();
+    expect(Order::count())->toBe(0);
+});
