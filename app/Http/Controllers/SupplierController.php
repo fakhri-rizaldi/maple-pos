@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GoodsReceipt;
+use App\Models\ParameterValue;
 use App\Models\Supplier;
 use App\Services\Audit;
 use App\Services\BusinessDay;
@@ -33,6 +34,7 @@ class SupplierController extends Controller
                 'month_total' => (int) ($bought[$s->id]->total ?? 0),
                 'prices' => $prices[$s->id] ?? [],
             ]),
+            'term_options' => ParameterValue::options('payment_term'),
             'today' => BusinessDay::date()->toDateString(),
             'month_total' => (int) $bought->sum('total'),
             'month_receipts' => (int) $bought->sum('receipts'),
@@ -81,7 +83,7 @@ class SupplierController extends Controller
 
     public function update(Request $request, Supplier $supplier): RedirectResponse
     {
-        $supplier->update($this->validated($request));
+        $supplier->update($this->validated($request, $supplier));
         Audit::log('supplier.updated', $supplier);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Supplier saved']);
 
@@ -97,13 +99,13 @@ class SupplierController extends Controller
         return back();
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?Supplier $supplier = null): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'contact_name' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
-            'payment_terms' => ['nullable', 'string', 'max:255'],
+            'payment_terms' => ['nullable', 'string', 'max:255', ParameterValue::rule('payment_term', $supplier?->payment_terms)],
             'lead_time_days' => ['required', 'integer', 'min:0', 'max:60'],
             'delivery_days' => ['present', 'array'],
             'delivery_days.*' => ['distinct', Rule::in(Supplier::DAYS)],

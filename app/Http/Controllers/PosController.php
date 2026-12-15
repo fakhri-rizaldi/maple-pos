@@ -7,6 +7,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\ParameterValue;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Table;
@@ -37,6 +38,7 @@ class PosController extends Controller
                         ])->values(),
                     ])->values(),
                 ])->values(),
+            'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => fn () => Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area']),
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),

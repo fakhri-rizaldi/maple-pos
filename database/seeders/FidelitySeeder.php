@@ -9,6 +9,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\ParameterValue;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Shift;
@@ -60,6 +61,7 @@ class FidelitySeeder extends Seeder
             'goods-receipts-all', 'goods-receipts-new' => self::stock(false),
             'stock-history' => self::stock(true),
             'tables-all', 'tables-edit', 'tables-print' => self::tables(),
+            'parameters', 'parameters-add-unit' => self::parameters(),
             'users-all', 'users-edit', 'users-reset-pin' => self::staff(true),
             'access-roles', 'access-add-role' => self::staff(false),
             'kitchen-columns' => self::kitchen(true),
@@ -330,6 +332,19 @@ class FidelitySeeder extends Seeder
         $move('Beef patty', 'return_void', 1, 238, 7500, '12 13:40', 'tazrin.nahar', '#MK10268 · Table 8');
         $move('French fries', 'waste_void', -150, 4850, 20, '12 14:20', 'rafi', '#MK10266 · Table 7');
         $move('Cheddar slice', 'sale', -2, 16, 2000, '12 14:36', 'tazrin.nahar', '#MK10270 · T-018');
+    }
+
+    /** The Parameters sample, signed in as an Admin: 6 units (Ounce inactive), 7 ingredient categories and 5 menu categories (Seasonal inactive); the other lists keep their defaults. */
+    private static function parameters(): void
+    {
+        Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
+        User::firstWhere('username', 'tazrin.nahar')->syncRoles('Admin');
+        Unit::create(['name' => 'Ounce', 'symbol' => 'oz', 'type' => 'weight', 'factor' => 28.35, 'is_base' => false, 'is_active' => false]);
+        MenuCategory::create(['name' => 'Seasonal', 'sort' => 4, 'is_active' => false]);
+        ParameterValue::where('group', 'ingredient_category')->delete();
+        foreach (['Vegetables', 'Meat', 'Dairy', 'Bakery', 'Dry goods', 'Beverages', 'Condiments'] as $name) {
+            ParameterValue::ensure('ingredient_category', $name);
+        }
     }
 
     /**

@@ -82,6 +82,7 @@ class HandleInertiaRequests extends Middleware
                 ['Users', null, 'users.index', 'master.users'],
                 ['Tables', null, 'tables.index', 'master.tables'],
                 ['User Access (RBAC)', null, 'access.index', 'settings.access'],
+                ['Parameters', null, 'parameters.index', 'master.parameters'],
                 ['Stock', null, [
                     ['Goods Receipt', null, 'goods-receipts.index', 'stock.receive'],
                     ['Stock History', null, 'stock.history', 'stock.history'],

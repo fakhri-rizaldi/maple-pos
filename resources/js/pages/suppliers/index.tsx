@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { FormattedInput } from '@/components/maple/formatted-input';
 import { IconButton } from '@/components/maple/icon-button';
+import { ParameterSelect } from '@/components/maple/parameter-select';
 import { SearchBar } from '@/components/maple/search-bar';
 import { SummaryCard } from '@/components/maple/summary-card';
 import { PosSheet } from '@/components/pos/pos-panel';
@@ -54,12 +55,14 @@ export default function Suppliers({
     month_total,
     month_receipts,
     price_increases,
+    term_options,
 }: {
     suppliers: Row[];
     today: string;
     month_total: number;
     month_receipts: number;
     price_increases: number;
+    term_options: string[];
 }) {
     const [tab, setTab] = useState('active');
     const [query, setQuery] = useState('');
@@ -186,13 +189,13 @@ export default function Suppliers({
             </div>
 
             {editing && (
-                <SupplierSheet key={editing === 'new' ? 'new' : editing.id} supplier={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />
+                <SupplierSheet key={editing === 'new' ? 'new' : editing.id} supplier={editing === 'new' ? null : editing} today={today} terms={term_options} onClose={() => setEditing(null)} />
             )}
         </>
     );
 }
 
-function SupplierSheet({ supplier, today, onClose }: { supplier: Row | null; today: string; onClose: () => void }) {
+function SupplierSheet({ supplier, today, terms, onClose }: { supplier: Row | null; today: string; terms: string[]; onClose: () => void }) {
     const form = useForm({
         name: supplier?.name ?? '',
         contact_name: supplier?.contact_name ?? '',
@@ -236,7 +239,7 @@ function SupplierSheet({ supplier, today, onClose }: { supplier: Row | null; tod
                             <Input label="WhatsApp" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} error={form.errors.phone} />
                         </div>
                         <div className="w-[150px] shrink-0">
-                            <Input label="Payment" placeholder="e.g. Transfer · 7 days" value={form.data.payment_terms} onChange={(e) => form.setData('payment_terms', e.target.value)} error={form.errors.payment_terms} />
+                            <ParameterSelect id="supplier-payment" label="Payment" optional value={form.data.payment_terms} options={terms} onChange={(v) => form.setData('payment_terms', v)} error={form.errors.payment_terms} />
                         </div>
                         <div className="w-[100px] shrink-0">
                             <FormattedInput label="Lead time" value={form.data.lead_time_days} format={days} onValue={(v) => form.setData('lead_time_days', v)} error={form.errors.lead_time_days} />

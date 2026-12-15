@@ -12,20 +12,18 @@ import { Tabs } from '@/components/ui/tabs';
 import type { OrderCard } from '@/types/pos';
 import { timeOf } from '@/types/pos';
 
-const REASONS = ['Item sold out', 'Table is wrong', 'Duplicate order', 'Other'];
-
 /** QR orders waiting for the cashier: Accept sends them to the kitchen (and takes stock), Reject needs a reason. */
-export function IncomingOrders({ orders, open, onOpenChange }: { orders: OrderCard[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function IncomingOrders({ orders, reasons, open, onOpenChange }: { orders: OrderCard[]; reasons: string[]; open: boolean; onOpenChange: (open: boolean) => void }) {
     return (
         <PosSheet open={open} onOpenChange={onOpenChange} title="Incoming orders" subtitle="From table QR · accept to send to the kitchen">
             <Tabs label="Incoming orders" items={[{ value: 'new', label: `New ${orders.length}` }]} />
             {orders.length === 0 && <EmptyState title="No new orders" description="QR orders from tables show up here." />}
-            {orders.map((o) => <IncomingCard key={o.id} order={o} />)}
+            {orders.map((o) => <IncomingCard key={o.id} order={o} reasons={reasons} />)}
         </PosSheet>
     );
 }
 
-function IncomingCard({ order }: { order: OrderCard }) {
+function IncomingCard({ order, reasons }: { order: OrderCard; reasons: string[] }) {
     const form = useForm({ reason: '' });
     const [rejecting, setRejecting] = useState(false);
     const [choice, setChoice] = useState('');
@@ -71,7 +69,7 @@ function IncomingCard({ order }: { order: OrderCard }) {
                 <div className="flex flex-col gap-2">
                     <Select value={choice} onValueChange={(v) => { setChoice(v); form.setData('reason', v === 'Other' ? '' : v); }}>
                         <SelectTrigger aria-label="Reason"><SelectValue placeholder="Why reject?" /></SelectTrigger>
-                        <SelectContent>{REASONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                        <SelectContent>{/* Parameters decide the list; Other always stays so the cashier can type a reason. */[...reasons.filter((r) => r !== 'Other'), 'Other'].map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
                     </Select>
                     {choice === 'Other' && <Input aria-label="Other reason" placeholder="Reason" maxLength={200} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} />}
                     <div className="grid grid-cols-2 gap-2.5">

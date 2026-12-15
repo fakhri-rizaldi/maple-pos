@@ -3,6 +3,7 @@ import { CheckIcon, EditIcon, LoaderIcon, PlusIcon, PrinterIcon, TrashIcon } fro
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
+import { ParameterSelect } from '@/components/maple/parameter-select';
 import { Logo } from '@/components/maple/logo';
 import { QrCode } from '@/components/maple/qr-code';
 import { SummaryCard } from '@/components/maple/summary-card';
@@ -20,9 +21,7 @@ import { cn } from '@/lib/utils';
 
 type Row = { id: number; name: string; area: string; seats: number; is_active: boolean; has_open_bill: boolean; open_total: number; qr_url: string };
 
-const NEW_AREA = '__new__';
-
-export default function Tables({ tables, qr_orders_today, qr_share }: { tables: Row[]; qr_orders_today: number; qr_share: number }) {
+export default function Tables({ tables, area_options, qr_orders_today, qr_share }: { tables: Row[]; area_options: string[]; qr_orders_today: number; qr_share: number }) {
     const [area, setArea] = useState('all');
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
     // 'all' prints every table; a Row prints just that table.
@@ -110,7 +109,7 @@ export default function Tables({ tables, qr_orders_today, qr_share }: { tables: 
                 </div>
             </div>
 
-            {editing && <TableSheet key={editing === 'new' ? 'new' : editing.id} table={editing === 'new' ? null : editing} areas={areas} onClose={() => setEditing(null)} />}
+            {editing && <TableSheet key={editing === 'new' ? 'new' : editing.id} table={editing === 'new' ? null : editing} areas={area_options} onClose={() => setEditing(null)} />}
             {printing && <PrintDialog tables={tables} only={printing === 'all' ? null : printing} onClose={() => setPrinting(null)} />}
         </>
     );
@@ -119,7 +118,6 @@ export default function Tables({ tables, qr_orders_today, qr_share }: { tables: 
 function TableSheet({ table, areas, onClose }: { table: Row | null; areas: string[]; onClose: () => void }) {
     const form = useForm({ name: table?.name ?? '', area: table?.area ?? areas[0] ?? '', seats: table?.seats ?? 4, is_active: table?.is_active ?? true });
     const [error, setError] = useState('');
-    const [newArea, setNewArea] = useState(areas.length === 0);
     // The server refuses (422) while a bill is open; show its message in the sheet.
     const onError = (e: Record<string, string>) => setError(e.table ?? '');
     const subtitle = table ? [table.name, table.area, table.has_open_bill && `open bill ${formatRupiah(table.open_total)}`].filter(Boolean).join(' · ') : 'A QR code is generated automatically';
@@ -142,33 +140,7 @@ function TableSheet({ table, areas, onClose }: { table: Row | null; areas: strin
                             <Input label="Table name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
                         </div>
                         <div className="min-w-0 flex-1">
-                            {newArea ? (
-                                <Input label="Area" autoFocus={areas.length > 0} value={form.data.area} onChange={(e) => form.setData('area', e.target.value)} error={form.errors.area} />
-                            ) : (
-                                <Field id="table-area" label="Area" error={form.errors.area}>
-                                    <Select
-                                        value={form.data.area}
-                                        onValueChange={(v) => {
-                                            if (v === NEW_AREA) {
-                                                setNewArea(true);
-                                                form.setData('area', '');
-                                            } else form.setData('area', v);
-                                        }}
-                                    >
-                                        <SelectTrigger id="table-area">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {areas.map((a) => (
-                                                <SelectItem key={a} value={a}>
-                                                    {a}
-                                                </SelectItem>
-                                            ))}
-                                            <SelectItem value={NEW_AREA}>New area…</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </Field>
-                            )}
+                            <ParameterSelect id="table-area" label="Area" value={form.data.area} options={areas} onChange={(v) => form.setData('area', v)} error={form.errors.area} />
                         </div>
                         <div className="w-[100px] shrink-0">
                             <Input

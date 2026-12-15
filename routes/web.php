@@ -10,6 +10,7 @@ use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderHistoryController;
+use App\Http\Controllers\ParameterController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\QueueController;
@@ -122,6 +123,13 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::put('tables/{table}', [TableController::class, 'update'])->name('tables.update');
         Route::delete('tables/{table}', [TableController::class, 'destroy'])->name('tables.destroy');
         Route::post('tables/{table}/regenerate', [TableController::class, 'regenerate'])->name('tables.regenerate');
+    });
+
+    Route::middleware('can:master.parameters')->group(function () {
+        Route::get('parameters', [ParameterController::class, 'index'])->name('parameters.index');
+        Route::post('parameters/{group}', [ParameterController::class, 'store'])->name('parameters.store');
+        Route::put('parameters/{group}/{id}', [ParameterController::class, 'update'])->name('parameters.update');
+        Route::delete('parameters/{group}/{id}', [ParameterController::class, 'destroy'])->name('parameters.destroy');
     });
 
     Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');

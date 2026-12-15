@@ -6,6 +6,7 @@ use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\ParameterValue;
 use App\Models\Supplier;
 use App\Models\Table;
 use App\Models\Unit;
@@ -75,6 +76,8 @@ class DemoSeeder extends Seeder
         ] as [$name, $seats, $area]) {
             Table::firstOrCreate(['name' => $name], ['area' => $area, 'seats' => $seats, 'is_active' => $name !== 'T12']);
         }
+
+        ParameterValue::seedFromData(); // the categories, areas and terms written above become Parameters values
 
         $category = MenuCategory::pluck('id', 'name');
         // name, description, category, price, photo

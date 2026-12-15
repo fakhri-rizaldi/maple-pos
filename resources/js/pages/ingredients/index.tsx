@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { FormattedInput } from '@/components/maple/formatted-input';
 import { IconButton } from '@/components/maple/icon-button';
+import { ParameterSelect } from '@/components/maple/parameter-select';
 import { SearchBar } from '@/components/maple/search-bar';
 import { SummaryCard } from '@/components/maple/summary-card';
 import { PosSheet } from '@/components/pos/pos-panel';
@@ -58,10 +59,12 @@ export default function Ingredients({
     ingredients,
     units,
     suppliers,
+    category_options,
 }: {
     ingredients: Row[];
     units: UnitRow[];
     suppliers: SupplierRow[];
+    category_options: string[];
 }) {
     const [tab, setTab] = useState('all');
     const [query, setQuery] = useState('');
@@ -222,7 +225,7 @@ export default function Ingredients({
                     ingredient={editing === 'new' ? null : editing}
                     units={units}
                     suppliers={suppliers}
-                    categories={categories}
+                    categoryOptions={category_options}
                     onClose={() => setEditing(null)}
                 />
             )}
@@ -234,13 +237,13 @@ function IngredientSheet({
     ingredient,
     units,
     suppliers,
-    categories,
+    categoryOptions,
     onClose,
 }: {
     ingredient: Row | null;
     units: UnitRow[];
     suppliers: SupplierRow[];
-    categories: string[];
+    categoryOptions: string[];
     onClose: () => void;
 }) {
     const bases = units.filter((u) => u.is_base);
@@ -292,19 +295,8 @@ function IngredientSheet({
                             <Input label="Name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
                         </div>
                         <div className="w-[180px] shrink-0">
-                            <Input
-                                label="Category"
-                                list="ingredient-categories"
-                                value={form.data.category}
-                                onChange={(e) => form.setData('category', e.target.value)}
-                                error={form.errors.category}
-                            />
+                            <ParameterSelect id="ingredient-category" label="Category" optional value={form.data.category} options={categoryOptions} onChange={(v) => form.setData('category', v)} error={form.errors.category} />
                         </div>
-                        <datalist id="ingredient-categories">
-                            {categories.map((c) => (
-                                <option key={c} value={c} />
-                            ))}
-                        </datalist>
                     </div>
                     <div className="flex gap-3">
                         <div className="flex flex-1 flex-col gap-1.5">
