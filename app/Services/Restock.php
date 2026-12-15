@@ -63,9 +63,12 @@ class Restock
             ];
         }
         usort($rows, fn ($a, $b) => [$a['days_left'], $a['name']] <=> [$b['days_left'], $b['name']]);
+        // Without stock.history the card shows only what to buy and when to order; rows with nothing to buy are dropped (their "enough until" date would give the stock away).
+        if (! $withStock) {
+            $rows = array_filter($rows, fn ($r) => $r['buy_units'] > 0);
+        }
         $rows = array_slice($rows, 0, self::LIMIT);
 
-        // Without stock.history the card shows what to buy and when, never how much is on hand.
-        return $withStock ? $rows : array_map(fn ($r) => array_diff_key($r, array_flip(['stock', 'days_left', 'tone', 'daily_usage'])), $rows);
+        return $withStock ? $rows : array_map(fn ($r) => array_diff_key($r, array_flip(['stock', 'days_left', 'tone', 'daily_usage', 'enough_until'])), $rows);
     }
 }

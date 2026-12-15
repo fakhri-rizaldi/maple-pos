@@ -167,6 +167,12 @@ it('gives users without stock.history the buy quantity but no stock figures', fu
     $json = json_encode($this->get('/goods-receipts')->assertOk()->assertInertia(fn ($p) => $p->has('restock.0.buy_units')->has('restock.0.order_by')->missing('restock.0.stock')->missing('restock.0.days_left'))->viewData('page')['props']['restock']);
     expect($json)->not->toContain('stock')->not->toContain('days_left');
 
+    // Exactly these keys, so a new field cannot leak stock by accident; a row with nothing to buy (enough_until) is dropped.
+    usedIngredient('Plenty', 100000, 1400);
+    $rows = $this->get('/goods-receipts')->viewData('page')['props']['restock'];
+    expect(collect($rows)->pluck('name')->all())->toBe(['Beef'])
+        ->and(array_keys($rows[0]))->toEqualCanonicalizing(['id', 'name', 'buy_units', 'unit_name', 'base_qty', 'base_unit', 'order_by']);
+
     $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
     $this->get('/goods-receipts')->assertInertia(fn ($p) => $p->has('restock.0.stock')->has('restock.0.days_left'));
 });
