@@ -73,6 +73,9 @@ class HandleInertiaRequests extends Middleware
                 ['Order History', null, 'orders.index', 'reports.orders'],
                 ['Shift Logs', null, 'shifts.index', 'pos.shift'],
             ]],
+            ['Reports', 'reports', [
+                ['Sales Report', null, 'reports.sales', 'reports.sales'],
+            ]],
             ['Master Data', 'data', [
                 ['Master Ingredients', null, 'ingredients.index', 'master.ingredients'],
                 ['Suppliers', null, 'suppliers.index', 'master.suppliers'],

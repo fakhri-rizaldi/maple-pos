@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Setting;
+use App\Services\BusinessDay;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Sales figures straight from the stored payment rows (never from menu prices), for a business-day range and the previous range of equal length.
+ * Route middleware: can:reports.sales. Each payment row counts once, so split bills add up without double counting.
+ */
+class SalesReportController extends Controller
+{
+    public function __invoke(Request $request): Response
+    {
+        $q = $request->validate([
+            'range' => ['nullable', Rule::in(['today', 'week', 'month', 'custom'])],
+            'from' => ['required_if:range,custom', 'nullable', 'date_format:Y-m-d'],
+            'to' => ['required_if:range,custom', 'nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $range = $q['range'] ?? 'month';
+        $today = BusinessDay::date();
+        [$from, $to] = match ($range) {
+            'today' => [$today, $today],
+            'week' => [$today->startOfWeek(), $today],
+            'custom' => [CarbonImmutable::parse($q['from'], 'Asia/Jakarta'), CarbonImmutable::parse($q['to'], 'Asia/Jakarta')],
+            default => [$today->startOfMonth(), $today],
+        };
+        $days = (int) $from->diffInDays($to) + 1;
+        abort_if($days > 366, 422, 'A range is at most 1 year');
+        $pTo = $from->subDay();
+        $pFrom = $pTo->subDays($days - 1);
+
+        $cur = $this->window($from, $to);
+        $prev = $this->window($pFrom, $pTo);
+        $a = $this->figures($cur);
+        $b = $this->figures($prev);
+        $pct = fn (int $c, int $p) => $p === 0 ? null : round(($c - $p) / $p * 100, 1);
+        $avg = fn (array $f) => $f['orders'] ? intdiv($f['net'], $f['orders']) : 0;
+        $kpi = fn (string $k) => ['value' => $a[$k], 'change_pct' => $pct($a[$k], $b[$k])];
+
+        return Inertia::render('reports/sales', [
+            'today' => $today->toDateString(),
+            'filters' => ['range' => $range, 'from' => $from->toDateString(), 'to' => $to->toDateString()],
+            'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'days' => $days],
+            'previous' => ['from' => $pFrom->toDateString(), 'to' => $pTo->toDateString()],
+            'kpis' => [
+                'gross' => $kpi('gross'),
+                'net' => $kpi('net'),
+                'orders' => $kpi('orders'),
+                'average' => ['value' => $avg($a), 'change_pct' => $pct($avg($a), $avg($b))],
+                'refunds' => ['value' => $a['refunds'], 'count' => $a['refund_count']],
+                'dine_in' => $a['dine_in'],
+                'takeaway' => $a['takeaway'],
+            ],
+            'breakdown' => array_intersect_key($a, array_flip(['gross', 'discounts', 'service', 'tax', 'rounding', 'total', 'refunds', 'net'])),
+            'methods' => $this->methods($cur),
+            'chart' => $this->chart($from, $to, $pFrom, $days === 1),
+            'top_items' => ['qty' => $this->topItems($cur, 'qty'), 'revenue' => $this->topItems($cur, 'revenue')],
+        ]);
+    }
+
+    /** [start, end) of a run of business days. */
+    private function window(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $at = fn (CarbonImmutable $d) => CarbonImmutable::parse($d->toDateString().' '.Setting::get('business_day_start'), 'Asia/Jakarta');
+
+        return [$at($from), $at($to->addDay())];
+    }
+
+    /** gross = subtotal before line discounts; total = gross − discounts + service + tax + rounding; net = total − refunds paid out in the window. */
+    private function figures(array $w): array
+    {
+        $lineDiscounts = DB::table('order_lines')->whereNotNull('payment_id')->groupBy('payment_id')->selectRaw('payment_id, sum(discount_amount) as d');
+        $r = DB::table('payments')->join('bills', 'bills.id', '=', 'payments.bill_id')->leftJoinSub($lineDiscounts, 'ld', 'ld.payment_id', '=', 'payments.id')
+            ->where('payments.created_at', '>=', $w[0])->where('payments.created_at', '<', $w[1])
+            ->selectRaw("coalesce(sum(payments.subtotal + coalesce(ld.d, 0)), 0) as gross, coalesce(sum(coalesce(ld.d, 0) + payments.bill_discount_amount), 0) as discounts,
+                coalesce(sum(payments.service), 0) as service, coalesce(sum(payments.tax), 0) as tax, coalesce(sum(payments.rounding), 0) as rounding, coalesce(sum(payments.total), 0) as total,
+                count(distinct payments.bill_id) as orders, count(distinct payments.bill_id) filter (where bills.type = 'dine_in') as dine_in, count(distinct payments.bill_id) filter (where bills.type = 'takeaway') as takeaway")->first();
+        $ref = DB::table('payments')->where('refunded_at', '>=', $w[0])->where('refunded_at', '<', $w[1])->selectRaw('coalesce(sum(total), 0) as amount, count(*) as n')->first();
+        $f = array_map('intval', (array) $r);
+
+        return [...$f, 'refunds' => (int) $ref->amount, 'refund_count' => (int) $ref->n, 'net' => $f['total'] - (int) $ref->amount];
+    }
+
+    /** Payments by method (generic: whatever methods exist), biggest first. */
+    private function methods(array $w): array
+    {
+        $rows = DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')
+            ->where('payments.created_at', '>=', $w[0])->where('payments.created_at', '<', $w[1])
+            ->groupBy('payment_methods.name')->orderByRaw('sum(payments.total) desc')->selectRaw('payment_methods.name, sum(payments.total) as total')->get();
+        $sum = max(1, (int) $rows->sum('total'));
+
+        return $rows->map(fn ($m) => ['name' => $m->name, 'total' => (int) $m->total, 'share' => (int) round($m->total / $sum * 100)])->all();
+    }
+
+    /** Net sales per business hour (one day) or per business day, with the previous range aligned bucket by bucket. Aggregated in SQL. */
+    private function chart(CarbonImmutable $from, CarbonImmutable $to, CarbonImmutable $pFrom, bool $hourly): array
+    {
+        [$h, $m] = array_map('intval', explode(':', Setting::get('business_day_start')));
+        $shift = sprintf('%d minutes', $h * 60 + $m);
+        // Hours are the shop clock; they are listed in trading order (04, 05 ... 23, 00 ... 03).
+        $key = $hourly ? '(extract(hour from %s)::int)' : "((%s - interval '$shift')::date)";
+        $series = function (CarbonImmutable $f, CarbonImmutable $t) use ($key): array {
+            $w = $this->window($f, $t);
+            $bucket = fn (string $col) => sprintf($key, $col);
+            $sales = DB::table('payments')->where('created_at', '>=', $w[0])->where('created_at', '<', $w[1])->groupByRaw($bucket('created_at'))->selectRaw($bucket('created_at').' as b, sum(total) as t')->pluck('t', 'b');
+            $refunds = DB::table('payments')->where('refunded_at', '>=', $w[0])->where('refunded_at', '<', $w[1])->groupByRaw($bucket('refunded_at'))->selectRaw($bucket('refunded_at').' as b, sum(total) as t')->pluck('t', 'b');
+
+            return $sales->keys()->merge($refunds->keys())->unique()->mapWithKeys(fn ($b) => [(string) $b => (int) ($sales[$b] ?? 0) - (int) ($refunds[$b] ?? 0)])->all();
+        };
+        $cur = $series($from, $to);
+        $prev = $series($pFrom, $pFrom->addDays((int) $from->diffInDays($to)));
+
+        if ($hourly) {
+            $hours = collect(array_keys($cur + $prev))->map(fn ($x) => (int) $x)->sortBy(fn ($x) => ($x - $h + 24) % 24)->values();
+
+            return $hours->map(fn ($x) => ['label' => sprintf('%02d:00', $x), 'net' => $cur[$x] ?? 0, 'prev' => $prev[$x] ?? 0,
+                'date' => $from->format('j M Y').sprintf(' %02d:00', $x), 'prev_date' => $pFrom->format('j M Y').sprintf(' %02d:00', $x)])->all();
+        }
+
+        return collect(range(0, (int) $from->diffInDays($to)))->map(fn ($i) => [
+            'label' => $from->addDays($i)->format('j M'), 'date' => $from->addDays($i)->format('j M Y'), 'prev_date' => $pFrom->addDays($i)->format('j M Y'),
+            'net' => $cur[$from->addDays($i)->toDateString()] ?? 0, 'prev' => $prev[$pFrom->addDays($i)->toDateString()] ?? 0,
+        ])->all();
+    }
+
+    /** Top 5 menu items from the order lines of paid orders: voided lines/orders and refunded payments are not sales. */
+    private function topItems(array $w, string $by): array
+    {
+        $revenue = 'sum(order_lines.qty * order_lines.unit_price - order_lines.discount_amount)';
+
+        return DB::table('order_lines')->join('payments', 'payments.id', '=', 'order_lines.payment_id')->join('orders', 'orders.id', '=', 'order_lines.order_id')->join('menu_items', 'menu_items.id', '=', 'order_lines.menu_item_id')
+            ->whereNull('order_lines.voided_at')->whereNull('payments.refunded_at')->where('orders.status', '!=', 'voided')
+            ->where('payments.created_at', '>=', $w[0])->where('payments.created_at', '<', $w[1])
+            ->groupBy('menu_items.id', 'menu_items.name', 'menu_items.photo_path')->orderByRaw($by === 'qty' ? 'sum(order_lines.qty) desc, menu_items.id' : "$revenue desc, menu_items.id")->limit(5)
+            ->selectRaw("menu_items.id, menu_items.name, menu_items.photo_path, sum(order_lines.qty) as qty, $revenue as revenue")->get()
+            ->map(fn ($i) => ['id' => $i->id, 'name' => $i->name, 'qty' => (int) $i->qty, 'revenue' => (int) $i->revenue, 'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null])->all();
+    }
+}

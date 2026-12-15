@@ -14,6 +14,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\ShiftLogController;
@@ -67,6 +68,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->name('payments.refund');
     });
     Route::get('orders', OrderHistoryController::class)->middleware('can:reports.orders')->name('orders.index');
+    Route::get('reports/sales', SalesReportController::class)->middleware('can:reports.sales')->name('reports.sales');
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
         Route::post('/', 'store')->middleware('can:pos.order')->name('store');
         Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');
