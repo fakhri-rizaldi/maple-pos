@@ -11,7 +11,7 @@ it('matches the design: this month', function () {
     FidelitySeeder::state('sales-report');
     $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
 
-    $page = visit('/reports/sales')->resize(1440, 960)->hover('ul[aria-label="Net sales per day"] li:nth-child(6)');
+    $page = visit('/reports/sales')->resize(1440, 960)->hover('[aria-label="Net sales per day"] .bar-net .recharts-bar-rectangle:nth-child(6)');
     Fidelity::assertMatches($page, 'sales-report');
 });
 

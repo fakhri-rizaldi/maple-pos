@@ -120,6 +120,18 @@
     28,
     42,
     42
+   ],
+   [
+    1100,
+    362,
+    310,
+    100
+   ],
+   [
+    292,
+    515,
+    760,
+    205
    ]
   ],
   "threshold": 0.01,
@@ -130,7 +142,9 @@
    "sidebar nav list (band; later-module items shift the rest) (379664)",
    "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
-   "user avatar photo (no avatar feature; initials shown)"
+   "user avatar photo (no avatar feature; initials shown)",
+   "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15))"
   ]
  },
  "dashboard-shift-active": {
@@ -191,6 +205,18 @@
     28,
     42,
     42
+   ],
+   [
+    1100,
+    362,
+    310,
+    100
+   ],
+   [
+    292,
+    515,
+    760,
+    205
    ]
   ],
   "threshold": 0.01,
@@ -202,7 +228,9 @@
    "sidebar nav list (band; later-module items shift the rest) (379219)",
    "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
-   "user avatar photo (no avatar feature; initials shown)"
+   "user avatar photo (no avatar feature; initials shown)",
+   "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15))"
   ]
  },
  "pos-order-at-cashier": {
@@ -4925,6 +4953,12 @@
     652,
     40,
     232
+   ],
+   [
+    290,
+    380,
+    745,
+    140
    ]
   ],
   "threshold": 0.01,
@@ -4955,7 +4989,8 @@
    "\"All items\" link (replaced by the By quantity / By revenue switch)",
    "Margin column (no recipe cost data)",
    "By category card (not built; the page shows the sales breakdown)",
-   "top item thumbnails (the page shows the uploaded menu photo; the design composites its own asset crop)"
+   "top item thumbnails (the page shows the uploaded menu photo; the design composites its own asset crop)",
+   "Net sales per day bar chart plot (user-approved revision: shadcn charts (2026-12-15))"
   ]
  },
  "sales-custom-range": {
@@ -5178,6 +5213,12 @@
     652,
     40,
     232
+   ],
+   [
+    290,
+    380,
+    745,
+    140
    ]
   ],
   "threshold": 0.01,
@@ -5216,7 +5257,8 @@
    "Margin column (no recipe cost data)",
    "By category card (not built; the page shows the sales breakdown)",
    "range presets list (only Today, This week, This month and Custom range exist)",
-   "top item thumbnails (the page shows the uploaded menu photo; the design composites its own asset crop)"
+   "top item thumbnails (the page shows the uploaded menu photo; the design composites its own asset crop)",
+   "Net sales per day bar chart plot (user-approved revision: shadcn charts (2026-12-15))"
   ]
  },
  "opname-list": {

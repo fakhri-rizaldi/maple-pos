@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from "@inertiajs/react";
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Money } from "@/components/maple/money";
 import { StatCard } from "@/components/maple/stat-card";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { formatRupiah } from "@/lib/money";
 import { cn, uuid } from "@/lib/utils";
@@ -164,9 +166,8 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
     ];
     // One point per opening hour: hours without sales sit on the baseline.
     const totals = (hours ?? []).map((h) => sales?.find((s) => s.hour === h)?.total ?? 0);
-    const max = Math.max(1, ...totals);
-    const pts = totals.length > 1 ? totals.map((t, i) => [2 + (i * 299) / (totals.length - 1), 80 - (t / max) * 60, t > 0] as const) : [];
-    const line = pts.map(([x, y]) => `${x} ${y}`).join(" L");
+    const data = (hours ?? []).map((h, i) => ({ hour: `${h}:00`, revenue: totals[i] }));
+    const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const empty = !!sales && sales.length === 0;
     return (
         <section aria-label="Today's overview" className="flex flex-col gap-3 overflow-hidden rounded-xl bg-card p-4 shadow-e1 xl:h-[292px] xl:shrink-0 [&>*]:shrink-0">
@@ -198,24 +199,16 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
                 </div>
             </div>
             <hr className="border-border" />
-            {pts.length > 0 && (
+            {data.length > 1 && (
                 <div className="relative h-[82px]">
-                    {/* Remounts (and redraws left to right) whenever the figures change. */}
-                    <div key={totals.join()} className={cn("absolute inset-0", !empty && "reveal-x")}>
-                        <svg viewBox="0 0 303 82" preserveAspectRatio="none" className={cn("absolute inset-0 size-full", empty && "opacity-40")} aria-hidden="true">
-                            <defs>
-                                <linearGradient id="spark-area" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0" stopColor="var(--color-chart-1)" stopOpacity="0.22" />
-                                    <stop offset="1" stopColor="var(--color-chart-1)" stopOpacity="0" />
-                                </linearGradient>
-                            </defs>
-                            <path d={`M${line} L301 82 L2 82 Z`} fill="url(#spark-area)" />
-                            <path d={`M${line}`} fill="none" stroke="var(--color-chart-1)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
-                        </svg>
-                        {pts.slice(1, -1).map(([x, y, sold]) => (
-                            <span key={x} className={cn("absolute size-1.5 rounded-full bg-chart-1", !sold && "opacity-40", !empty && "dot-pop")} style={{ left: `calc(${(x / 303) * 100}% - 3px)`, top: y - 3, animationDelay: `${(x / 303) * 1000}ms` }} />
-                        ))}
-                    </div>
+                    <ChartContainer config={{ revenue: { label: "Revenue", color: "var(--color-chart-1)" } }} className={cn("aspect-auto size-full", empty && "opacity-40")}>
+                        <LineChart data={data} margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
+                            <CartesianGrid vertical={false} />
+                            <XAxis dataKey="hour" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" />
+                            <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(v) => <span className="font-medium text-foreground">{formatRupiah(Number(v))}</span>} />} />
+                            <Line dataKey="revenue" type="linear" stroke="var(--color-revenue)" dot={false} strokeDasharray="4 4" isAnimationActive={!empty && !reduceMotion} />
+                        </LineChart>
+                    </ChartContainer>
                     {empty && <EmptyChart />}
                     {stats.revenue?.change_pct != null && (
                         <Badge tone="primary" appearance="solid" className="absolute -top-1.5 right-0">
@@ -243,6 +236,9 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
     const date = new Date(now);
     const dateLine = `${date.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Jakarta" })}, ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })} · ${clock(date.toISOString())}`;
     const ceiling = niceCeil(Math.max(1, ...(sales_by_hour ?? []).map((h) => h.total)));
+    const dense = (hours ?? []).length > 14; // round-the-clock hours: narrower bars and "10" instead of "10:00"
+    const barData = (hours ?? []).map((h) => ({ hour: h, label: dense ? String(h).padStart(2, "0") : `${String(h).padStart(2, "0")}:00`, total: sales_by_hour?.find((x) => x.hour === h)?.total ?? 0 }));
+    const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const peak = (sales_by_hour ?? []).reduce<{ hour: number; total: number } | null>((p, h) => (!p || h.total > p.total ? h : p), null);
 
     return (
@@ -285,26 +281,19 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
                                     <h3 className="flex-1 text-h4 text-foreground">Sales by hour</h3>
                                     {peak && <Badge tone="primary">Peak {String(peak.hour).padStart(2, "0")}:00</Badge>}
                                 </div>
-                                <div className="relative">
-                                    <ul className="flex items-end justify-between" aria-label="Sales by hour">
-                                        {(hours ?? []).map((hour) => {
-                                            const total = sales_by_hour.find((s) => s.hour === hour)?.total ?? 0;
-                                            const dense = (hours ?? []).length > 14; // round-the-clock hours: narrower bars and "10" instead of "10:00"
-                                            return (
-                                                <li key={hour} className="group flex min-w-0 flex-col items-center gap-2" title={total ? formatRupiah(total) : undefined}>
-                                                    <span className={cn("rounded-full bg-inverse px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-inverse-foreground opacity-0", total > 0 && "group-hover:opacity-100")}>
-                                                        {jt(total)}
-                                                    </span>
-                                                    <div className={cn("flex h-40 flex-col justify-end rounded-[12px] bg-secondary", dense ? "w-5" : "w-10", total === 0 && "opacity-50")}>
-                                                        {total > 0 && (
-                                                            <div key={total} className={cn("grow-up rounded-[12px]", peak && hour === peak.hour ? "bg-chart-2" : "bg-chart-1")} style={{ height: `${(total / ceiling) * 100}%` }} />
-                                                        )}
-                                                    </div>
-                                                    <span className="text-caption text-muted-foreground">{dense ? String(hour).padStart(2, "0") : `${String(hour).padStart(2, "0")}:00`}</span>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
+                                <div className="relative" role="img" aria-label="Sales by hour">
+                                    <ChartContainer config={{ total: { label: "Sales", color: "var(--color-chart-1)" } }} className="aspect-auto h-[214px] w-full">
+                                        <BarChart data={barData} margin={{ top: 22, right: 0, left: 0, bottom: 0 }}>
+                                            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
+                                            <YAxis hide domain={[0, ceiling]} />
+                                            <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(v) => <span className="font-medium text-foreground">{formatRupiah(Number(v))}</span>} />} />
+                                            <Bar dataKey="total" fill="var(--color-total)" radius={12} maxBarSize={dense ? 20 : 40} background={{ fill: "var(--color-secondary)", radius: 12, opacity: 0.5 }} isAnimationActive={!reduceMotion}>
+                                                {barData.map((d) => (
+                                                    <Cell key={d.hour} fill={peak && d.hour === peak.hour ? "var(--color-chart-2)" : "var(--color-chart-1)"} />
+                                                ))}
+                                            </Bar>
+                                        </BarChart>
+                                    </ChartContainer>
                                     {sales_by_hour.length === 0 && <EmptyChart />}
                                 </div>
                             </section>
