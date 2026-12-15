@@ -2,7 +2,9 @@ import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, TrashIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
+import { Bar, BarChart, XAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
+import { ChartContainer, ChartTooltip } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
@@ -239,31 +241,32 @@ function RangePicker({ filters, today }: { filters: Props['filters']; today: str
 }
 
 function Chart({ points, hourly, previous }: { points: Point[]; hourly: boolean; previous: Props['previous'] }) {
-    const [hot, setHot] = useState<number | null>(null);
-    const max = Math.max(1, ...points.flatMap((p) => [p.net, p.prev]));
-    const tip = hot === null ? null : points[hot];
+    const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (points.length === 0) return <p className="py-12 text-center text-body text-muted-foreground">No sales in this period.</p>;
     return (
-        <div className="relative">
-            <ul className="flex items-end justify-between" aria-label={hourly ? 'Net sales per hour' : 'Net sales per day'} onMouseLeave={() => setHot(null)}>
-                {points.map((p, i) => (
-                    <li key={p.date} className="flex flex-col items-center gap-1.5" onMouseEnter={() => setHot(i)} title={`${p.date} · ${formatRupiah(p.net)}`}>
-                        <div className="flex h-[104px] items-end gap-1">
-                            <div className="w-3.5 rounded-lg bg-primary" style={{ height: `${Math.max(2, (p.net / max) * 100)}%` }} />
-                            <div className="w-3.5 rounded-lg bg-maple-200" style={{ height: `${Math.max(2, (p.prev / max) * 100)}%` }} />
-                        </div>
-                        <span className="text-caption leading-[15px] whitespace-nowrap text-muted-foreground">{p.label}</span>
-                    </li>
-                ))}
-            </ul>
-            {tip && (
-                <div role="status" className="pointer-events-none absolute top-0 z-10 flex flex-col rounded-lg bg-inverse px-2.5 py-[7px] text-caption leading-[17px] whitespace-nowrap text-inverse-foreground" style={{ left: `calc(${((hot! + 0.5) / points.length) * 100}% + 4px)` }}>
-                    <span>{tip.date} · {jt(tip.net)}</span>
-                    <span>{tip.prev_date} · {jt(tip.prev)}</span>
-                    {tip.prev !== 0 && <span>{tip.net >= tip.prev ? '+' : '−'}{Math.abs(Math.round(((tip.net - tip.prev) / Math.abs(tip.prev)) * 100))}% vs previous period</span>}
-                </div>
-            )}
+        <div role="img" aria-label={hourly ? 'Net sales per hour' : 'Net sales per day'}>
+            <ChartContainer config={{ net: { label: 'Net sales', color: 'var(--color-primary)' }, prev: { label: 'Previous period', color: 'var(--color-maple-200)' } }} className="aspect-auto h-[125px] w-full">
+                <BarChart data={points} barGap={4} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} interval="preserveStartEnd" />
+                    <ChartTooltip cursor={false} allowEscapeViewBox={{ x: false, y: true }} content={<Tip />} />
+                    <Bar dataKey="net" className="bar-net" fill="var(--color-net)" radius={8} maxBarSize={14} minPointSize={2} isAnimationActive={!reduceMotion} />
+                    <Bar dataKey="prev" fill="var(--color-prev)" radius={8} maxBarSize={14} minPointSize={2} isAnimationActive={!reduceMotion} />
+                </BarChart>
+            </ChartContainer>
             <span className="sr-only">Compared with {span(previous.from, previous.to)}</span>
+        </div>
+    );
+}
+
+/** Hover card for one bar pair: both periods and the change between them. */
+function Tip({ active, payload }: { active?: boolean; payload?: { payload: Point }[] }) {
+    const tip = payload?.[0]?.payload;
+    if (!active || !tip) return null;
+    return (
+        <div role="status" className="pointer-events-none flex flex-col rounded-lg bg-inverse px-2.5 py-[7px] text-caption leading-[17px] whitespace-nowrap text-inverse-foreground">
+            <span>{tip.date} · {jt(tip.net)}</span>
+            <span>{tip.prev_date} · {jt(tip.prev)}</span>
+            {tip.prev !== 0 && <span>{tip.net >= tip.prev ? '+' : '−'}{Math.abs(Math.round(((tip.net - tip.prev) / Math.abs(tip.prev)) * 100))}% vs previous period</span>}
         </div>
     );
 }
