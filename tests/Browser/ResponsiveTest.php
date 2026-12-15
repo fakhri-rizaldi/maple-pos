@@ -13,7 +13,10 @@ use Illuminate\Support\Str;
 
 const NO_SIDEWAYS_SCROLL = 'document.documentElement.scrollWidth <= window.innerWidth';
 
-beforeEach(fn () => $this->seed(DemoSeeder::class));
+beforeEach(function () {
+    $this->seed(DemoSeeder::class);
+    alwaysOpen();
+});
 
 it('lays out the staff screens without sideways scrolling', function (int $width, int $height) {
     $size = "{$width}x{$height}";

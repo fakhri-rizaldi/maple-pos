@@ -14,6 +14,7 @@ use Spatie\Permission\Models\Role;
 
 it('takes a guest QR order through the kitchen to a split cash payment', function () {
     $this->seed(DemoSeeder::class);
+    alwaysOpen();
     $cheddar = Ingredient::firstWhere('name', 'Cheddar slice');
     $cheddarBefore = (float) $cheddar->stock_qty;
     ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());

@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from "@inertiajs/react";
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { Money } from "@/components/maple/money";
 import { StatCard } from "@/components/maple/stat-card";
@@ -43,6 +43,7 @@ type Props = {
     stats: { orders: Stat; revenue?: Stat };
     kitchen: { pending: number; cooking: number; ready: number };
     sales_by_hour?: { hour: number; total: number }[];
+    hours?: number[];
     recent_orders: RecentOrder[];
     shift: Shift | null;
 };
@@ -110,6 +111,16 @@ const niceCeil = (n: number) => {
     return p * ([1, 2, 2.5, 5, 10].find((m) => m * p >= n) ?? 10);
 };
 
+/** Centered note over a faded chart while nothing has been paid today. */
+function EmptyChart() {
+    return (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 text-center">
+            <span className="text-body-strong text-muted-foreground">No sales yet today</span>
+            <span className="text-caption text-muted-foreground">The chart fills in as orders are paid</span>
+        </div>
+    );
+}
+
 function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; now: number; onOpen: () => void; onClose: () => void }) {
     if (!shift)
         return (
@@ -146,14 +157,17 @@ function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; no
 }
 
 /** Today's Overview: orders and revenue with the hourly sales line. Customers and the period picker do not exist yet. */
-function Overview({ stats, sales }: { stats: Props["stats"]; sales?: { hour: number; total: number }[] }) {
+function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { hour: number; total: number }[]; hours?: number[] }) {
     const kpis = [
         { label: "Total Orders", value: String(stats.orders.value), pct: stats.orders.change_pct, icon: <UtensilsIcon size={20} />, tone: "bg-orange-100 text-orange-500" },
         ...(stats.revenue ? [{ label: "Total Revenue", value: jt(stats.revenue.value), pct: stats.revenue.change_pct, icon: <WalletIcon size={20} />, tone: "bg-warning-100 text-warning-400" }] : []),
     ];
-    const max = Math.max(1, ...(sales ?? []).map((s) => s.total));
-    const pts = (sales ?? []).length > 1 ? sales!.map((s, i) => [2 + (i * 299) / (sales!.length - 1), 80 - (s.total / max) * 60] as const) : [];
+    // One point per opening hour: hours without sales sit on the baseline.
+    const totals = (hours ?? []).map((h) => sales?.find((s) => s.hour === h)?.total ?? 0);
+    const max = Math.max(1, ...totals);
+    const pts = totals.length > 1 ? totals.map((t, i) => [2 + (i * 299) / (totals.length - 1), 80 - (t / max) * 60, t > 0] as const) : [];
     const line = pts.map(([x, y]) => `${x} ${y}`).join(" L");
+    const empty = !!sales && sales.length === 0;
     return (
         <section aria-label="Today's overview" className="flex flex-col gap-3 overflow-hidden rounded-xl bg-card p-4 shadow-e1 xl:h-[292px] xl:shrink-0 [&>*]:shrink-0">
             <div className="flex h-[28px] items-center">
@@ -174,25 +188,35 @@ function Overview({ stats, sales }: { stats: Props["stats"]; sales?: { hour: num
                         )}
                     </div>
                 ))}
-                {/* New Customers (design's third column) is not built yet: the slot stays empty so the other two keep the design's positions. */}
-                <div className="hidden flex-1 basis-0 border-l border-border xl:block" aria-hidden="true" />
+                {/* New Customers is a placeholder until the Customers module (Phase 3) provides the figure. */}
+                <div className="hidden flex-1 basis-0 flex-col items-center gap-0.5 border-l border-border xl:flex">
+                    <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+                        <UsersIcon size={20} />
+                    </span>
+                    <span className="text-numeric text-muted-foreground" aria-label="No figure yet">—</span>
+                    <span className="px-1 text-center text-caption text-subtle-foreground">Available with Customers</span>
+                </div>
             </div>
             <hr className="border-border" />
             {pts.length > 0 && (
                 <div className="relative h-[82px]">
-                    <svg viewBox="0 0 303 82" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="spark-area" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stopColor="var(--color-chart-1)" stopOpacity="0.22" />
-                                <stop offset="1" stopColor="var(--color-chart-1)" stopOpacity="0" />
-                            </linearGradient>
-                        </defs>
-                        <path d={`M${line} L301 82 L2 82 Z`} fill="url(#spark-area)" />
-                        <path d={`M${line}`} fill="none" stroke="var(--color-chart-1)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
-                    </svg>
-                    {pts.slice(1, -1).map(([x, y]) => (
-                        <span key={x} className="absolute size-1.5 rounded-full bg-chart-1" style={{ left: `calc(${(x / 303) * 100}% - 3px)`, top: y - 3 }} />
-                    ))}
+                    {/* Remounts (and rises again) whenever the figures change. */}
+                    <div key={totals.join()} className="grow-up absolute inset-0">
+                        <svg viewBox="0 0 303 82" preserveAspectRatio="none" className={cn("absolute inset-0 size-full", empty && "opacity-40")} aria-hidden="true">
+                            <defs>
+                                <linearGradient id="spark-area" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0" stopColor="var(--color-chart-1)" stopOpacity="0.22" />
+                                    <stop offset="1" stopColor="var(--color-chart-1)" stopOpacity="0" />
+                                </linearGradient>
+                            </defs>
+                            <path d={`M${line} L301 82 L2 82 Z`} fill="url(#spark-area)" />
+                            <path d={`M${line}`} fill="none" stroke="var(--color-chart-1)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+                        </svg>
+                        {pts.slice(1, -1).map(([x, y, sold]) => (
+                            <span key={x} className={cn("absolute size-1.5 rounded-full bg-chart-1", !sold && "opacity-40")} style={{ left: `calc(${(x / 303) * 100}% - 3px)`, top: y - 3 }} />
+                        ))}
+                    </div>
+                    {empty && <EmptyChart />}
                     {stats.revenue?.change_pct != null && (
                         <Badge tone="primary" appearance="solid" className="absolute -top-1.5 right-0">
                             {stats.revenue.change_pct > 0 ? "+" : ""}
@@ -205,7 +229,7 @@ function Overview({ stats, sales }: { stats: Props["stats"]; sales?: { hour: num
     );
 }
 
-export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hour, recent_orders, shift }: Props) {
+export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hour, hours, recent_orders, shift }: Props) {
     const perms = usePage().props.auth.user.permissions;
     const canShift = perms.includes("pos.shift");
     const [dialog, setDialog] = useState<"open" | "close" | null>(null);
@@ -261,29 +285,34 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
                                     <h3 className="flex-1 text-h4 text-foreground">Sales by hour</h3>
                                     {peak && <Badge tone="primary">Peak {String(peak.hour).padStart(2, "0")}:00</Badge>}
                                 </div>
-                                {sales_by_hour.length === 0 ? (
-                                    <p className="py-8 text-center text-body text-muted-foreground">No sales yet today.</p>
-                                ) : (
+                                <div className="relative">
                                     <ul className="flex items-end justify-between" aria-label="Sales by hour">
-                                        {sales_by_hour.map((h) => (
-                                            <li key={h.hour} className="group flex min-w-0 flex-col items-center gap-2" title={formatRupiah(h.total)}>
-                                                <span className="rounded-full bg-inverse px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-inverse-foreground opacity-0 group-hover:opacity-100">
-                                                    {jt(h.total)}
-                                                </span>
-                                                <div className="flex h-40 w-10 flex-col justify-end rounded-[12px] bg-secondary">
-                                                    <div className={cn("rounded-[12px]", h === peak ? "bg-chart-2" : "bg-chart-1")} style={{ height: `${(h.total / ceiling) * 100}%` }} />
-                                                </div>
-                                                <span className="text-caption text-muted-foreground">{String(h.hour).padStart(2, "0")}:00</span>
-                                            </li>
-                                        ))}
+                                        {(hours ?? []).map((hour) => {
+                                            const total = sales_by_hour.find((s) => s.hour === hour)?.total ?? 0;
+                                            const dense = (hours ?? []).length > 14; // round-the-clock hours: narrower bars and "10" instead of "10:00"
+                                            return (
+                                                <li key={hour} className="group flex min-w-0 flex-col items-center gap-2" title={total ? formatRupiah(total) : undefined}>
+                                                    <span className={cn("rounded-full bg-inverse px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-inverse-foreground opacity-0", total > 0 && "group-hover:opacity-100")}>
+                                                        {jt(total)}
+                                                    </span>
+                                                    <div className={cn("flex h-40 flex-col justify-end rounded-[12px] bg-secondary", dense ? "w-5" : "w-10", total === 0 && "opacity-50")}>
+                                                        {total > 0 && (
+                                                            <div key={total} className={cn("grow-up rounded-[12px]", peak && hour === peak.hour ? "bg-chart-2" : "bg-chart-1")} style={{ height: `${(total / ceiling) * 100}%` }} />
+                                                        )}
+                                                    </div>
+                                                    <span className="text-caption text-muted-foreground">{dense ? String(hour).padStart(2, "0") : `${String(hour).padStart(2, "0")}:00`}</span>
+                                                </li>
+                                            );
+                                        })}
                                     </ul>
-                                )}
+                                    {sales_by_hour.length === 0 && <EmptyChart />}
+                                </div>
                             </section>
                         )}
                     </div>
 
                     <div className="flex flex-col gap-5 xl:w-[335px] xl:shrink-0">
-                        <Overview stats={stats} sales={sales_by_hour} />
+                        <Overview stats={stats} sales={sales_by_hour} hours={hours} />
                         {recent_orders.length > 0 && (
                             <section aria-label="Recent orders" className="flex flex-col gap-1 rounded-xl bg-card p-4 pb-0 shadow-e1 xl:min-h-0 xl:flex-[1_1_0px]">
                                 <h3 className="box-content flex min-h-[26px] items-center border-b border-border pb-3.5 text-h4 text-foreground">Recent Orders</h3>

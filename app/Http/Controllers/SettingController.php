@@ -15,7 +15,7 @@ use Inertia\Response;
 class SettingController extends Controller
 {
     /** Field groups by the permission that edits them. */
-    private const OUTLET = ['outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'business_day_start', 'kitchen_late_minutes'];
+    private const OUTLET = ['outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days'];
 
     private const PRINTER = ['paper_width', 'receipt_footer'];
 
@@ -60,6 +60,11 @@ class SettingController extends Controller
             'service_rate' => ['sometimes', 'required', 'integer', 'between:0,100'],
             'business_day_start' => ['sometimes', 'required', 'date_format:H:i'],
             'kitchen_late_minutes' => ['sometimes', 'required', 'integer', 'between:1,240'],
+            'opens' => ['sometimes', 'required', 'date_format:H:i'],
+            'closes' => ['sometimes', 'required', 'date_format:H:i'],
+            'timezone' => ['sometimes', 'required', Rule::in(['Asia/Jakarta'])], // the only zone the app runs in
+            'open_days' => ['sometimes', 'required', 'array', 'min:1'],
+            'open_days.*' => ['integer', 'between:1,7', 'distinct'],
             'paper_width' => ['sometimes', 'required', Rule::in([58, 80])],
             'receipt_footer' => ['sometimes', 'nullable', 'string', 'max:200'],
             // SVG is rejected on purpose: it can carry scripts and there is no sanitiser installed.
@@ -71,6 +76,9 @@ class SettingController extends Controller
         }
         foreach (['tax_rate', 'service_rate'] as $k) {
             isset($data[$k]) && $data[$k] += 0;
+        }
+        if (isset($data['open_days'])) {
+            $data['open_days'] = collect($data['open_days'])->map(fn ($d) => (int) $d)->sort()->values()->all();
         }
         if ($request->hasFile('logo')) {
             $data['logo_path'] = $request->file('logo')->store('logos', 'public');

@@ -18,6 +18,10 @@ class Setting extends Model
         'rounding' => 100,
         'service_rate' => 0,
         'business_day_start' => '04:00',
+        'opens' => '10:00',
+        'closes' => '23:00',
+        'timezone' => 'Asia/Jakarta',
+        'open_days' => [1, 2, 3, 4, 5, 6, 7], // ISO weekdays, Monday = 1
         'paper_width' => 80,
         'kitchen_late_minutes' => 12,
         'receipt_footer' => 'Thank you for playing with us! · See you next game.',

@@ -128,7 +128,7 @@
    "clock/date (379804)",
    "banner dots (379830)",
    "sidebar nav list (band; later-module items shift the rest) (379664)",
-   "Today's Overview: New Customers column (feature not built)",
+   "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)"
   ]
@@ -200,7 +200,7 @@
    "shift elapsed time (379365)",
    "banner dots (379388)",
    "sidebar nav list (band; later-module items shift the rest) (379219)",
-   "Today's Overview: New Customers column (feature not built)",
+   "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)"
   ]
@@ -3137,12 +3137,6 @@
     122
    ],
    [
-    574,
-    790,
-    847,
-    160
-   ],
-   [
     30,
     131,
     208,
@@ -3172,7 +3166,6 @@
    "header bell (411693)",
    "settings section list (411711)",
    "Mark logo card (feature not built)",
-   "Opening hours group and note (feature not built)",
    "sidebar nav list (band; later-module items shift the rest) (411573)",
    "App name field (feature not built)",
    "Short name field (feature not built)",

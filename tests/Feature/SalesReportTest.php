@@ -123,7 +123,9 @@ it('charts by hour for one day and by day otherwise, netting refunds on the day 
     salesRow(25000, '2026-12-08 10:00:00', '2026-12-09 11:00:00'); // sold on the 8th, refunded on the 9th
 
     salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p
-        ->where('chart', fn ($c) => collect($c)->map(fn ($x) => [$x['label'], $x['net'], $x['prev']])->all() === [['09:00', 50000, 70000 - 0], ['11:00', 0, -25000], ['13:00', 50000, 0]]));
+        // Every opening hour (10:00-22:00 by default) is a column, plus 09:00 which sold before opening.
+        ->where('chart', fn ($c) => collect($c)->pluck('label')->all() === ['09:00', ...array_map(fn ($h) => sprintf('%02d:00', $h), range(10, 22))]
+            && collect($c)->mapWithKeys(fn ($x) => [$x['label'] => [$x['net'], $x['prev']]])->only(['09:00', '10:00', '11:00', '13:00'])->all() === ['09:00' => [50000, 70000], '10:00' => [0, 0], '11:00' => [0, -25000], '13:00' => [50000, 0]]));
     salesReport(['range' => 'custom', 'from' => '2026-12-08', 'to' => '2026-12-10'])->assertInertia(fn (Assert $p) => $p
         ->where('chart', fn ($c) => collect($c)->map(fn ($x) => [$x['label'], $x['net']])->all() === [['8 Dec', 25000], ['9 Dec', 70000 - 25000], ['10 Dec', 100000]])
         ->where('kpis.refunds', ['value' => 25000, 'count' => 1]));

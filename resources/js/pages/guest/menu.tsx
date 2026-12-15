@@ -13,7 +13,7 @@ import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
-export default function Menu({ categories }: { categories: Category[] }) {
+export default function Menu({ categories, closed }: { categories: Category[]; closed: string | null }) {
     const token = usePage().url.split('/')[2];
     const [cat, setCat] = useState<number | null>(null);
     const [picked, setPicked] = useState<Item | null>(null);
@@ -59,6 +59,11 @@ export default function Menu({ categories }: { categories: Category[] }) {
         <>
             <Head title="Menu" />
             <div className="flex flex-col gap-4 px-4 pb-28">
+                {closed && (
+                    <p role="status" className="rounded-xl bg-warning-soft p-3 text-body-strong text-warning">
+                        {closed} You can look at the menu, but ordering is paused.
+                    </p>
+                )}
                 <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Categories">
                     {[{ id: null, name: 'All' }, ...categories].map((c) => (
                         <button key={c.id ?? 'all'} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}
@@ -80,7 +85,7 @@ export default function Menu({ categories }: { categories: Category[] }) {
                                         {i.description && <p className="line-clamp-2 text-body-sm text-muted-foreground">{i.description}</p>}
                                         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                                             <Money amount={i.price} className="text-body-strong" />
-                                            <Button size="sm" disabled={i.sold_out} onClick={() => setPicked(i)} aria-label={i.sold_out ? `${i.name} is sold out` : `Add ${i.name}`}>
+                                            <Button size="sm" disabled={i.sold_out || !!closed} onClick={() => setPicked(i)} aria-label={i.sold_out ? `${i.name} is sold out` : `Add ${i.name}`}>
                                                 {i.sold_out ? 'Sold out' : 'Add'}
                                             </Button>
                                         </div>
@@ -94,7 +99,7 @@ export default function Menu({ categories }: { categories: Category[] }) {
 
             <div data-test="cart-bar" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md gap-2 border-t bg-background p-3">
                 <Button variant="outline" size="lg" onClick={() => setBillOpen(true)}>My table's bill</Button>
-                <Button size="lg" className="flex-1" disabled={cart.length === 0} onClick={() => setCartOpen(true)}>
+                <Button size="lg" className="flex-1" disabled={cart.length === 0 || !!closed} onClick={() => setCartOpen(true)}>
                     <BagIcon /> {count > 0 ? <>Cart · {count} · <Money amount={total} /></> : 'Cart is empty'}
                 </Button>
             </div>

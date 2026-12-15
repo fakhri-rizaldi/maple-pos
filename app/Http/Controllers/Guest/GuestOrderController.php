@@ -11,12 +11,14 @@ use App\Models\OrderLine;
 use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
+use App\Services\OpeningHours;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,6 +35,7 @@ class GuestOrderController extends Controller
 
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
+            'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
             'categories' => $categories->map(fn (MenuCategory $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
@@ -55,6 +58,7 @@ class GuestOrderController extends Controller
     public function store(Request $request, string $token): RedirectResponse
     {
         $table = $this->table($token);
+        OpeningHours::isOpen() || throw ValidationException::withMessages(['closed' => OpeningHours::closedMessage()]);
         $data = $request->validate([
             'idempotency_key' => ['required', 'uuid'],
             'guest_name' => ['required', 'string', 'max:40'],

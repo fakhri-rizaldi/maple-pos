@@ -22,12 +22,18 @@ type S = {
     rounding?: number;
     service_rate?: number;
     business_day_start?: string;
+    opens?: string;
+    closes?: string;
+    timezone?: string;
+    open_days?: number[];
     kitchen_late_minutes?: number;
     queue_display_token?: string;
     paper_width?: number;
     receipt_footer?: string;
 };
-type Key = Exclude<keyof S, 'logo_url' | 'queue_display_token'>;
+type Key = Exclude<keyof S, 'logo_url' | 'queue_display_token' | 'open_days'>;
+
+const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 const SECTIONS = [
     { id: 'general', title: 'General', hint: 'Name, logo, address, hours', sub: 'How the outlet appears in the app, on receipts and on the table QR tents.', outlet: true },
@@ -64,7 +70,7 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
     const [active, setActive] = useState(sections[0].id);
     const { logo_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
-    const form = useForm<Record<string, string | number | File | null>>({ ...values, logo: null, _method: 'put' } as Record<string, string | number | File | null>);
+    const form = useForm<Record<string, string | number | number[] | File | null>>({ ...values, logo: null, _method: 'put' } as Record<string, string | number | number[] | File | null>);
     const [logoPreview, setLogoPreview] = useState<string>();
     const logoInput = useRef<HTMLInputElement>(null);
     const section = sections.find((s) => s.id === active);
@@ -195,6 +201,46 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                                         <div aria-hidden /> {/* WhatsApp: not built */}
                                         {text('outlet_instagram', 'Instagram', { placeholder: '@themaple.bgc' })}
                                     </div>
+                                </Group>
+                                <Group title="Opening hours">
+                                    <div className="flex flex-wrap items-end gap-3">
+                                        <div className="w-[120px]">{text('opens', 'Opens', { type: 'time' })}</div>
+                                        <div className="w-[120px]">{text('closes', 'Closes', { type: 'time' })}</div>
+                                        <Field id="timezone" label="Time zone" className="w-[220px]">
+                                            <Select value={String(form.data.timezone)} onValueChange={(v) => form.setData('timezone', v)}>
+                                                <SelectTrigger id="timezone">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Asia/Jakarta">Asia/Jakarta (WIB)</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </Field>
+                                        <div role="group" aria-labelledby="open-days" className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                            <span id="open-days" className="text-body-strong text-foreground">
+                                                Open days
+                                            </span>
+                                            <div className="flex gap-1">
+                                                {DAYS.map((d, i) => {
+                                                    const days = (form.data.open_days as number[]) ?? [];
+                                                    const on = days.includes(i + 1);
+                                                    return (
+                                                        <button
+                                                            key={d}
+                                                            type="button"
+                                                            aria-pressed={on}
+                                                            onClick={() => form.setData('open_days', on ? days.filter((x) => x !== i + 1) : [...days, i + 1])}
+                                                            className={cn('h-11 w-9 rounded-xl text-body-strong', on ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-subtle-foreground')}
+                                                        >
+                                                            {d}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {form.errors.open_days && <span role="alert" className="text-caption text-destructive">{form.errors.open_days}</span>}
+                                    <p className="text-caption text-muted-foreground">Opening hours set the columns of the busy-hours charts and when the table QR menu accepts orders.</p>
                                 </Group>
                             </>
                         )}
