@@ -70,6 +70,7 @@ class HandleInertiaRequests extends Middleware
                 ['Menu List', null, 'menu.index', 'master.menu'],
                 ['Order TV Display', null, 'queue.index', 'settings.outlet'],
                 ['Kitchen Display', null, 'kitchen.index', 'kitchen.view'],
+                ['Order History', null, 'orders.index', 'reports.orders'],
             ]],
             ['Master Data', 'data', [
                 ['Master Ingredients', null, 'ingredients.index', 'master.ingredients'],

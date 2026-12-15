@@ -54,7 +54,7 @@ export default function ReceiptShow({ outlet, paper_width, footer, receipt: r, c
 }
 
 /** Before the kitchen starts, a paid takeaway can be cancelled with a PIN from a user who can approve refunds: stock returns, cash goes back. */
-function CancelDialog({ receipt, onClose }: { receipt: Receipt; onClose: () => void }) {
+export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id' | 'total' | 'pickup_number'>; onClose: () => void }) {
     const form = useForm({ reason: '', approver_username: '', approver_pin: '' });
     const ready = form.data.reason.trim() !== '' && form.data.approver_username.trim() !== '' && form.data.approver_pin.length === 6;
 

@@ -10,6 +10,8 @@ use App\Models\Unit;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderLine;
+use App\Models\Payment;
 use App\Models\StockMovement;
 use App\Models\Setting;
 use App\Models\Shift;
@@ -65,9 +67,87 @@ class FidelitySeeder extends Seeder
             'kitchen-new-order' => self::kitchen(false),
             'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
             'settings-general', 'settings-printer-receipt' => self::settings($key),
+            'orders-all', 'orders-detail' => self::orders(false),
+            // The void dialog of the design opens on #MK10266 while it is still cooking.
+            'orders-void' => self::orders(true),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /**
+     * Order History sample at 14:36 on Thursday 10 Dec 2026: 124 orders (96 dine in, 28 takeaway; 117 completed, 4 open, 2 voided, 1 refunded), gross Rp 8.420.000,
+     * voids Rp 96.000 (1 written off as waste), 1 refund of Rp 60.000, and the design's 8 newest rows. $cookingVoid keeps #MK10266 cooking so its void dialog can open.
+     */
+    private static function orders(bool $cookingVoid): void
+    {
+        $at = fn (string $time) => CarbonImmutable::parse("2026-12-10 $time", 'Asia/Jakarta');
+        Carbon::setTestNow($at('14:36'));
+        CarbonImmutable::setTestNow($at('14:36'));
+
+        Table::each(fn (Table $t) => $t->update(['name' => 'Table '.substr($t->name, 1)]));
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $item = MenuItem::firstWhere('name', 'Chicken Biryani');
+        $cash = DB::table('payment_methods')->where('name', 'Cash')->value('id');
+        $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('04:30'), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid(), 'closed_by' => $user->id, 'closed_at' => $at('14:00'), 'counted_cash' => 0, 'expected_cash' => 0, 'difference' => 0]);
+        $n = 0;
+
+        // [qty, name, unit price]; $state: open | paid | refunded | voided. Returns the order.
+        $make = function (string $number, string $time, string $type, ?string $table, string $guest, array $lines, string $state, ?int $paid = null, array $extra = [], ?Bill $bill = null) use (&$n, $at, $item, $cash, $shift, $user) {
+            $bill ??= Bill::forceCreate(['number' => 'FB-'.++$n, 'type' => $type, 'table_id' => $table ? Table::firstWhere('name', $table)->id : null, 'guest_name' => $guest, 'guest_phone' => $extra['phone'] ?? null,
+                'status' => ['open' => 'open', 'paid' => 'paid', 'refunded' => 'cancelled', 'voided' => 'cancelled'][$state], 'business_date' => '2026-12-10', 'pickup_number' => $extra['pickup'] ?? null, 'opened_at' => $at($time)]);
+            $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => $number, 'source' => $extra['source'] ?? 'cashier', 'status' => $extra['status'] ?? ($state === 'voided' ? 'voided' : ($state === 'open' ? 'served' : ($type === 'takeaway' ? 'picked_up' : 'served'))),
+                'created_by' => $user->id, 'accepted_by' => $user->id, 'accepted_at' => $at($extra['accepted'] ?? $time), 'cooking_at' => isset($extra['cooking']) ? $at($extra['cooking']) : null, 'ready_at' => isset($extra['ready']) ? $at($extra['ready']) : null,
+                'done_at' => isset($extra['done']) ? $at($extra['done']) : null, 'created_at' => $at($time), 'updated_at' => $at($time)]);
+            $payment = $paid === null ? null : Payment::forceCreate(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => $cash, 'user_id' => $user->id, 'idempotency_key' => (string) Str::uuid(),
+                'subtotal' => intdiv($paid * 10, 11), 'tax' => $paid - intdiv($paid * 10, 11), 'total' => $paid, 'received' => $paid, 'change' => 0, 'created_at' => $at($time),
+                ...($state === 'refunded' ? ['refunded_at' => $at($time), 'refunded_by' => $user->id, 'refund_approved_by' => $user->id, 'refund_reason' => 'Guest changed their mind', 'refund_shift_id' => $shift->id] : [])]);
+            foreach ($lines as [$qty, $name, $price]) {
+                $order->lines()->forceCreate(['menu_item_id' => MenuItem::firstWhere('name', $name)?->id ?? $item->id, 'name' => $name, 'qty' => $qty, 'unit_price' => $price, 'options' => [], 'choice_ids' => [],
+                    'payment_id' => $payment?->id, ...(in_array($state, ['voided', 'refunded'], true) ? ['voided_at' => $at($time), 'void_reason' => 'Guest cancelled', 'voided_by' => $user->id] : [])]);
+            }
+
+            return $order;
+        };
+        $dish = fn (int $qty, int $total) => [[$qty, 'Chicken Biryani', intdiv($total * 10, 11 * $qty)]];
+
+        $make('#MK10270', '14:36', 'takeaway', null, 'Dimas', [[2, 'Cheese Burger', 35000], [2, 'Iced Orange', 25000], [1, 'Strawberry Cupcake', 28000]], 'paid', 162800, ['pickup' => 'T-018']);
+        if ($cookingVoid) {
+            $o = $make('#MK10266', '14:20', 'dine_in', 'Table 7', 'Rafi Ahmed', [[2, 'Cheese Burger', 35000], [1, 'French Fries', 22000]], 'open', null, ['source' => 'qr', 'status' => 'cooking', 'cooking' => '14:25']);
+        } else {
+            $o = $make('#MK10266', '14:20', 'dine_in', 'Table 7', 'Rafi Ahmed', [[1, 'French Fries', 22000], [2, 'Iced Water', 0]], 'voided', null, ['cooking' => '14:25']);
+        }
+        // Table 4: this order is served and unpaid; a second, older order on the same bill brings what is due to Rp 296.000.
+        $t4 = $make('#MK10265', '13:05', 'dine_in', 'Table 4', 'Tazrin Nahar', [[1, 'Margherita Pizza', 55000], [2, 'Iced Orange', 25000], [1, 'Chicken Biryani', 45000]], 'open', null,
+            ['source' => 'qr', 'phone' => '0812 3456 7890', 'accepted' => '13:06', 'cooking' => '13:07', 'ready' => '13:19', 'done' => '13:24']);
+        $make('#MK10261', '10:30', 'dine_in', null, 'Tazrin Nahar', [[1, 'Creamy Alfredo Pasta', 119100]], 'open', null, [], $t4->bill);
+        $make('#MK10262', '12:40', 'dine_in', 'Table 6', 'Nadia Islam', $dish(2, 212000), 'paid', 212000);
+        $make('#MK10259', '12:10', 'dine_in', 'Table 3', 'Arif Hasan', $dish(1, 49500), 'paid', 49500);
+        $make('#MK10257', '11:52', 'takeaway', null, 'Sari', $dish(2, 60000), 'refunded', 60000, ['pickup' => 'T-014', 'status' => 'voided']);
+        $make('#MK10255', '11:30', 'dine_in', 'Table 1', 'Joko', $dish(6, 318000), 'paid', 318000);
+        $make('#MK10251', '10:58', 'takeaway', null, 'Rina', $dish(3, 98000), 'paid', 98000, ['pickup' => 'T-012']);
+
+        // 115 older orders: 25 takeaway, 2 open, 1 voided (74.000), the rest paid (112 × 67.000, one of 82.700).
+        for ($i = 0; $i < 115; $i++) {
+            $time = $at('05:00')->addMinutes($i * 3)->format('H:i');
+            $take = $i < 25;
+            $number = sprintf('#MK0%04d', $i + 1);
+            $name = 'Guest '.($i + 1);
+            $table = 'Table '.[5, 2, 3, 5, 6][$i % 5];
+            $pickup = ['pickup' => sprintf('T-%03d', $i + 1)];
+            if ($i === 100 || $i === 101) {
+                $make($number, $time, 'dine_in', 'Table '.($i === 100 ? 8 : 9), $name, $dish(1, 67000), 'open');
+            } elseif ($i === 102) {
+                $make($number, $time, 'dine_in', 'Table 10', $name, [[1, 'Chicken Biryani', 74000]], 'voided');
+            } else {
+                $make($number, $time, $take ? 'takeaway' : 'dine_in', $take ? null : $table, $name, $dish(1, 67000), 'paid', $i === 50 ? 82700 : 67000, $take ? $pickup : []);
+            }
+        }
+        // The Waste (void) card: the 14:20 void wrote its stock off.
+        $line = OrderLine::where('name', 'French Fries')->first();
+        $ingredient = \App\Models\Ingredient::first();
+        $cookingVoid || \App\Models\StockMovement::forceCreate(['ingredient_id' => $ingredient->id, 'type' => 'waste_void', 'qty_change' => 0, 'balance_after' => $ingredient->stock_qty, 'unit_cost' => 0,
+            'reference_type' => $line->getMorphClass(), 'reference_id' => $line->id, 'note' => 'Waste (void) · 1 × French Fries', 'created_at' => $at('14:25')]);
     }
 
     /** The design header reads "Admin": the sample user is an Admin with every permission. */
