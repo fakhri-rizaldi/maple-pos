@@ -74,7 +74,6 @@ const when = (iso: string, today: string) => {
 };
 const cell = "px-0! first:pl-4! last:pr-4!";
 const COLS = [141, 150, 165, 175, 100, 100, 120, undefined];
-const isRef = (r: string | null) => !!r && /^(#|GR-|SO-)/.test(r);
 
 /** "1–12 Dec 2026"; the month is named once when both ends share it. */
 function rangeLabel(from: string, to: string) {
@@ -269,7 +268,7 @@ export default function StockHistory({
                                                         {m.reference}
                                                     </Link>
                                                 ) : (
-                                                    <span className={isRef(m.reference) ? "text-link" : "text-subtle-foreground"}>{m.reference ?? "—"}</span>
+                                                    <span className="text-subtle-foreground">{m.reference ?? "—"}</span>
                                                 )}
                                             </TableCell>
                                             <TableCell className={cn(cell, "text-body-strong whitespace-nowrap", m.qty_change < 0 ? "text-destructive" : "text-success")}>
