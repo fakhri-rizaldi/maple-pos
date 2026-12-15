@@ -72,6 +72,9 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::get('payments/{payment}/receipt', ReceiptController::class)->name('payments.receipt');
         Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->name('payments.refund');
     });
+    Route::get('orders/export', [OrderHistoryController::class, 'export'])->middleware('can:reports.orders', 'can:reports.export')->name('orders.export');
+    Route::get('reports/sales/export', [SalesReportController::class, 'export'])->middleware('can:reports.sales', 'can:reports.export')->name('reports.sales.export');
+    Route::get('stock-history/export', [StockHistoryController::class, 'export'])->middleware('can:stock.history', 'can:reports.export')->name('stock.history.export');
     Route::get('orders', OrderHistoryController::class)->middleware('can:reports.orders')->name('orders.index');
     Route::get('reports/sales', SalesReportController::class)->middleware('can:reports.sales')->name('reports.sales');
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {

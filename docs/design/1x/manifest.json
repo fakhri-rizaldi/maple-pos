@@ -3102,12 +3102,6 @@
     36
    ],
    [
-    1305,
-    107,
-    116,
-    38
-   ],
-   [
     30,
     131,
     208,
@@ -3117,7 +3111,6 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (406154)",
-   "Export button (Reports/export not built)",
    "sidebar nav list (band; later-module items shift the rest) (406018)"
   ]
  },
@@ -4255,12 +4248,6 @@
     20
    ],
    [
-    1305,
-    107,
-    116,
-    38
-   ],
-   [
     441,
     426,
     72,
@@ -4316,7 +4303,6 @@
    "user avatar photo (no avatar feature) (391082)",
    "clock/date \"Thursday, 10 December 20\" (391092)",
    "clock/date \"Today\" (391095)",
-   "Export button (export not built) (391098)",
    "clock/date \"Today, 14:36\" (391169)",
    "clock/date \"Today, 14:20\" (391191)",
    "clock/date \"Today, 13:05\" (391213)",
@@ -4367,12 +4353,6 @@
     116,
     41,
     20
-   ],
-   [
-    1305,
-    107,
-    116,
-    38
    ],
    [
     441,
@@ -4460,7 +4440,6 @@
    "user avatar photo (no avatar feature) (391491)",
    "clock/date \"Thursday, 10 December 20\" (391501)",
    "clock/date \"Today\" (391504)",
-   "Export button (export not built) (391507)",
    "clock/date \"Today, 14:36\" (391576)",
    "clock/date \"Today, 14:20\" (391598)",
    "clock/date \"Today, 13:05\" (391620)",
@@ -4579,7 +4558,7 @@
    "user avatar photo (no avatar feature) (392010)",
    "clock/date \"Thursday, 10 December 20\" (392020)",
    "clock/date \"Today\" (392023)",
-   "Export button (export not built) (392026)",
+   "Export button behind the dialog overlay (blended text rasterisation; the button itself is checked unmasked in orders-all and orders-detail) (392026)",
    "clock/date \"Today, 14:36\" (392095)",
    "clock/date \"Today, 14:20\" (392117)",
    "clock/date \"Today, 13:05\" (392139)",
@@ -4809,12 +4788,6 @@
     20
    ],
    [
-    1305,
-    107,
-    116,
-    38
-   ],
-   [
     682,
     347,
     50,
@@ -4954,7 +4927,6 @@
    "user avatar photo (no avatar feature) (393704)",
    "clock/date \"1\u201310 December 2026 \u00b7 com\" (393714)",
    "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (393719)",
-   "Export button (export not built) (393727)",
    "clock/date \"1\u201310 Dec\" (393789)",
    "clock/date \"21\u201330 Nov\" (393792)",
    "clock/date \"1 Dec\" (393805)",
@@ -5019,12 +4991,6 @@
     116,
     160,
     20
-   ],
-   [
-    1305,
-    107,
-    116,
-    38
    ],
    [
     682,
@@ -5214,7 +5180,6 @@
    "user avatar photo (no avatar feature) (394114)",
    "clock/date \"1\u201310 December 2026 \u00b7 com\" (394124)",
    "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (394129)",
-   "Export button (export not built) (394137)",
    "clock/date \"1\u201310 Dec\" (394199)",
    "clock/date \"21\u201330 Nov\" (394202)",
    "clock/date \"1 Dec\" (394215)",

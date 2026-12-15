@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { AlertIcon, ArrowRightIcon, CheckIcon, ChevronRightIcon, PrinterIcon, TrashIcon, UserIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
+import { ExportButton } from '@/components/maple/export-button';
 import { Money } from '@/components/maple/money';
 import { PinInput } from '@/components/maple/pin-input';
 import { SearchBar } from '@/components/maple/search-bar';
@@ -129,8 +130,7 @@ export default function OrderHistory({
                             ))}
                         </SelectContent>
                     </Select>
-                    {/* Export is not built yet: its slot stays empty so the header keeps the design's layout. */}
-                    <div aria-hidden className="hidden w-[116px] md:block" />
+                    <ExportButton path="/orders/export" query={filters} />
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard label="Orders" value={summary.orders.toLocaleString('id-ID')} caption={`Dine in ${summary.dine_in} · Takeaway ${summary.takeaway}`} />

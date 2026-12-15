@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\BillMath;
 use App\Services\BusinessDay;
+use App\Services\Csv;
 use App\Services\Customers;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Read-only history of orders per business day. The actions in the detail panel call the existing
@@ -40,7 +42,8 @@ class OrderHistoryController extends Controller
 
     private const OPEN = 'exists (select 1 from order_lines ol where ol.order_id = orders.id and ol.voided_at is null and ol.payment_id is null)';
 
-    public function __invoke(Request $request): Response
+    /** Filters, range and the query they select (shared by the page and the CSV export). */
+    private function resolve(Request $request): array
     {
         $filters = $request->validate([
             'date' => ['nullable', in_array($request->query('date'), self::PRESETS, true) ? Rule::in(self::PRESETS) : 'date_format:Y-m-d'], // a preset or one business day
@@ -78,12 +81,25 @@ class OrderHistoryController extends Controller
             ->when($filters['method'], fn (Builder $q, int $m) => $q->whereExists(fn ($e) => $e->selectRaw('1')->from('order_lines as ml')->join('payments as mp', 'mp.id', '=', 'ml.payment_id')
                 ->whereColumn('ml.order_id', 'orders.id')->where('mp.payment_method_id', $m)));
 
+        return compact('filters', 'linked', 'today', 'from', 'to', 'bills', 'day', 'status', 'matching');
+    }
+
+    /** The orders to list: status tab applied, newest first. */
+    private function listing(array $r): Builder
+    {
+        return (clone $r['matching'])->select('orders.*')->selectRaw("{$r['status']} as history_status")
+            ->when($r['filters']['status'] !== 'all', fn (Builder $q) => $q->whereRaw("{$r['status']} = ?", [$r['filters']['status']]))
+            ->latest('orders.created_at')->latest('orders.id');
+    }
+
+    public function __invoke(Request $request): Response
+    {
+        ['filters' => $filters, 'linked' => $linked, 'today' => $today, 'from' => $from, 'to' => $to, 'bills' => $bills, 'day' => $day, 'status' => $status, 'matching' => $matching] = $r = $this->resolve($request);
+
         $tabs = (clone $matching)->toBase()->selectRaw('count(*) as total')
             ->selectRaw(implode(', ', array_map(fn ($s) => "count(*) filter (where $status = '$s') as $s", self::STATUSES)))->first();
 
-        $page = (clone $matching)->select('orders.*')->selectRaw("$status as history_status")
-            ->when($filters['status'] !== 'all', fn (Builder $q) => $q->whereRaw("$status = ?", [$filters['status']]))
-            ->latest('orders.created_at')->latest('orders.id')->paginate(self::PER_PAGE)->withQueryString();
+        $page = $this->listing($r)->paginate(self::PER_PAGE)->withQueryString();
 
         $context = $this->context($page->getCollection());
         $page->through(fn (Order $o) => $this->row($o, $context, $request->user(), $today));
@@ -97,6 +113,26 @@ class OrderHistoryController extends Controller
             'methods' => DB::table('payment_methods')->where('is_active', true)->orderBy('id')->get(['id', 'name']),
             'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
         ]);
+    }
+
+    /** CSV of every order matching the current filters (no customer phone). */
+    public function export(Request $request): StreamedResponse
+    {
+        $r = $this->resolve($request);
+        $user = $request->user();
+
+        return Csv::download("order-history-{$r['from']->toDateString()}_{$r['to']->toDateString()}.csv", function (callable $write) use ($r, $user) {
+            $write(['Order', 'Bill', 'Business date', 'Time', 'Type', 'Table / pickup', 'Customer', 'Items', 'Status', 'Payment method', 'Total (Rp)']);
+            $this->listing($r)->chunk(200, function (Collection $orders) use ($r, $user, $write) {
+                $ctx = $this->context($orders);
+                foreach ($orders as $o) {
+                    $row = $this->row($o, $ctx, $user, $r['today']);
+                    $write([$row['number'], $row['bill_number'], $o->bill->business_date->toDateString(), $o->created_at->setTimezone('Asia/Jakarta')->format('H:i'),
+                        $o->bill->type === 'dine_in' ? 'Dine in' : 'Takeaway', $o->bill->type === 'dine_in' ? $o->bill->diningTable?->name : $o->bill->pickup_number,
+                        $row['customer'], $row['items'], $row['status'], $row['method'], $row['total']]);
+                }
+            });
+        });
     }
 
     /** The four cards for the whole selected range, whatever the table filters say. */

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Setting;
 use App\Services\BusinessDay;
+use App\Services\Csv;
 use App\Services\OpeningHours;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Sales figures straight from the stored payment rows (never from menu prices), for a business-day range and the previous range of equal length.
@@ -20,7 +22,8 @@ use Inertia\Response;
  */
 class SalesReportController extends Controller
 {
-    public function __invoke(Request $request): Response
+    /** The validated range and the business days it covers (shared by the page and the CSV export). */
+    private function span(Request $request): array
     {
         $q = $request->validate([
             'range' => ['nullable', Rule::in(['today', 'week', 'month', 'custom'])],
@@ -39,6 +42,12 @@ class SalesReportController extends Controller
         if ($days > 366) {
             throw ValidationException::withMessages(['to' => 'A range is at most 1 year']);
         }
+        return [$range, $today, $from, $to, $days];
+    }
+
+    public function __invoke(Request $request): Response
+    {
+        [$range, $today, $from, $to, $days] = $this->span($request);
         $pTo = $from->subDay();
         $pFrom = $pTo->subDays($days - 1);
 
@@ -69,6 +78,45 @@ class SalesReportController extends Controller
             'chart' => $this->chart($from, $to, $pFrom, $days === 1),
             'top_items' => ['qty' => $this->topItems($cur, 'qty'), 'revenue' => $this->topItems($cur, 'revenue')],
         ]);
+    }
+
+    /** CSV with sections (summary, by day, by hour, top items) for the current range. */
+    public function export(Request $request): StreamedResponse
+    {
+        [, , $from, $to, $days] = $this->span($request);
+        $pFrom = $from->subDays($days);
+        $cur = $this->window($from, $to);
+        $f = $this->figures($cur);
+        $summary = ['Gross sales' => $f['gross'], 'Discounts' => $f['discounts'], 'Service' => $f['service'], 'Tax' => $f['tax'], 'Rounding' => $f['rounding'], 'Total' => $f['total'],
+            'Refunds' => $f['refunds'], 'Net sales' => $f['net'], 'Orders' => $f['orders'], 'Dine in orders' => $f['dine_in'], 'Takeaway orders' => $f['takeaway']];
+
+        return Csv::download("sales-report-{$from->toDateString()}_{$to->toDateString()}.csv", function (callable $write) use ($from, $to, $pFrom, $cur, $summary) {
+            $write(['Summary', "{$from->toDateString()} to {$to->toDateString()}"]);
+            $write(['Metric', 'Value (Rp or count)']);
+            foreach ($summary as $k => $v) {
+                $write([$k, $v]);
+            }
+            $write([]);
+            $write(['By day']);
+            $write(['Date', 'Net sales (Rp)']);
+            foreach ($this->chart($from, $to, $pFrom, false) as $d) {
+                $write([$d['date'], $d['net']]);
+            }
+            $write([]);
+            $write(['By hour']);
+            $write(['Hour', 'Net sales (Rp)']);
+            foreach ($this->chart($from, $to, $pFrom, true) as $h) {
+                $write([$h['label'], $h['net']]);
+            }
+            foreach (['qty' => 'Top items by quantity', 'revenue' => 'Top items by revenue'] as $by => $title) {
+                $write([]);
+                $write([$title]);
+                $write(['Item', 'Quantity', 'Revenue (Rp)']);
+                foreach ($this->topItems($cur, $by) as $i) {
+                    $write([$i['name'], $i['qty'], $i['revenue']]);
+                }
+            }
+        });
     }
 
     /** [start, end) of a run of business days. */
