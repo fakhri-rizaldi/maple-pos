@@ -123,9 +123,9 @@
    ],
    [
     292,
-    515,
+    505,
     760,
-    205
+    310
    ]
   ],
   "threshold": 0.01,
@@ -137,7 +137,7 @@
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
-   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15))"
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)"
   ]
  },
  "dashboard-shift-active": {
@@ -201,9 +201,9 @@
    ],
    [
     292,
-    515,
+    505,
     760,
-    205
+    310
    ]
   ],
   "threshold": 0.01,
@@ -216,7 +216,7 @@
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
-   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15))"
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)"
   ]
  },
  "pos-order-at-cashier": {
