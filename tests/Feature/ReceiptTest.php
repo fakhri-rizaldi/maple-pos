@@ -86,8 +86,8 @@ it('needs pos.order to see a receipt', function () {
     $this->actingAs(User::factory()->create())->get("/payments/{$p->id}/receipt")->assertForbidden();
 });
 
-it('opens the receipt for printing after a payment', function () {
-    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Sari', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+it('opens the receipt for printing after a dine-in payment', function () {
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => Table::create(['name' => 'T9', 'area' => 'Main hall', 'seats' => 4])->id, 'guest_name' => 'Sari', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
 
     $this->actingAs($this->kasir)->post("/bills/{$order->bill_id}/payments", ['idempotency_key' => (string) Str::uuid(), 'line_ids' => $order->lines->modelKeys(), 'line_discounts' => [], 'bill_discount' => null, 'received' => 30000])
         ->assertRedirect('/payments/'.Payment::sole()->id.'/receipt?print=1');

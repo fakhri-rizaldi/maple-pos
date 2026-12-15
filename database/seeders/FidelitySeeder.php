@@ -19,6 +19,7 @@ use App\Models\Supplier;
 use App\Models\Table;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Numbers;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -57,6 +58,7 @@ class FidelitySeeder extends Seeder
             'pos-ready-toast' => self::pos(cooking: '#MK10264'),
             'pos-payment-cash' => self::pos(pay: 'cash'),
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
+            'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17) && Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // T-018 as in the design; the cashier has a shift to pay into
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
             'opname-list', 'opname-count', 'opname-review' => self::opname(),

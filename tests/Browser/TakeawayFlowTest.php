@@ -16,6 +16,7 @@ it('pays a takeaway and follows its pickup number on the TV until it is picked u
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->click('button:has-text("Pay now")')
         ->click('Exact')->click('button:has-text("Pay Rp")')
+        ->assertSee('Pickup number')->assertSee('T-001')->click('Print receipt') // the dialog stays on /pos; its Print action opens the receipt
         ->assertSee('T-001 · Dimas')->assertSee('PAID');
 
     $tv = visit('/queue?token='.Setting::get('queue_display_token'))->resize(1920, 1080)

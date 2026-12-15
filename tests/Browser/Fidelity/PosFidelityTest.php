@@ -75,8 +75,14 @@ it('matches the design: toast when the kitchen marks an order ready', function (
     Fidelity::assertMatches($page, 'pos-ready-toast');
 });
 
-// The four dialogs below belong to flows the app does not have; see .superpowers/sdd/2026-12-13-design-fidelity/task-7-report.md.
-$blocked = 'BLOCKED: needs a guest split (assign items to guests, pay each share, then back to the split) and a post-payment dialog on /pos; today a payment ends on the receipt page';
-foreach (['split bill by item', 'paying a guest share from the split', 'all shares paid and the bill closed', 'takeaway paid with its pickup number'] as $name) {
+it('matches the design: takeaway paid with its pickup number', function () {
+    $page = posWithCart('pos-takeaway-paid')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+        ->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('Amount received'); // the payment dialog has finished closing
+    Fidelity::assertMatches($page, 'pos-takeaway-paid');
+});
+
+// The three dialogs below belong to flows the app does not have; see .superpowers/sdd/2026-12-13-design-fidelity/task-7-report.md.
+$blocked = 'BLOCKED: needs a guest split (assign items to guests, pay each share, then back to the split)';
+foreach (['split bill by item', 'paying a guest share from the split', 'all shares paid and the bill closed'] as $name) {
     it("matches the design: $name")->skip($blocked);
 }
