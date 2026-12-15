@@ -104,12 +104,6 @@
     520
    ],
    [
-    1304,
-    234,
-    101,
-    131
-   ],
-   [
     1326,
     194,
     79,
@@ -140,7 +134,6 @@
    "clock/date (379804)",
    "banner dots (379830)",
    "sidebar nav list (band; later-module items shift the rest) (379664)",
-   "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
@@ -189,12 +182,6 @@
     520
    ],
    [
-    1304,
-    234,
-    101,
-    131
-   ],
-   [
     1326,
     194,
     79,
@@ -226,7 +213,6 @@
    "shift elapsed time (379365)",
    "banner dots (379388)",
    "sidebar nav list (band; later-module items shift the rest) (379219)",
-   "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",

@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\BillMath;
 use App\Services\BusinessDay;
+use App\Services\Customers;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -171,7 +172,7 @@ class OrderHistoryController extends Controller
             'time' => "$day, ".$hm($row->created_at),
             'where' => $where,
             'customer' => $bill->guest_name,
-            'phone' => $bill->guest_phone,
+            'phone' => Customers::visiblePhone($bill->guest_phone, request()->user()),
             'items' => (int) $lines->sum('qty'),
             'total' => $total,
             'method' => $methods ?: null,

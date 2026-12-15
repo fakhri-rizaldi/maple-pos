@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Services\BusinessDay;
@@ -28,6 +29,7 @@ class DashboardController extends Controller
         $yEnd = $now->subDay();
         $stat = fn (int $today, int $yesterday) => ['value' => $today, 'change_pct' => $yesterday === 0 ? null : round(($today - $yesterday) / $yesterday * 100, 1)];
         $orderCount = fn ($from, $to) => Order::whereNotIn('status', ['waiting', 'rejected', 'voided'])->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
+        $newCustomers = fn ($from, $to) => Customer::where('first_seen_at', '>=', $from)->where('first_seen_at', '<', $to)->count();
         $revenue = fn ($from, $to) => (int) DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $from)->where('created_at', '<', $to)->sum('total');
         // Refunded payments are not revenue.
         $user = $request->user();
@@ -53,6 +55,7 @@ class DashboardController extends Controller
             'now' => $now->toIso8601String(),
             'stats' => [
                 'orders' => $stat($orderCount($start, $end), $orderCount($yStart, $yEnd)),
+                'customers' => $stat($newCustomers($start, $end), $newCustomers($yStart, $yEnd)),
                 ...($canSales ? ['revenue' => $stat((int) $sales->sum('total'), $revenue($yStart, $yEnd))] : []),
             ],
             'recent_orders' => $recent,

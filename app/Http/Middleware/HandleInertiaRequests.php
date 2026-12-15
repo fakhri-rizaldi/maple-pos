@@ -80,6 +80,7 @@ class HandleInertiaRequests extends Middleware
                 ['Master Ingredients', null, 'ingredients.index', 'master.ingredients'],
                 ['Suppliers', null, 'suppliers.index', 'master.suppliers'],
                 ['Users', null, 'users.index', 'master.users'],
+                ['Customers', null, 'customers.index', 'master.customers'],
                 ['Tables', null, 'tables.index', 'master.tables'],
                 ['User Access (RBAC)', null, 'access.index', 'settings.access'],
                 ['Parameters', null, 'parameters.index', 'master.parameters'],

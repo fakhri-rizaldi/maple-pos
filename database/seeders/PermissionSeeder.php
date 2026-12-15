@@ -48,7 +48,7 @@ class PermissionSeeder extends Seeder
             'master.bundles' => ['Manage bundles', 'Bundle contents, price, schedule'],
             'master.ingredients' => ['Manage ingredients', 'Master Ingredients'],
             'master.suppliers' => ['Manage suppliers', 'Suppliers, terms, contacts'],
-            'master.customers' => ['Manage customers', 'Edit guests, remove personal data'],
+            'master.customers' => ['Manage customers', 'View customers and remove personal data'],
             'master.tables' => ['Manage tables and QR codes', 'Areas, seats, print and regenerate QR'],
             'master.parameters' => ['Manage parameters', 'Units, categories, reasons, shift templates'],
             'master.users' => ['Manage users', 'Staff accounts, PIN reset, unlock'],

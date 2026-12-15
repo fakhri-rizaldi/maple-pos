@@ -7,7 +7,7 @@ use Database\Seeders\PermissionSeeder;
 it('explains an empty dashboard chart, and drops the note once there are sales', function () {
     $this->seed(PermissionSeeder::class);
     $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
-    visit('/dashboard')->resize(1440, 960)->assertSee('No sales yet today')->assertSee('The chart fills in as orders are paid')->assertSee('Available with Customers');
+    visit('/dashboard')->resize(1440, 960)->assertSee('No sales yet today')->assertSee('The chart fills in as orders are paid')->assertSee('New Customers');
 });
 
 it('shows the sales hours without the empty note', function () {

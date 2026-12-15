@@ -301,7 +301,7 @@ class OrderService
 
     private static function newBill(array $data, ?Table $table = null): Bill
     {
-        return Bill::create([
+        $bill = Bill::create([
             'number' => Numbers::bill(),
             'type' => $data['type'],
             'table_id' => $table?->id,
@@ -311,6 +311,9 @@ class OrderService
             'is_new_table' => $table !== null,
             'opened_at' => now(),
         ]);
+        Customers::link($bill); // only a guest with a phone number becomes a customer
+
+        return $bill;
     }
 
     /** One sale movement per ingredient per line, from the line's own snapshot (deleted choices just drop out). */

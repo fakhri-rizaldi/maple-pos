@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\Guest\GuestOrderController;
@@ -119,6 +120,12 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::put('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'update'])->name('goods-receipts.update');
         Route::post('goods-receipts/{goodsReceipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
         Route::post('goods-receipts/{goodsReceipt}/photo', [GoodsReceiptController::class, 'photo'])->name('goods-receipts.photo');
+    });
+
+    Route::middleware('can:master.customers')->group(function () {
+        Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+        Route::post('customers/{customer}/remove-data', [CustomerController::class, 'removeData'])->name('customers.remove-data');
     });
 
     Route::middleware('can:master.tables')->group(function () {
