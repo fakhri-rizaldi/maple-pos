@@ -104,12 +104,6 @@
     520
    ],
    [
-    1304,
-    234,
-    101,
-    131
-   ],
-   [
     1326,
     194,
     79,
@@ -140,7 +134,6 @@
    "clock/date (379804)",
    "banner dots (379830)",
    "sidebar nav list (band; later-module items shift the rest) (379664)",
-   "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
@@ -189,12 +182,6 @@
     520
    ],
    [
-    1304,
-    234,
-    101,
-    131
-   ],
-   [
     1326,
     194,
     79,
@@ -226,7 +213,6 @@
    "shift elapsed time (379365)",
    "banner dots (379388)",
    "sidebar nav list (band; later-module items shift the rest) (379219)",
-   "Today's Overview: New Customers column (placeholder until the Customers module; user-approved revision)",
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
@@ -3116,12 +3102,6 @@
     36
    ],
    [
-    1305,
-    107,
-    116,
-    38
-   ],
-   [
     30,
     131,
     208,
@@ -3131,7 +3111,6 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (406154)",
-   "Export button (Reports/export not built)",
    "sidebar nav list (band; later-module items shift the rest) (406018)"
   ]
  },
@@ -4269,12 +4248,6 @@
     20
    ],
    [
-    1305,
-    107,
-    116,
-    38
-   ],
-   [
     441,
     426,
     72,
@@ -4330,7 +4303,6 @@
    "user avatar photo (no avatar feature) (391082)",
    "clock/date \"Thursday, 10 December 20\" (391092)",
    "clock/date \"Today\" (391095)",
-   "Export button (export not built) (391098)",
    "clock/date \"Today, 14:36\" (391169)",
    "clock/date \"Today, 14:20\" (391191)",
    "clock/date \"Today, 13:05\" (391213)",
@@ -4381,12 +4353,6 @@
     116,
     41,
     20
-   ],
-   [
-    1305,
-    107,
-    116,
-    38
    ],
    [
     441,
@@ -4474,7 +4440,6 @@
    "user avatar photo (no avatar feature) (391491)",
    "clock/date \"Thursday, 10 December 20\" (391501)",
    "clock/date \"Today\" (391504)",
-   "Export button (export not built) (391507)",
    "clock/date \"Today, 14:36\" (391576)",
    "clock/date \"Today, 14:20\" (391598)",
    "clock/date \"Today, 13:05\" (391620)",
@@ -4593,7 +4558,7 @@
    "user avatar photo (no avatar feature) (392010)",
    "clock/date \"Thursday, 10 December 20\" (392020)",
    "clock/date \"Today\" (392023)",
-   "Export button (export not built) (392026)",
+   "Export button behind the dialog overlay (blended text rasterisation; the button itself is checked unmasked in orders-all and orders-detail) (392026)",
    "clock/date \"Today, 14:36\" (392095)",
    "clock/date \"Today, 14:20\" (392117)",
    "clock/date \"Today, 13:05\" (392139)",
@@ -4823,12 +4788,6 @@
     20
    ],
    [
-    1305,
-    107,
-    116,
-    38
-   ],
-   [
     682,
     347,
     50,
@@ -4968,7 +4927,6 @@
    "user avatar photo (no avatar feature) (393704)",
    "clock/date \"1\u201310 December 2026 \u00b7 com\" (393714)",
    "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (393719)",
-   "Export button (export not built) (393727)",
    "clock/date \"1\u201310 Dec\" (393789)",
    "clock/date \"21\u201330 Nov\" (393792)",
    "clock/date \"1 Dec\" (393805)",
@@ -5033,12 +4991,6 @@
     116,
     160,
     20
-   ],
-   [
-    1305,
-    107,
-    116,
-    38
    ],
    [
     682,
@@ -5228,7 +5180,6 @@
    "user avatar photo (no avatar feature) (394114)",
    "clock/date \"1\u201310 December 2026 \u00b7 com\" (394124)",
    "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (394129)",
-   "Export button (export not built) (394137)",
    "clock/date \"1\u201310 Dec\" (394199)",
    "clock/date \"21\u201330 Nov\" (394202)",
    "clock/date \"1 Dec\" (394215)",
@@ -5545,5 +5496,347 @@
    "group list below Table areas: payment methods, shift templates and leave types are hidden (features that do not exist), so the rest shifts up (429700)"
   ],
   "keep_focus": true
+ },
+ "customers-all": {
+  "frame": "Customers / All customers",
+  "page": "24 Screens \u00b7 Customers",
+  "node": 402089,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/customers",
+  "state": "list",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    581,
+    193,
+    94,
+    18
+   ],
+   [
+    801,
+    419,
+    103,
+    20
+   ],
+   [
+    801,
+    479,
+    74,
+    20
+   ],
+   [
+    801,
+    539,
+    74,
+    20
+   ],
+   [
+    801,
+    599,
+    78,
+    20
+   ],
+   [
+    801,
+    659,
+    78,
+    20
+   ],
+   [
+    801,
+    719,
+    72,
+    20
+   ],
+   [
+    801,
+    779,
+    77,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (402098)",
+   "header bell (402224)",
+   "user avatar photo (no avatar feature) (402230)",
+   "Export button (export not built) (402241)",
+   "clock/date \"New this month\" (402253)",
+   "clock/date \"Yesterday, 19:40\" (402316)",
+   "clock/date \"Today, 12:10\" (402343)",
+   "clock/date \"Today, 11:30\" (402370)",
+   "clock/date \"Today, 14:36\" (402394)",
+   "clock/date \"Today, 10:58\" (402418)",
+   "clock/date \"8 Dec 2026\" (402442)",
+   "clock/date \"Today, 13:20\" (402467)"
+  ]
+ },
+ "customers-detail": {
+  "frame": "Customers / Customer detail",
+  "page": "24 Screens \u00b7 Customers",
+  "node": 402493,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/customers",
+  "state": "detail panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    581,
+    193,
+    94,
+    18
+   ],
+   [
+    801,
+    419,
+    103,
+    20
+   ],
+   [
+    801,
+    479,
+    74,
+    20
+   ],
+   [
+    801,
+    539,
+    74,
+    20
+   ],
+   [
+    801,
+    599,
+    78,
+    20
+   ],
+   [
+    801,
+    659,
+    78,
+    20
+   ],
+   [
+    801,
+    719,
+    72,
+    20
+   ],
+   [
+    801,
+    779,
+    77,
+    20
+   ],
+   [
+    996,
+    58,
+    289,
+    20
+   ],
+   [
+    1292,
+    135,
+    51,
+    22
+   ],
+   [
+    945,
+    506,
+    143,
+    20
+   ],
+   [
+    945,
+    562,
+    140,
+    20
+   ],
+   [
+    945,
+    618,
+    169,
+    20
+   ],
+   [
+    945,
+    674,
+    147,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (402502)",
+   "header bell (402622)",
+   "user avatar photo (no avatar feature) (402628)",
+   "Export button (export not built) (402639)",
+   "clock/date \"New this month\" (402651)",
+   "clock/date \"Yesterday, 19:40\" (402712)",
+   "clock/date \"Today, 12:10\" (402739)",
+   "clock/date \"Today, 11:30\" (402766)",
+   "clock/date \"Today, 14:36\" (402790)",
+   "clock/date \"Today, 10:58\" (402814)",
+   "clock/date \"8 Dec 2026\" (402838)",
+   "clock/date \"Today, 13:20\" (402863)",
+   "clock/date \"Customer since 12 Sep 20\" (402898)",
+   "clock/date \"Today\" (402915)",
+   "clock/date \"Today, 12:10 \u00b7 Table 3\" (402966)",
+   "clock/date \"6 Dec 2026 \u00b7 Table 4\" (402971)",
+   "clock/date \"29 Nov 2026 \u00b7 Takeaway\" (402976)",
+   "clock/date \"22 Nov 2026 \u00b7 Table 7\" (402981)"
+  ]
+ },
+ "customers-remove-data": {
+  "frame": "Customers / Remove personal data",
+  "page": "24 Screens \u00b7 Customers",
+  "node": 403000,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/customers",
+  "state": "Remove personal data confirmation",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    581,
+    193,
+    94,
+    18
+   ],
+   [
+    801,
+    419,
+    103,
+    20
+   ],
+   [
+    801,
+    479,
+    74,
+    20
+   ],
+   [
+    801,
+    539,
+    74,
+    20
+   ],
+   [
+    801,
+    599,
+    78,
+    20
+   ],
+   [
+    801,
+    659,
+    78,
+    20
+   ],
+   [
+    801,
+    719,
+    72,
+    20
+   ],
+   [
+    801,
+    779,
+    77,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (403009)",
+   "header bell (403129)",
+   "user avatar photo (no avatar feature) (403135)",
+   "Export button (export not built) (403146)",
+   "clock/date \"New this month\" (403158)",
+   "clock/date \"Yesterday, 19:40\" (403219)",
+   "clock/date \"Today, 12:10\" (403246)",
+   "clock/date \"Today, 11:30\" (403273)",
+   "clock/date \"Today, 14:36\" (403297)",
+   "clock/date \"Today, 10:58\" (403321)",
+   "clock/date \"8 Dec 2026\" (403345)",
+   "clock/date \"Today, 13:20\" (403370)"
+  ]
  }
 }

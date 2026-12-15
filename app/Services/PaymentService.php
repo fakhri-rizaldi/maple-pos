@@ -26,10 +26,12 @@ class PaymentService
      * @param  list<int>  $lineIds
      * @param  array<int, array{type: ?string, value: int}>  $lineDiscounts  keyed by line id
      * @param  array{type: ?string, value: int}|null  $billDiscount  applies to the lines in this payment only
+     * @param  array{guest: int, parts: int}|null  $split  pay these lines as one guest of a split dine-in bill (no discounts: the bill total is fixed once guests pay separately).
+     *                                                     Each guest's tax and rounding are computed separately, so the guests' totals can exceed a single payment of the whole bill by up to N×(rounding−1) rupiah.
      *
      * @throws AuthorizationException
      */
-    public static function pay(Bill $bill, array $lineIds, array $lineDiscounts, ?array $billDiscount, int $received, string $key, User $by): Payment
+    public static function pay(Bill $bill, array $lineIds, array $lineDiscounts, ?array $billDiscount, int $received, string $key, User $by, ?array $split = null): Payment
     {
         if (! $by->can('pos.order')) {
             throw new AuthorizationException('You cannot take payments');
@@ -38,92 +40,218 @@ class PaymentService
         if ($discounted && ! $by->can('pos.discount')) {
             throw new AuthorizationException('You cannot give discounts');
         }
+
+        return self::idempotent($bill, $key, function (Bill $bill) use ($lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted, $split) {
+            if ($bill->status !== 'open') {
+                throw ValidationException::withMessages(['bill' => 'This bill is already closed']);
+            }
+            self::guardGuest($bill, $split, $discounted);
+            $orders = $bill->orders()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $lines = OrderLine::whereIn('order_id', $orders->keys())->orderBy('id')->lockForUpdate()->get();
+
+            $open = $lines->filter(fn (OrderLine $l) => $l->voided_at === null && $l->payment_id === null && self::payable($orders[$l->order_id], $bill));
+            $ids = array_values(array_unique($lineIds));
+            $paying = $open->whereIn('id', $ids)->values();
+            if ($ids === [] || $paying->count() !== count($ids)) {
+                throw ValidationException::withMessages(['lines' => 'Pick unpaid lines of this bill']);
+            }
+            if ($bill->type === 'takeaway' && $paying->count() !== $open->count()) {
+                throw ValidationException::withMessages(['lines' => 'A takeaway is paid in one go']);
+            }
+            if (array_diff(array_keys($lineDiscounts), $ids) !== []) {
+                throw ValidationException::withMessages(['line_discounts' => 'A discount is for a line not in this payment']);
+            }
+            $shift = Shift::whereNull('closed_at')->lockForUpdate()->first()
+                ?? throw ValidationException::withMessages(['shift' => 'Open a shift first']);
+
+            try {
+                $quoteLines = $paying->map(function (OrderLine $l) use ($lineDiscounts) {
+                    $d = $lineDiscounts[$l->id] ?? null;
+                    $type = ($d['value'] ?? 0) !== 0 ? ($d['type'] ?? null) : null;
+                    $amount = $l->qty * $l->unit_price;
+                    $l->forceFill(['discount_type' => $type, 'discount_value' => $d['value'] ?? 0, 'discount_amount' => BillMath::lineDiscount($amount, $d['type'] ?? null, $d['value'] ?? 0)]);
+
+                    return ['amount' => $amount, 'discount' => $l->discount_amount];
+                })->all();
+                $billType = ($billDiscount['value'] ?? 0) !== 0 ? ($billDiscount['type'] ?? null) : null;
+                $q = BillMath::quote($quoteLines, $billDiscount['type'] ?? null, $billDiscount['value'] ?? 0,
+                    (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'));
+            } catch (InvalidArgumentException $e) {
+                throw ValidationException::withMessages(['discount' => $e->getMessage()]);
+            }
+            if ($received < $q['total']) {
+                throw ValidationException::withMessages(['received' => 'Cash received is less than the total']);
+            }
+
+            if ($bill->type === 'takeaway') {
+                // Pickup number first so the kitchen/TV broadcast in release() carries it; a failed stock check rolls both back.
+                $bill->forceFill(['pickup_number' => $bill->pickup_number ?? Numbers::pickup()])->save();
+                $waiting = $orders->where('status', 'waiting')->values();
+                $waiting->each(fn (Order $o) => $o->setRelation('bill', $bill));
+                OrderService::release($waiting, $by);
+            }
+
+            $cash = DB::table('payment_methods')->where('is_cash', true)->where('is_active', true)->value('id')
+                ?? throw ValidationException::withMessages(['payment_method' => 'No active cash payment method']);
+            $payment = Payment::forceCreate([
+                'bill_id' => $bill->id,
+                'shift_id' => $shift->id,
+                'payment_method_id' => $cash,
+                'user_id' => $by->id,
+                'idempotency_key' => $key,
+                'guest_no' => $split['guest'] ?? null,
+                'subtotal' => $q['subtotal'],
+                'bill_discount_type' => $billType,
+                'bill_discount_value' => $billDiscount['value'] ?? 0,
+                'bill_discount_amount' => $q['bill_discount'],
+                'tax' => $q['tax'],
+                'service' => $q['service'],
+                'rounding' => $q['rounding'],
+                'total' => $q['total'],
+                'received' => $received,
+                'change' => $received - $q['total'],
+            ]);
+            $paying->each(fn (OrderLine $l) => $l->forceFill(['payment_id' => $payment->id])->save());
+            self::closeIfDone($bill);
+            Audit::log('payment.received', $payment, ['bill' => $bill->number, 'total' => $q['total'], 'discounted' => $discounted]);
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Pay one equal share of a dine-in bill: total ÷ parts in whole rupiah, the last share takes the remainder.
+     * The bill total (tax, service and rounding applied once to all open lines) is locked by the first share; tax/service/rounding are
+     * shared out in proportion so the shares add up to the bill exactly. The bill closes with the last share.
+     *
+     * @throws AuthorizationException
+     */
+    public static function payShare(Bill $bill, int $parts, int $received, string $key, User $by): Payment
+    {
+        if (! $by->can('pos.order')) {
+            throw new AuthorizationException('You cannot take payments');
+        }
+
+        return self::idempotent($bill, $key, function (Bill $bill) use ($parts, $received, $key, $by) {
+            if ($bill->status !== 'open' || $bill->type !== 'dine_in') {
+                throw ValidationException::withMessages(['bill' => $bill->status !== 'open' ? 'This bill is already closed' : 'Only a dine-in bill can be split']);
+            }
+            if ($bill->split_mode === 'guest') {
+                throw ValidationException::withMessages(['bill' => 'This bill is split by item']);
+            }
+            $parts = $bill->split_parts ?? $parts;
+            if ($parts < 2 || $parts > 10) {
+                throw ValidationException::withMessages(['parts' => 'Split between 2 and 10 guests']);
+            }
+            self::guardStart($bill);
+            $orders = $bill->orders()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $lines = OrderLine::whereIn('order_id', $orders->keys())->orderBy('id')->lockForUpdate()->get();
+            $open = $lines->filter(fn (OrderLine $l) => $l->voided_at === null && $l->payment_id === null && self::payable($orders[$l->order_id], $bill))->values();
+            if ($open->isEmpty() || ($bill->split_mode === null && $lines->whereNotNull('payment_id')->isNotEmpty())) {
+                throw ValidationException::withMessages(['lines' => 'Nothing left to split equally']);
+            }
+            $q = self::quote($open);
+            if ($bill->split_mode === 'equal' && $q['total'] !== $bill->split_total) {
+                throw ValidationException::withMessages(['bill' => 'The bill changed after the split started']);
+            }
+            $paid = Payment::where('bill_id', $bill->id)->whereNull('refunded_at')->get(['total']);
+            $no = $paid->count() + 1;
+            $before = (int) $paid->sum('total');
+            if ($no > $parts || $before >= $q['total']) {
+                throw ValidationException::withMessages(['bill' => 'Every share is already paid']);
+            }
+            $share = $no === $parts ? $q['total'] - $before : intdiv($q['total'], $parts);
+            // Never beyond what is left, even if the figures above ever drift.
+            if ($share <= 0 || $before + $share > $q['total']) {
+                throw ValidationException::withMessages(['bill' => 'This share is more than the balance']);
+            }
+            if ($received < $share) {
+                throw ValidationException::withMessages(['received' => 'Cash received is less than the total']);
+            }
+            $shift = Shift::whereNull('closed_at')->lockForUpdate()->first()
+                ?? throw ValidationException::withMessages(['shift' => 'Open a shift first']);
+            $cash = DB::table('payment_methods')->where('is_cash', true)->where('is_active', true)->value('id')
+                ?? throw ValidationException::withMessages(['payment_method' => 'No active cash payment method']);
+
+            // Cumulative floor allocation: each part of the bill (subtotal, service, tax) adds up exactly over the shares; rounding is the plug so every row balances.
+            $cut = fn (int $whole) => intdiv($whole * ($before + $share), $q['total']) - intdiv($whole * $before, $q['total']);
+            [$sub, $svc, $tax] = [$cut($q['subtotal']), $cut($q['service']), $cut($q['tax'])];
+            $bill->forceFill(['split_mode' => 'equal', 'split_parts' => $parts, 'split_total' => $q['total']])->save();
+            $payment = Payment::forceCreate([
+                'bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => $cash, 'user_id' => $by->id, 'idempotency_key' => $key, 'guest_no' => $no,
+                'subtotal' => $sub, 'bill_discount_type' => null, 'bill_discount_value' => 0, 'bill_discount_amount' => 0, 'tax' => $tax, 'service' => $svc,
+                'rounding' => $share - $sub - $svc - $tax, 'total' => $share, 'received' => $received, 'change' => $received - $share,
+            ]);
+            if ($no === $parts) {
+                // Items are sold once the last share is in; they hang on the last payment so item reports count them once.
+                OrderLine::whereKey($open->modelKeys())->update(['payment_id' => $payment->id]);
+            }
+            self::closeIfDone($bill);
+            Audit::log('payment.received', $payment, ['bill' => $bill->number, 'total' => $share, 'share' => "$no/$parts"]);
+
+            return $payment;
+        });
+    }
+
+    /** The first split payment may not start while a QR order still waits on the bill: it would stay unpaid and keep the bill open. Caller holds the bill lock. */
+    private static function guardStart(Bill $bill): void
+    {
+        if ($bill->split_mode === null && $bill->orders()->where('status', 'waiting')->exists()) {
+            throw ValidationException::withMessages(['bill' => 'Accept or reject pending QR orders first.']);
+        }
+    }
+
+    /** Tax, service and rounding applied once to these lines (no discounts: they are priced at their stored discount). */
+    private static function quote($lines): array
+    {
+        return BillMath::quote($lines->map(fn (OrderLine $l) => ['amount' => $l->qty * $l->unit_price, 'discount' => (int) $l->discount_amount])->all(), null, 0,
+            (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'));
+    }
+
+    /** Rules of paying lines as a guest of a split bill; the first guest payment fixes the mode and number of guests. Caller holds the bill lock. */
+    private static function guardGuest(Bill $bill, ?array $split, bool $discounted): void
+    {
+        if ($split === null) {
+            if ($bill->split_mode !== null) {
+                throw ValidationException::withMessages(['bill' => 'This bill is being split: pay each guest']);
+            }
+
+            return;
+        }
+        $parts = $bill->split_parts ?? $split['parts'];
+        if ($bill->type !== 'dine_in' || $bill->split_mode === 'equal') {
+            throw ValidationException::withMessages(['bill' => $bill->type !== 'dine_in' ? 'Only a dine-in bill can be split' : 'This bill is split equally']);
+        }
+        if ($parts < 2 || $parts > 10 || $split['guest'] < 1 || $split['guest'] > $parts) {
+            throw ValidationException::withMessages(['guest' => 'Pick a guest between 1 and '.$parts]);
+        }
+        if ($discounted) {
+            throw ValidationException::withMessages(['discount' => 'No discounts once the bill is split: give them before splitting']);
+        }
+        if (Payment::where('bill_id', $bill->id)->where('guest_no', $split['guest'])->whereNull('refunded_at')->exists()) {
+            throw ValidationException::withMessages(['guest' => "Guest {$split['guest']} has already paid"]);
+        }
+        self::guardStart($bill);
+        $bill->forceFill(['split_mode' => 'guest', 'split_parts' => $parts])->save();
+    }
+
+    /** Same-key retries (also concurrent ones) hand back the first payment; $work runs under the bill row lock. */
+    private static function idempotent(Bill $bill, string $key, \Closure $work): Payment
+    {
         if ($existing = Payment::firstWhere('idempotency_key', $key)) {
             return self::sameBill($existing, $bill);
         }
-
         try {
-            return DB::transaction(function () use ($bill, $lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted) {
+            return DB::transaction(function () use ($bill, $key, $work) {
                 $bill = Bill::lockForUpdate()->findOrFail($bill->id);
-                // A same-key retry that waited on the bill lock finds the first payment here, before the bill looks closed.
+                // A retry that waited on the bill lock finds the first payment here, before the bill looks closed.
                 if ($existing = Payment::firstWhere('idempotency_key', $key)) {
                     return self::sameBill($existing, $bill);
                 }
-                if ($bill->status !== 'open') {
-                    throw ValidationException::withMessages(['bill' => 'This bill is already closed']);
-                }
-                $orders = $bill->orders()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-                $lines = OrderLine::whereIn('order_id', $orders->keys())->orderBy('id')->lockForUpdate()->get();
 
-                $open = $lines->filter(fn (OrderLine $l) => $l->voided_at === null && $l->payment_id === null && self::payable($orders[$l->order_id], $bill));
-                $ids = array_values(array_unique($lineIds));
-                $paying = $open->whereIn('id', $ids)->values();
-                if ($ids === [] || $paying->count() !== count($ids)) {
-                    throw ValidationException::withMessages(['lines' => 'Pick unpaid lines of this bill']);
-                }
-                if ($bill->type === 'takeaway' && $paying->count() !== $open->count()) {
-                    throw ValidationException::withMessages(['lines' => 'A takeaway is paid in one go']);
-                }
-                if (array_diff(array_keys($lineDiscounts), $ids) !== []) {
-                    throw ValidationException::withMessages(['line_discounts' => 'A discount is for a line not in this payment']);
-                }
-                $shift = Shift::whereNull('closed_at')->lockForUpdate()->first()
-                    ?? throw ValidationException::withMessages(['shift' => 'Open a shift first']);
-
-                try {
-                    $quoteLines = $paying->map(function (OrderLine $l) use ($lineDiscounts) {
-                        $d = $lineDiscounts[$l->id] ?? null;
-                        $type = ($d['value'] ?? 0) !== 0 ? ($d['type'] ?? null) : null;
-                        $amount = $l->qty * $l->unit_price;
-                        $l->forceFill(['discount_type' => $type, 'discount_value' => $d['value'] ?? 0, 'discount_amount' => BillMath::lineDiscount($amount, $d['type'] ?? null, $d['value'] ?? 0)]);
-
-                        return ['amount' => $amount, 'discount' => $l->discount_amount];
-                    })->all();
-                    $billType = ($billDiscount['value'] ?? 0) !== 0 ? ($billDiscount['type'] ?? null) : null;
-                    $q = BillMath::quote($quoteLines, $billDiscount['type'] ?? null, $billDiscount['value'] ?? 0,
-                        (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'));
-                } catch (InvalidArgumentException $e) {
-                    throw ValidationException::withMessages(['discount' => $e->getMessage()]);
-                }
-                if ($received < $q['total']) {
-                    throw ValidationException::withMessages(['received' => 'Cash received is less than the total']);
-                }
-
-                if ($bill->type === 'takeaway') {
-                    // Pickup number first so the kitchen/TV broadcast in release() carries it; a failed stock check rolls both back.
-                    $bill->forceFill(['pickup_number' => $bill->pickup_number ?? Numbers::pickup()])->save();
-                    $waiting = $orders->where('status', 'waiting')->values();
-                    $waiting->each(fn (Order $o) => $o->setRelation('bill', $bill));
-                    OrderService::release($waiting, $by);
-                }
-
-                $cash = DB::table('payment_methods')->where('is_cash', true)->where('is_active', true)->value('id')
-                    ?? throw ValidationException::withMessages(['payment_method' => 'No active cash payment method']);
-                $payment = Payment::forceCreate([
-                    'bill_id' => $bill->id,
-                    'shift_id' => $shift->id,
-                    'payment_method_id' => $cash,
-                    'user_id' => $by->id,
-                    'idempotency_key' => $key,
-                    'subtotal' => $q['subtotal'],
-                    'bill_discount_type' => $billType,
-                    'bill_discount_value' => $billDiscount['value'] ?? 0,
-                    'bill_discount_amount' => $q['bill_discount'],
-                    'tax' => $q['tax'],
-                    'service' => $q['service'],
-                    'rounding' => $q['rounding'],
-                    'total' => $q['total'],
-                    'received' => $received,
-                    'change' => $received - $q['total'],
-                ]);
-                $paying->each(fn (OrderLine $l) => $l->forceFill(['payment_id' => $payment->id])->save());
-                self::closeIfDone($bill);
-                Audit::log('payment.received', $payment, ['bill' => $bill->number, 'total' => $q['total'], 'discounted' => $discounted]);
-
-                return $payment;
+                return $work($bill);
             });
         } catch (UniqueConstraintViolationException $e) {
-            // A concurrent retry with the same key won the insert: hand back its payment.
             $existing = Payment::firstWhere('idempotency_key', $key) ?? throw $e;
 
             return self::sameBill($existing, $bill);

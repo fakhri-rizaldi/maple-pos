@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Bill;
+use App\Models\Customer;
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\MenuCategory;
@@ -19,6 +20,7 @@ use App\Models\Supplier;
 use App\Models\Table;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Customers;
 use App\Services\Numbers;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -57,6 +59,7 @@ class FidelitySeeder extends Seeder
             // Table 2's order is still cooking; the test marks it Ready while the page is open.
             'pos-ready-toast' => self::pos(cooking: '#MK10264'),
             'pos-payment-cash' => self::pos(pay: 'cash'),
+            'pos-split-by-item', 'pos-split-pay-share', 'pos-split-all-paid' => tap(self::pos(split: true), fn () => Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // the cashier pays into a shift; Table 4 as five single-unit lines, so each unit goes to its own guest
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17) && Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // T-018 as in the design; the cashier has a shift to pay into
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
@@ -77,10 +80,81 @@ class FidelitySeeder extends Seeder
             // The void dialog of the design opens on #MK10266 while it is still cooking.
             'orders-void' => self::orders(true),
             'shifts-all' => self::shifts(),
+            'customers-all', 'customers-detail', 'customers-remove-data' => self::customers(),
             'sales-report', 'sales-custom-range' => self::sales(),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /**
+     * Customers sample at 14:40 on Thursday 10 Dec 2026, signed in as an Admin: the design's rows (Kevin Tan 22 visits ... Melati 1 visit; the design's name-only
+     * Melati gets a phone, as a guest without one is not a customer), Arif Hasan's four recent visits and favourites (Cheese Burger x11, Iced Orange x9, French Fries x5).
+     * Every visit is a paid bill with one payment; the visits before the specified ones are spread back at three-day steps.
+     */
+    private static function customers(): void
+    {
+        $at = fn (string $day, string $time) => CarbonImmutable::parse("$day $time", 'Asia/Jakarta');
+        Carbon::setTestNow($at('2026-12-10', '14:40'));
+        CarbonImmutable::setTestNow($at('2026-12-10', '14:40'));
+        self::admin();
+        Table::each(fn (Table $t) => $t->update(['name' => 'Table '.substr($t->name, 1)]));
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('2026-09-01', '08:00'), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid()]);
+        $n = 0;
+        // One paid visit: the bill, its order and lines (qty, dish), and the payment of $total.
+        $visit = function (Customer $c, string $day, string $time, ?string $table, int $total, array $lines) use (&$n, $at, $shift, $user) {
+            $when = $at($day, $time);
+            $bill = Bill::forceCreate(['number' => 'FB-C'.++$n, 'type' => $table ? 'dine_in' : 'takeaway', 'table_id' => $table ? Table::firstWhere('name', $table)->id : null, 'guest_name' => $c->name, 'guest_phone' => '0'.substr($c->phone, 2),
+                'status' => 'paid', 'business_date' => $day, 'opened_at' => $when, 'customer_id' => $c->id]);
+            $paymentId = DB::table('payments')->insertGetId(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => 1, 'user_id' => $user->id, 'idempotency_key' => (string) Str::uuid(),
+                'subtotal' => $total, 'total' => $total, 'received' => $total, 'created_at' => $when->addMinutes(5)]);
+            $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => '#CU'.$n, 'source' => 'cashier', 'status' => $table ? 'served' : 'picked_up', 'created_at' => $when, 'updated_at' => $when]);
+            foreach ($lines as [$qty, $dish]) {
+                $item = MenuItem::firstWhere('name', $dish);
+                $order->lines()->forceCreate(['menu_item_id' => $item->id, 'name' => $dish, 'qty' => $qty, 'unit_price' => $item->price, 'options' => [], 'choice_ids' => [], 'payment_id' => $paymentId]);
+            }
+        };
+        // name, phone, first seen, total spent, visits as [day, time, table, total, lines] (the last ones are the older, generic visits), then the filler
+        // visits [count, newest day to count back from, step in days, lines of each].
+        $arifLines = [[[1, 'Cheese Burger'], [1, 'Iced Orange']], [[1, 'Cheese Burger'], [1, 'Iced Orange'], [1, 'French Fries']], [[1, 'Cheese Burger'], [1, 'Iced Orange']], [[1, 'Cheese Burger'], [1, 'Iced Orange'], [1, 'French Fries']],
+            [[1, 'Cheese Burger'], [1, 'Iced Orange'], [1, 'French Fries']], [[1, 'Cheese Burger'], [1, 'French Fries']], [[1, 'Garden Salad']], [[1, 'Garden Salad']], [[1, 'Garden Salad']], [[1, 'Garden Salad']]];
+        $people = [
+            ['Kevin Tan', '0878 5566 7788', '2026-10-05', 3_410_000, [['2026-12-09', '19:40', 'Table 8']], 'Chicken Biryani', 22],
+            ['Arif Hasan', '0812 7788 9900', '2026-09-12', 1_284_000, [['2026-12-10', '12:10', 'Table 3', 49_500, [[1, 'Cheese Burger'], [1, 'Iced Orange']]], ['2026-12-06', '19:00', 'Table 4', 172_700, [[2, 'Cheese Burger'], [2, 'Iced Orange'], [1, 'French Fries']]],
+                ['2026-11-29', '13:00', null, 38_500, [[1, 'Cheese Burger']]], ['2026-11-22', '18:30', 'Table 7', 66_000, [[1, 'Cheese Burger'], [1, 'Iced Orange']]]], 'Cheese Burger', 14],
+            ['Joko Susilo', '0813 2244 6688', '2026-11-01', 1_962_000, [['2026-12-10', '11:30', 'Table 1']], 'Margherita Pizza', 9],
+            ['Dimas Putra', '0857 1122 3344', '2026-11-10', 702_000, [['2026-12-10', '14:36', null]], 'Cheese Burger', 6],
+            ['Rina Kartika', '0838 9090 1212', '2026-11-25', 241_000, [['2026-12-10', '10:58', null]], 'Iced Orange', 3],
+            ['Putri Ayu', '0819 3030 4040', '2026-12-01', 186_000, [['2026-12-08', '15:00', 'Table 5']], 'Strawberry Cupcake', 2],
+            ['Melati', '0821 5500 1313', '2026-12-10', 98_000, [['2026-12-10', '13:20', 'Table 2']], 'French Fries', 1],
+        ];
+        foreach ($people as [$name, $phone, $since, $spent, $known, $fav, $count]) {
+            $c = Customer::forceCreate(['name' => $name, 'phone' => Customers::normalizePhone($phone), 'first_seen_at' => $at($since, '10:00')]);
+            $c->forceFill(['note' => $name === 'Arif Hasan' ? 'Likes the window table · burger without onion' : null])->save();
+            $rows = [];
+            foreach ($known as $k) {
+                $rows[] = [$k[0], $k[1], $k[2], $k[3] ?? null, $k[4] ?? [[1, $fav]]];
+            }
+            // Filler visits: back from just before the oldest known one (Arif: from 19 Nov to his first day, 12 Sep).
+            $filler = $count - count($known);
+            $oldest = collect($known)->pluck(0)->min();
+            for ($i = 0; $i < $filler; $i++) {
+                $day = $name === 'Arif Hasan' ? $at('2026-11-19', '12:00')->subDays((int) round($i * 68 / ($filler - 1))) : $at($oldest, '12:00')->subDays(3 * ($i + 1));
+                $rows[] = [$day->toDateString(), '12:00', 'Table '.(1 + $i % 7), null, $name === 'Arif Hasan' ? $arifLines[$i] : [[1, $fav]]];
+            }
+            // The unset totals share what is left of the design's total spent.
+            $left = $spent - collect($rows)->sum(fn ($r) => $r[3] ?? 0);
+            $open = collect($rows)->filter(fn ($r) => $r[3] === null)->count();
+            $given = 0;
+            $lastOpen = array_key_last(array_filter($rows, fn ($r) => $r[3] === null));
+            foreach ($rows as $j => [$day, $time, $table, $total, $lines]) {
+                $isLast = $j === $lastOpen;
+                $amount = $total ?? ($isLast ? $left - $given : intdiv($left, $open));
+                $total === null && $given += $amount;
+                $visit($c, $day, $time, $table, $amount, $lines);
+            }
+        }
     }
 
     /**
@@ -556,6 +630,15 @@ class FidelitySeeder extends Seeder
         Setting::put('closes', '22:00'); // the design's chart runs 10:00 to 21:00
         $user = User::firstWhere('username', 'tazrin.nahar');
         $user->givePermissionTo('reports.sales'); // the design's cashier sees revenue and sales by hour
+        // New Customers: 986 first seen today, 896 yesterday up to this time (the design's 986, +10%).
+        foreach ([['2026-12-10 10:00', 986, 'a'], ['2026-12-09 10:00', 896, 'b']] as [$seen, $count, $tag]) {
+            foreach (array_chunk(range(1, $count), 500) as $chunk) {
+                DB::table('customers')->insert(array_map(fn ($i) => ['name' => "Guest $tag$i", 'phone' => '62'.($tag === 'a' ? '81' : '82').str_pad((string) $i, 8, '0', STR_PAD_LEFT), 'first_seen_at' => $seen, 'created_at' => $seen, 'updated_at' => $seen], $chunk));
+                // Their first paid visit, one bill each.
+                $ids = DB::table('customers')->whereIn('phone', array_map(fn ($i) => '62'.($tag === 'a' ? '81' : '82').str_pad((string) $i, 8, '0', STR_PAD_LEFT), $chunk))->pluck('id', 'phone');
+                DB::table('bills')->insert($ids->map(fn ($id, $phone) => ['number' => "FB-N$phone", 'type' => 'takeaway', 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => substr($seen, 0, 10), 'opened_at' => $seen, 'customer_id' => $id, 'created_at' => $seen, 'updated_at' => $seen])->values()->all());
+            }
+        }
         $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('08:00'), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid(), ...($shiftOpen ? [] : ['closed_by' => $user->id, 'closed_at' => $at('09:00'), 'counted_cash' => 500000, 'expected_cash' => 500000, 'difference' => 0])]);
 
         $n = 0;
@@ -604,7 +687,7 @@ class FidelitySeeder extends Seeder
      * the 4 open bills of the Open bills panel. $pay puts the bill the payment dialog opens first in the list: dine-in "Table 4" (cashier without discount
      * permission) or takeaway T-018.
      */
-    private static function pos(?string $pay = null, ?string $cooking = null): void
+    private static function pos(?string $pay = null, ?string $cooking = null, bool $split = false): void
     {
         $at = fn (string $time) => CarbonImmutable::parse("2026-12-10 $time", 'Asia/Jakarta');
         Carbon::setTestNow($at('14:36'));
@@ -651,6 +734,8 @@ class FidelitySeeder extends Seeder
         if ($pay === 'cash') {
             $order($t4, '#MK10260', 'pending', 'qr', '13:05', [[2, 'Cheese Burger', 35000, null], [2, 'Iced Orange', 25000, null]]);
             $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Strawberry Cupcake', 28000, null]]);
+        } elseif ($split) {
+            $order($t4, '#MK10260', 'served', 'qr', '13:05', [[1, 'Cheese Burger', 35000, null], [1, 'Cheese Burger', 35000, null], [1, 'Iced Orange', 25000, null], [1, 'Iced Orange', 25000, null], [1, 'Strawberry Cupcake', 28000, null]]);
         } else {
             $order($t4, '#MK10260', 'served', 'qr', '13:05', $sample);
             $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Margherita Pizza', 55000, null], [1, 'Chicken Biryani', 45000, null], [1, 'Creamy Alfredo Pasta', 48000, null]]);
@@ -665,7 +750,8 @@ class FidelitySeeder extends Seeder
         $order($bill('takeaway', null, 'Rina', '14:20', 'paid', 'T-017'), '#MK10263', 'ready', 'cashier', '14:32', [[1, 'Cheese Burger', 35000, null]]);
         $order($bill('dine_in', 'Table 7', 'Rafi Ahmed', '14:34'), '#MK10266', 'waiting', 'qr', '14:34', $sample);
         if ($pay !== 'cash') {
-            $order($t4, '#MK10267', 'waiting', 'qr', '14:35', $sample);
+            // A split bill closes once its accepted lines are paid, so the second incoming order of the design waits on another table there.
+            $order($split ? $bill('dine_in', 'Table 1', 'Walk-in', '14:35') : $t4, '#MK10267', 'waiting', 'qr', '14:35', $sample);
         }
     }
 

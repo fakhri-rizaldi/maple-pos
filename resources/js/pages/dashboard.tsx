@@ -42,7 +42,7 @@ type RecentOrder = {
 };
 type Props = {
     now: string;
-    stats: { orders: Stat; revenue?: Stat };
+    stats: { orders: Stat; customers: Stat; revenue?: Stat };
     kitchen: { pending: number; cooking: number; ready: number };
     sales_by_hour?: { hour: number; total: number }[];
     hours?: number[];
@@ -158,11 +158,12 @@ function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; no
     );
 }
 
-/** Today's Overview: orders and revenue with the hourly sales line. Customers and the period picker do not exist yet. */
+/** Today's Overview: orders, revenue and new customers with the hourly sales line. The period picker does not exist yet. */
 function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { hour: number; total: number }[]; hours?: number[] }) {
     const kpis = [
         { label: "Total Orders", value: String(stats.orders.value), pct: stats.orders.change_pct, icon: <UtensilsIcon size={20} />, tone: "bg-orange-100 text-orange-500" },
         ...(stats.revenue ? [{ label: "Total Revenue", value: jt(stats.revenue.value), pct: stats.revenue.change_pct, icon: <WalletIcon size={20} />, tone: "bg-warning-100 text-warning-400" }] : []),
+        { label: "New Customers", value: String(stats.customers.value), pct: stats.customers.change_pct, icon: <UsersIcon size={20} />, tone: "bg-maple-100 text-maple-500" },
     ];
     // One point per opening hour: hours without sales sit on the baseline.
     const totals = (hours ?? []).map((h) => sales?.find((s) => s.hour === h)?.total ?? 0);
@@ -189,14 +190,6 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
                         )}
                     </div>
                 ))}
-                {/* New Customers is a placeholder until the Customers module (Phase 3) provides the figure. */}
-                <div className="hidden flex-1 basis-0 flex-col items-center gap-0.5 border-l border-border xl:flex">
-                    <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-                        <UsersIcon size={20} />
-                    </span>
-                    <span className="text-numeric text-muted-foreground" aria-label="No figure yet">—</span>
-                    <span className="px-1 text-center text-caption text-subtle-foreground">Available with Customers</span>
-                </div>
             </div>
             <hr className="border-border" />
             {data.length > 1 && (

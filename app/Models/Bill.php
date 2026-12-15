@@ -17,6 +17,11 @@ class Bill extends Model
         return $this->belongsTo(Table::class, 'table_id');
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

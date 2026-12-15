@@ -31,7 +31,7 @@ class GuestOrderController extends Controller
         $soldOut = Availability::soldOutItemIds();
         $disabled = Availability::disabledChoiceIds();
         $categories = MenuCategory::where('is_active', true)->orderBy('sort')
-            ->with(['items' => fn ($q) => $q->where('show_in_qr', true)->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get();
+            ->with(['items' => fn ($q) => $q->whereNull('archived_at')->where('show_in_qr', true)->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get();
 
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),

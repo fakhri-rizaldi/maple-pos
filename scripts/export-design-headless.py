@@ -1,7 +1,7 @@
 #!/usr/bin/env python3 -I
 """Headless 1x references + manifest entries for pages 16-18, 26, 30 (no live FigCraft app needed; uses figcraft-cli).
-Run: python3 -I scripts/export-design-headless.py   (adds/overwrites only the keys below in docs/design/1x/manifest.json)"""
-import os, re, json, subprocess, tempfile
+Run: python3 -I scripts/export-design-headless.py [key ...]   (adds/overwrites only the given keys, default all, in docs/design/1x/manifest.json)"""
+import os, re, sys, json, subprocess, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = f'{ROOT}/docs/design/1x'
@@ -19,6 +19,9 @@ K = {
  'parameters': ('30 Screens · Parameters', 'Parameters / Units of measure', '/parameters', 'Units of measure group'),
  'parameters-add-unit': ('30 Screens · Parameters', 'Parameters / Add unit', '/parameters', 'Add unit dialog'),
  'sales-custom-range': ('18 Screens · Sales Report', 'Sales Report / Custom range', '/reports/sales', 'date range picker open'),
+ 'customers-all': ('24 Screens · Customers', 'Customers / All customers', '/customers', 'list'),
+ 'customers-detail': ('24 Screens · Customers', 'Customers / Customer detail', '/customers', 'detail panel open'),
+ 'customers-remove-data': ('24 Screens · Customers', 'Customers / Remove personal data', '/customers', 'Remove personal data confirmation'),
 }
 TIME = re.compile(r'\d{1,2}:\d{2}|\b(Today|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d\d\b|\bthis month\b', re.I)
 
@@ -29,6 +32,7 @@ def main():
     g = lambda i: n[str(i)]
     man = json.load(open(f'{OUT}/manifest.json'))
     for key, (page, frame, route, state) in K.items():
+        if sys.argv[1:] and key not in sys.argv[1:]: continue
         fid = int(next(i for i, x in n.items() if x['type'] == 'frame' and x['name'] == frame))
         W, H = round(g(fid)['width']), round(g(fid)['height'])
         ms = []
@@ -54,7 +58,7 @@ def main():
         subprocess.run(['figcraft-cli', 'export', FILE, '--node', str(fid), '--scale', '1', '-o', png], check=True, capture_output=True)
         man[key] = dict(frame=frame, page=page, node=fid, viewport=[W, H], route=route, state=state,
                         masks=[b for b, _ in ms], threshold=0.01, mask_notes=[w for _, w in ms])
-    json.dump(man, open(f'{OUT}/manifest.json', 'w'), indent=1, ensure_ascii=False)
+    json.dump(man, open(f'{OUT}/manifest.json', 'w'), indent=1)
 
 if __name__ == '__main__':
     main()

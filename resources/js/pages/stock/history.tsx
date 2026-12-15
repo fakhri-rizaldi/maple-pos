@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from "@inertiajs/react";
 import { useState } from "react";
 import { EmptyState } from "@/components/maple/empty-state";
+import { ExportButton } from "@/components/maple/export-button";
 import { ParameterSelect } from "@/components/maple/parameter-select";
 import { WasteDialog } from "@/components/pos/waste-dialog";
 import type { WasteForm } from "@/components/pos/waste-dialog";
@@ -150,6 +151,7 @@ export default function StockHistory({
                             Log waste
                         </Button>
                     )}
+                    <ExportButton path="/stock-history/export" query={filters} />
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard

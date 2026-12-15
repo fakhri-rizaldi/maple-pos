@@ -24,6 +24,8 @@ class Setting extends Model
         'open_days' => [1, 2, 3, 4, 5, 6, 7], // ISO weekdays, Monday = 1
         'paper_width' => 80,
         'kitchen_late_minutes' => 12,
+        'customer_regular_visits' => 8, // Regular = this many visits...
+        'customer_regular_days' => 90, // ...within this many days (no settings screen yet: Setting::put)
         'receipt_footer' => 'Thank you for playing with us! · See you next game.',
     ];
 

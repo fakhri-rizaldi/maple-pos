@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, TrashIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
+import { ExportButton } from '@/components/maple/export-button';
 import { Bar, BarChart, XAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart';
@@ -304,8 +305,7 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                             <SelectItem value="previous">vs Previous period</SelectItem>
                         </SelectContent>
                     </Select>
-                    {/* Export is not built yet: its slot stays empty so the header keeps the design's layout. */}
-                    <div aria-hidden className="hidden w-[116px] md:block" />
+                    <ExportButton path="/reports/sales/export" query={filters} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">

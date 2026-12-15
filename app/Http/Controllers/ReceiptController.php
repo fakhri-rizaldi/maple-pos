@@ -16,7 +16,9 @@ class ReceiptController extends Controller
     public function __invoke(Payment $payment): Response
     {
         $bill = $payment->bill->load('diningTable', 'orders');
-        $lines = $payment->lines()->with('order:id,number')->get();
+        $equal = $bill->split_mode === 'equal';
+        $lines = $equal ? collect() : $payment->lines()->with('order:id,number')->get(); // an equal share is not a set of items: one line stands for it
+        $label = $payment->guest_no ? " · Guest {$payment->guest_no}/{$bill->split_parts}" : '';
         $logo = Setting::get('logo_path');
 
         return Inertia::render('receipts/show', [
@@ -32,13 +34,13 @@ class ReceiptController extends Controller
             'receipt' => [
                 'id' => $payment->id,
                 'bill_number' => $bill->number,
-                'orders' => $lines->pluck('order.number')->unique()->values(),
+                'orders' => $equal ? $bill->orders->whereNotIn('status', ['rejected', 'voided'])->pluck('number')->values() : $lines->pluck('order.number')->unique()->values(),
                 'date' => $payment->created_at->setTimezone('Asia/Jakarta')->format('d M Y · H:i'),
                 'cashier' => User::whereKey($payment->user_id)->value('name'),
                 'table' => $bill->diningTable?->name,
-                'guest_name' => $bill->guest_name,
+                'guest_name' => $bill->guest_name.$label,
                 'pickup_number' => $bill->pickup_number,
-                'lines' => $lines->map(fn (OrderLine $l) => [
+                'lines' => $equal ? [['name' => "Equal share {$payment->guest_no} of {$bill->split_parts}", 'qty' => 1, 'unit_price' => $payment->subtotal, 'options' => [], 'discount' => 0, 'total' => $payment->subtotal]] : $lines->map(fn (OrderLine $l) => [
                     ...$l->only('name', 'qty', 'unit_price'),
                     'options' => array_column($l->options, 'choice'),
                     'discount' => (int) $l->discount_amount,

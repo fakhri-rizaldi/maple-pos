@@ -6,7 +6,6 @@ import { Money } from '@/components/maple/money';
 import type { PaidTakeaway } from '@/components/pos/pickup-dialog';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { formatRupiah, lineDiscount, parseDiscount, quote } from '@/lib/money';
@@ -16,12 +15,10 @@ import type { OpenBill, Rates } from '@/types/pos';
 const HINT = 'Type 10% or an amount like 7.000. Max 100% or the price; nothing goes below Rp 0 (checked on screen and on the server).';
 
 /** Payment of an open bill. Cashiers who can give discounts get the item-by-item table; the others get the recap. Cash is the only method switched on, so QRIS and Debit keep an empty slot. */
-export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void }) {
+export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void; onSplit: () => void }) {
     const canDiscount = usePage().props.auth.user.permissions.includes('pos.discount');
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
     const canSplit = bill.type === 'dine_in' && lines.length > 1;
-    const [split, setSplit] = useState(false);
-    const [picked, setPicked] = useState<number[]>(lines.map((l) => l.id));
     const [lineText, setLineText] = useState<Record<number, string>>({});
     const [billText, setBillText] = useState('');
     const [receivedText, setReceivedText] = useState('');
@@ -38,15 +35,13 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway }: { bill: 
         const discount = text === '' || text === '0' ? 0 : d ? lineDiscount(amount, d) : null;
         return { line: l, amount, d, discount };
     });
-    const paid = rows.filter((r) => picked.includes(r.line.id));
+    const paid = rows;
     const billD = billText.trim() === '' || billText.trim() === '0' ? null : parseDiscount(billText);
     const q = quote(paid.map((r) => ({ amount: r.amount, discount: r.discount ?? 0 })), billD, rates);
     const billBad = (billText.trim() !== '' && billText.trim() !== '0' && !billD) || q.billDiscount === null;
     const received = Number(receivedText || 0);
-    const bad = rows.some((r) => picked.includes(r.line.id) && r.discount === null) || billBad;
+    const bad = rows.some((r) => r.discount === null) || billBad;
     const items = lines.reduce((n, l) => n + l.qty, 0);
-    const toggle = (id: number) => { touch(); setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]); };
-    const toggleSplit = (on: boolean) => { touch(); setSplit(on); if (!on) setPicked(lines.map((l) => l.id)); };
 
     const pay = () => {
         if (method === null) return setErrors(['Choose a payment method']);
@@ -58,7 +53,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway }: { bill: 
             `/bills/${bill.id}/payments`,
             {
                 idempotency_key: key.current,
-                line_ids: picked,
+                line_ids: lines.map((l) => l.id),
                 line_discounts: paid.filter((r) => r.d).map((r) => ({ line_id: r.line.id, ...r.d })),
                 bill_discount: billD,
                 received,
@@ -92,9 +87,9 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway }: { bill: 
             <SplitIcon size={20} className="shrink-0 text-subtle-foreground" />
             <div className="flex-1">
                 <p className="text-body-strong">Split bill</p>
-                <p className="text-caption text-muted-foreground">Pay in parts: by item</p>
+                <p className="text-caption text-muted-foreground">Pay in parts: equally or by item</p>
             </div>
-            <Switch aria-label="Split bill" checked={split} onCheckedChange={toggleSplit} />
+            <Switch aria-label="Split bill" checked={false} onCheckedChange={onSplit} />
         </div>
     );
 
@@ -109,7 +104,6 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway }: { bill: 
                         </div>
                         {rows.map((r) => (
                             <div key={r.line.id} className="flex items-center gap-3">
-                                {split && <Checkbox aria-label={r.line.name} checked={picked.includes(r.line.id)} onCheckedChange={() => toggle(r.line.id)} />}
                                 <div className="min-w-0 flex-1">
                                     <p className="text-body-strong">{r.line.name}</p>
                                     <p className="text-caption text-muted-foreground">{r.line.qty} × {formatRupiah(r.line.unit_price)}</p>
@@ -147,7 +141,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway }: { bill: 
                         <hr className="border-border" />
                         {rows.map((r) => (
                             <div key={r.line.id} className="flex items-center justify-between gap-2 text-body">
-                                {split ? <Checkbox aria-label={r.line.name} checked={picked.includes(r.line.id)} onCheckedChange={() => toggle(r.line.id)} label={`${r.line.qty}x ${r.line.name}`} /> : <span className="text-subtle-foreground">{r.line.qty}x {r.line.name}</span>}
+                                <span className="text-subtle-foreground">{r.line.qty}x {r.line.name}</span>
                                 <Money amount={r.amount} />
                             </div>
                         ))}

@@ -9,10 +9,12 @@ use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Services\Audit;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,9 +25,22 @@ class IngredientController extends Controller
     {
         $usedIn = DB::table('recipe_lines')->groupBy('ingredient_id')->selectRaw('ingredient_id, count(distinct menu_item_id) as n')->pluck('n', 'ingredient_id');
 
+        $referenced = Ingredient::whereExists(fn ($q) => $q->from('recipe_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('option_recipe_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('stock_movements')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('goods_receipt_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('opname_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->pluck('id');
+        $liveUsers = Ingredient::liveRecipeUsersFor(Ingredient::pluck('id')->all());
+
         return Inertia::render('ingredients/index', [
             'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier'])->orderBy('id')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
+                'archived' => $i->archived_at !== null,
+                // Tells the confirm dialog what Delete will do; destroy() decides the same way.
+                'referenced' => $referenced->contains($i->id),
+                // Live menu items using it in a recipe: Delete is refused until they drop it.
+                'used_in' => ($liveUsers[$i->id] ?? collect())->take(3)->values(),
                 'menu_items_count' => (int) ($usedIn[$i->id] ?? 0),
                 'name' => $i->name,
                 'category' => $i->category,
@@ -62,6 +77,7 @@ class IngredientController extends Controller
 
     public function update(Request $request, Ingredient $ingredient): RedirectResponse
     {
+        self::assertNotArchived($ingredient);
         $data = $this->validated($request, $ingredient);
         DB::transaction(fn () => $this->save($ingredient, $data));
         Audit::log('ingredient.updated', $ingredient);
@@ -70,11 +86,47 @@ class IngredientController extends Controller
         return back();
     }
 
+    private static function assertNotArchived(Ingredient $ingredient): void
+    {
+        $ingredient->archived_at && throw ValidationException::withMessages(['archived' => 'Restore it first.']);
+    }
+
+    /** Never used: delete it. Otherwise archive (hidden everywhere, history intact). Refused while a live menu item's recipe uses it. */
     public function destroy(Ingredient $ingredient): RedirectResponse
     {
-        $ingredient->update(['is_active' => false]);
-        Audit::log('ingredient.deactivated', $ingredient);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient deactivated']);
+        // The row lock makes a concurrent reference (its FK check shares the row) wait, so the check and the delete agree.
+        $deleted = false;
+        try {
+            DB::transaction(function () use ($ingredient, &$deleted) {
+                $locked = Ingredient::lockForUpdate()->findOrFail($ingredient->id);
+                $users = $locked->liveRecipeUsers();
+                $users->isNotEmpty() && throw ValidationException::withMessages(['ingredient' => 'Used in recipes: '.$users->take(3)->implode(', ').'. Remove it from those recipes first.']);
+                $locked->isReferenced() || ($deleted = $locked->delete());
+            });
+        } catch (QueryException $e) {
+            // 23503: a reference slipped in anyway; archive instead of failing.
+            $e->getCode() === '23503' || throw $e;
+        }
+
+        if ($deleted) {
+            Audit::log('ingredient.deleted', $ingredient);
+            $message = 'Ingredient deleted';
+        } else {
+            // is_active=false is what hides it from every picker.
+            $ingredient->forceFill(['archived_at' => now(), 'is_active' => false])->save();
+            Audit::log('ingredient.archived', $ingredient);
+            $message = 'Ingredient archived';
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    public function restore(Ingredient $ingredient): RedirectResponse
+    {
+        $ingredient->forceFill(['archived_at' => null, 'is_active' => true])->save();
+        Audit::log('ingredient.restored', $ingredient);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient restored']);
 
         return back();
     }

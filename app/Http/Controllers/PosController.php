@@ -26,7 +26,7 @@ class PosController extends Controller
     {
         return Inertia::render('pos/index', [
             'categories' => fn () => MenuCategory::where('is_active', true)->orderBy('sort')
-                ->with(['items' => fn ($q) => $q->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get()
+                ->with(['items' => fn ($q) => $q->whereNull('archived_at')->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get()
                 ->map(fn (MenuCategory $c) => [
                     'id' => $c->id,
                     'name' => $c->name,
@@ -49,7 +49,7 @@ class PosController extends Controller
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
-                ->with(['diningTable', 'orders' => fn ($q) => $payable($q)->with('bill.diningTable', 'lines')])->get()
+                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->with('bill.diningTable', 'lines')])->get()
                 ->map(fn (Bill $b) => [
                     'id' => $b->id,
                     'type' => $b->type,
@@ -58,6 +58,9 @@ class PosController extends Controller
                     'opened_at' => $b->opened_at->toIso8601String(),
                     'orders' => $orders = $b->orders->map($this->card(...)),
                     'total' => $orders->sum('total'),
+                    // A split bill the cashier can resume: who has paid so far.
+                    'split' => $b->split_mode ? ['mode' => $b->split_mode, 'parts' => $b->split_parts, 'total' => $b->split_total,
+                        'paid' => $b->payments->whereNull('refunded_at')->whereNotNull('guest_no')->map(fn (Payment $p) => ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total])->values()] : null,
                 ]),
             'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding')],
             // Today's paid takeaways still in the kitchen or at the counter; each links to its receipt (cancel lives there).
@@ -87,7 +90,7 @@ class PosController extends Controller
             'guest_name' => $o->bill->guest_name,
             'pickup_number' => $o->bill->pickup_number,
             'created_at' => $o->created_at->toIso8601String(),
-            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'name', 'qty', 'unit_price', 'note'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
+            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
             'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
         ];
     }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\Guest\GuestOrderController;
@@ -66,10 +67,14 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
     Route::post('bills/{bill}/payments', [PaymentController::class, 'store'])->middleware('can:pos.order')->name('payments.store');
+    Route::post('bills/{bill}/shares', [PaymentController::class, 'share'])->middleware('can:pos.order')->name('payments.share');
     Route::middleware('can:pos.order')->group(function () {
         Route::get('payments/{payment}/receipt', ReceiptController::class)->name('payments.receipt');
         Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->name('payments.refund');
     });
+    Route::get('orders/export', [OrderHistoryController::class, 'export'])->middleware('can:reports.orders', 'can:reports.export')->name('orders.export');
+    Route::get('reports/sales/export', [SalesReportController::class, 'export'])->middleware('can:reports.sales', 'can:reports.export')->name('reports.sales.export');
+    Route::get('stock-history/export', [StockHistoryController::class, 'export'])->middleware('can:stock.history', 'can:reports.export')->name('stock.history.export');
     Route::get('orders', OrderHistoryController::class)->middleware('can:reports.orders')->name('orders.index');
     Route::get('reports/sales', SalesReportController::class)->middleware('can:reports.sales')->name('reports.sales');
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
@@ -94,6 +99,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
         // Multipart forms reach this as POST with _method=put.
         Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');
+        Route::delete('menu/{menuItem}', [MenuItemController::class, 'destroy'])->name('menu.destroy');
+        Route::post('menu/{menuItem}/restore', [MenuItemController::class, 'restore'])->name('menu.restore');
     });
 
     Route::middleware('can:master.ingredients')->group(function () {
@@ -101,6 +108,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('ingredients', [IngredientController::class, 'store'])->name('ingredients.store');
         Route::put('ingredients/{ingredient}', [IngredientController::class, 'update'])->name('ingredients.update');
         Route::delete('ingredients/{ingredient}', [IngredientController::class, 'destroy'])->name('ingredients.destroy');
+        Route::post('ingredients/{ingredient}/restore', [IngredientController::class, 'restore'])->name('ingredients.restore');
     });
 
     Route::middleware('can:master.suppliers')->group(function () {
@@ -119,6 +127,12 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::put('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'update'])->name('goods-receipts.update');
         Route::post('goods-receipts/{goodsReceipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
         Route::post('goods-receipts/{goodsReceipt}/photo', [GoodsReceiptController::class, 'photo'])->name('goods-receipts.photo');
+    });
+
+    Route::middleware('can:master.customers')->group(function () {
+        Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+        Route::post('customers/{customer}/remove-data', [CustomerController::class, 'removeData'])->name('customers.remove-data');
     });
 
     Route::middleware('can:master.tables')->group(function () {

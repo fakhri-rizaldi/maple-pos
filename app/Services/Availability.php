@@ -42,6 +42,9 @@ class Availability
         $item->load('category', 'recipeLines', 'optionGroups.choices.recipeLines');
         $stock = Ingredient::pluck('stock_qty', 'id');
 
+        if ($item->archived_at) {
+            throw ValidationException::withMessages(['item' => "{$item->name} is no longer on the menu"]);
+        }
         if (! $item->is_available || ! $item->category->is_active || ! self::covers(self::recipeNeeds($item), $stock)) {
             throw ValidationException::withMessages(['item' => "{$item->name} is sold out"]);
         }

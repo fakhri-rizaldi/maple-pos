@@ -51,23 +51,20 @@ it('takes a guest QR order through the kitchen to a split cash payment', functio
         ->fill('internal:label="Guest name"i', 'Andi')
         ->click('Send to kitchen')->assertSee('Add menu items to start an order.');
 
-    // Split by item: Rina's two lines with 10% off the burger and 10% off the bill.
+    // Split by item: Rina's two lines go to Guest 1, Andi's fries to Guest 2 (no discounts once a bill is split).
+    $assign = fn (string $line, int $guest) => "internal:role=button[name=\"Assign $line (1 of 1) to Guest $guest\"s]";
+    $rina = BillMath::quote([['amount' => 25_000, 'discount' => 0], ['amount' => 40_000, 'discount' => 0]], null, 0, 10, 0, 100);
+    $andi = BillMath::quote([['amount' => 22_000, 'discount' => 0]], null, 0, 10, 0, 100);
     $pos->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
-        ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=checkbox[name="French Fries"i]')
-        ->fill('[aria-label="Discount for Cheese Burger"]', '10%')
-        ->fill('[aria-label="Discount for the whole bill"]', '10%')
-        ->click('Exact')->click('button:has-text("Pay Rp")');
+        ->click('internal:role=switch[name="Split bill"i]')
+        ->click($assign('Iced Orange', 1))->click($assign('Cheese Burger', 1))->click($assign('French Fries', 2))
+        ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee('Paid · Cash')->assertSee('Pay Guest 2');
+    expect($rina['total'])->toBe(71_500);
 
-    $rina = BillMath::quote([['amount' => 25_000, 'discount' => 0], ['amount' => 40_000, 'discount' => 4_000]], 'percent', 10, 10, 0, 100);
-    expect($rina['total'])->toBe(60_400);
-    $pos->assertSee('PAID')
-        ->assertSee('-4.000')->assertSee('-'.number_format($rina['bill_discount'], 0, ',', '.'))
-        ->assertSee('Rp '.number_format($rina['total'], 0, ',', '.'));
-
-    // Andi pays the rest; the bill closes.
-    $pos->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
-        ->click('Exact')->click('button:has-text("Pay Rp")')
-        ->assertSee('Rp '.number_format(BillMath::quote([['amount' => 22_000, 'discount' => 0]], null, 0, 10, 0, 100)['total'], 0, ',', '.'))
+    // Andi pays his share; the bill closes and the summary lists both payments.
+    $pos->click('internal:role=button[name="Pay Guest 2"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee('T4 bill is paid')->assertSee('Rp '.number_format($rina['total'], 0, ',', '.'))->assertSee('Rp '.number_format($andi['total'], 0, ',', '.'))
         ->assertNoJavaScriptErrors();
 
     expect(Bill::firstWhere('type', 'dine_in')->status)->toBe('paid')
@@ -84,10 +81,30 @@ it('pays a table bill from the recap when the cashier cannot give discounts', fu
     visit('/pos')->resize(1440, 960)
         ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
         ->assertSee('Total due')->assertDontSee('Discount (whole bill)')
-        // Split bill: untick the salad and the fries alone are due (Rp 22.000 + 10% = Rp 24.200).
-        ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=checkbox[name="Garden Salad"i]')->assertSee('Rp 24.200')
-        ->click('Exact')->click('button:has-text("Confirm cash payment")')
-        ->assertSee('PAID')->assertNoJavaScriptErrors();
+        // Split bill: the fries go to Guest 1 and the salad to Guest 2; Guest 1 pays Rp 22.000 + 10% = Rp 24.200 and the dialog stays open.
+        ->click('internal:role=switch[name="Split bill"i]')
+        ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
+        ->click('internal:role=button[name="Pay Guest 1"s]')->assertSee('Rp 24.200')
+        ->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee('Pay Guest 2')->assertNoJavaScriptErrors();
 
     expect(Payment::sum('total'))->toBe(24_200);
+});
+
+it('splits a table bill equally: each guest pays a share, the last share closes the bill', function () {
+    $this->seed(DemoSeeder::class);
+    alwaysOpen();
+    ShiftService::open($tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $tazrin, (string) Str::uuid());
+
+    visit('/pos')->resize(1440, 960)
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+        ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=tab[name="Split equally"i]')
+        ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee('Paid 1 of 2')
+        ->click('internal:role=button[name="Pay Guest 2"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee('bill is paid')->assertNoJavaScriptErrors();
+
+    expect(Payment::pluck('total')->all())->toBe([29_700, 29_700])->and(Bill::firstWhere('type', 'dine_in')->status)->toBe('paid');
 });

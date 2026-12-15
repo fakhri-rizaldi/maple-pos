@@ -81,8 +81,43 @@ it('matches the design: takeaway paid with its pickup number', function () {
     Fidelity::assertMatches($page, 'pos-takeaway-paid');
 });
 
-// The three dialogs below belong to flows the app does not have; see .superpowers/sdd/2026-12-13-design-fidelity/task-7-report.md.
-$blocked = 'BLOCKED: needs a guest split (assign items to guests, pay each share, then back to the split)';
-foreach (['split bill by item', 'paying a guest share from the split', 'all shares paid and the bill closed'] as $name) {
-    it("matches the design: $name")->skip($blocked);
+/** Table 4 (Tazrin Nahar): the design's split, units to guests 1 2 1 3 3 (Rp 66.000 / 38.500 / 58.300), guest 1 paid in cash. */
+function splitOpen(string $key, bool $assign = true)
+{
+    $page = posWithCart($key)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+        ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=button[name="Add one guest"i]');
+    if (! $assign) {
+        return $page;
+    }
+    foreach ([['Cheese Burger (1 of 2)', 1], ['Cheese Burger (2 of 2)', 2], ['Iced Orange (1 of 2)', 1], ['Iced Orange (2 of 2)', 3], ['Strawberry Cupcake (1 of 1)', 3]] as [$line, $guest]) {
+        $page->click("internal:role=button[name=\"Assign $line to Guest $guest\"s]");
+    }
+
+    return $page;
 }
+
+function splitPayGuest($page, int $guest, string $cash = '50000')
+{
+    return $page->click("internal:role=button[name=\"Pay Guest $guest\"s]")->fill('internal:label="Amount received"i', $cash);
+}
+
+it('matches the design: split bill by item', function () {
+    $page = splitOpen('pos-split-by-item');
+    splitPayGuest($page, 1, '100000')->click('button:has-text("Confirm")')->assertSee('Split bill')->hover('h2:has-text("Split bill")');
+    Fidelity::assertMatches($page, 'pos-split-by-item');
+});
+
+it('matches the design: paying a guest share from the split', function () {
+    $page = splitOpen('pos-split-pay-share');
+    splitPayGuest($page, 1, '100000')->click('button:has-text("Confirm")')->assertSee('Paid · Cash');
+    splitPayGuest($page, 2)->hover('h2:has-text("Pay Guest 2")');
+    Fidelity::assertMatches($page, 'pos-split-pay-share');
+});
+
+it('matches the design: all shares paid and the bill closed', function () {
+    $page = splitOpen('pos-split-all-paid');
+    splitPayGuest($page, 1, '100000')->click('button:has-text("Confirm")')->assertSee('Paid · Cash');
+    splitPayGuest($page, 2)->click('button:has-text("Confirm")')->assertSee('Pay Guest 3');
+    splitPayGuest($page, 3, '100000')->click('button:has-text("Confirm")')->assertSee('bill is paid')->hover('h2:has-text("bill is paid")');
+    Fidelity::assertMatches($page, 'pos-split-all-paid');
+});

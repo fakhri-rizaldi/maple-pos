@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { CheckIcon, EditIcon, InfoIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { CheckIcon, EditIcon, InfoIcon, MoreIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useEffect, useMemo, useState } from 'react';
+import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
@@ -8,6 +9,7 @@ import { SearchBar } from '@/components/maple/search-bar';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pagination } from '@/components/ui/pagination';
@@ -22,6 +24,8 @@ type Choice = { id?: number; name: string; price_delta: number | string; is_acti
 type Group = { id?: number; name: string; min_select: number | string; max_select: number | string; choices: Choice[] };
 type Item = {
     id: number;
+    archived: boolean;
+    referenced: boolean;
     menu_category_id: number;
     category: string;
     name: string;
@@ -73,18 +77,22 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
     const [query, setQuery] = useState('');
     const [page, setPage] = useState(1);
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
+    const [deleting, setDeleting] = useState<Item | null>(null);
 
-    const count = (id?: number) => items.filter((i) => id === undefined || i.menu_category_id === id).length;
+    const live = items.filter((i) => !i.archived);
+    const count = (id?: number) => live.filter((i) => id === undefined || i.menu_category_id === id).length;
     const shown = items.filter(
         (i) =>
+            i.archived === (status === 'archived') &&
             (tab === 'all' || String(i.menu_category_id) === tab) &&
-            (status === 'all' || i.is_available === (status === 'available')) &&
+            (status === 'all' || status === 'archived' || i.is_available === (status === 'available')) &&
             i.name.toLowerCase().includes(query.toLowerCase()),
     );
     const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
     const current = Math.min(page, pageCount);
     const rows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-    const unavailable = items.filter((i) => !i.is_available).length;
+    const unavailable = live.filter((i) => !i.is_available).length;
+    const archivedCount = items.length - live.length;
     useEffect(() => setPage(1), [tab, status, query]);
 
     // The list switch saves like the panel does: the same endpoint with the item's own fields; recipe and options are left out, so they stay as they are.
@@ -103,7 +111,7 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <h1 className="text-h1 text-foreground">Menu List</h1>
                         <p className="text-body text-muted-foreground">
-                            {items.length} items in {categories.length} categories · {unavailable} sold out today
+                            {live.length} items in {categories.length} categories · {unavailable} sold out today
                         </p>
                     </div>
                     <Button onClick={() => setEditing('new')}>
@@ -128,6 +136,7 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                                     <SelectItem value="all">All status</SelectItem>
                                     <SelectItem value="available">Available</SelectItem>
                                     <SelectItem value="unavailable">Unavailable</SelectItem>
+                                    {archivedCount > 0 && <SelectItem value="archived">Archived</SelectItem>}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -189,7 +198,27 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                                             </TableCell>
                                             <TableCell className={`${cell} text-body-sm text-muted-foreground`}>{updatedLabel(i.updated_at, now)}</TableCell>
                                             <TableCell className={cell}>
-                                                <IconButton variant="ghost" aria-label={`Edit ${i.name}`} icon={<EditIcon />} onClick={() => setEditing(i)} />
+                                                <div className="flex items-center">
+                                                    {i.archived ? (
+                                                        <Button variant="outline" size="sm" onClick={() => router.post(`/menu/${i.id}/restore`, {}, { preserveScroll: true })}>
+                                                            Restore
+                                                        </Button>
+                                                    ) : (
+                                                        <>
+                                                            <IconButton variant="ghost" aria-label={`Edit ${i.name}`} icon={<EditIcon />} onClick={() => setEditing(i)} />
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <IconButton variant="ghost" aria-label={`More actions for ${i.name}`} icon={<MoreIcon />} />
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end">
+                                                                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(i)}>
+                                                                        <TrashIcon /> Delete item
+                                                                    </DropdownMenuItem>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
+                                                        </>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                             <TableCell className={cell} aria-hidden />
                                         </TableRow>
@@ -207,6 +236,7 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                 </div>
             </div>
 
+            {deleting && <DeleteOrArchiveDialog name={deleting.name} kind="menu item" referenced={deleting.referenced} url={`/menu/${deleting.id}`} onClose={() => setDeleting(null)} />}
             {editing && (
                 <ItemSheet
                     key={editing === 'new' ? 'new' : editing.id}

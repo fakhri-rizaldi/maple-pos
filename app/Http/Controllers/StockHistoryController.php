@@ -9,11 +9,13 @@ use App\Models\OrderLine;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Services\BusinessDay;
+use App\Services\Csv;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Read-only ledger view; corrections go through Stock Opname. */
 class StockHistoryController extends Controller
@@ -39,7 +41,8 @@ class StockHistoryController extends Controller
         return ['reference' => $text, 'reference_url' => $url];
     }
 
-    public function __invoke(Request $request): Response
+    /** Validated filters and the ledger query they select (shared by the page and the CSV export). */
+    private function resolve(Request $request): array
     {
         $filters = $request->validate([
             'type' => ['nullable', 'in:all,'.implode(',', array_keys(self::TABS))],
@@ -57,6 +60,32 @@ class StockHistoryController extends Controller
         $base = StockMovement::query()
             ->where('created_at', '>=', $from)->where('created_at', '<', $to)
             ->when($filters['ingredient_id'], fn ($q, $id) => $q->where('ingredient_id', $id));
+
+        return [$filters, $base];
+    }
+
+    /** CSV of every movement matching the current filters. */
+    public function export(Request $request): StreamedResponse
+    {
+        [$filters, $base] = $this->resolve($request);
+        $user = $request->user();
+
+        return Csv::download("stock-history-{$filters['from']}_{$filters['to']}.csv", function (callable $write) use ($filters, $base, $user) {
+            $num = fn ($q) => rtrim(rtrim(number_format((float) $q, 6, '.', ''), '0'), '.'); // plain decimals, never 1.0E-5
+            $write(['Date', 'Time', 'Ingredient', 'Unit', 'Type', 'Reference', 'Qty change', 'Balance after', 'Value (Rp)', 'User']);
+            $base->when($filters['type'] !== 'all', fn ($q) => $q->whereIn('type', self::TABS[$filters['type']]))
+                ->with(['ingredient.baseUnit:id,symbol', 'user:id,name', 'reference' => fn (MorphTo $m) => $m->morphWith([OrderLine::class => ['order:id,number']])])
+                ->lazyByIdDesc(500)->each(function (StockMovement $m) use ($write, $user, $num) {
+                    $at = $m->created_at->setTimezone('Asia/Jakarta');
+                    $write([$at->format('Y-m-d'), $at->format('H:i'), $m->ingredient->name, $m->ingredient->baseUnit->symbol, $m->type, $this->reference($m, $user)['reference'],
+                        $num($m->qty_change), $num($m->balance_after), (int) round($m->qty_change * $m->unit_cost), $m->user?->name]);
+                });
+        });
+    }
+
+    public function __invoke(Request $request): Response
+    {
+        [$filters, $base] = $this->resolve($request);
 
         $sums = (clone $base)->selectRaw('type, sum(qty_change * unit_cost) as value, count(distinct reference_id) as refs, count(*) as n')
             ->groupBy('type')->get()->keyBy('type');
