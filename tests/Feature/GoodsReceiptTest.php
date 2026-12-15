@@ -123,6 +123,8 @@ it('lists stock history read-only with type, reference, change, balance', functi
     $gr = draftReceipt();
     $this->post("/goods-receipts/{$gr->id}/post", receiptPayload(['idempotency_key' => (string) Str::uuid()]));
 
+    $this->get('/stock-history')->assertForbidden(); // Dapur: a blind opname count must not see balances
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
     $this->get('/stock-history')->assertOk()->assertInertia(fn ($p) => $p
         ->component('stock/history')
         ->where('movements.data.0.type', 'goods_receipt')
@@ -158,7 +160,7 @@ it('values a goods receipt movement at its purchase price', function () {
     $this->post("/goods-receipts/{$gr->id}/post", receiptPayload(['idempotency_key' => (string) Str::uuid()]));
 
     expect(StockMovement::sole()->unit_cost)->toBe(145.0);
-    $this->get('/stock-history')->assertInertia(fn ($p) => $p
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->get('/stock-history')->assertInertia(fn ($p) => $p
         ->where('movements.data.0.value', 435000)
         ->where('stats.goods_receipt.value', 435000)
         ->where('stats.goods_receipt.refs', 1));
@@ -181,7 +183,7 @@ it('pages stock history by 8 and names the latest adjustment', function () {
         StockMovement::forceCreate(['ingredient_id' => $this->beef->id, 'type' => 'adjustment', 'qty_change' => -$n, 'balance_after' => 100, 'unit_cost' => 10, 'note' => "SO-{$n}"]);
     }
 
-    $this->get('/stock-history')->assertInertia(fn ($p) => $p
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->get('/stock-history')->assertInertia(fn ($p) => $p
         ->has('movements.data', 8)->where('movements.total', 9)->where('movements.last_page', 2)
         ->where('stats.adjustment.latest.note', 'SO-9')->where('stats.sale.value', 0)->has('today'));
 });

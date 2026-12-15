@@ -17,6 +17,16 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** Spoiled or dropped ingredients: one "waste_spoiled" ledger movement at the current average cost. */
 class WasteController extends Controller
 {
+    /** Props for the Log waste dialog (Stock History and Kitchen Display). */
+    public static function dialogProps(): array
+    {
+        return [
+            'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id', 'stock_qty']),
+            'units' => Unit::where('is_active', true)->orderBy('factor')->get(['id', 'symbol', 'type', 'factor']),
+            'reasons' => ParameterValue::options('waste_reason'),
+        ];
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([

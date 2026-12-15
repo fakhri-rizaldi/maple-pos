@@ -4,10 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
-use App\Models\ParameterValue;
 use App\Models\Setting;
 use App\Models\StockMovement;
-use App\Models\Unit;
 use App\Services\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -75,11 +73,7 @@ class StockHistoryController extends Controller
             'movements' => $movements,
             'filters' => $filters,
             'ingredients' => Ingredient::orderBy('name')->get(['id', 'name']),
-            'waste' => $request->user()->can('stock.waste') ? [
-                'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id', 'stock_qty']),
-                'units' => Unit::where('is_active', true)->orderBy('factor')->get(['id', 'symbol', 'type', 'factor']),
-                'reasons' => ParameterValue::options('waste_reason'),
-            ] : null,
+            'waste' => $request->user()->can('stock.waste') ? WasteController::dialogProps() : null,
             'stats' => collect(['goods_receipt', 'sale', 'waste_void', 'waste_spoiled', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
                 'value' => (int) round($sums[$t]->value ?? 0),
                 'refs' => (int) ($sums[$t]->refs ?? 0),

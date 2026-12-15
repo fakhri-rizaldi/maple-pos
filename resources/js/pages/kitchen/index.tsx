@@ -9,6 +9,9 @@ import { KitchenTicket, ticketId, ticketWhere } from '@/components/maple/kitchen
 import type { Ticket } from '@/components/maple/kitchen-ticket';
 import { Logo } from '@/components/maple/logo';
 import { Toast } from '@/components/maple/toast';
+import { WasteDialog } from '@/components/pos/waste-dialog';
+import type { WasteForm } from '@/components/pos/waste-dialog';
+import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -23,13 +26,14 @@ const COLUMNS = [['pending', 'Pending', 'warning'], ['cooking', 'Cooking', 'prim
 const reload = () => router.reload({ only: ['orders'] });
 const zone = 'Asia/Jakarta';
 
-export default function Kitchen({ orders, late_minutes, outlet, now: serverNow }: { orders: Ticket[]; late_minutes: number; outlet: string; now: string }) {
+export default function Kitchen({ orders, late_minutes, outlet, now: serverNow, waste }: { orders: Ticket[]; late_minutes: number; outlet: string; now: string; waste: WasteForm | null }) {
     const { user } = usePage().props.auth;
     const getInitials = useInitials();
     const [filter, setFilter] = useState('all');
     // The server clock leads: the page keeps its offset so counters and the clock agree with the outlet, not the tablet.
     const offset = useRef(new Date(serverNow).getTime() - Date.now());
     const [now, setNow] = useState(() => new Date(serverNow).getTime());
+    const [logging, setLogging] = useState(false);
     const [busy, setBusy] = useState<number | null>(null);
     const [fresh, setFresh] = useState<number[]>([]);
     const [arrival, setArrival] = useState<string | null>(null);
@@ -89,6 +93,7 @@ export default function Kitchen({ orders, late_minutes, outlet, now: serverNow }
                             <p className="text-h3">{date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}</p>
                             <p className="text-caption text-muted-foreground">{`${date.toLocaleDateString('en-US', { weekday: 'long', timeZone: zone })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone })}`}</p>
                         </div>
+                        {waste && <Button variant="outline" onClick={() => setLogging(true)}>Log waste</Button>}
                         <IconButton variant="outline" aria-label="Play the new-order sound" icon={<BellIcon />} onClick={() => { chime(); setMuted(false); }} />
                         {user && (
                             <DropdownMenu>
@@ -125,6 +130,7 @@ export default function Kitchen({ orders, late_minutes, outlet, now: serverNow }
                         );
                     })}
                 </div>
+                {waste && logging && <WasteDialog {...waste} onClose={() => setLogging(false)} />}
                 {arrival && <div className="fixed right-6 bottom-6 z-40"><Toast tone="warning">{arrival}</Toast></div>}
             </div>
         </>

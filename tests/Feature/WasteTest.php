@@ -86,15 +86,26 @@ it('allows Dapur and Owner, refuses Kasir and guests', function () {
 });
 
 it('hands the dialog data only to users who may log waste', function () {
-    $this->get('/stock-history')->assertInertia(fn (Assert $p) => $p->has('waste.ingredients', 1)->where('waste.reasons', ['Spoiled', 'Expired', 'Dropped or spilled', 'Cooking mistake'])->has('waste.units'));
+    $this->get('/kitchen')->assertInertia(fn (Assert $p) => $p->has('waste.ingredients', 1)->where('waste.reasons', ['Spoiled', 'Expired', 'Dropped or spilled', 'Cooking mistake'])->has('waste.units'));
     $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
     $this->get('/stock-history')->assertInertia(fn (Assert $p) => $p->has('waste.ingredients'));
+    $this->get('/kitchen')->assertInertia(fn (Assert $p) => $p->has('waste.ingredients'));
     $viewer = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo('stock.history'));
     $this->actingAs($viewer)->get('/stock-history')->assertInertia(fn (Assert $p) => $p->where('waste', null));
+    // A kitchen-only role without stock.waste gets no dialog data.
+    $cook = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo('kitchen.view'));
+    $this->actingAs($cook)->get('/kitchen')->assertInertia(fn (Assert $p) => $p->where('waste', null));
+});
+
+it('revokes stock.history from an existing Dapur role in the migration', function () {
+    $role = Spatie\Permission\Models\Role::findByName('Dapur')->givePermissionTo('stock.history');
+    (require database_path('migrations/2026_12_16_000009_revoke_stock_history_from_dapur.php'))->up();
+    expect($role->fresh()->hasPermissionTo('stock.history'))->toBeFalse()->and($role->fresh()->hasPermissionTo('stock.waste'))->toBeTrue();
 });
 
 it('shows the entry in Stock History with sign, value, user and the reason as reference', function () {
     waste(['qty' => 250, 'reason' => 'Dropped or spilled'])->assertSessionHasNoErrors();
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'))); // Dapur no longer sees Stock History
 
     $this->get('/stock-history?type=waste&from=2020-01-01&to=2099-01-01')->assertInertia(fn (Assert $p) => $p
         ->where('movements.data.0', fn ($r) => $r['type'] === 'waste_spoiled' && $r['qty_change'] == -250 && $r['balance_after'] == 4750

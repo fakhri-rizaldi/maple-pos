@@ -21,7 +21,7 @@ it('seeds exactly 35 permissions and the three roles', function () {
             'reports.orders', 'settings.printer',
         ])->sort()->values()->all())
         ->and(Role::findByName('Dapur')->permissions->pluck('name')->sort()->values()->all())->toBe(collect([
-            'kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname', 'stock.history',
+            'kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname',
         ])->sort()->values()->all());
 });
 
@@ -77,7 +77,7 @@ it('shares only the sidebar items the user may open', function () {
 
     expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Order History', 'Shift Logs', 'Sales Report', 'Master Ingredients', 'Suppliers', 'Users', 'Tables', 'User Access (RBAC)', 'Parameters', 'Goods Receipt', 'Stock Opname', 'Stock History', 'Settings'])
         ->and($titles(withRole('Kasir')))->toBe(['Dashboard', 'POS Menu', 'Order History', 'Shift Logs', 'Settings'])
-        ->and($titles(withRole('Dapur')))->toBe(['Dashboard', 'Kitchen Display', 'Goods Receipt', 'Stock Opname', 'Stock History', 'Settings']);
+        ->and($titles(withRole('Dapur')))->toBe(['Dashboard', 'Kitchen Display', 'Goods Receipt', 'Stock Opname', 'Settings']);
 });
 
 // "Shift lead": may manage users and access, but holds only part of the permissions.

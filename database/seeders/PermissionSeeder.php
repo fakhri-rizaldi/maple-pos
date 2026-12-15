@@ -64,7 +64,7 @@ class PermissionSeeder extends Seeder
 
     private const KASIR = ['pos.order', 'pos.accept_qr', 'pos.mark_served', 'pos.void_before_kitchen', 'pos.discount', 'pos.shift', 'reports.orders', 'settings.printer'];
 
-    private const DAPUR = ['kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname', 'stock.history'];
+    private const DAPUR = ['kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname'];
 
     public function run(): void
     {

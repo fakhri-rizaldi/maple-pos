@@ -19,6 +19,8 @@ class KitchenController extends Controller
             'late_minutes' => $late,
             'outlet' => Setting::get('outlet_name'),
             'now' => now()->toIso8601String(), // the server clock leads: tickets and the clock agree with the outlet, not the tablet
+            // A closure: the 10 s poll reloads only 'orders', so the dialog data costs nothing there.
+            'waste' => fn () => auth()->user()->can('stock.waste') ? WasteController::dialogProps() : null,
             'orders' => fn () => Order::whereIn('status', ['pending', 'cooking', 'ready'])->orderBy('accepted_at')->orderBy('id')
                 ->with('bill.diningTable', 'lines')->get()
                 ->map(fn (Order $o) => [
