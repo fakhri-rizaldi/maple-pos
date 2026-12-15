@@ -411,7 +411,7 @@
   }
 }
 .reveal-x {
-  animation: reveal-x 1000ms ease-out both;
+  animation: reveal-x 1000ms linear both; /* linear so dots (delay = x/width) pop as the line reaches them */
 }
 .dot-pop {
   animation: dot-pop 200ms ease-out both;
