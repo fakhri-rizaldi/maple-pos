@@ -27,3 +27,17 @@ it('offers a custom date range on stock history', function () {
         ->click('internal:role=combobox[name="Date range"i]')->click('internal:role=option[name="Custom…"i]')
         ->assertScript("!!document.querySelector('input[aria-label=\"From date\"]') && !!document.querySelector('input[aria-label=\"To date\"]')");
 });
+
+it('keeps the edit sheet open when Change photo is clicked', function () {
+    $item = App\Models\MenuItem::first();
+    $item->update(['photo_path' => 'menu/x.png']);
+
+    visit('/menu')->resize(1440, 900)
+        ->click("internal:role=button[name=\"Edit {$item->name}\"i]")
+        ->click('internal:role=dialog >> internal:role=button[name="Change"s]')
+        ->wait(1.5)
+        ->assertSee('Edit item')
+        ->assertDontSee('Menu item saved');
+
+    expect(App\Models\AuditLog::where('action', 'menu.item_saved')->count())->toBe(0);
+});
