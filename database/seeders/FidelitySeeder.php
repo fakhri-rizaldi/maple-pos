@@ -5,24 +5,26 @@ namespace Database\Seeders;
 use App\Models\Bill;
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
-use App\Models\Supplier;
-use App\Models\Unit;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
-use App\Models\StockMovement;
+use App\Models\OrderLine;
+use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Shift;
+use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\Table;
+use App\Models\Unit;
 use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Illuminate\Database\Seeder;
 
 /** Test-only fixture for the design-fidelity diffs: the demo world (menu, tables, ingredients, suppliers) plus the design's sample user. Not part of DatabaseSeeder. */
 class FidelitySeeder extends Seeder
@@ -65,9 +67,167 @@ class FidelitySeeder extends Seeder
             'kitchen-new-order' => self::kitchen(false),
             'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
             'settings-general', 'settings-printer-receipt' => self::settings($key),
+            'orders-all', 'orders-detail' => self::orders(false),
+            // The void dialog of the design opens on #MK10266 while it is still cooking.
+            'orders-void' => self::orders(true),
+            'shifts-all' => self::shifts(),
+            'sales-report', 'sales-custom-range' => self::sales(),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
+    }
+
+    /**
+     * Order History sample at 14:36 on Thursday 10 Dec 2026: 124 orders (96 dine in, 28 takeaway; 117 completed, 4 open, 2 voided, 1 refunded), gross Rp 8.420.000,
+     * voids Rp 96.000 (1 written off as waste), 1 refund of Rp 60.000, and the design's 8 newest rows. $cookingVoid keeps #MK10266 cooking so its void dialog can open.
+     */
+    private static function orders(bool $cookingVoid): void
+    {
+        $at = fn (string $time) => CarbonImmutable::parse("2026-12-10 $time", 'Asia/Jakarta');
+        Carbon::setTestNow($at('14:36'));
+        CarbonImmutable::setTestNow($at('14:36'));
+
+        Table::each(fn (Table $t) => $t->update(['name' => 'Table '.substr($t->name, 1)]));
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $item = MenuItem::firstWhere('name', 'Chicken Biryani');
+        $cash = DB::table('payment_methods')->where('name', 'Cash')->value('id');
+        $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('04:30'), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid(), 'closed_by' => $user->id, 'closed_at' => $at('14:00'), 'counted_cash' => 0, 'expected_cash' => 0, 'difference' => 0]);
+        $n = 0;
+
+        // [qty, name, unit price]; $state: open | paid | refunded | voided. Returns the order.
+        $make = function (string $number, string $time, string $type, ?string $table, string $guest, array $lines, string $state, ?int $paid = null, array $extra = [], ?Bill $bill = null) use (&$n, $at, $item, $cash, $shift, $user) {
+            $bill ??= Bill::forceCreate(['number' => 'FB-'.++$n, 'type' => $type, 'table_id' => $table ? Table::firstWhere('name', $table)->id : null, 'guest_name' => $guest, 'guest_phone' => $extra['phone'] ?? null,
+                'status' => ['open' => 'open', 'paid' => 'paid', 'refunded' => 'cancelled', 'voided' => 'cancelled'][$state], 'business_date' => '2026-12-10', 'pickup_number' => $extra['pickup'] ?? null, 'opened_at' => $at($time)]);
+            $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => $number, 'source' => $extra['source'] ?? 'cashier', 'status' => $extra['status'] ?? ($state === 'voided' ? 'voided' : ($state === 'open' ? 'served' : ($type === 'takeaway' ? 'picked_up' : 'served'))),
+                'created_by' => $user->id, 'accepted_by' => $user->id, 'accepted_at' => $at($extra['accepted'] ?? $time), 'cooking_at' => isset($extra['cooking']) ? $at($extra['cooking']) : null, 'ready_at' => isset($extra['ready']) ? $at($extra['ready']) : null,
+                'done_at' => isset($extra['done']) ? $at($extra['done']) : null, 'created_at' => $at($time), 'updated_at' => $at($time)]);
+            $payment = $paid === null ? null : Payment::forceCreate(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => $cash, 'user_id' => $user->id, 'idempotency_key' => (string) Str::uuid(),
+                'subtotal' => intdiv($paid * 10, 11), 'tax' => $paid - intdiv($paid * 10, 11), 'total' => $paid, 'received' => $paid, 'change' => 0, 'created_at' => $at($time),
+                ...($state === 'refunded' ? ['refunded_at' => $at($time), 'refunded_by' => $user->id, 'refund_approved_by' => $user->id, 'refund_reason' => 'Guest changed their mind', 'refund_shift_id' => $shift->id] : [])]);
+            foreach ($lines as [$qty, $name, $price]) {
+                $order->lines()->forceCreate(['menu_item_id' => MenuItem::firstWhere('name', $name)?->id ?? $item->id, 'name' => $name, 'qty' => $qty, 'unit_price' => $price, 'options' => [], 'choice_ids' => [],
+                    'payment_id' => $payment?->id, ...(in_array($state, ['voided', 'refunded'], true) ? ['voided_at' => $at($time), 'void_reason' => 'Guest cancelled', 'voided_by' => $user->id] : [])]);
+            }
+
+            return $order;
+        };
+        $dish = fn (int $qty, int $total) => [[$qty, 'Chicken Biryani', intdiv($total * 10, 11 * $qty)]];
+
+        $make('#MK10270', '14:36', 'takeaway', null, 'Dimas', [[2, 'Cheese Burger', 35000], [2, 'Iced Orange', 25000], [1, 'Strawberry Cupcake', 28000]], 'paid', 162800, ['pickup' => 'T-018']);
+        if ($cookingVoid) {
+            $o = $make('#MK10266', '14:20', 'dine_in', 'Table 7', 'Rafi Ahmed', [[2, 'Cheese Burger', 35000], [1, 'French Fries', 22000]], 'open', null, ['source' => 'qr', 'status' => 'cooking', 'cooking' => '14:25']);
+        } else {
+            $o = $make('#MK10266', '14:20', 'dine_in', 'Table 7', 'Rafi Ahmed', [[1, 'French Fries', 22000], [2, 'Iced Water', 0]], 'voided', null, ['cooking' => '14:25']);
+        }
+        // Table 4: this order is served and unpaid; a second, older order on the same bill brings what is due to Rp 296.000.
+        $t4 = $make('#MK10265', '13:05', 'dine_in', 'Table 4', 'Tazrin Nahar', [[1, 'Margherita Pizza', 55000], [2, 'Iced Orange', 25000], [1, 'Chicken Biryani', 45000]], 'open', null,
+            ['source' => 'qr', 'phone' => '0812 3456 7890', 'accepted' => '13:06', 'cooking' => '13:07', 'ready' => '13:19', 'done' => '13:24']);
+        $make('#MK10261', '10:30', 'dine_in', null, 'Tazrin Nahar', [[1, 'Creamy Alfredo Pasta', 119100]], 'open', null, [], $t4->bill);
+        $make('#MK10262', '12:40', 'dine_in', 'Table 6', 'Nadia Islam', $dish(2, 212000), 'paid', 212000);
+        $make('#MK10259', '12:10', 'dine_in', 'Table 3', 'Arif Hasan', $dish(1, 49500), 'paid', 49500);
+        $make('#MK10257', '11:52', 'takeaway', null, 'Sari', $dish(2, 60000), 'refunded', 60000, ['pickup' => 'T-014', 'status' => 'voided']);
+        $make('#MK10255', '11:30', 'dine_in', 'Table 1', 'Joko', $dish(6, 318000), 'paid', 318000);
+        $make('#MK10251', '10:58', 'takeaway', null, 'Rina', $dish(3, 98000), 'paid', 98000, ['pickup' => 'T-012']);
+
+        // 115 older orders: 25 takeaway, 2 open, 1 voided (74.000), the rest paid (112 × 67.000, one of 82.700).
+        for ($i = 0; $i < 115; $i++) {
+            $time = $at('05:00')->addMinutes($i * 3)->format('H:i');
+            $take = $i < 25;
+            $number = sprintf('#MK0%04d', $i + 1);
+            $name = 'Guest '.($i + 1);
+            $table = 'Table '.[5, 2, 3, 5, 6][$i % 5];
+            $pickup = ['pickup' => sprintf('T-%03d', $i + 1)];
+            if ($i === 100 || $i === 101) {
+                $make($number, $time, 'dine_in', 'Table '.($i === 100 ? 8 : 9), $name, $dish(1, 67000), 'open');
+            } elseif ($i === 102) {
+                $make($number, $time, 'dine_in', 'Table 10', $name, [[1, 'Chicken Biryani', 74000]], 'voided');
+            } else {
+                $make($number, $time, $take ? 'takeaway' : 'dine_in', $take ? null : $table, $name, $dish(1, 67000), 'paid', $i === 50 ? 82700 : 67000, $take ? $pickup : []);
+            }
+        }
+        // The Waste (void) card: the 14:20 void wrote its stock off.
+        $line = OrderLine::where('name', 'French Fries')->first();
+        $ingredient = Ingredient::first();
+        $cookingVoid || StockMovement::forceCreate(['ingredient_id' => $ingredient->id, 'type' => 'waste_void', 'qty_change' => 0, 'balance_after' => $ingredient->stock_qty, 'unit_cost' => 0,
+            'reference_type' => $line->getMorphClass(), 'reference_id' => $line->id, 'note' => 'Waste (void) · 1 × French Fries', 'created_at' => $at('14:25')]);
+    }
+
+    /**
+     * Shift Logs sample at 14:32 on Thursday 10 Dec 2026: the design's six shifts (the cards of the design count 12 shifts and Rp 52.680.000, which its six rows cannot add up to).
+     * The viewer is an Owner so the log shows every cashier.
+     */
+    private static function shifts(): void
+    {
+        $at = fn (string $day, string $time) => CarbonImmutable::parse("2026-12-$day $time", 'Asia/Jakarta');
+        Carbon::setTestNow($at('10', '14:32'));
+        CarbonImmutable::setTestNow($at('10', '14:32'));
+
+        $tazrin = User::firstWhere('username', 'tazrin.nahar');
+        $tazrin->syncRoles('Owner');
+        $rafi = User::create(['name' => 'Rafi Ahmed', 'username' => 'rafi.ahmed', 'pin' => '123456'])->assignRole('Kasir');
+        $nadia = User::create(['name' => 'Nadia Islam', 'username' => 'nadia.islam', 'pin' => '123456'])->assignRole('Kasir');
+        $n = 0;
+        // [cashier, day, from, to (null = open), cash sales, expected, counted]
+        foreach ([[$tazrin, '10', '08:00', null, 8_420_000, 0, null], [$rafi, '09', '16:00', '23:05', 9_115_000, 2_310_000, 2_310_000], [$tazrin, '09', '08:00', '16:02', 7_960_000, 1_740_000, 1_725_000],
+            [$nadia, '08', '16:00', '23:10', 8_870_000, 2_105_000, 2_110_000], [$rafi, '08', '12:00', '20:00', 6_540_000, 1_480_000, 1_480_000], [$tazrin, '08', '08:00', '12:00', 3_210_000, 860_000, 860_000]] as [$who, $day, $from, $to, $sales, $expected, $counted]) {
+            $shift = Shift::forceCreate(['opened_by' => $who->id, 'opened_at' => $at($day, $from), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid(),
+                ...($to ? ['closed_by' => $who->id, 'closed_at' => $at($day, $to), 'expected_cash' => $expected, 'counted_cash' => $counted, 'difference' => $counted - $expected] : [])]);
+            $bill = Bill::forceCreate(['number' => 'FB-'.++$n, 'type' => 'takeaway', 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => "2026-12-$day", 'opened_at' => $at($day, $from)]);
+            DB::table('payments')->insert(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => 1, 'user_id' => $who->id, 'idempotency_key' => (string) Str::uuid(), 'subtotal' => $sales, 'total' => $sales, 'received' => $sales, 'created_at' => $at($day, $from)]);
+        }
+    }
+
+    /**
+     * Sales Report sample at 14:32 on Thursday 10 Dec 2026: 1-10 Dec has 1.186 orders (913 dine in), gross Rp 84,6 jt and net Rp 81,9 jt (2 refunds of Rp 60.000 on 3 Dec),
+     * 21-30 Nov the baseline for +12% / +11% / +8% / +3%, daily net sales in the design's bar proportions, and the design's five top items.
+     */
+    private static function sales(): void
+    {
+        $at = fn (string $d, string $t = '12:00') => CarbonImmutable::parse("$d $t", 'Asia/Jakarta');
+        Carbon::setTestNow($at('2026-12-10', '14:32'));
+        CarbonImmutable::setTestNow($at('2026-12-10', '14:32'));
+        self::admin();
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('2026-11-20', '08:00'), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid()]);
+
+        $cur = [58, 64, 52, 70, 92, 100, 74, 61, 68, 80];
+        $prev = array_map(fn ($v) => (int) round($v * (719 / 1.11) / 619), [52, 49, 60, 55, 71, 87, 66, 58, 57, 64]);
+        // [dates, percent of the tallest bar, orders, refunds paid on the 3rd day, discount ratio, net sales of the period]
+        $periods = [[array_map(fn ($i) => sprintf('2026-12-%02d', $i), range(1, 10)), $cur, 1186, 120_000, 0.0315, 81_900_000], [array_map(fn ($i) => sprintf('2026-11-%02d', $i), range(21, 30)), $prev, 1098, 0, 0.02385, 73_780_000]];
+        $n = 0;
+        $first = [];
+        foreach ($periods as [$days, $pcts, $orders, $refunds, $discount, $net]) {
+            $counts = array_map(fn ($p) => intdiv($p * $orders, array_sum($pcts)), $pcts);
+            $counts[5] += $orders - array_sum($counts);
+            foreach ($days as $i => $date) {
+                $total = (int) round($pcts[$i] * $net / array_sum($pcts)) + ($i === 2 ? $refunds : 0);
+                $fixed = $refunds && $i === 2 ? 2 : 0;
+                $rest = $total - $fixed * 60_000;
+                for ($k = 0; $k < $counts[$i]; $k++, $n++) {
+                    $refunded = $k < $fixed; // the refunded payments are Rp 60.000 each; the rest of the day shares what is left
+                    $paid = $refunded ? 60_000 : intdiv($rest, $counts[$i] - $fixed) + ($k === $fixed ? $rest % ($counts[$i] - $fixed) : 0);
+                    $off = (int) round($paid * $discount);
+                    $when = $at($date, sprintf('%02d:%02d', 8 + intdiv($k * 12, $counts[$i]), $k % 60));
+                    $bill = Bill::forceCreate(['number' => 'FB-'.$n, 'type' => $n < 913 || $date < '2026-12-01' ? 'dine_in' : 'takeaway', 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => $date, 'opened_at' => $when]);
+                    $id = DB::table('payments')->insertGetId(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => 1, 'user_id' => $user->id, 'idempotency_key' => (string) Str::uuid(),
+                        'subtotal' => $paid + $off, 'bill_discount_type' => $off ? 'amount' : null, 'bill_discount_value' => $off, 'bill_discount_amount' => $off, 'total' => $paid, 'received' => $paid, 'created_at' => $when,
+                        ...($refunded ? ['refunded_at' => $when->addHour(), 'refund_shift_id' => $shift->id, 'refunded_by' => $user->id, 'refund_approved_by' => $user->id, 'refund_reason' => 'Changed mind'] : [])]);
+                    $first[$date][$k] = [$id, $bill->id];
+                }
+            }
+        }
+        // The five top items: one big order each, on a payment of 6 Dec. Net sales are what the design shows (qty, Rp jt).
+        foreach ([['Chicken Biryani', 214, 9_600_000, 'food-biryani'], ['Cheese Burger', 198, 6_900_000, 'food-burger'], ['Iced Orange', 176, 4_400_000, 'cat-drinks'], ['Margherita Pizza', 121, 6_700_000, 'food-pizza'], ['French Fries', 117, 2_600_000, 'cat-snacks']] as $i => [$name, $qty, $revenue, $asset]) {
+            // The design's thumbnails are its own photos (not the cleaned-up menu cut-outs).
+            if (is_file($photo = base_path("../maple-design-system-work/assets/$asset.png"))) {
+                Storage::disk('public')->put("menu/sales-$i.png", file_get_contents($photo));
+                MenuItem::firstWhere('name', $name)->forceFill(['photo_path' => "menu/sales-$i.png"])->save();
+            }
+            [$paymentId, $billId] = $first['2026-12-06'][$i + 5];
+            $order = Order::forceCreate(['bill_id' => $billId, 'number' => '#SR'.($i + 1), 'source' => 'cashier', 'status' => 'served', 'created_at' => $at('2026-12-06'), 'updated_at' => $at('2026-12-06')]);
+            $unit = (int) ceil($revenue / $qty);
+            $order->lines()->forceCreate(['menu_item_id' => ($m = MenuItem::firstWhere('name', $name))->id, 'name' => $name, 'qty' => $qty, 'unit_price' => $unit, 'discount_amount' => $qty * $unit - $revenue, 'options' => [], 'choice_ids' => [], 'payment_id' => $paymentId]);
+        }
     }
 
     /** The design header reads "Admin": the sample user is an Admin with every permission. */

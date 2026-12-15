@@ -66,15 +66,15 @@ Source: design fidelity branch (masks in `docs/design/1x/manifest.json`, hidden 
 | Settings: Test print, printer status/connection, printing toggles, receipt content checks | roadmap: QZ Tray |
 | Bundles (not in Phase 1 screens) | roadmap |
 
-### Not covered by the roadmap (proposed — needs owner decision)
+### Not covered by the original roadmap (rows marked **decided** were placed by the owner on 2026-12-15; the rest are still proposed)
 | Element (screen) | Proposed placement |
 |---|---|
-| POS guest split (split by item per guest, "Pay Guest N", all-paid summary; 3 skipped fidelity keys) and "Split equally" tab | Phase 3 (with Order History; needs a guest model and a changed post-payment flow) |
-| Takeaway "Paid" pickup-number dialog on /pos after payment (1 skipped key; today it redirects to the receipt page) | Phase 1.5 (payment flow change, same work as manual QRIS/Debit) |
-| POS product card favourite heart and rating row | Phase 4 (needs Customers and feedback data) |
+| POS guest split (split by item per guest, "Pay Guest N", all-paid summary; 3 skipped fidelity keys) and "Split equally" tab | **Decided: Phase 3** (with Order History; needs a guest model and a changed post-payment flow) |
+| Takeaway "Paid" pickup-number dialog on /pos after payment (1 skipped key; today it redirects to the receipt page) | **Decided: Phase 2** (was proposed for 1.5; payment flow change, same work as manual QRIS/Debit) |
+| POS product card favourite heart and rating row | **Decided: Phase 4** (needs Customers and feedback data) |
 | POS category tile images | Phase 2 (menu management extension) |
 | Ready toast "Mark served" action (dropped; use the Ready panel) | Phase 1.5 |
-| Menu row "more" (...) menu; "Delete item" (items cannot be deleted, only deactivated); Ingredient "Delete" (app deactivates) | Phase 3 (needs Order History so deletion rules are clear) |
+| Menu row "more" (...) menu; "Delete item" (items cannot be deleted, only deactivated); Ingredient "Delete" (app deactivates) | **Decided: Phase 3** (needs Order History so deletion rules are clear) |
 | Goods Receipt "Photo of note" button; totals "Discount" row | Phase 2 |
 | Role descriptions (list cards and Add role field) | Phase 3 (with staff management) |
 | Tables: "Manage areas", "Download PNG / PDF", "Add Wi-Fi name and password" | Phase 3 (Wi-Fi with full Settings), Download PNG/PDF Phase 4 |

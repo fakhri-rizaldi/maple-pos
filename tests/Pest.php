@@ -53,7 +53,7 @@ expect()->extend('toBeOne', function () {
 
 /** Ingredient in pcs with a stock level (needs UnitSeeder). */
 // Every staff screen reachable from the sidebar; add new routes here.
-const STAFF_ROUTES = ['/dashboard', '/pos', '/kitchen', '/menu', '/ingredients', '/suppliers', '/users', '/tables', '/access', '/goods-receipts', '/stock-history', '/settings'];
+const STAFF_ROUTES = ['/dashboard', '/pos', '/kitchen', '/orders', '/shifts', '/reports/sales', '/menu', '/ingredients', '/suppliers', '/users', '/tables', '/access', '/goods-receipts', '/stock-history', '/settings'];
 
 function stocked(string $name, float $stock): Ingredient
 {

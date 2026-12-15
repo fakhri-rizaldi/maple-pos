@@ -192,11 +192,16 @@ category, item detail, cart, name/phone, sent / status screen).
 ## 11. Later phases (for orientation only, each gets its own design pass)
 
 - **Phase 2 · Stock control**: Stock Opname (blind count + approval), waste logging, Parameters page,
-  Goods Receipt "Suggested to buy", supplier payment terms.
+  Goods Receipt "Suggested to buy", supplier payment terms, takeaway pickup-number dialog after payment
+  (decided 2026-12-15).
+- **Phase 1.5 · Operational readiness** (done 2026-12-15): Order History, Shift Logs, Sales Report, demo history.
+  QRIS/Debit manual recording deferred (cash only for now).
 - **Phase 3 · Reports and staff**: Order History (+ refund with PIN), Shift Logs, Sales Report, Attendance
-  (+ change shift), Customers (+ remove personal data), full Settings, notification bell + matrix.
+  (+ change shift), Customers (+ remove personal data), full Settings, notification bell + matrix,
+  guest split bill (per guest + split equally) and menu item delete (decided 2026-12-15).
+  Order History, Shift Logs and Sales Report were pulled forward into Phase 1.5.
 - **Phase 4 · Smart and extras**: Insights & Forecast (+ Gemini, INSIGHTS-FORMULAS.md), bundles, dashboard
-  banner, QZ Tray, QRIS gateway.
+  banner, QZ Tray, QRIS gateway, menu favourites and ratings (decided 2026-12-15).
 
 ## 12. Approaches considered
 

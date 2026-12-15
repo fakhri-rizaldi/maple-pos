@@ -1,0 +1,55 @@
+#!/usr/bin/env python3 -I
+"""Headless 1x references + manifest entries for pages 16-18 (no live FigCraft app needed; uses figcraft-cli).
+Run: python3 -I scripts/export-design-headless.py   (adds/overwrites only the keys below in docs/design/1x/manifest.json)"""
+import os, re, json, subprocess, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = f'{ROOT}/docs/design/1x'
+FILE = os.path.expanduser('~/Project/maple-design-system-work/Maple Design System.figcraft')
+# key -> (page, frame name, route, state); frame = inner 1440x960 app screen (no title strip)
+K = {
+ 'orders-all': ('16 Screens · Order History', 'Order History / All orders', '/orders', 'list, Today, all statuses'),
+ 'orders-detail': ('16 Screens · Order History', 'Order History / Order detail', '/orders', 'order detail side panel open'),
+ 'orders-void': ('16 Screens · Order History', 'Order History / Void items', '/orders', 'Void items dialog'),
+ 'shifts-all': ('17 Screens · Shift Logs', 'Shift Logs / All shifts', '/shifts', 'list'),
+ 'sales-report': ('18 Screens · Sales Report', 'Sales Report / This month', '/reports/sales', 'this month'),
+ 'sales-custom-range': ('18 Screens · Sales Report', 'Sales Report / Custom range', '/reports/sales', 'date range picker open'),
+}
+TIME = re.compile(r'\d{1,2}:\d{2}|\b(Today|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d\d\b|\bthis month\b', re.I)
+
+def main():
+    tmp = tempfile.mkdtemp()
+    subprocess.run(['figcraft-cli', 'convert', FILE, f'{tmp}/d.json'], check=True, capture_output=True)
+    n = json.load(open(f'{tmp}/d.json'))['nodes']
+    g = lambda i: n[str(i)]
+    man = json.load(open(f'{OUT}/manifest.json'))
+    for key, (page, frame, route, state) in K.items():
+        fid = int(next(i for i, x in n.items() if x['type'] == 'frame' and x['name'] == frame))
+        W, H = round(g(fid)['width']), round(g(fid)['height'])
+        ms = []
+        def has_export(i): return any(g(c).get('characters', '').startswith('Export') or has_export(c) for c in g(i).get('children', []))
+        def walk(i, X0, Y0, par):  # boxes relative to the screen frame (its own offset is skipped)
+            x = g(i)
+            if x.get('visible') is False: return
+            t = x.get('transform', [1, 0, 0, 1, 0, 0]); X, Y = (X0 + t[4], Y0 + t[5]) if par else (0, 0)
+            nm, tx, pn = x['name'], x.get('characters') or '', par['name'] if par else ''
+            w, h, why = x['width'], x['height'], None
+            if nm == 'Icon Button' and pn == 'Header' and Y < 40: why = 'header bell'
+            elif nm == 'Photo' and pn == 'Avatar': why = 'user avatar photo (no avatar feature)'
+            elif nm == 'Nav' and pn == 'Sidebar': why = 'sidebar nav list (band; later-module items shift the rest)'
+            elif x['type'] == 'text' and TIME.search(tx): why = f'clock/date "{tx[:24]}"'
+            elif nm == 'Button' and has_export(i): why = 'Export button (export not built)'
+            if why:
+                bx = [round(X), round(Y), round(w), round(h)]
+                bx[2] = min(bx[2], W - bx[0]); bx[3] = min(bx[3], H - bx[1])  # clamp to the viewport
+                ms.append((bx, f'{why} ({x["id"]})'))
+            for c in x.get('children', []): walk(c, X, Y, x)
+        walk(fid, 0, 0, None)
+        png = f'{OUT}/{key}.png'
+        subprocess.run(['figcraft-cli', 'export', FILE, '--node', str(fid), '--scale', '1', '-o', png], check=True, capture_output=True)
+        man[key] = dict(frame=frame, page=page, node=fid, viewport=[W, H], route=route, state=state,
+                        masks=[b for b, _ in ms], threshold=0.01, mask_notes=[w for _, w in ms])
+    json.dump(man, open(f'{OUT}/manifest.json', 'w'), indent=1, ensure_ascii=False)
+
+if __name__ == '__main__':
+    main()
