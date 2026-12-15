@@ -32,6 +32,9 @@ return new class extends Migration
                 select (p.meta->>'days')::int from suppliers s join parameter_values p on p.\"group\" = 'payment_term' and p.name = s.payment_terms where s.id = g.supplier_id
             ), 0)
             where g.status = 'posted'");
+
+        // Purchases made before payment tracking are history, not debt: only receipts posted after deploy are tracked.
+        DB::table('goods_receipts')->where('status', 'posted')->whereNull('paid_at')->update(['paid_at' => DB::raw('posted_at')]);
     }
 
     public function down(): void

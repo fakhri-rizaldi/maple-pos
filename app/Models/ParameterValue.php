@@ -46,6 +46,8 @@ class ParameterValue extends Model
             foreach ($columns as [$table, $column]) {
                 // Reasons are free text on old records; only the lists that were selects or typed fields are back-filled.
                 if (in_array($group, ['ingredient_category', 'table_area', 'payment_term'], true)) {
+                    // Legacy values with stray spaces would split one value in two: store the trimmed text.
+                    DB::table($table)->whereRaw("$column <> btrim($column)")->update([$column => DB::raw("btrim($column)")]);
                     DB::table($table)->whereNotNull($column)->distinct()->pluck($column)->sort()->each(fn ($v) => self::ensure($group, $v));
                 }
             }

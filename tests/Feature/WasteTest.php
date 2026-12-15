@@ -119,3 +119,9 @@ it('counts the reason as in use, so it cannot be deleted', function () {
     $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->delete("/parameters/waste_reason/{$id}")->assertStatus(409);
     expect(ParameterValue::usage('waste_reason'))->toBe(['Spoiled' => 1]);
 });
+
+it('hides the stock count in the too-much message from users without stock.history', function () {
+    waste(['qty' => 6000])->assertSessionHasErrors(['qty' => 'More than the stock on hand.']);
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
+    waste(['qty' => 6000])->assertSessionHasErrors(['qty' => 'Only 5000 g in stock.']);
+});

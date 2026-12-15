@@ -47,7 +47,13 @@ it('backfills term days and the due date of posted receipts in the migration', f
     $draft = GoodsReceipt::forceCreate(['number' => 'GR-D', 'supplier_id' => $s->id, 'received_on' => '2026-12-01', 'user_id' => $this->owner->id]);
     DB::table('goods_receipts')->update(['due_on' => null]);
 
+    $oldPaid = payable($s, '2026-12-01');
+    DB::table('goods_receipts')->where('id', $oldPaid->id)->update(['posted_at' => '2026-12-02 09:00', 'due_on' => null]);
+
     (require database_path('migrations/2026_12_16_000007_add_payment_due_to_goods_receipts.php'))->backfill();
+
+    // Receipts posted before this migration are history, not debt: marked paid when posted, by nobody.
+    expect($oldPaid->fresh())->paid_at->not->toBeNull()->paid_by->toBeNull()->and($posted->fresh()->paid_at->toDateString())->toBe($posted->fresh()->posted_at->toDateString());
 
     expect(ParameterValue::paymentDays('Transfer · 14 days'))->toBe(14)->and(ParameterValue::paymentDays('Cash'))->toBe(0)
         ->and($posted->fresh()->due_on->toDateString())->toBe('2026-12-15')->and($draft->fresh()->due_on)->toBeNull();
@@ -80,8 +86,13 @@ it('marks a receipt paid and undoes it, with audit, and only for posted receipts
     $this->delete("/supplier-payables/{$gr->id}/paid")->assertRedirect();
     expect($gr->fresh())->paid_at->toBeNull()->paid_by->toBeNull();
 
+    $old = payable($s, '2026-12-01', paid: '2026-12-01 10:00'); // paid more than 7 days ago: the UI no longer offers undo
+    $this->delete("/supplier-payables/{$old->id}/paid")->assertStatus(422);
+    expect($old->fresh()->paid_at)->not->toBeNull();
+
     $draft = GoodsReceipt::forceCreate(['number' => 'GR-X', 'supplier_id' => $s->id, 'received_on' => '2026-12-01', 'user_id' => $this->owner->id]);
     $this->post("/supplier-payables/{$draft->id}/paid")->assertStatus(422);
+    $this->delete("/supplier-payables/{$draft->id}/paid")->assertStatus(422);
 });
 
 it('needs master.suppliers to mark paid or undo', function () {

@@ -15,15 +15,15 @@ class Restock
     public const LIMIT = 5;
 
     /** @return list<array<string, mixed>> the ingredients running out first, at most LIMIT */
-    public static function suggestions(?CarbonImmutable $now = null): array
+    public static function suggestions(?CarbonImmutable $now = null, bool $withStock = true): array
     {
         $now = $now ?? CarbonImmutable::now();
         $today = BusinessDay::date($now);
         [$h, $m] = array_map('intval', explode(':', Setting::get('business_day_start')));
         $from = $today->subDays(self::DAYS - 1)->setTime($h, $m); // the window includes the running business day
 
-        // One grouped query for all usage. Sales are negative; a negative total (net returns) counts as no usage.
-        $usage = DB::table('stock_movements')->whereIn('type', ['sale', 'waste_void', 'waste_spoiled'])->where('created_at', '>=', $from)
+        // One grouped query for all usage. Sales are negative and return_void (a voided sale) positive, so they net out; a negative total counts as no usage.
+        $usage = DB::table('stock_movements')->whereIn('type', ['sale', 'return_void', 'waste_void', 'waste_spoiled'])->where('created_at', '>=', $from)
             ->groupBy('ingredient_id')->selectRaw('ingredient_id, -sum(qty_change) as used')->havingRaw('-sum(qty_change) > 0')->pluck('used', 'ingredient_id');
         if ($usage->isEmpty()) {
             return [];
@@ -63,7 +63,9 @@ class Restock
             ];
         }
         usort($rows, fn ($a, $b) => [$a['days_left'], $a['name']] <=> [$b['days_left'], $b['name']]);
+        $rows = array_slice($rows, 0, self::LIMIT);
 
-        return array_slice($rows, 0, self::LIMIT);
+        // Without stock.history the card shows what to buy and when, never how much is on hand.
+        return $withStock ? $rows : array_map(fn ($r) => array_diff_key($r, array_flip(['stock', 'days_left', 'tone', 'daily_usage'])), $rows);
     }
 }

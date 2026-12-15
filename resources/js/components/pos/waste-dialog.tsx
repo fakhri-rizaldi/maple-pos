@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export type WasteForm = {
-    ingredients: { id: number; name: string; base_unit_id: number; stock_qty: number }[];
+    ingredients: { id: number; name: string; base_unit_id: number }[];
     units: { id: number; symbol: string; type: string; factor: number }[];
     reasons: string[];
 };

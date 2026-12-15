@@ -127,6 +127,8 @@ class SupplierController extends Controller
 
     public function undoPaid(GoodsReceipt $goodsReceipt): RedirectResponse
     {
+        abort_unless($goodsReceipt->status === 'posted', 422, 'Only posted receipts can be unpaid.');
+        abort_if($goodsReceipt->paid_at && $goodsReceipt->paid_at->lt(now()->subDays(7)), 422, 'Payments older than 7 days cannot be undone.');
         if ($goodsReceipt->paid_at) {
             $goodsReceipt->forceFill(['paid_at' => null, 'paid_by' => null])->save();
             Audit::log('goods_receipt.unpaid', $goodsReceipt, ['number' => $goodsReceipt->number]);

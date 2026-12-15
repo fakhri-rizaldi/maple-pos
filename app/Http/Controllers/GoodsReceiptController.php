@@ -54,7 +54,7 @@ class GoodsReceiptController extends Controller
                 'status' => $gr->status,
             ]),
             'today' => BusinessDay::date()->toDateString(),
-            'restock' => $request->user()->can('stock.receive') ? Restock::suggestions() : [],
+            'restock' => $request->user()->can('stock.receive') ? Restock::suggestions(withStock: $request->user()->can('stock.history')) : [],
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
             'stats' => [
                 'received' => (int) (clone $month)->sum('total'),
@@ -206,7 +206,7 @@ class GoodsReceiptController extends Controller
                     // Same rounding as save(): a line that adds nothing would break the average cost.
                     $v->errors()->add("lines.$n.qty", 'Quantity is too small.');
                 }
-                $total += round($line['qty'] * $line['price']);
+                $total += round(round((float) $line['qty'], 3) * $line['price']);
             }
             if ((int) ($v->getData()['discount'] ?? 0) > $total) {
                 $v->errors()->add('discount', 'The discount cannot be more than the subtotal.');
@@ -253,7 +253,15 @@ class GoodsReceiptController extends Controller
         $state = [];
         // Same spread as StockLedger::receive, so the preview shows the cost the post will book.
         $totals = collect($lines)->values()->map(fn ($l) => is_array($l) && is_numeric($l['qty'] ?? null) && is_numeric($l['price'] ?? null) ? (int) round(round((float) $l['qty'], 3) * (int) $l['price']) : 0)->all();
-        $shares = $draft ? StockLedger::spreadDiscount($totals, max(0, min($discount, array_sum($totals)))) : array_fill(0, count($totals), 0);
+        $shares = array_fill(0, count($totals), 0);
+        if ($draft) {
+            // Spread in posting order (ingredient id, then entry order) so tie-breaks match StockLedger::receive.
+            $order = array_keys($totals);
+            usort($order, fn ($a, $b) => [(int) ($lines[$a]['ingredient_id'] ?? 0), $a] <=> [(int) ($lines[$b]['ingredient_id'] ?? 0), $b]);
+            foreach (StockLedger::spreadDiscount(array_map(fn ($k) => $totals[$k], $order), max(0, min($discount, array_sum($totals)))) as $pos => $share) {
+                $shares[$order[$pos]] = $share;
+            }
+        }
 
         return collect($lines)->values()->map(function ($line, $n) use ($units, $draft, &$state, $shares) {
             $line = is_array($line) ? $line : [];

@@ -21,7 +21,7 @@ class WasteController extends Controller
     public static function dialogProps(): array
     {
         return [
-            'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id', 'stock_qty']),
+            'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id']),
             'units' => Unit::where('is_active', true)->orderBy('factor')->get(['id', 'symbol', 'type', 'factor']),
             'reasons' => ParameterValue::options('waste_reason'),
         ];
@@ -48,7 +48,7 @@ class WasteController extends Controller
             throw ValidationException::withMessages(['qty' => 'Quantity is too small for the base unit.']);
         }
 
-        DB::transaction(function () use ($data, $ingredient, $qty) {
+        DB::transaction(function () use ($data, $ingredient, $qty, $request) {
             // The row lock serialises double submits and the stock check: the second caller waits, then sees the key.
             $locked = Ingredient::lockForUpdate()->findOrFail($ingredient->id);
             if ($existing = StockMovement::firstWhere('idempotency_key', $data['idempotency_key'])) {
@@ -57,7 +57,8 @@ class WasteController extends Controller
                 return;
             }
             if ($qty > $locked->stock_qty) {
-                throw ValidationException::withMessages(['qty' => "Only {$locked->stock_qty} {$ingredient->baseUnit->symbol} in stock."]);
+                // Users without stock.history must not learn the count from the error.
+                throw ValidationException::withMessages(['qty' => $request->user()->can('stock.history') ? "Only {$locked->stock_qty} {$ingredient->baseUnit->symbol} in stock." : 'More than the stock on hand.']);
             }
             $note = $data['reason'].(filled($data['note'] ?? null) ? " · {$data['note']}" : '');
             StockLedger::move($locked, -$qty, 'waste_spoiled', note: $note, idempotencyKey: $data['idempotency_key'], wasteReason: $data['reason']);

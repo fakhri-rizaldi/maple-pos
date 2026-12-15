@@ -153,3 +153,30 @@ it('saves buy every within 1 to 90 days', function () {
     $put(91)->assertSessionHasErrors('buy_every_days');
     expect($i->fresh()->buy_every_days)->toBe(3);
 });
+
+it('nets a voided sale out of usage', function () {
+    $i = usedIngredient('Beef', 100, 50);
+    StockMovement::forceCreate(['ingredient_id' => $i->id, 'type' => 'return_void', 'qty_change' => 50, 'balance_after' => 0, 'unit_cost' => 0, 'created_at' => CarbonImmutable::parse('2026-12-10 10:05', 'Asia/Jakarta')]);
+
+    expect(Restock::suggestions())->toBe([]);
+});
+
+it('gives users without stock.history the buy quantity but no stock figures', function () {
+    usedIngredient('Beef', 100, 1400);
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')));
+    $json = json_encode($this->get('/goods-receipts')->assertOk()->assertInertia(fn ($p) => $p->has('restock.0.buy_units')->has('restock.0.order_by')->missing('restock.0.stock')->missing('restock.0.days_left'))->viewData('page')['props']['restock']);
+    expect($json)->not->toContain('stock')->not->toContain('days_left');
+
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
+    $this->get('/goods-receipts')->assertInertia(fn ($p) => $p->has('restock.0.stock')->has('restock.0.days_left'));
+});
+
+it('sends no stock_qty to the waste dialog on Kitchen or Stock History for users without stock.history', function () {
+    usedIngredient('Beef', 100, 0);
+    $this->actingAs($dapur = tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')));
+    foreach (['/kitchen'] as $url) {
+        expect(json_encode($this->get($url)->assertOk()->viewData('page')['props']))->not->toContain('stock_qty');
+    }
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
+    expect(json_encode($this->get('/stock-history')->assertOk()->viewData('page')['props']['waste']))->not->toContain('stock_qty');
+});

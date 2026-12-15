@@ -77,6 +77,9 @@ class ParameterController extends Controller
             if ($used > 0 && $data['type'] !== $model->type) {
                 throw ValidationException::withMessages(['type' => 'The type cannot change once the unit is used.']);
             }
+            if ($used > 0 && (float) $data['factor'] !== (float) $model->factor) {
+                throw ValidationException::withMessages(['factor' => 'The factor cannot change once the unit is used.']);
+            }
         } elseif ($group === 'menu_categories') {
             $data = $this->categoryData($request, $model);
         } else {

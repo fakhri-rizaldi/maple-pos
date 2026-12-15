@@ -60,6 +60,7 @@ it('refuses to delete a unit in use or change its type, but lets it be deactivat
 
     $this->deleteJson("/parameters/units/{$kg->id}")->assertStatus(409)->assertJsonPath('message', fn ($m) => str_contains($m, 'in use'));
     $this->putJson("/parameters/units/{$kg->id}", ['name' => 'Kilogram', 'symbol' => 'kg', 'type' => 'volume', 'factor' => 1000, 'is_active' => true])->assertStatus(422)->assertJsonValidationErrors('type');
+    $this->putJson("/parameters/units/{$kg->id}", ['name' => 'Kilogram', 'symbol' => 'kg', 'type' => 'weight', 'factor' => 1001, 'is_active' => true])->assertStatus(422)->assertJsonValidationErrors('factor');
     $this->put("/parameters/units/{$kg->id}", ['name' => 'Kilogram', 'symbol' => 'kg', 'type' => 'weight', 'factor' => 1000, 'is_active' => false])->assertRedirect();
     expect($kg->fresh()->is_active)->toBeFalse();
     $this->get('/parameters')->assertInertia(fn (Assert $p) => $p->where('rows', fn ($r) => collect($r)->firstWhere('symbol', 'kg')['used'] === 1));
@@ -210,3 +211,12 @@ it('keeps category photo changes behind master.parameters', function (string $ro
     $cat = MenuCategory::first();
     $this->put("/parameters/menu_categories/{$cat->id}", ['name' => 'X', 'is_active' => true, 'photo' => UploadedFile::fake()->image('a.jpg')])->assertForbidden();
 })->with(['Kasir', 'Dapur']);
+
+it('trims legacy values with stray spaces when seeding from data', function () {
+    $i = Ingredient::create(['name' => 'Tea', 'base_unit_id' => Unit::where('symbol', 'g')->value('id'), 'category' => 'Dry goods ']);
+    DB::table('ingredients')->where('id', $i->id)->update(['category' => 'Dry goods ']);
+    ParameterValue::seedFromData();
+
+    expect($i->fresh()->category)->toBe('Dry goods')->and(ParameterValue::where(['group' => 'ingredient_category', 'name' => 'Dry goods'])->count())->toBe(1)
+        ->and(ParameterValue::where('name', 'like', 'Dry goods %')->count())->toBe(0);
+});

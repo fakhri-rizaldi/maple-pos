@@ -39,9 +39,10 @@ type Receipt = {
 type Suggestion = {
     id: number;
     name: string;
-    days_left: number;
-    tone: "danger" | "warning" | "success";
-    stock: number;
+    // Absent for users without stock.history: the card then shows what to buy, never the stock on hand.
+    days_left?: number;
+    tone?: "danger" | "warning" | "success";
+    stock?: number;
     buy_units: number;
     unit_name: string;
     base_qty: number;
@@ -72,6 +73,7 @@ function suggestionLine(s: Suggestion) {
     return `${qty(s.buy_units)} ${name}${measure ? "" : ` (${qty(s.base_qty)} ${s.base_unit})`}`;
 }
 function daysLeft(s: Suggestion) {
+    if (s.stock === undefined || s.days_left === undefined) return null;
     if (s.stock <= 0) return "Out of stock";
     const d = Math.floor(s.days_left);
     return d < 1 ? "Under a day" : `${d} ${d === 1 ? "day" : "days"} left`;
@@ -263,7 +265,7 @@ export default function GoodsReceipts({
                                     <span className="text-body-strong text-foreground">{s.name}</span>
                                     <span className="text-caption text-muted-foreground">{suggestionLine(s)}</span>
                                 </div>
-                                <Badge tone={s.tone}>{daysLeft(s)}</Badge>
+                                {s.tone && <Badge tone={s.tone}>{daysLeft(s)}</Badge>}
                             </div>
                         ))}
                         <div className="flex-1" aria-hidden />
