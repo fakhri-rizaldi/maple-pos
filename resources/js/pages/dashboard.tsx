@@ -237,7 +237,7 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
     const dateLine = `${date.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Jakarta" })}, ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })} · ${clock(date.toISOString())}`;
     const ceiling = niceCeil(Math.max(1, ...(sales_by_hour ?? []).map((h) => h.total)));
     const dense = (hours ?? []).length > 14; // round-the-clock hours: narrower bars and "10" instead of "10:00"
-    const barData = (hours ?? []).map((h) => ({ hour: h, label: dense ? String(h).padStart(2, "0") : `${String(h).padStart(2, "0")}:00`, total: sales_by_hour?.find((x) => x.hour === h)?.total ?? 0 }));
+    const barData = (hours ?? []).map((h) => ({ hour: h, label: dense ? String(h).padStart(2, "0") : `${String(h).padStart(2, "0")}:00`, total: sales_by_hour?.find((x) => x.hour === h)?.total ?? 0, track: ceiling }));
     const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const peak = (sales_by_hour ?? []).reduce<{ hour: number; total: number } | null>((p, h) => (!p || h.total > p.total ? h : p), null);
 
@@ -281,13 +281,16 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
                                     <h3 className="flex-1 text-h4 text-foreground">Sales by hour</h3>
                                     {peak && <Badge tone="primary">Peak {String(peak.hour).padStart(2, "0")}:00</Badge>}
                                 </div>
-                                <div className="relative" role="img" aria-label="Sales by hour">
-                                    <ChartContainer config={{ total: { label: "Sales", color: "var(--color-chart-1)" } }} className="aspect-auto h-[214px] w-full">
+                                <div className="relative min-h-[214px] flex-1" role="img" aria-label="Sales by hour">
+                                    <ChartContainer config={{ total: { label: "Sales", color: "var(--color-chart-1)" } }} className="absolute inset-0 aspect-auto">
                                         <BarChart data={barData} margin={{ top: 22, right: 0, left: 0, bottom: 0 }}>
                                             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
+                                            {/* track on its own axis so it sits under each bar: Recharts draws no background for zero bars */}
+                                            <XAxis xAxisId="track" dataKey="label" hide />
                                             <YAxis hide domain={[0, ceiling]} />
                                             <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(v) => <span className="font-medium text-foreground">{formatRupiah(Number(v))}</span>} />} />
-                                            <Bar dataKey="total" fill="var(--color-total)" radius={12} maxBarSize={dense ? 20 : 40} background={{ fill: "var(--color-secondary)", radius: 12, opacity: 0.5 }} isAnimationActive={!reduceMotion}>
+                                            <Bar xAxisId="track" dataKey="track" fill="var(--secondary)" radius={12} maxBarSize={dense ? 20 : 40} isAnimationActive={false} tooltipType="none" activeBar={false} />
+                                            <Bar dataKey="total" fill="var(--color-total)" radius={12} maxBarSize={dense ? 20 : 40} isAnimationActive={!reduceMotion}>
                                                 {barData.map((d) => (
                                                     <Cell key={d.hour} fill={peak && d.hour === peak.hour ? "var(--color-chart-2)" : "var(--color-chart-1)"} />
                                                 ))}
