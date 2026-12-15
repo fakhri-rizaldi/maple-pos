@@ -161,18 +161,22 @@ class CustomerController extends Controller
 
     public function update(Request $request, Customer $customer): RedirectResponse
     {
-        abort_if($customer->anonymised_at, 422, 'Personal data of this customer was removed.');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => ['required', 'string', 'max:30', fn ($a, $v, $fail) => preg_match(Customers::PHONE_RULE, preg_replace('/[\s\-]+/', '', $v)) || $fail('Enter a valid phone number.')],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
         $phone = Customers::normalizePhone($data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a valid phone number.']);
-        if (Customer::where('phone', $phone)->whereKeyNot($customer->id)->exists()) {
-            throw ValidationException::withMessages(['phone' => 'Another customer already has this number.']);
-        }
-        $customer->forceFill(['name' => trim($data['name']), 'phone' => $phone, 'note' => ($data['note'] ?? null) ?: null])->save();
-        Audit::log('customer.updated', $customer); // no personal data in the log
+        DB::transaction(function () use ($customer, $data, $phone) {
+            // Locked like removeData: a removal that got there first must not be overwritten.
+            $customer = Customer::lockForUpdate()->findOrFail($customer->id);
+            abort_if($customer->anonymised_at, 422, 'Personal data of this customer was removed.');
+            if (Customer::where('phone', $phone)->whereKeyNot($customer->id)->exists()) {
+                throw ValidationException::withMessages(['phone' => 'Another customer already has this number.']);
+            }
+            $customer->forceFill(['name' => trim($data['name']), 'phone' => $phone, 'note' => ($data['note'] ?? null) ?: null])->save();
+            Audit::log('customer.updated', $customer); // no personal data in the log
+        });
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Customer saved']);
 
         return back();

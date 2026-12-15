@@ -10,13 +10,17 @@ use Illuminate\Support\Facades\DB;
 /** Customers come from orders, and only with a phone number: the same normalised phone is the same customer, no phone means no customer. */
 class Customers
 {
+    /** The phone format of the guest QR form and the POS takeaway form; the customer edit form uses it too (after dropping spaces and dashes). */
+    public const PHONE_RULE = '/^(\+62|08)\d{7,13}$/';
+
     /** Digits only, a leading 0 or +62 becomes 62 ("0812…", "+62 812…", "62812…" are one number). Null when it does not look like a phone. */
     public static function normalizePhone(?string $phone): ?string
     {
         $digits = preg_replace('/\D+/', '', (string) $phone);
-        $digits = preg_replace('/^(0|620)/', '62', $digits); // "0812…" and "+62 0812…"
+        $digits = preg_replace('/^0/', '62', $digits);
 
-        return preg_match('/^62\d{8,13}$/', $digits) ? $digits : null;
+        // 62 plus 7-14 digits: exactly what PHONE_RULE lets through (08 + 7-13 digits, or +62 + 7-13 digits).
+        return preg_match('/^62\d{7,14}$/', $digits) ? $digits : null;
     }
 
     /** "0812 7788 9900": the local form of a stored number, grouped by four. */
@@ -46,8 +50,19 @@ class Customers
             return;
         }
         // insertOrIgnore: two guests racing on the same new number agree on one row (unique index on phone).
-        DB::table('customers')->insertOrIgnore(['name' => $bill->guest_name, 'phone' => $phone, 'first_seen_at' => $bill->opened_at, 'created_at' => now(), 'updated_at' => now()]);
-        $bill->forceFill(['customer_id' => Customer::where('phone', $phone)->value('id')])->save();
+        // The customer row is locked while the bill is linked, so a removal of personal data either finishes first (the phone is gone: a new customer is made)
+        // or waits and scrubs this bill too. A bill is never linked to an anonymised customer.
+        DB::transaction(function () use ($bill, $phone) {
+            foreach ([1, 2] as $_) {
+                DB::table('customers')->insertOrIgnore(['name' => $bill->guest_name, 'phone' => $phone, 'first_seen_at' => $bill->opened_at, 'created_at' => now(), 'updated_at' => now()]);
+                if ($customer = Customer::where('phone', $phone)->whereNull('anonymised_at')->lockForUpdate()->first()) {
+                    $bill->forceFill(['customer_id' => $customer->id])->save();
+
+                    return;
+                }
+            }
+            throw new \RuntimeException('Could not link the bill to a customer.');
+        });
     }
 
     /** Existing bills that carry a phone become customers and are linked. Idempotent: linked bills are skipped, a number is created once. */

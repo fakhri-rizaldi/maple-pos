@@ -633,6 +633,9 @@ class FidelitySeeder extends Seeder
         foreach ([['2026-12-10 10:00', 986, 'a'], ['2026-12-09 10:00', 896, 'b']] as [$seen, $count, $tag]) {
             foreach (array_chunk(range(1, $count), 500) as $chunk) {
                 DB::table('customers')->insert(array_map(fn ($i) => ['name' => "Guest $tag$i", 'phone' => '62'.($tag === 'a' ? '81' : '82').str_pad((string) $i, 8, '0', STR_PAD_LEFT), 'first_seen_at' => $seen, 'created_at' => $seen, 'updated_at' => $seen], $chunk));
+                // Their first paid visit, one bill each.
+                $ids = DB::table('customers')->whereIn('phone', array_map(fn ($i) => '62'.($tag === 'a' ? '81' : '82').str_pad((string) $i, 8, '0', STR_PAD_LEFT), $chunk))->pluck('id', 'phone');
+                DB::table('bills')->insert($ids->map(fn ($id, $phone) => ['number' => "FB-N$phone", 'type' => 'takeaway', 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => substr($seen, 0, 10), 'opened_at' => $seen, 'customer_id' => $id, 'created_at' => $seen, 'updated_at' => $seen])->values()->all());
             }
         }
         $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('08:00'), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid(), ...($shiftOpen ? [] : ['closed_by' => $user->id, 'closed_at' => $at('09:00'), 'counted_cash' => 500000, 'expected_cash' => 500000, 'difference' => 0])]);

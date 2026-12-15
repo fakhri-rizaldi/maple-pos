@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Services\BusinessDay;
@@ -29,7 +28,8 @@ class DashboardController extends Controller
         $yEnd = $now->subDay();
         $stat = fn (int $today, int $yesterday) => ['value' => $today, 'change_pct' => $yesterday === 0 ? null : round(($today - $yesterday) / $yesterday * 100, 1)];
         $orderCount = fn ($from, $to) => Order::whereNotIn('status', ['waiting', 'rejected', 'voided'])->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
-        $newCustomers = fn ($from, $to) => Customer::where('first_seen_at', '>=', $from)->where('first_seen_at', '<', $to)->count();
+        // A new customer is one whose first paid visit falls in the window (an unpaid or rejected first order does not count), as the Customers list counts visits.
+        $newCustomers = fn ($from, $to) => DB::query()->fromSub(DB::table('bills')->where('status', 'paid')->whereNotNull('customer_id')->groupBy('customer_id')->havingRaw('min(opened_at) >= ? and min(opened_at) < ?', [$from, $to])->select('customer_id'), 'f')->count();
         $revenue = fn ($from, $to) => (int) DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $from)->where('created_at', '<', $to)->sum('total');
         // Refunded payments are not revenue.
         $user = $request->user();

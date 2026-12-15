@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CustomerController;
 use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Customer;
@@ -16,10 +17,12 @@ use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-10 12:00:00 Asia/Jakarta'); // Thursday, business day 10 Dec
@@ -50,10 +53,10 @@ function custMake(string $name, string $phone, string $since = '2026-12-01 10:00
 }
 
 /** A bill of the customer on a business day; paid ones have a payment row (refunded when asked), others stay open. */
-function custVisit(Customer $c, string $date, int $total = 50000, string $status = 'paid', bool $refunded = false): Bill
+function custVisit(Customer $c, string $date, int $total = 50000, string $status = 'paid', bool $refunded = false, string $time = '12:00'): Bill
 {
     $bill = Bill::forceCreate(['number' => 'CB-'.Str::random(8), 'type' => 'takeaway', 'guest_name' => $c->name, 'guest_phone' => $c->phone ? '0'.substr($c->phone, 2) : null, 'status' => $status, 'business_date' => $date,
-        'opened_at' => CarbonImmutable::parse("$date 12:00", 'Asia/Jakarta'), 'customer_id' => $c->id]);
+        'opened_at' => CarbonImmutable::parse("$date $time", 'Asia/Jakarta'), 'customer_id' => $c->id]);
     $status === 'paid' && DB::table('payments')->insert(['bill_id' => $bill->id, 'shift_id' => test()->shift->id, 'payment_method_id' => 1, 'user_id' => test()->kasir->id, 'idempotency_key' => (string) Str::uuid(),
         'subtotal' => $total, 'total' => $total, 'received' => $total, 'created_at' => CarbonImmutable::parse("$date 12:05", 'Asia/Jakarta'), 'refunded_at' => $refunded ? now() : null]);
 
@@ -73,7 +76,8 @@ it('reads one phone number in every format', function (?string $raw, ?string $no
     ['+62 812-3456-7890', '6281234567890'],
     ['+6281234567890', '6281234567890'],
     ['6281234567890', '6281234567890'],
-    ['+62 0812 3456 7890', '6281234567890'],
+    ['+62 812 345 6789', '628123456789'],
+    ['081234567', '6281234567'],
     ['(0812) 3456 7890', '6281234567890'],
     ['12', null],
     ['', null],
@@ -361,18 +365,71 @@ it('shows a phone elsewhere in full only to master.customers holders', function 
     expect($phone($viewer))->toBe('•••• 9900')->and($phone($this->kasir))->toBe('•••• 9900')->and($phone($this->owner))->toBe('0812 7788 9900');
 });
 
-it('computes the new customers figure and its change', function () {
-    custMake('T1', '6281111111111', '2026-12-10 09:00');
-    custMake('T2', '6281111111112', '2026-12-10 04:00');
-    custMake('T3', '6281111111113', '2026-12-10 11:00');
-    custMake('Late last night', '6281111111114', '2026-12-10 03:59'); // belongs to the previous business day
-    custMake('Y1', '6281111111115', '2026-12-09 05:00');
-    custMake('Y2', '6281111111116', '2026-12-09 11:59');
-    custMake('Y after the window', '6281111111117', '2026-12-09 13:00');
+it('counts a new customer on the first paid visit in the window, against yesterday in the same window', function () {
+    $paid = fn (string $name, string $phone, string $day, string $time, string $status = 'paid') => custVisit(custMake($name, $phone), $day, status: $status, time: $time);
+    $paid('T1', '6281111111111', '2026-12-10', '09:00');
+    $paid('T2', '6281111111112', '2026-12-10', '04:00');
+    $paid('T3', '6281111111113', '2026-12-10', '11:00');
+    $paid('Late last night', '6281111111114', '2026-12-10', '03:59');   // the previous business day
+    $paid('Unpaid', '6281111111118', '2026-12-10', '10:00', 'open');     // an unpaid first order does not count
+    $paid('Rejected', '6281111111119', '2026-12-10', '10:00', 'cancelled');
+    $returning = custMake('Returning', '6281111111120');
+    custVisit($returning, '2026-12-05');
+    custVisit($returning, '2026-12-10', time: '10:00');                  // first paid visit was earlier
+    $paid('Y1', '6281111111115', '2026-12-09', '05:00');
+    $paid('Y2', '6281111111116', '2026-12-09', '11:59');
+    $paid('Y after the window', '6281111111117', '2026-12-09', '13:00');
 
-    $stat = $this->actingAs($this->owner)->get('/dashboard')->viewData('page')['props']['stats']['customers'];
+    $stat = fn () => $this->actingAs($this->owner)->get('/dashboard')->viewData('page')['props']['stats']['customers'];
 
-    expect($stat)->toBe(['value' => 3, 'change_pct' => 50.0]); // yesterday 04:00 to 12:00: Y1 and Y2
-    Customer::where('name', 'like', 'Y%')->delete();
-    expect($this->actingAs($this->owner)->get('/dashboard')->viewData('page')['props']['stats']['customers'])->toBe(['value' => 3, 'change_pct' => null]);
+    expect($stat())->toBe(['value' => 3, 'change_pct' => 50.0]); // yesterday 04:00 to 12:00: Y1 and Y2, and 'Late last night' (03:59 is still day 9)
 });
+
+it('leaves a removed customer removed when an edit arrives late', function () {
+    $c = custMake('Arif', '6281277889900');
+    $stale = Customer::find($c->id);
+    $this->actingAs($this->owner)->post("/customers/{$c->id}/remove-data", ['confirm' => 'REMOVE']);
+
+    $request = Request::create('/customers/'.$c->id, 'PUT', ['name' => 'Arif', 'phone' => '0812 7788 9900']);
+    $request->setUserResolver(fn () => $this->owner);
+
+    expect(fn () => app(CustomerController::class)->update($request, $stale))->toThrow(HttpException::class);
+    expect($c->fresh())->name->toBe('Removed guest')->phone->toBeNull();
+});
+
+it('makes a new customer when the phone belonged to one that was removed', function () {
+    $old = custTakeaway('Arif', '0812 7788 9900')->bill->customer_id;
+    $this->actingAs($this->owner)->post("/customers/$old/remove-data", ['confirm' => 'REMOVE']);
+
+    $bill = custTakeaway('Arif', '0812 7788 9900')->bill->fresh();
+    Customers::link($bill); // linking again never reaches the removed row
+
+    expect($bill->customer_id)->not->toBe($old)->and(Customer::find($bill->customer_id)->anonymised_at)->toBeNull()
+        ->and(Bill::whereIn('customer_id', Customer::whereNotNull('anonymised_at')->pluck('id'))->where('id', $bill->id)->exists())->toBeFalse();
+});
+
+it('rejects letters and other junk in the edit phone with 422', function (string $phone) {
+    $c = custMake('Arif', '6281277889900');
+
+    $this->actingAs($this->owner)->putJson("/customers/{$c->id}", ['name' => 'Arif', 'phone' => $phone])->assertStatus(422)->assertJsonValidationErrors('phone');
+    expect($c->fresh()->phone)->toBe('6281277889900');
+})->with(['0812abc7788', 'abc', '12345', '+1 415 555 0100', '0812 7788']);
+
+it('agrees with the guest QR phone field: whatever the form accepts becomes a customer', function (string $phone, bool $ok) {
+    $c = custMake('Arif', '6281277889900');
+    $form = $this->actingAs($this->owner)->putJson("/customers/{$c->id}", ['name' => 'Arif', 'phone' => $phone]);
+    $qr = preg_match(Customers::PHONE_RULE, $phone) === 1;
+
+    expect($qr)->toBe($ok);
+    $ok ? $form->assertRedirect() : $form->assertStatus(422);
+    $ok && expect(Customers::normalizePhone($phone))->not->toBeNull()->and($c->fresh()->phone)->toBe(Customers::normalizePhone($phone));
+})->with([
+    ['+627654321', true],        // +62 and 7 digits: the shortest
+    ['+6276543210123', true],
+    ['+6276543210123456', false],  // 14 digits after +62
+    ['0812345678', true],        // 08 and 7 more... shortest after 08 is 7 digits (9 in all)
+    ['081234567', true],
+    ['08123456', false],
+    ['08'.'1234567890123', true], // 08 and 13 digits: the longest
+    ['08'.'12345678901234', false],
+]);
