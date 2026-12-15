@@ -197,7 +197,8 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             items={[{ value: 'equal', label: 'Split equally', disabled: locked && mode !== 'equal' }, { value: 'item', label: 'By item', disabled: locked && mode !== 'item' }]} />
     );
     const footer = (
-        <div className="flex justify-end gap-2.5">
+        <div className="flex items-center justify-end gap-2.5">
+            {mode === 'item' && <p className="mr-auto text-caption text-muted-foreground">Each guest&apos;s total is rounded separately.</p>}
             <Button variant="secondary" onClick={onClose}>Close</Button>
             {next !== undefined && (
                 <Button disabled={mode === 'item' && unassigned > 0} onClick={() => openPay(next)}>Pay Guest {next} · {formatRupiah(owed(next))} <ArrowRightIcon /></Button>

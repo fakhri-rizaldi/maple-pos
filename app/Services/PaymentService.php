@@ -26,7 +26,8 @@ class PaymentService
      * @param  list<int>  $lineIds
      * @param  array<int, array{type: ?string, value: int}>  $lineDiscounts  keyed by line id
      * @param  array{type: ?string, value: int}|null  $billDiscount  applies to the lines in this payment only
-     * @param  array{guest: int, parts: int}|null  $split  pay these lines as one guest of a split dine-in bill (no discounts: the bill total is fixed once guests pay separately)
+     * @param  array{guest: int, parts: int}|null  $split  pay these lines as one guest of a split dine-in bill (no discounts: the bill total is fixed once guests pay separately).
+     *                                                     Each guest's tax and rounding are computed separately, so the guests' totals can exceed a single payment of the whole bill by up to N×(rounding−1) rupiah.
      *
      * @throws AuthorizationException
      */
@@ -142,6 +143,7 @@ class PaymentService
             if ($parts < 2 || $parts > 10) {
                 throw ValidationException::withMessages(['parts' => 'Split between 2 and 10 guests']);
             }
+            self::guardStart($bill);
             $orders = $bill->orders()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $lines = OrderLine::whereIn('order_id', $orders->keys())->orderBy('id')->lockForUpdate()->get();
             $open = $lines->filter(fn (OrderLine $l) => $l->voided_at === null && $l->payment_id === null && self::payable($orders[$l->order_id], $bill))->values();
@@ -191,6 +193,14 @@ class PaymentService
         });
     }
 
+    /** The first split payment may not start while a QR order still waits on the bill: it would stay unpaid and keep the bill open. Caller holds the bill lock. */
+    private static function guardStart(Bill $bill): void
+    {
+        if ($bill->split_mode === null && $bill->orders()->where('status', 'waiting')->exists()) {
+            throw ValidationException::withMessages(['bill' => 'Accept or reject pending QR orders first.']);
+        }
+    }
+
     /** Tax, service and rounding applied once to these lines (no discounts: they are priced at their stored discount). */
     private static function quote($lines): array
     {
@@ -221,6 +231,7 @@ class PaymentService
         if (Payment::where('bill_id', $bill->id)->where('guest_no', $split['guest'])->whereNull('refunded_at')->exists()) {
             throw ValidationException::withMessages(['guest' => "Guest {$split['guest']} has already paid"]);
         }
+        self::guardStart($bill);
         $bill->forceFill(['split_mode' => 'guest', 'split_parts' => $parts])->save();
     }
 

@@ -217,3 +217,54 @@ it('prints a receipt per guest, and an equal share as one line', function () {
     $s = Payment::latest('id')->first();
     $this->actingAs($this->kasir)->get("/payments/{$s->id}/receipt")->assertInertia(fn (Assert $r) => $r->where('receipt.lines.0.name', 'Equal share 1 of 2')->where('receipt.total', $s->total));
 });
+
+/** A cashier order on the table of $o (same table, so it lands on the same open bill). */
+function orderOn(Order $o, ?User $by = null): Order
+{
+    return OrderService::place(['type' => 'dine_in', 'table_id' => $o->bill->table_id, 'guest_name' => 'Late', 'lines' => [['menu_item_id' => test()->cupcake->id, 'qty' => 1, 'choice_ids' => []]]], $by, (string) Str::uuid());
+}
+
+it('refuses new orders on a table whose bill is being split (cashier and QR), in guest and equal mode', function (string $mode) {
+    $o = splitOrder();
+    $mode === 'guest' ? guestPay($o, 1, [$o->lines[0]->id])->assertRedirect() : sharePay($o, 2)->assertRedirect();
+
+    foreach ([$this->kasir, null] as $by) {
+        expect(fn () => orderOn($o, $by))->toThrow(ValidationException::class, 'being split');
+    }
+    expect(Order::count())->toBe(1);
+})->with(['guest' => 'guest', 'equal' => 'equal']);
+
+it('refuses to accept a waiting order onto a bill that is being split', function () {
+    $o = splitOrder();
+    $waiting = orderOn($o); // QR-less cashier order on an unsplit bill is pending; make one waiting by hand
+    $waiting->forceFill(['status' => 'waiting', 'source' => 'qr', 'accepted_by' => null, 'accepted_at' => null])->save();
+    $o->bill->forceFill(['split_mode' => 'guest', 'split_parts' => 2])->save();
+
+    expect(fn () => OrderService::accept($waiting, $this->kasir))->toThrow(ValidationException::class, 'being split');
+    expect($waiting->fresh()->status)->toBe('waiting');
+});
+
+it('refuses to start a split while a QR order waits on the bill', function () {
+    $o = splitOrder();
+    orderOn($o)->forceFill(['status' => 'waiting', 'source' => 'qr', 'accepted_by' => null, 'accepted_at' => null])->save();
+
+    guestPay($o, 1, [$o->lines[0]->id])->assertStatus(422)->assertJsonValidationErrors(['bill' => 'Accept or reject pending QR orders first.']);
+    sharePay($o)->assertStatus(422)->assertJsonValidationErrors(['bill' => 'Accept or reject pending QR orders first.']);
+    expect(Payment::count())->toBe(0)->and($o->bill->fresh()->split_mode)->toBeNull();
+});
+
+it('still takes orders on a table with no split', function () {
+    $o = splitOrder();
+    $second = orderOn($o, $this->kasir);
+
+    expect($second->bill_id)->toBe($o->bill_id)->and($second->status)->toBe('pending');
+});
+
+it('shows an order of an equally split bill with its own figures, not the last share', function () {
+    $o = splitOrder();
+    collect(range(1, 3))->each(fn () => PaymentService::payShare($o->bill, 3, 500000, (string) Str::uuid(), $this->kasir));
+
+    $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p
+        ->where('orders.data.0.status', 'completed')->where('orders.data.0.detail.money.total', 162800)->where('orders.data.0.detail.money.subtotal', 148000)
+        ->where('orders.data.0.total', 162800));
+});

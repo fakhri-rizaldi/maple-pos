@@ -147,7 +147,7 @@ class OrderHistoryController extends Controller
         $quote = fn (Collection $l) => BillMath::quote($l->map(fn (OrderLine $x) => ['amount' => $x->qty * $x->unit_price, 'discount' => (int) $x->discount_amount])->all(), null, 0, $ctx['rates']['tax'], $ctx['rates']['service'], $ctx['rates']['rounding']);
 
         // Own figures: the stored payment when it paid this order alone, else priced from the order's lines.
-        $only = $paymentList->count() === 1 && $bill->orders->flatMap->lines->where('payment_id', $paymentList[0]->id)->every(fn (OrderLine $l) => $l->order_id === $order->id) ? $paymentList[0] : null;
+        $only = $bill->split_mode !== 'equal' && $paymentList->count() === 1 && $bill->orders->flatMap->lines->where('payment_id', $paymentList[0]->id)->every(fn (OrderLine $l) => $l->order_id === $order->id) ? $paymentList[0] : null;
         $basis = in_array($status, ['voided', 'refunded'], true) ? $lines : $lines->whereNull('voided_at');
         $money = $only
             ? ['subtotal' => $only->subtotal, 'discount' => $only->bill_discount_amount, 'service' => $only->service, 'tax' => $only->tax, 'rounding' => $only->rounding, 'total' => $only->total]

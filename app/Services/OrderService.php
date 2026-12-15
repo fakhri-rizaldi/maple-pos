@@ -23,6 +23,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** Every order status change and every stock movement for orders goes through here. */
 class OrderService
 {
+    public const SPLIT_REFUSAL = "This table's bill is being split. Finish the split first.";
+
     private const NEXT = ['pending' => 'cooking', 'cooking' => 'ready'];
 
     /** @param array{type: string, table_id?: int, guest_name: string, guest_phone?: string, lines: list<array{menu_item_id: int, qty: int, choice_ids?: list<int>, note?: string}>} $data */
@@ -97,10 +99,12 @@ class OrderService
     public static function accept(Order $order, User $by): Order
     {
         return DB::transaction(function () use ($order, $by) {
+            $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
             if ($order->status !== 'waiting') {
                 return $order;
             }
+            $bill->split_mode && throw ValidationException::withMessages(['order' => self::SPLIT_REFUSAL]);
             $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
             // No stock check: an accept may push stock negative (race for the last portion); the kitchen is never blocked.
             self::deduct($order);
@@ -300,7 +304,11 @@ class OrderService
         }
 
         // Locked so an order cannot land on a bill a payment is closing (that payment holds the bill row).
-        return Bill::where('table_id', $table->id)->where('status', 'open')->lockForUpdate()->first() ?? self::newBill($data, $table);
+        $bill = Bill::where('table_id', $table->id)->where('status', 'open')->lockForUpdate()->first();
+        // A split fixes what the guests owe; nothing may join the bill until it is paid (new orders would strand it open or change an equal share).
+        $bill?->split_mode && throw ValidationException::withMessages(['table_id' => self::SPLIT_REFUSAL]);
+
+        return $bill ?? self::newBill($data, $table);
     }
 
     private static function newBill(array $data, ?Table $table = null): Bill
