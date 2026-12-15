@@ -4583,5 +4583,920 @@
   "mask_notes": [
    "FigCraft doc header (title, provenance chips, variant list) and the transparent canvas beside the board are documentation, not a component"
   ]
+ },
+ "orders-all": {
+  "frame": "Order History / All orders",
+  "page": "16 Screens · Order History",
+  "node": 390947,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/orders",
+  "state": "list, Today, all statuses",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    337,
+    20
+   ],
+   [
+    1219,
+    116,
+    41,
+    20
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    441,
+    426,
+    72,
+    18
+   ],
+   [
+    441,
+    482,
+    72,
+    18
+   ],
+   [
+    441,
+    538,
+    72,
+    18
+   ],
+   [
+    441,
+    594,
+    72,
+    18
+   ],
+   [
+    441,
+    650,
+    68,
+    18
+   ],
+   [
+    441,
+    706,
+    68,
+    18
+   ],
+   [
+    441,
+    762,
+    68,
+    18
+   ],
+   [
+    441,
+    818,
+    72,
+    18
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (390956)",
+   "header bell (391076)",
+   "user avatar photo (no avatar feature) (391082)",
+   "clock/date \"Thursday, 10 December 20\" (391092)",
+   "clock/date \"Today\" (391095)",
+   "Export button (export not built) (391098)",
+   "clock/date \"Today, 14:36\" (391169)",
+   "clock/date \"Today, 14:20\" (391191)",
+   "clock/date \"Today, 13:05\" (391213)",
+   "clock/date \"Today, 12:40\" (391235)",
+   "clock/date \"Today, 12:10\" (391257)",
+   "clock/date \"Today, 11:52\" (391279)",
+   "clock/date \"Today, 11:30\" (391301)",
+   "clock/date \"Today, 10:58\" (391323)"
+  ]
+ },
+ "orders-detail": {
+  "frame": "Order History / Order detail",
+  "page": "16 Screens · Order History",
+  "node": 391356,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/orders",
+  "state": "order detail side panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    337,
+    20
+   ],
+   [
+    1219,
+    116,
+    41,
+    20
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    441,
+    426,
+    72,
+    18
+   ],
+   [
+    441,
+    482,
+    72,
+    18
+   ],
+   [
+    441,
+    538,
+    72,
+    18
+   ],
+   [
+    441,
+    594,
+    72,
+    18
+   ],
+   [
+    441,
+    650,
+    68,
+    18
+   ],
+   [
+    441,
+    706,
+    68,
+    18
+   ],
+   [
+    441,
+    762,
+    68,
+    18
+   ],
+   [
+    441,
+    818,
+    72,
+    18
+   ],
+   [
+    1024,
+    195,
+    148,
+    15
+   ],
+   [
+    1024,
+    243,
+    137,
+    15
+   ],
+   [
+    1024,
+    291,
+    75,
+    15
+   ],
+   [
+    1024,
+    339,
+    72,
+    15
+   ],
+   [
+    1024,
+    387,
+    137,
+    15
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (391365)",
+   "header bell (391485)",
+   "user avatar photo (no avatar feature) (391491)",
+   "clock/date \"Thursday, 10 December 20\" (391501)",
+   "clock/date \"Today\" (391504)",
+   "Export button (export not built) (391507)",
+   "clock/date \"Today, 14:36\" (391576)",
+   "clock/date \"Today, 14:20\" (391598)",
+   "clock/date \"Today, 13:05\" (391620)",
+   "clock/date \"Today, 12:40\" (391642)",
+   "clock/date \"Today, 12:10\" (391664)",
+   "clock/date \"Today, 11:52\" (391686)",
+   "clock/date \"Today, 11:30\" (391708)",
+   "clock/date \"Today, 10:58\" (391730)",
+   "clock/date \"13:05 · Tazrin Nahar (gu\" (391784)",
+   "clock/date \"13:06 · by Tazrin (cashi\" (391793)",
+   "clock/date \"13:07 · Kitchen\" (391802)",
+   "clock/date \"13:19 · Kitchen\" (391811)",
+   "clock/date \"13:24 · by Tazrin (cashi\" (391820)"
+  ]
+ },
+ "orders-void": {
+  "frame": "Order History / Void items",
+  "page": "16 Screens · Order History",
+  "node": 391875,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/orders",
+  "state": "Void items dialog",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    337,
+    20
+   ],
+   [
+    1219,
+    116,
+    41,
+    20
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    441,
+    426,
+    72,
+    18
+   ],
+   [
+    441,
+    482,
+    72,
+    18
+   ],
+   [
+    441,
+    538,
+    72,
+    18
+   ],
+   [
+    441,
+    594,
+    72,
+    18
+   ],
+   [
+    441,
+    650,
+    68,
+    18
+   ],
+   [
+    441,
+    706,
+    68,
+    18
+   ],
+   [
+    441,
+    762,
+    68,
+    18
+   ],
+   [
+    441,
+    818,
+    72,
+    18
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (391884)",
+   "header bell (392004)",
+   "user avatar photo (no avatar feature) (392010)",
+   "clock/date \"Thursday, 10 December 20\" (392020)",
+   "clock/date \"Today\" (392023)",
+   "Export button (export not built) (392026)",
+   "clock/date \"Today, 14:36\" (392095)",
+   "clock/date \"Today, 14:20\" (392117)",
+   "clock/date \"Today, 13:05\" (392139)",
+   "clock/date \"Today, 12:40\" (392161)",
+   "clock/date \"Today, 12:10\" (392183)",
+   "clock/date \"Today, 11:52\" (392205)",
+   "clock/date \"Today, 11:30\" (392227)",
+   "clock/date \"Today, 10:58\" (392249)"
+  ]
+ },
+ "shifts-all": {
+  "frame": "Shift Logs / All shifts",
+  "page": "17 Screens · Shift Logs",
+  "node": 392365,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/shifts",
+  "state": "list",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    290,
+    241,
+    112,
+    15
+   ],
+   [
+    311,
+    368,
+    32,
+    32
+   ],
+   [
+    491,
+    376,
+    38,
+    18
+   ],
+   [
+    601,
+    368,
+    73,
+    18
+   ],
+   [
+    311,
+    432,
+    32,
+    32
+   ],
+   [
+    491,
+    440,
+    67,
+    18
+   ],
+   [
+    601,
+    432,
+    76,
+    18
+   ],
+   [
+    311,
+    496,
+    32,
+    32
+   ],
+   [
+    491,
+    504,
+    67,
+    18
+   ],
+   [
+    601,
+    496,
+    76,
+    18
+   ],
+   [
+    311,
+    560,
+    32,
+    32
+   ],
+   [
+    491,
+    568,
+    67,
+    18
+   ],
+   [
+    601,
+    560,
+    72,
+    18
+   ],
+   [
+    311,
+    624,
+    32,
+    32
+   ],
+   [
+    491,
+    632,
+    67,
+    18
+   ],
+   [
+    601,
+    624,
+    75,
+    18
+   ],
+   [
+    311,
+    688,
+    32,
+    32
+   ],
+   [
+    491,
+    696,
+    67,
+    18
+   ],
+   [
+    601,
+    688,
+    76,
+    18
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (392374)",
+   "header bell (392494)",
+   "user avatar photo (no avatar feature) (392500)",
+   "Export button (export not built) (392516)",
+   "clock/date \"since 08:00 · 6h 32m\" (392526)",
+   "user avatar photo (no avatar feature) (392561)",
+   "clock/date \"Today\" (392565)",
+   "clock/date \"08:00 – now\" (392568)",
+   "user avatar photo (no avatar feature) (392586)",
+   "clock/date \"9 Dec 2026\" (392590)",
+   "clock/date \"16:00 – 23:05\" (392593)",
+   "user avatar photo (no avatar feature) (392615)",
+   "clock/date \"9 Dec 2026\" (392619)",
+   "clock/date \"08:00 – 16:02\" (392622)",
+   "user avatar photo (no avatar feature) (392641)",
+   "clock/date \"8 Dec 2026\" (392645)",
+   "clock/date \"16:00 – 23:10\" (392648)",
+   "user avatar photo (no avatar feature) (392667)",
+   "clock/date \"8 Dec 2026\" (392671)",
+   "clock/date \"12:00 – 20:00\" (392674)",
+   "user avatar photo (no avatar feature) (392696)",
+   "clock/date \"8 Dec 2026\" (392700)",
+   "clock/date \"08:00 – 12:00\" (392703)"
+  ]
+ },
+ "sales-report": {
+  "frame": "Sales Report / This month",
+  "page": "18 Screens · Sales Report",
+  "node": 393563,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/reports/sales",
+  "state": "this month",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    387,
+    20
+   ],
+   [
+    919,
+    116,
+    160,
+    20
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    682,
+    347,
+    50,
+    18
+   ],
+   [
+    760,
+    347,
+    60,
+    18
+   ],
+   [
+    296,
+    500,
+    28,
+    15
+   ],
+   [
+    372,
+    500,
+    31,
+    15
+   ],
+   [
+    449,
+    500,
+    31,
+    15
+   ],
+   [
+    526,
+    500,
+    32,
+    15
+   ],
+   [
+    603,
+    500,
+    32,
+    15
+   ],
+   [
+    681,
+    500,
+    32,
+    15
+   ],
+   [
+    759,
+    500,
+    31,
+    15
+   ],
+   [
+    835,
+    500,
+    32,
+    15
+   ],
+   [
+    913,
+    500,
+    32,
+    15
+   ],
+   [
+    990,
+    500,
+    35,
+    15
+   ],
+   [
+    710,
+    398,
+    112,
+    15
+   ],
+   [
+    710,
+    415,
+    122,
+    15
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (393572)",
+   "header bell (393698)",
+   "user avatar photo (no avatar feature) (393704)",
+   "clock/date \"1–10 December 2026 · com\" (393714)",
+   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (393719)",
+   "Export button (export not built) (393727)",
+   "clock/date \"1–10 Dec\" (393789)",
+   "clock/date \"21–30 Nov\" (393792)",
+   "clock/date \"1 Dec\" (393805)",
+   "clock/date \"2 Dec\" (393810)",
+   "clock/date \"3 Dec\" (393815)",
+   "clock/date \"4 Dec\" (393820)",
+   "clock/date \"5 Dec\" (393825)",
+   "clock/date \"6 Dec\" (393830)",
+   "clock/date \"7 Dec\" (393835)",
+   "clock/date \"8 Dec\" (393840)",
+   "clock/date \"9 Dec\" (393845)",
+   "clock/date \"10 Dec\" (393850)",
+   "clock/date \"6 Dec 2026 · Rp 11,4 jt\" (393852)",
+   "clock/date \"26 Nov 2026 · Rp 10,4 jt\" (393853)"
+  ]
+ },
+ "sales-custom-range": {
+  "frame": "Sales Report / Custom range",
+  "page": "18 Screens · Sales Report",
+  "node": 393973,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/reports/sales",
+  "state": "date range picker open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    387,
+    20
+   ],
+   [
+    919,
+    116,
+    160,
+    20
+   ],
+   [
+    1305,
+    107,
+    116,
+    38
+   ],
+   [
+    682,
+    347,
+    50,
+    18
+   ],
+   [
+    760,
+    347,
+    60,
+    18
+   ],
+   [
+    296,
+    500,
+    28,
+    15
+   ],
+   [
+    372,
+    500,
+    31,
+    15
+   ],
+   [
+    449,
+    500,
+    31,
+    15
+   ],
+   [
+    526,
+    500,
+    32,
+    15
+   ],
+   [
+    603,
+    500,
+    32,
+    15
+   ],
+   [
+    681,
+    500,
+    32,
+    15
+   ],
+   [
+    759,
+    500,
+    31,
+    15
+   ],
+   [
+    835,
+    500,
+    32,
+    15
+   ],
+   [
+    913,
+    500,
+    32,
+    15
+   ],
+   [
+    990,
+    500,
+    35,
+    15
+   ],
+   [
+    710,
+    398,
+    112,
+    15
+   ],
+   [
+    710,
+    415,
+    122,
+    15
+   ],
+   [
+    920,
+    116,
+    160,
+    20
+   ],
+   [
+    406,
+    178,
+    41,
+    20
+   ],
+   [
+    406,
+    216,
+    65,
+    20
+   ],
+   [
+    406,
+    292,
+    72,
+    20
+   ],
+   [
+    647,
+    174,
+    112,
+    20
+   ],
+   [
+    915,
+    174,
+    112,
+    20
+   ],
+   [
+    394,
+    512,
+    173,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (393982)",
+   "header bell (394108)",
+   "user avatar photo (no avatar feature) (394114)",
+   "clock/date \"1–10 December 2026 · com\" (394124)",
+   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (394129)",
+   "Export button (export not built) (394137)",
+   "clock/date \"1–10 Dec\" (394199)",
+   "clock/date \"21–30 Nov\" (394202)",
+   "clock/date \"1 Dec\" (394215)",
+   "clock/date \"2 Dec\" (394220)",
+   "clock/date \"3 Dec\" (394225)",
+   "clock/date \"4 Dec\" (394230)",
+   "clock/date \"5 Dec\" (394235)",
+   "clock/date \"6 Dec\" (394240)",
+   "clock/date \"7 Dec\" (394245)",
+   "clock/date \"8 Dec\" (394250)",
+   "clock/date \"9 Dec\" (394255)",
+   "clock/date \"10 Dec\" (394260)",
+   "clock/date \"6 Dec 2026 · Rp 11,4 jt\" (394262)",
+   "clock/date \"26 Nov 2026 · Rp 10,4 jt\" (394263)",
+   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (394386)",
+   "clock/date \"Today\" (394395)",
+   "clock/date \"Yesterday\" (394397)",
+   "clock/date \"This month\" (394401)",
+   "clock/date \"November 2026\" (394416)",
+   "clock/date \"December 2026\" (394544)",
+   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (394667)"
+  ]
  }
 }
