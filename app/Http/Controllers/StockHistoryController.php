@@ -71,13 +71,14 @@ class StockHistoryController extends Controller
         $user = $request->user();
 
         return Csv::download("stock-history-{$filters['from']}_{$filters['to']}.csv", function (callable $write) use ($filters, $base, $user) {
+            $num = fn ($q) => rtrim(rtrim(number_format((float) $q, 6, '.', ''), '0'), '.'); // plain decimals, never 1.0E-5
             $write(['Date', 'Time', 'Ingredient', 'Unit', 'Type', 'Reference', 'Qty change', 'Balance after', 'Value (Rp)', 'User']);
             $base->when($filters['type'] !== 'all', fn ($q) => $q->whereIn('type', self::TABS[$filters['type']]))
                 ->with(['ingredient.baseUnit:id,symbol', 'user:id,name', 'reference' => fn (MorphTo $m) => $m->morphWith([OrderLine::class => ['order:id,number']])])
-                ->latest('id')->lazy(500)->each(function (StockMovement $m) use ($write, $user) {
+                ->lazyByIdDesc(500)->each(function (StockMovement $m) use ($write, $user, $num) {
                     $at = $m->created_at->setTimezone('Asia/Jakarta');
                     $write([$at->format('Y-m-d'), $at->format('H:i'), $m->ingredient->name, $m->ingredient->baseUnit->symbol, $m->type, $this->reference($m, $user)['reference'],
-                        $m->qty_change, $m->balance_after, (int) round($m->qty_change * $m->unit_cost), $m->user?->name]);
+                        $num($m->qty_change), $num($m->balance_after), (int) round($m->qty_change * $m->unit_cost), $m->user?->name]);
                 });
         });
     }

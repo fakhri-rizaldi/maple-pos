@@ -123,7 +123,7 @@ class OrderHistoryController extends Controller
 
         return Csv::download("order-history-{$r['from']->toDateString()}_{$r['to']->toDateString()}.csv", function (callable $write) use ($r, $user) {
             $write(['Order', 'Bill', 'Business date', 'Time', 'Type', 'Table / pickup', 'Customer', 'Items', 'Status', 'Payment method', 'Total (Rp)']);
-            $this->listing($r)->chunk(200, function (Collection $orders) use ($r, $user, $write) {
+            $this->listing($r)->chunkByIdDesc(200, function (Collection $orders) use ($r, $user, $write) {
                 $ctx = $this->context($orders);
                 foreach ($orders as $o) {
                     $row = $this->row($o, $ctx, $user, $r['today']);
@@ -131,7 +131,7 @@ class OrderHistoryController extends Controller
                         $o->bill->type === 'dine_in' ? 'Dine in' : 'Takeaway', $o->bill->type === 'dine_in' ? $o->bill->diningTable?->name : $o->bill->pickup_number,
                         $row['customer'], $row['items'], $row['status'], $row['method'], $row['total']]);
                 }
-            });
+            }, 'orders.id', 'id');
         });
     }
 
@@ -158,7 +158,7 @@ class OrderHistoryController extends Controller
     /** Everything the rows of this page need, loaded in a fixed number of queries. */
     private function context(Collection $orders): array
     {
-        $orders->load('bill.diningTable', 'bill.orders.lines');
+        $orders->load('bill.diningTable', 'bill.payments', 'bill.orders.lines');
         $lines = $orders->flatMap(fn (Order $o) => $o->bill->orders->flatMap->lines);
         $payments = Payment::whereIn('id', $lines->pluck('payment_id')->filter()->unique())->get()->keyBy('id');
         $ids = $orders->pluck('created_by')->merge($orders->pluck('accepted_by'))->merge($lines->pluck('voided_by'))->merge($lines->pluck('void_approved_by'))
@@ -192,6 +192,8 @@ class OrderHistoryController extends Controller
                 : ['discount' => 0] + $quote($basis));
         // The list shows what is still due for an open order: its whole bill's unpaid lines.
         $total = match (true) {
+            // An equal split keeps its lines unpaid until the last share, so the unpaid lines would show the whole bill: show what the shares left.
+            $status === 'open' && $bill->split_mode === 'equal' => $bill->split_total - $bill->payments->whereNull('refunded_at')->sum('total'),
             $status === 'open' => $quote($bill->orders->whereNotIn('status', ['voided', 'rejected'])->flatMap->lines->whereNull('voided_at')->whereNull('payment_id'))['total'],
             default => $money['total'],
         };

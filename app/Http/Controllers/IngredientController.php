@@ -9,10 +9,10 @@ use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Services\Audit;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
@@ -94,14 +94,13 @@ class IngredientController extends Controller
     /** Never used: delete it. Otherwise archive (hidden everywhere, history intact). Refused while a live menu item's recipe uses it. */
     public function destroy(Ingredient $ingredient): RedirectResponse
     {
-        $users = $ingredient->liveRecipeUsers();
-        $users->isNotEmpty() && throw ValidationException::withMessages(['ingredient' => 'Used in recipes: '.$users->take(3)->implode(', ').'. Remove it from those recipes first.']);
-
         // The row lock makes a concurrent reference (its FK check shares the row) wait, so the check and the delete agree.
         $deleted = false;
         try {
             DB::transaction(function () use ($ingredient, &$deleted) {
                 $locked = Ingredient::lockForUpdate()->findOrFail($ingredient->id);
+                $users = $locked->liveRecipeUsers();
+                $users->isNotEmpty() && throw ValidationException::withMessages(['ingredient' => 'Used in recipes: '.$users->take(3)->implode(', ').'. Remove it from those recipes first.']);
                 $locked->isReferenced() || ($deleted = $locked->delete());
             });
         } catch (QueryException $e) {

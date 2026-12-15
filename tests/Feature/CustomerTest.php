@@ -75,6 +75,8 @@ it('reads one phone number in every format', function (?string $raw, ?string $no
     ['0812-3456-7890', '6281234567890'],
     ['+62 812-3456-7890', '6281234567890'],
     ['+6281234567890', '6281234567890'],
+    ['+62 0812 3456 7890', '6281234567890'],
+    ['62 0812-3456-7890', '6281234567890'],
     ['6281234567890', '6281234567890'],
     ['+62 812 345 6789', '628123456789'],
     ['081234567', '6281234567'],
@@ -202,7 +204,21 @@ it('summarises customers, new this month, regulars and the repeat rate', functio
 
     $s = $this->actingAs($this->owner)->get('/customers')->viewData('page')['props']['summary'];
 
-    expect($s)->toMatchArray(['customers' => 3, 'new_month' => 2, 'regulars' => 0, 'month_name' => 'December', 'repeat_rate' => 50]);
+    expect($s)->toMatchArray(['customers' => 3, 'new_month' => 0, 'regulars' => 0, 'month_name' => 'December', 'repeat_rate' => 50]);
+});
+
+it('counts as new this month the customers whose first paid bill falls in the month', function () {
+    custVisit(custMake('Old', '6281111111121', '2026-12-02 10:00'), '2026-11-15'); // first seen this month, first paid last month
+    custVisit(custMake('Fresh', '6281111111122', '2026-11-20 10:00'), '2026-12-05'); // first paid this month
+    custMake('Never', '6281111111123', '2026-12-03 10:00');
+
+    expect($this->actingAs($this->owner)->get('/customers')->viewData('page')['props']['summary']['new_month'])->toBe(1);
+});
+
+it('searches a phone typed as +62 0812', function () {
+    custVisit(custMake('Dimas Putra', '6285711223344'), '2026-12-10');
+
+    expect(collect(custRows(query: ['q' => '+62 0857 1122']))->pluck('name')->all())->toBe(['Dimas Putra']);
 });
 
 it('filters by regulars, last visit and a search on name or phone in any format', function () {

@@ -258,3 +258,13 @@ it('stays within a fixed number of queries however many orders are on the page',
 
     expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(30);
 });
+
+it('shows an open equal-split bill as the remainder due, in the list and the export', function () {
+    $o = history();
+    PaymentService::payShare($o->bill, 3, 200000, (string) Str::uuid(), $this->kasir); // split_total 104.500 → shares of 34.833
+
+    $row = ordersPage()->viewData('page')['props']['orders']['data'][0];
+    $csv = collect(explode("\n", substr($this->actingAs(User::factory()->create()->assignRole('Owner'))->get('/orders/export')->streamedContent(), 3)))->map(fn ($l) => str_getcsv($l, ',', '"', ''))->all();
+
+    expect($row['total'])->toBe(104500 - 34833)->and($csv[1][10])->toBe((string) (104500 - 34833));
+});

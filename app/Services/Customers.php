@@ -17,7 +17,7 @@ class Customers
     public static function normalizePhone(?string $phone): ?string
     {
         $digits = preg_replace('/\D+/', '', (string) $phone);
-        $digits = preg_replace('/^0/', '62', $digits);
+        $digits = preg_replace('/^(?:62)?0/', '62', $digits); // also "+62 0812…"
 
         // 62 plus 7-14 digits: exactly what PHONE_RULE lets through (08 + 7-13 digits, or +62 + 7-13 digits).
         return preg_match('/^62\d{7,14}$/', $digits) ? $digits : null;

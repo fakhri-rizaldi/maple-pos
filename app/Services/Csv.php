@@ -18,9 +18,9 @@ class Csv
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /** Text that a spreadsheet would run as a formula gets a leading quote; numbers (even negative) stay as they are. */
+    /** Text that a spreadsheet would run as a formula gets a leading quote; numbers (even negative, even as numeric strings) stay as they are. */
     public static function cell(mixed $v): mixed
     {
-        return is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
+        return is_string($v) && ! is_numeric($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
     }
 }

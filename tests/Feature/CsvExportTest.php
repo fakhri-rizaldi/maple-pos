@@ -12,6 +12,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-10 08:00:00 Asia/Jakarta');
@@ -128,6 +129,15 @@ it('streams a larger ledger completely', function () {
     StockMovement::insert(array_map(fn ($n) => ['ingredient_id' => $i->id, 'type' => 'adjustment', 'qty_change' => 1, 'balance_after' => $n, 'unit_cost' => 10, 'created_at' => now()], range(1, 1200)));
     $res = $this->actingAs($this->owner)->get('/stock-history/export');
 
-    expect($res->baseResponse)->toBeInstanceOf(Symfony\Component\HttpFoundation\StreamedResponse::class)
+    expect($res->baseResponse)->toBeInstanceOf(StreamedResponse::class)
         ->and(csvRows(csvBody($res)))->toHaveCount(1201);
+});
+
+it('writes tiny stock quantities as plain decimals and labels a multi-day hour section', function () {
+    StockMovement::forceCreate(['ingredient_id' => stocked('Salt', 1)->id, 'type' => 'adjustment', 'qty_change' => -0.001, 'balance_after' => 0.5, 'unit_cost' => 1]);
+    $line = csvRows(csvBody($this->actingAs($this->owner)->get('/stock-history/export')))[1];
+    $hours = fn (string $q) => collect(csvRows(csvBody($this->actingAs($this->owner)->get("/reports/sales/export?$q"))))->pluck(0)->filter(fn ($c) => str_starts_with($c, 'By hour'))->values()->all();
+
+    expect($line[6])->toBe('-0.001')->and($line[7])->toBe('0.5')
+        ->and($hours('range=today'))->toBe(['By hour'])->and($hours('range=month'))->toBe(['By hour (all days combined)']);
 });

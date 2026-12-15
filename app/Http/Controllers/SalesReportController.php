@@ -42,6 +42,7 @@ class SalesReportController extends Controller
         if ($days > 366) {
             throw ValidationException::withMessages(['to' => 'A range is at most 1 year']);
         }
+
         return [$range, $today, $from, $to, $days];
     }
 
@@ -90,7 +91,7 @@ class SalesReportController extends Controller
         $summary = ['Gross sales' => $f['gross'], 'Discounts' => $f['discounts'], 'Service' => $f['service'], 'Tax' => $f['tax'], 'Rounding' => $f['rounding'], 'Total' => $f['total'],
             'Refunds' => $f['refunds'], 'Net sales' => $f['net'], 'Orders' => $f['orders'], 'Dine in orders' => $f['dine_in'], 'Takeaway orders' => $f['takeaway']];
 
-        return Csv::download("sales-report-{$from->toDateString()}_{$to->toDateString()}.csv", function (callable $write) use ($from, $to, $pFrom, $cur, $summary) {
+        return Csv::download("sales-report-{$from->toDateString()}_{$to->toDateString()}.csv", function (callable $write) use ($from, $to, $pFrom, $cur, $summary, $days) {
             $write(['Summary', "{$from->toDateString()} to {$to->toDateString()}"]);
             $write(['Metric', 'Value (Rp or count)']);
             foreach ($summary as $k => $v) {
@@ -103,7 +104,7 @@ class SalesReportController extends Controller
                 $write([$d['date'], $d['net']]);
             }
             $write([]);
-            $write(['By hour']);
+            $write([$days > 1 ? 'By hour (all days combined)' : 'By hour']);
             $write(['Hour', 'Net sales (Rp)']);
             foreach ($this->chart($from, $to, $pFrom, true) as $h) {
                 $write([$h['label'], $h['net']]);

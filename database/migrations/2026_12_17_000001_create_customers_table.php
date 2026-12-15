@@ -19,7 +19,7 @@ return new class extends Migration
             $table->timestamps();
         });
         Schema::table('bills', function (Blueprint $table) {
-            $table->foreignId('customer_id')->nullable()->constrained('customers')->restrictOnDelete();
+            $table->foreignId('customer_id')->nullable()->constrained('customers')->restrictOnDelete()->index();
         });
     }
 

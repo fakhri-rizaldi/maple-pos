@@ -60,13 +60,13 @@ class CustomerController extends Controller
             $list->where('v.last_at', '>=', $now->subDays((int) $filters['seen']));
         }
         if (($q = trim($filters['q'])) !== '') {
-            $digits = preg_replace('/^0/', '62', preg_replace('/\D+/', '', $q));
+            $digits = preg_replace('/^(?:62)?0/', '62', preg_replace('/\D+/', '', $q));
             $list->where(fn (Builder $w) => $w->where('customers.name', 'ilike', '%'.addcslashes($q, '%_\\').'%')
                 ->when(strlen($digits) >= 3, fn (Builder $p) => $p->orWhere('customers.phone', 'like', "%$digits%")));
         }
         $page = $list->orderByRaw('coalesce(v.visits, 0) desc')->orderByRaw('v.last_at desc nulls last')->orderBy('customers.id')->paginate(self::PER_PAGE)->withQueryString();
 
-        $totals = $base()->selectRaw('count(*) as total, count(*) filter (where customers.first_seen_at >= ?) as new_month, count(*) filter (where coalesce(v.recent, 0) >= ?) as regulars', [$today->startOfMonth(), $needed])->first();
+        $totals = $base()->selectRaw("count(*) as total, count(*) filter (where customers.id in (select customer_id from bills where status = 'paid' and customer_id is not null group by customer_id having min(opened_at) >= ?)) as new_month, count(*) filter (where coalesce(v.recent, 0) >= ?) as regulars", [$today->startOfMonth(), $needed])->first();
 
         return Inertia::render('customers/index', [
             'customers' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'data' => $this->rows(collect($page->items()), $needed, $now)],
