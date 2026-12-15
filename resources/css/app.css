@@ -386,3 +386,19 @@
     @apply bg-background font-sans text-foreground;
   }
 }
+
+/* Chart columns and line rise from the baseline when they appear or their data changes. */
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+.grow-up {
+  transform-origin: bottom;
+  animation: grow-up 600ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .grow-up {
+    animation: none;
+  }
+}

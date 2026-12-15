@@ -3,6 +3,7 @@
 use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\Setting;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,4 +81,12 @@ function actingAsDemo(string $username): User
     test()->actingAs($user = User::firstWhere('username', $username));
 
     return $user;
+}
+
+/** The table QR menu only takes orders during opening hours; flows that place guest orders run round the clock so they do not depend on the time of day. */
+function alwaysOpen(): void
+{
+    Setting::put('opens', '00:00');
+    Setting::put('closes', '00:00');
+    Setting::put('open_days', [1, 2, 3, 4, 5, 6, 7]);
 }

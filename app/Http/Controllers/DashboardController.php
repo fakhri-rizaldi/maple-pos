@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Services\BusinessDay;
+use App\Services\OpeningHours;
 use App\Services\ShiftService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -57,8 +58,12 @@ class DashboardController extends Controller
             'recent_orders' => $recent,
             'kitchen' => collect(['pending', 'cooking', 'ready'])->mapWithKeys(fn ($s) => [$s => Order::where('status', $s)->count()]),
             // App timezone is Asia/Jakarta, so created_at hours are shop clock hours; trading order puts 00:00 after 23:00.
-            ...($canSales ? ['sales_by_hour' => $sales->groupBy(fn ($p) => CarbonImmutable::parse($p->created_at)->startOfHour()->timestamp)->sortKeys()
-                ->map(fn ($g, $ts) => ['hour' => CarbonImmutable::createFromTimestamp($ts, 'Asia/Jakarta')->hour, 'total' => (int) $g->sum('total')])->values()] : []),
+            ...($canSales ? [
+                'sales_by_hour' => $byHour = $sales->groupBy(fn ($p) => CarbonImmutable::parse($p->created_at)->startOfHour()->timestamp)->sortKeys()
+                    ->map(fn ($g, $ts) => ['hour' => CarbonImmutable::createFromTimestamp($ts, 'Asia/Jakarta')->hour, 'total' => (int) $g->sum('total')])->values(),
+                // The chart columns: opening hours, plus any hour that sold outside them.
+                'hours' => OpeningHours::hours($byHour->pluck('hour')->all()),
+            ] : []),
             'shift' => $shift ? [
                 ...$shift->only('id', 'opening_cash'),
                 'opened_by' => $shift->opener->name,

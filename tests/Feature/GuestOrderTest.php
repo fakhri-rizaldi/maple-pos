@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    alwaysOpen();
     $this->bun = stocked('Bun', 10);
     $this->burger = dish('Cheese Burger', [$this->bun->id => 1]);
     $this->extra = $this->burger->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])

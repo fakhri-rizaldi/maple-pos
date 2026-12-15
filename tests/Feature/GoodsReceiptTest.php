@@ -128,7 +128,8 @@ it('lists stock history read-only with type, reference, change, balance', functi
     $this->get('/stock-history')->assertOk()->assertInertia(fn ($p) => $p
         ->component('stock/history')
         ->where('movements.data.0.type', 'goods_receipt')
-        ->where('movements.data.0.reference', 'GR-0001 · Pasar Induk')
+        ->where('movements.data.0.reference', 'GR-0001')
+        ->where('movements.data.0.reference_url', "/goods-receipts/{$gr->id}")
         ->where('movements.data.0.qty_change', 3000)
         ->where('movements.data.0.balance_after', 5050)
         ->where('movements.data.0.unit', 'g'));

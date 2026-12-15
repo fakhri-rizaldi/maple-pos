@@ -9,7 +9,10 @@ use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Str;
 use Pest\Browser\Playwright\Playwright;
 
-beforeEach(fn () => $this->seed(DemoSeeder::class));
+beforeEach(function () {
+    $this->seed(DemoSeeder::class);
+    alwaysOpen();
+});
 
 it('blocks Kasir and Dapur from Owner pages', function () {
     visit('/login')->resize(1024, 768)

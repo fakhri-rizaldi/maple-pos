@@ -79,6 +79,7 @@ export default function OrderHistory({
     summary,
     methods,
     range,
+    open_order,
 }: {
     orders: { data: Row[]; current_page: number; last_page: number; total: number };
     filters: Filters;
@@ -86,8 +87,9 @@ export default function OrderHistory({
     summary: Summary;
     methods: { id: number; name: string }[];
     range: { from: string; to: string };
+    open_order: number | null;
 }) {
-    const [openId, setOpenId] = useState<number | null>(null);
+    const [openId, setOpenId] = useState<number | null>(open_order); // a link from Stock History arrives with its order open
     const [voidingId, setVoidingId] = useState<number | null>(null);
     const [refundingId, setRefundingId] = useState<number | null>(null);
     const [q, setQ] = useState(filters.q);
@@ -119,6 +121,7 @@ export default function OrderHistory({
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                            {!(filters.date in DATES) && <SelectItem value={filters.date}>{rangeLabel(range.from, range.to).replace(/^\w+, /, '')}</SelectItem>}
                             {Object.entries(DATES).map(([value, label]) => (
                                 <SelectItem key={value} value={value}>
                                     {label}

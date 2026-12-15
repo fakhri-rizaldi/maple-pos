@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
+use App\Models\Opname;
+use App\Models\OrderLine;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Services\BusinessDay;
@@ -22,6 +24,20 @@ class StockHistoryController extends Controller
         'waste' => ['waste_void', 'waste_spoiled'],
         'adjustments' => ['adjustment'],
     ];
+
+    /** Just the code of the source document, linked when this user may open it; a spoiled-waste entry has no document, so it shows its reason. */
+    private function reference(StockMovement $m, $user): array
+    {
+        $ref = $m->reference;
+        [$text, $url] = match (true) {
+            $ref instanceof OrderLine && $ref->order => [$ref->order->number, $user->can('reports.orders') ? '/orders?order='.$ref->order_id : null],
+            $ref instanceof GoodsReceipt => [$ref->number, $user->can('stock.receive') ? route('goods-receipts.show', $ref, absolute: false) : null],
+            $ref instanceof Opname => [$ref->number, $user->can('stock.opname') || $user->can('stock.opname_approve') ? route('stock-opname.show', $ref, absolute: false) : null],
+            default => [$m->waste_reason ?? $m->note, null],
+        };
+
+        return ['reference' => $text, 'reference_url' => $url];
+    }
 
     public function __invoke(Request $request): Response
     {
@@ -47,7 +63,7 @@ class StockHistoryController extends Controller
 
         $movements = (clone $base)
             ->when($filters['type'] !== 'all', fn ($q) => $q->whereIn('type', self::TABS[$filters['type']]))
-            ->with(['ingredient.baseUnit:id,symbol', 'user:id,name', 'reference' => fn (MorphTo $m) => $m->morphWith([GoodsReceipt::class => ['supplier:id,name']])])
+            ->with(['ingredient.baseUnit:id,symbol', 'user:id,name', 'reference' => fn (MorphTo $m) => $m->morphWith([OrderLine::class => ['order:id,number']])])
             ->latest('id')->paginate(8)->withQueryString()
             ->through(fn (StockMovement $m) => [
                 'id' => $m->id,
@@ -55,10 +71,7 @@ class StockHistoryController extends Controller
                 'ingredient' => $m->ingredient->name,
                 'unit' => $m->ingredient->baseUnit->symbol,
                 'type' => $m->type,
-                'reference' => $m->reference instanceof GoodsReceipt
-                    ? trim("{$m->reference->number} · {$m->reference->supplier?->name}", ' ·')
-                    : $m->note,
-                'reference_url' => $m->reference instanceof GoodsReceipt ? route('goods-receipts.show', $m->reference, absolute: false) : null,
+                ...$this->reference($m, $request->user()),
                 'qty_change' => $m->qty_change,
                 'balance_after' => $m->balance_after,
                 'value' => (int) round($m->qty_change * $m->unit_cost),

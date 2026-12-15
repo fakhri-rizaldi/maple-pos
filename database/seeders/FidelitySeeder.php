@@ -313,6 +313,7 @@ class FidelitySeeder extends Seeder
             'outlet_address' => $key === 'settings-general' ? 'Jl. Taman Kemang No. 12, Mampang Prapatan, Jakarta Selatan 12730' : 'Jl. Taman Kemang No. 12, Jakarta Selatan'] as $k => $v) {
             Setting::put($k, $v);
         }
+        Setting::put('open_days', [2, 3, 4, 5, 6, 7]); // the design's pills: Monday off
     }
 
     /**
@@ -552,6 +553,7 @@ class FidelitySeeder extends Seeder
         Carbon::setTestNow($now);
         CarbonImmutable::setTestNow($now);
 
+        Setting::put('closes', '22:00'); // the design's chart runs 10:00 to 21:00
         $user = User::firstWhere('username', 'tazrin.nahar');
         $user->givePermissionTo('reports.sales'); // the design's cashier sees revenue and sales by hour
         $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('08:00'), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid(), ...($shiftOpen ? [] : ['closed_by' => $user->id, 'closed_at' => $at('09:00'), 'counted_cash' => 500000, 'expected_cash' => 500000, 'difference' => 0])]);

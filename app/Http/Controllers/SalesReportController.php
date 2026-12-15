@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Setting;
 use App\Services\BusinessDay;
+use App\Services\OpeningHours;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -123,7 +124,7 @@ class SalesReportController extends Controller
         $prev = $series($pFrom, $pFrom->addDays((int) $from->diffInDays($to)));
 
         if ($hourly) {
-            $hours = collect(array_keys($cur + $prev))->map(fn ($x) => (int) $x)->sortBy(fn ($x) => ($x - $h + 24) % 24)->values();
+            $hours = collect(OpeningHours::hours(array_map('intval', array_keys($cur + $prev)))); // every opening hour, sales or not
 
             return $hours->map(fn ($x) => ['label' => sprintf('%02d:00', $x), 'net' => $cur[$x] ?? 0, 'prev' => $prev[$x] ?? 0,
                 'date' => $from->format('j M Y').sprintf(' %02d:00', $x), 'prev_date' => $pFrom->format('j M Y').sprintf(' %02d:00', $x)])->all();

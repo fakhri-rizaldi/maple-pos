@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\BillMath;
 use App\Services\BusinessDay;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -30,6 +31,8 @@ class OrderHistoryController extends Controller
 {
     private const PER_PAGE = 8;
 
+    private const PRESETS = ['today', 'yesterday', 'last7'];
+
     private const STATUSES = ['completed', 'open', 'voided', 'refunded'];
 
     private const REFUNDED = 'exists (select 1 from order_lines rl join payments rp on rp.id = rl.payment_id where rl.order_id = orders.id and rp.refunded_at is not null)';
@@ -39,17 +42,26 @@ class OrderHistoryController extends Controller
     public function __invoke(Request $request): Response
     {
         $filters = $request->validate([
-            'date' => ['nullable', Rule::in(['today', 'yesterday', 'last7'])],
+            'date' => ['nullable', in_array($request->query('date'), self::PRESETS, true) ? Rule::in(self::PRESETS) : 'date_format:Y-m-d'], // a preset or one business day
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['all', ...self::STATUSES])],
             'method' => ['nullable', 'integer', 'exists:payment_methods,id'],
+            'order' => ['nullable', 'integer'], // deep link: show this order's day, find it and open its panel
         ]);
-        $filters = ['date' => $filters['date'] ?? 'today', 'q' => trim($filters['q'] ?? ''), 'status' => $filters['status'] ?? 'all', 'method' => isset($filters['method']) ? (int) $filters['method'] : null];
+        $linked = isset($filters['order']) ? Order::with('bill:id,business_date')->find($filters['order']) : null;
+        $filters = [
+            'date' => $filters['date'] ?? $linked?->bill->business_date->toDateString() ?? 'today',
+            'q' => trim($filters['q'] ?? $linked?->number ?? ''),
+            'status' => $filters['status'] ?? 'all',
+            'method' => isset($filters['method']) ? (int) $filters['method'] : null,
+        ];
 
         $today = BusinessDay::date();
-        [$from, $to] = match ($filters['date']) {
-            'yesterday' => [$today->subDay(), $today->subDay()],
-            'last7' => [$today->subDays(6), $today],
+        $one = preg_match('/^\d{4}-/', $filters['date']) ? CarbonImmutable::parse($filters['date'], 'Asia/Jakarta') : null;
+        [$from, $to] = match (true) {
+            $filters['date'] === 'yesterday' => [$today->subDay(), $today->subDay()],
+            $filters['date'] === 'last7' => [$today->subDays(6), $today],
+            $filters['date'] !== 'today' => [$one, $one],
             default => [$today, $today],
         };
         $bills = Bill::whereBetween('business_date', [$from->toDateString(), $to->toDateString()])->select('id');
@@ -78,6 +90,7 @@ class OrderHistoryController extends Controller
         return Inertia::render('orders/index', [
             'orders' => $page,
             'filters' => $filters,
+            'open_order' => $linked?->id,
             'tabs' => ['all' => (int) $tabs->total] + array_map(fn ($s) => (int) $tabs->$s, array_combine(self::STATUSES, self::STATUSES)),
             'summary' => $this->summary($day, $bills),
             'methods' => DB::table('payment_methods')->where('is_active', true)->orderBy('id')->get(['id', 'name']),

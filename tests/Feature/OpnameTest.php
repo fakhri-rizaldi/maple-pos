@@ -105,7 +105,7 @@ it('posts the count so stock ends exactly at the counted quantity and leaves ave
     expect($o->lines()->where('ingredient_id', $this->beef->id)->first())->expected_qty->toBe(238.0)->difference->toBe(-2.0)->reason->toBe('Spillage or breakage');
 
     // Stock History lists it as an Opname adjustment with sign, value and user.
-    $this->get('/stock-history?type=adjustments&from=2020-01-01&to=2099-01-01')->assertInertia(fn (Assert $p) => $p->where('movements.data', fn ($d) => collect($d)->contains(fn ($r) => $r['type'] === 'adjustment' && $r['qty_change'] == -2 && $r['value'] == -15000 && $r['user'] === 'Tony')));
+    $this->get('/stock-history?type=adjustments&from=2020-01-01&to=2099-01-01')->assertInertia(fn (Assert $p) => $p->where('movements.data', fn ($d) => collect($d)->contains(fn ($r) => $r['type'] === 'adjustment' && $r['qty_change'] == -2 && $r['value'] == -15000 && $r['user'] === 'Tony' && $r['reference'] === $o->number && $r['reference_url'] === "/stock-opname/{$o->id}")));
 });
 
 it('writes nothing for lines that match, and posts only once however often it is approved', function () {
