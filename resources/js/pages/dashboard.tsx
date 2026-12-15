@@ -200,8 +200,8 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
             <hr className="border-border" />
             {pts.length > 0 && (
                 <div className="relative h-[82px]">
-                    {/* Remounts (and rises again) whenever the figures change. */}
-                    <div key={totals.join()} className="grow-up absolute inset-0">
+                    {/* Remounts (and redraws left to right) whenever the figures change. */}
+                    <div key={totals.join()} className={cn("absolute inset-0", !empty && "reveal-x")}>
                         <svg viewBox="0 0 303 82" preserveAspectRatio="none" className={cn("absolute inset-0 size-full", empty && "opacity-40")} aria-hidden="true">
                             <defs>
                                 <linearGradient id="spark-area" x1="0" y1="0" x2="0" y2="1">
@@ -213,7 +213,7 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
                             <path d={`M${line}`} fill="none" stroke="var(--color-chart-1)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
                         </svg>
                         {pts.slice(1, -1).map(([x, y, sold]) => (
-                            <span key={x} className={cn("absolute size-1.5 rounded-full bg-chart-1", !sold && "opacity-40")} style={{ left: `calc(${(x / 303) * 100}% - 3px)`, top: y - 3 }} />
+                            <span key={x} className={cn("absolute size-1.5 rounded-full bg-chart-1", !sold && "opacity-40", !empty && "dot-pop")} style={{ left: `calc(${(x / 303) * 100}% - 3px)`, top: y - 3, animationDelay: `${(x / 303) * 1000}ms` }} />
                         ))}
                     </div>
                     {empty && <EmptyChart />}
