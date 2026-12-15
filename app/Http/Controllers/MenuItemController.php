@@ -15,7 +15,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -89,6 +91,7 @@ class MenuItemController extends Controller
 
     public function update(Request $request, MenuItem $menuItem): RedirectResponse
     {
+        $menuItem->archived_at && throw ValidationException::withMessages(['archived' => 'Restore it first.']);
         $data = $this->validated($request);
         $old = $menuItem->price;
         $this->persist($menuItem, $data, $request);
@@ -101,15 +104,26 @@ class MenuItemController extends Controller
     /** Never ordered: delete it (and its photo). Otherwise archive, so history and reports keep it. */
     public function destroy(MenuItem $menuItem): RedirectResponse
     {
-        if ($menuItem->isReferenced()) {
-            $menuItem->update(['archived_at' => now()]);
-            Audit::log('menu.item_archived', $menuItem, ['name' => $menuItem->name]);
-            $message = 'Menu item archived';
-        } else {
-            DB::transaction(fn () => $menuItem->delete());
+        // The row lock makes a concurrent order (its FK check shares the row) wait, so the check and the delete agree.
+        $deleted = false;
+        try {
+            DB::transaction(function () use ($menuItem, &$deleted) {
+                $locked = MenuItem::lockForUpdate()->findOrFail($menuItem->id);
+                $locked->isReferenced() || ($deleted = $locked->delete());
+            });
+        } catch (QueryException $e) {
+            // 23503: an order slipped in anyway; archive instead of failing.
+            $e->getCode() === '23503' || throw $e;
+        }
+
+        if ($deleted) {
             $menuItem->photo_path && Storage::disk('public')->delete($menuItem->photo_path);
             Audit::log('menu.item_deleted', $menuItem, ['name' => $menuItem->name]);
             $message = 'Menu item deleted';
+        } else {
+            $menuItem->update(['archived_at' => now()]);
+            Audit::log('menu.item_archived', $menuItem, ['name' => $menuItem->name]);
+            $message = 'Menu item archived';
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
@@ -128,7 +142,7 @@ class MenuItemController extends Controller
     private function validated(Request $request): array
     {
         $line = fn (string $qty) => [
-            'ingredient_id' => ['required', Rule::exists('ingredients', 'id')],
+            'ingredient_id' => ['required', Rule::exists('ingredients', 'id')->whereNull('archived_at')],
             'qty' => $qty,
             'unit_id' => ['required', Rule::exists('units', 'id')],
         ];
@@ -144,7 +158,7 @@ class MenuItemController extends Controller
             'remove_photo' => ['sometimes', 'boolean'],
             // Absent key = leave untouched; null/[] = clear (the form sends '' for an empty list because multipart drops empty arrays).
             'recipe' => ['sometimes', 'nullable', 'array', 'max:50'],
-            'recipe.*.ingredient_id' => ['required', Rule::exists('ingredients', 'id'), 'distinct'],
+            'recipe.*.ingredient_id' => ['required', Rule::exists('ingredients', 'id')->whereNull('archived_at'), 'distinct'],
             'recipe.*.qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'recipe.*.unit_id' => $line('')['unit_id'],
             'option_groups' => ['sometimes', 'nullable', 'array', 'max:20'],

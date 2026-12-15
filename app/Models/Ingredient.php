@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class Ingredient extends Model
 {
@@ -21,6 +23,24 @@ class Ingredient extends Model
             || StockMovement::where('ingredient_id', $this->id)->exists()
             || GoodsReceiptLine::where('ingredient_id', $this->id)->exists()
             || OpnameLine::where('ingredient_id', $this->id)->exists();
+    }
+
+    /** Names of menu items that are not archived and use this ingredient in a recipe or option recipe. */
+    public function liveRecipeUsers(): Collection
+    {
+        return static::liveRecipeUsersFor([$this->id])->get($this->id, collect());
+    }
+
+    /** @return Collection<int, Collection<int, string>> ingredient id => item names */
+    public static function liveRecipeUsersFor(array $ids): Collection
+    {
+        $direct = DB::table('recipe_lines as r')->join('menu_items as m', 'm.id', '=', 'r.menu_item_id')
+            ->whereIn('r.ingredient_id', $ids)->whereNull('m.archived_at')->select('r.ingredient_id', 'm.name');
+        $options = DB::table('option_recipe_lines as r')->join('option_choices as c', 'c.id', '=', 'r.option_choice_id')
+            ->join('option_groups as g', 'g.id', '=', 'c.option_group_id')->join('menu_items as m', 'm.id', '=', 'g.menu_item_id')
+            ->whereIn('r.ingredient_id', $ids)->whereNull('m.archived_at')->select('r.ingredient_id', 'm.name');
+
+        return $direct->union($options)->get()->groupBy('ingredient_id')->map(fn ($rows) => $rows->pluck('name')->unique()->sort()->values());
     }
 
     public function baseUnit(): BelongsTo

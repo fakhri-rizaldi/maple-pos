@@ -25,6 +25,7 @@ type Row = {
     id: number;
     archived: boolean;
     referenced: boolean;
+    used_in: string[];
     name: string;
     category: string | null;
     base_unit_id: number;
@@ -240,7 +241,7 @@ export default function Ingredients({
                 </div>
             </div>
 
-            {deleting && <DeleteOrArchiveDialog name={deleting.name} kind="ingredient" referenced={deleting.referenced} url={`/ingredients/${deleting.id}`} onClose={() => setDeleting(null)} />}
+            {deleting && <DeleteOrArchiveDialog name={deleting.name} kind="ingredient" referenced={deleting.referenced} usedIn={deleting.used_in} url={`/ingredients/${deleting.id}`} onClose={() => setDeleting(null)} />}
             {editing && (
                 <IngredientSheet
                     key={editing === 'new' ? 'new' : editing.id}

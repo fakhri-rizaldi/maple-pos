@@ -12,7 +12,9 @@ use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,6 +31,7 @@ class IngredientController extends Controller
             ->orWhereExists(fn ($q) => $q->from('goods_receipt_lines')->whereColumn('ingredient_id', 'ingredients.id'))
             ->orWhereExists(fn ($q) => $q->from('opname_lines')->whereColumn('ingredient_id', 'ingredients.id'))
             ->pluck('id');
+        $liveUsers = Ingredient::liveRecipeUsersFor(Ingredient::pluck('id')->all());
 
         return Inertia::render('ingredients/index', [
             'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier'])->orderBy('id')->get()->map(fn (Ingredient $i) => [
@@ -36,6 +39,8 @@ class IngredientController extends Controller
                 'archived' => $i->archived_at !== null,
                 // Tells the confirm dialog what Delete will do; destroy() decides the same way.
                 'referenced' => $referenced->contains($i->id),
+                // Live menu items using it in a recipe: Delete is refused until they drop it.
+                'used_in' => ($liveUsers[$i->id] ?? collect())->take(3)->values(),
                 'menu_items_count' => (int) ($usedIn[$i->id] ?? 0),
                 'name' => $i->name,
                 'category' => $i->category,
@@ -72,6 +77,7 @@ class IngredientController extends Controller
 
     public function update(Request $request, Ingredient $ingredient): RedirectResponse
     {
+        self::assertNotArchived($ingredient);
         $data = $this->validated($request, $ingredient);
         DB::transaction(fn () => $this->save($ingredient, $data));
         Audit::log('ingredient.updated', $ingredient);
@@ -80,18 +86,37 @@ class IngredientController extends Controller
         return back();
     }
 
-    /** Never used: delete it. Otherwise archive (hidden everywhere, history intact). */
+    private static function assertNotArchived(Ingredient $ingredient): void
+    {
+        $ingredient->archived_at && throw ValidationException::withMessages(['archived' => 'Restore it first.']);
+    }
+
+    /** Never used: delete it. Otherwise archive (hidden everywhere, history intact). Refused while a live menu item's recipe uses it. */
     public function destroy(Ingredient $ingredient): RedirectResponse
     {
-        if ($ingredient->isReferenced()) {
+        $users = $ingredient->liveRecipeUsers();
+        $users->isNotEmpty() && throw ValidationException::withMessages(['ingredient' => 'Used in recipes: '.$users->take(3)->implode(', ').'. Remove it from those recipes first.']);
+
+        // The row lock makes a concurrent reference (its FK check shares the row) wait, so the check and the delete agree.
+        $deleted = false;
+        try {
+            DB::transaction(function () use ($ingredient, &$deleted) {
+                $locked = Ingredient::lockForUpdate()->findOrFail($ingredient->id);
+                $locked->isReferenced() || ($deleted = $locked->delete());
+            });
+        } catch (QueryException $e) {
+            // 23503: a reference slipped in anyway; archive instead of failing.
+            $e->getCode() === '23503' || throw $e;
+        }
+
+        if ($deleted) {
+            Audit::log('ingredient.deleted', $ingredient);
+            $message = 'Ingredient deleted';
+        } else {
             // is_active=false is what hides it from every picker.
             $ingredient->forceFill(['archived_at' => now(), 'is_active' => false])->save();
             Audit::log('ingredient.archived', $ingredient);
             $message = 'Ingredient archived';
-        } else {
-            $ingredient->delete();
-            Audit::log('ingredient.deleted', $ingredient);
-            $message = 'Ingredient deleted';
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 

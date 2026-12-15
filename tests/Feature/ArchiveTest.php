@@ -97,9 +97,10 @@ it('deletes an unused ingredient', function () {
     expect(Ingredient::find($i->id))->toBeNull();
 });
 
-it('archives an ingredient referenced by a recipe', function () {
+it('archives an ingredient referenced by an archived item recipe', function () {
     $i = stocked('Thing', 5);
-    $dish = dish('Dish', [$i->id => 1]);
+    // Used by an archived item's recipe only, so it is not blocked.
+    dish('Dish', [$i->id => 1])->forceFill(['archived_at' => now()])->save();
     $this->actingAs($this->owner)->delete("/ingredients/{$i->id}")->assertRedirect();
     $i->refresh();
     expect($i->archived_at)->not->toBeNull()->and($i->is_active)->toBeFalse();
@@ -118,7 +119,7 @@ it('archives an ingredient referenced by option recipes, stock movements, opname
     $pu = $i->purchaseUnits()->create(['name' => 'pcs', 'contains_qty' => 1]);
     $now = now();
     match ($kind) {
-        'option' => dish('Dish', [])->optionGroups()->create(['name' => 'G', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        'option' => tap(dish('Dish', []), fn ($d) => $d->forceFill(['archived_at' => now()])->save())->optionGroups()->create(['name' => 'G', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
             ->choices()->create(['name' => 'C', 'price_delta' => 0, 'sort' => 0, 'is_active' => true])
             ->recipeLines()->create(['ingredient_id' => $i->id, 'base_qty' => 1]),
         'movement' => DB::table('stock_movements')->insert(['ingredient_id' => $i->id, 'type' => 'adjustment', 'qty_change' => 1, 'balance_after' => 1, 'unit_cost' => 0]),
@@ -136,4 +137,61 @@ it('denies archive, delete and restore without the master permission', function 
     $this->actingAs($this->kasir)->post("/menu/{$this->burger->id}/restore")->assertForbidden();
     $this->actingAs($this->kasir)->delete("/ingredients/{$i->id}")->assertForbidden();
     $this->actingAs($this->kasir)->post("/ingredients/{$i->id}/restore")->assertForbidden();
+});
+
+it('falls back to archiving a menu item when a reference appears between the check and the delete', function () {
+    $item = dish('Late', []);
+    // Fires inside destroy's transaction after isReferenced() said no: the FK restrict then rejects the delete.
+    MenuItem::deleting(fn (MenuItem $m) => orderOf($m));
+
+    $this->actingAs($this->owner)->delete("/menu/{$item->id}")->assertRedirect();
+    expect($item->fresh()->archived_at)->not->toBeNull();
+});
+
+it('falls back to archiving an ingredient when a reference appears between the check and the delete', function () {
+    $i = stocked('Late', 0);
+    Ingredient::deleting(fn (Ingredient $x) => DB::table('stock_movements')->insert(['ingredient_id' => $x->id, 'type' => 'adjustment', 'qty_change' => 1, 'balance_after' => 1, 'unit_cost' => 0]));
+
+    $this->actingAs($this->owner)->delete("/ingredients/{$i->id}")->assertRedirect();
+    expect($i->fresh())->archived_at->not->toBeNull()->is_active->toBeFalse();
+});
+
+it('refuses to delete or archive an ingredient used in a live menu item recipe, naming the items', function () {
+    $i = stocked('Cheese', 5);
+    foreach (['A', 'B', 'C', 'D'] as $n) {
+        dish("Dish $n", [$i->id => 1]);
+    }
+    $opt = dish('Dish Opt', [])->optionGroups()->create(['name' => 'G', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        ->choices()->create(['name' => 'C', 'price_delta' => 0, 'sort' => 0, 'is_active' => true]);
+    $opt->recipeLines()->create(['ingredient_id' => $i->id, 'base_qty' => 1]);
+
+    $r = $this->actingAs($this->owner)->deleteJson("/ingredients/{$i->id}")->assertUnprocessable();
+    expect($r->json('errors.ingredient.0'))->toStartWith('Used in recipes: ')->toContain('Remove it from those recipes first.');
+    expect(substr_count($r->json('errors.ingredient.0'), 'Dish'))->toBe(3);
+    expect($i->fresh()->archived_at)->toBeNull();
+
+    $row = collect($this->get('/ingredients')->inertiaProps('ingredients'))->firstWhere('id', $i->id);
+    expect($row['used_in'])->toHaveCount(3);
+
+    // Archived menu items no longer block it.
+    MenuItem::query()->update(['archived_at' => now()]);
+    $this->deleteJson("/ingredients/{$i->id}")->assertRedirect();
+    expect($i->fresh()->archived_at)->not->toBeNull();
+});
+
+it('refuses updates to archived rows and archived ingredients in recipes', function () {
+    $i = stocked('Old', 0);
+    DB::table('stock_movements')->insert(['ingredient_id' => $i->id, 'type' => 'adjustment', 'qty_change' => 1, 'balance_after' => 1, 'unit_cost' => 0]);
+    $this->actingAs($this->owner)->delete("/ingredients/{$i->id}");
+    $this->putJson("/ingredients/{$i->id}", ['name' => 'X'])->assertUnprocessable()->assertJsonPath('errors.archived.0', 'Restore it first.');
+
+    orderOf($this->burger);
+    $this->delete("/menu/{$this->burger->id}");
+    $this->putJson("/menu/{$this->burger->id}", ['name' => 'X'])->assertUnprocessable()->assertJsonPath('errors.archived.0', 'Restore it first.');
+
+    $fresh = dish('Fresh', []);
+    $this->putJson("/menu/{$fresh->id}", [
+        'menu_category_id' => $fresh->menu_category_id, 'name' => 'Fresh', 'price' => 1000, 'is_available' => true, 'show_in_qr' => true, 'allow_notes' => false,
+        'recipe' => [['ingredient_id' => $i->id, 'qty' => 1, 'unit_id' => $i->base_unit_id]],
+    ])->assertJsonValidationErrors('recipe.0.ingredient_id');
 });
