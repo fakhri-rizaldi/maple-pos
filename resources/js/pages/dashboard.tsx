@@ -298,9 +298,14 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
 
                     <div className="flex flex-col gap-5 xl:w-[335px] xl:shrink-0">
                         <Overview stats={stats} sales={sales_by_hour} hours={hours} />
-                        {recent_orders.length > 0 && (
-                            <section aria-label="Recent orders" className="flex flex-col gap-1 rounded-xl bg-card p-4 pb-0 shadow-e1 xl:min-h-0 xl:flex-[1_1_0px]">
+                        <section aria-label="Recent orders" className="flex flex-col gap-1 rounded-xl bg-card p-4 pb-0 shadow-e1 xl:min-h-0 xl:flex-[1_1_0px]">
                                 <h3 className="box-content flex min-h-[26px] items-center border-b border-border pb-3.5 text-h4 text-foreground">Recent Orders</h3>
+                                {recent_orders.length === 0 && (
+                                    <div className="flex min-h-[160px] flex-1 flex-col items-center justify-center gap-0.5 pb-4 text-center">
+                                        <span className="text-body-strong text-muted-foreground">No orders yet today</span>
+                                        <span className="text-caption text-muted-foreground">Orders show up here as they come in</span>
+                                    </div>
+                                )}
                                 <ul className="flex min-h-0 flex-col overflow-y-auto">
                                     {recent_orders.map((o) => (
                                         <li key={o.number} className="flex items-center gap-3.5 py-2">
@@ -318,7 +323,6 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
                                     ))}
                                 </ul>
                             </section>
-                        )}
                     </div>
                 </div>
 
