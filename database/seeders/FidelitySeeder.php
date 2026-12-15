@@ -370,6 +370,13 @@ class FidelitySeeder extends Seeder
         }
 
         if (! $ledger) {
+            // Suggested to buy: 14 days of consumption (daily usage x 14 in one sale) gives the card its five rows; Mozzarella is out of stock.
+            foreach ([['Mozzarella', 100, 7], ['Cheddar slice', 9, 7], ['Ground beef', 700, 2], ['Burger bun', 45, 7], ['Orange', 750, 4]] as [$name, $daily, $every]) {
+                $i = $ingredient($name);
+                $i->update(['buy_every_days' => $every]);
+                StockMovement::forceCreate(['ingredient_id' => $i->id, 'type' => 'sale', 'qty_change' => -$daily * 14, 'balance_after' => $i->stock_qty, 'unit_cost' => $i->avg_cost, 'created_at' => $at('08 10:00')]);
+            }
+
             return;
         }
 
@@ -501,6 +508,7 @@ class FidelitySeeder extends Seeder
             $i->forceFill(['stock_qty' => $stock, 'avg_cost' => $avg])->save();
             $ids[$name] = [$i, $i->purchaseUnits()->create(['name' => $buy, 'contains_qty' => $contains])];
         }
+        $ids['Lettuce'][0]->update(['buy_every_days' => 3]);
         // Lettuce is bought by the kilo or the 5 kg bag; the panel lists both with their last prices.
         $ids['Lettuce'][1]->forceFill(['last_price' => 16000])->save();
         $ids['Lettuce'][0]->purchaseUnits()->create(['name' => 'Bag 5 kg', 'contains_qty' => 5000])->forceFill(['last_price' => 75000])->save();

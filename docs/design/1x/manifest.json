@@ -2526,12 +2526,6 @@
     570,
     184,
     56
-   ],
-   [
-    1298,
-    696,
-    114,
-    66
    ]
   ],
   "threshold": 0.01,
@@ -2539,8 +2533,7 @@
    "header bell (398821)",
    "sidebar nav list (band; later-module items shift the rest) (398701)",
    "user avatar photo (no avatar feature; initials shown)",
-   "\"Last 30 days\" cost change: no average-cost history feature",
-   "\"Buy every\" field: no purchase-interval feature"
+   "\"Last 30 days\" cost change: no average-cost history feature"
   ]
  },
  "suppliers-all": {
@@ -3350,12 +3343,6 @@
     36
    ],
    [
-    1061,
-    292,
-    360,
-    648
-   ],
-   [
     30,
     131,
     208,
@@ -3365,7 +3352,6 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (429114)",
-   "suggested to buy card (429274)",
    "sidebar nav list (band; later-module items shift the rest) (428978)"
   ]
  },

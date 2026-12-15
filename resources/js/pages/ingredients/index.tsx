@@ -35,6 +35,7 @@ type Row = {
     supplier_id: number | null;
     lead_time_days: number | null;
     effective_lead_time: number;
+    buy_every_days: number;
     is_active: boolean;
     purchase_units: PurchaseUnit[];
     menu_items_count: number;
@@ -264,6 +265,7 @@ function IngredientSheet({
         min_stock: ingredient?.min_stock ?? 0,
         supplier_id: ingredient?.supplier_id ?? (null as number | null),
         lead_time_days: ingredient?.lead_time_days ?? (null as number | null),
+        buy_every_days: ingredient?.buy_every_days ?? (7 as number | string),
         is_active: ingredient?.is_active ?? true,
         // contains_qty is stored in base units, so existing rows are shown in the base unit.
         purchase_units: (ingredient?.purchase_units ?? []).map((p) => ({
@@ -526,7 +528,15 @@ function IngredientSheet({
                                 error={form.errors.lead_time_days}
                             />
                         </div>
-                        <div className="w-[110px] shrink-0" aria-hidden />
+                        <div className="w-[110px] shrink-0">
+                            <FormattedInput
+                                label="Buy every"
+                                value={form.data.buy_every_days}
+                                format={days}
+                                onValue={(v) => form.setData('buy_every_days', v)}
+                                error={form.errors.buy_every_days}
+                            />
+                        </div>
                     </div>
                     <p className="text-caption text-muted-foreground">
                         Lead time follows the main supplier (Master Data &gt; Suppliers); change it here only for this ingredient.

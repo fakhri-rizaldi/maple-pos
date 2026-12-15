@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Services\Audit;
 use App\Services\BusinessDay;
 use App\Services\Numbers;
+use App\Services\Restock;
 use App\Services\StockLedger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class GoodsReceiptController extends Controller
 {
     private const MAX_MONEY = 2_000_000_000; // goods_receipts.total and line_total are int4
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $monthStart = BusinessDay::date()->startOfMonth()->toDateString();
         $month = GoodsReceipt::where('status', 'posted')->where('received_on', '>=', $monthStart);
@@ -51,6 +52,7 @@ class GoodsReceiptController extends Controller
                 'status' => $gr->status,
             ]),
             'today' => BusinessDay::date()->toDateString(),
+            'restock' => $request->user()->can('stock.receive') ? Restock::suggestions() : [],
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
             'stats' => [
                 'received' => (int) (clone $month)->sum('total'),

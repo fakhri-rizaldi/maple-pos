@@ -1,5 +1,5 @@
 import { Head, Link, router } from "@inertiajs/react";
-import { PlusIcon } from "@/components/icons";
+import { PlusIcon, PrinterIcon } from "@/components/icons";
 import { useState } from "react";
 import { Money } from "@/components/maple/money";
 import { EmptyState } from "@/components/maple/empty-state";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { formatRupiah } from "@/lib/money";
+import { qty } from "@/lib/opname";
 
 type Receipt = {
     id: number;
@@ -35,6 +36,19 @@ type Receipt = {
     total: number;
     status: "draft" | "posted";
 };
+type Suggestion = {
+    id: number;
+    name: string;
+    days_left: number;
+    tone: "danger" | "warning" | "success";
+    stock: number;
+    buy_units: number;
+    unit_name: string;
+    base_qty: number;
+    base_unit: string;
+    order_by: string;
+    enough_until: string | null;
+};
 type Stats = {
     received: number;
     receipts: number;
@@ -45,6 +59,23 @@ type Stats = {
 
 const cell = "px-0! first:pl-4! last:pr-4!";
 const ZONE = "Asia/Jakarta";
+const MEASURE = /^(kg|g|l|ml|pcs)$/i;
+const plain = (iso: string) =>
+    new Date(`${iso}T00:00:00Z`)
+        .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+        .replace(/^(\w+) /, "$1, ");
+
+function suggestionLine(s: Suggestion) {
+    if (s.enough_until) return `Enough until ${plain(s.enough_until)}`;
+    const measure = MEASURE.test(s.unit_name);
+    const name = s.unit_name.toLowerCase() + (s.buy_units !== 1 && !measure ? "s" : "");
+    return `${qty(s.buy_units)} ${name}${measure ? "" : ` (${qty(s.base_qty)} ${s.base_unit})`}`;
+}
+function daysLeft(s: Suggestion) {
+    if (s.stock <= 0) return "Out of stock";
+    const d = Math.floor(s.days_left);
+    return d < 1 ? "Under a day" : `${d} ${d === 1 ? "day" : "days"} left`;
+}
 
 /** "Today, 16:20" for today's receipts (posted or started time), else "Thu, 10 Dec"; received_on is a business date, read as a plain calendar day. */
 function dayLabel(r: Receipt, today: string) {
@@ -58,17 +89,21 @@ function dayLabel(r: Receipt, today: string) {
 export default function GoodsReceipts({
     receipts,
     today,
+    restock,
     suppliers,
     stats,
 }: {
     receipts: Receipt[];
     today: string;
+    restock: Suggestion[];
     suppliers: { id: number; name: string }[];
     stats: Stats;
 }) {
     const [tab, setTab] = useState("all");
     const [supplier, setSupplier] = useState("all");
     const [starting, setStarting] = useState(false);
+    const startReceipt = () =>
+        router.post("/goods-receipts", {}, { onStart: () => setStarting(true), onFinish: () => setStarting(false) });
 
     const drafts = receipts.filter((r) => r.status === "draft");
     const shown = receipts.filter(
@@ -90,16 +125,7 @@ export default function GoodsReceipts({
                     </div>
                     <Button
                         loading={starting}
-                        onClick={() =>
-                            router.post(
-                                "/goods-receipts",
-                                {},
-                                {
-                                    onStart: () => setStarting(true),
-                                    onFinish: () => setStarting(false),
-                                },
-                            )
-                        }
+                        onClick={startReceipt}
                     >
                         <PlusIcon /> New receipt
                     </Button>
@@ -223,8 +249,34 @@ export default function GoodsReceipts({
                             </div>
                         )}
                     </div>
-                    {/* Room for "Suggested to buy" (Phase 2, restock formula); keeps the table at the design's width. */}
-                    <div aria-hidden className="hidden w-[360px] shrink-0 xl:block" />
+                    <section aria-label="Suggested to buy" className="hidden w-[360px] shrink-0 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex print:flex">
+                        <h2 className="text-h4 text-foreground">Suggested to buy</h2>
+                        <p className="text-caption text-muted-foreground">
+                            From the forecast and current stock (lead time and min stock per ingredient).
+                        </p>
+                        {restock.length === 0 && (
+                            <p className="text-caption text-muted-foreground">Nothing to buy yet: no ingredient has been used in the last 14 days.</p>
+                        )}
+                        {restock.map((s) => (
+                            <div key={s.id} title={`Order by ${plain(s.order_by)}`} className="flex items-center gap-2.5 rounded-xl bg-secondary px-3 py-2.5">
+                                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <span className="text-body-strong text-foreground">{s.name}</span>
+                                    <span className="text-caption text-muted-foreground">{suggestionLine(s)}</span>
+                                </div>
+                                <Badge tone={s.tone}>{daysLeft(s)}</Badge>
+                            </div>
+                        ))}
+                        <div className="flex-1" aria-hidden />
+                        <div className="flex gap-2 print:hidden">
+                            <Button variant="outline" size="sm" onClick={() => window.print()}>
+                                <PrinterIcon /> Print list
+                            </Button>
+                            <div className="flex-1" aria-hidden />
+                            <Button size="sm" loading={starting} onClick={startReceipt}>
+                                <PlusIcon /> Start receipt
+                            </Button>
+                        </div>
+                    </section>
                 </div>
             </div>
         </>
