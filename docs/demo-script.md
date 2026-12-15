@@ -96,7 +96,7 @@ Catatan: pembayaran hanya **Cash** (QRIS/Debit ditunda ke fase berikutnya). Jang
 |---|---|
 | Realtime (Kitchen/Queue) tidak update | Refresh halaman (F5). Halaman juga punya polling sebagai cadangan. Jelaskan bahwa Reverb butuh WebSocket lewat tunnel. |
 | Cetak gagal | Pakai dialog print browser (Ctrl/Cmd+P) dari halaman struk. |
-| Staging mati | Jalankan stack docker lokal, buka http://localhost:8080 (ikuti README, seed `DemoSeeder`, lalu `maple:demo-history` dengan `MAPLE_DEMO_DATA=true`). Layar TV/HP cukup di jaringan yang sama. |
+| Staging mati | Jalankan stack docker lokal: `cd ~/Project/maple-pos-local && docker compose up -d`, buka http://localhost:8080 (sudah berisi DemoSeeder; untuk riwayat jalankan `docker compose exec web su-exec www-data php artisan maple:demo-history` dengan env `MAPLE_DEMO_DATA: "true"` di compose.yml). Layar TV/HP cukup di jaringan yang sama. |
 | QR di HP tidak terbuka | Buka URL `/t/{token}` di tab browser laptop (mode HP via devtools). |
 | PIN terkunci | Login hendra, `Users` > reset PIN. |
 
