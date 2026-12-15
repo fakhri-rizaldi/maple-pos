@@ -68,10 +68,10 @@ export function ImageUpload({
                     <>
                         <img src={value} alt="Uploaded photo" className="absolute inset-0 size-full object-cover" />
                         <div className="absolute right-4 bottom-4 flex gap-2">
-                            <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
+                            <Button type="button" variant="secondary" size="sm" onClick={() => input.current?.click()}>
                                 Change
                             </Button>
-                            <Button variant="secondary" size="sm" onClick={onRemove}>
+                            <Button type="button" variant="secondary" size="sm" onClick={onRemove}>
                                 <TrashIcon />
                                 Remove
                             </Button>
