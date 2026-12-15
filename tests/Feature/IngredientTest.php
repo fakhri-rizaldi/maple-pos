@@ -130,3 +130,21 @@ it('counts the menu items whose recipe uses an ingredient, once each, and lists 
 
     expect(collect($rows)->pluck('menu_items_count', 'name')->all())->toBe(['Lettuce' => 2, 'Beef' => 0]);
 });
+
+it('gives an ingredient saved without purchase units a base-unit one, so it can be received', function () {
+    $this->post('/ingredients', ingredientPayload(['purchase_units' => []]))->assertRedirect();
+
+    $units = Ingredient::firstOrFail()->purchaseUnits;
+    expect($units)->toHaveCount(1)
+        ->and($units->first()->name)->toBe('g')
+        ->and($units->first()->contains_qty)->toBe(1.0);
+});
+
+it('backfills a base-unit purchase unit for existing ingredients that have none', function () {
+    $bare = Ingredient::create(['name' => 'Salt', 'category' => 'Dry', 'base_unit_id' => $this->g->id]);
+    $migration = require database_path('migrations/2026_12_15_000001_backfill_base_purchase_units.php');
+    $migration->up();
+    $migration->up(); // idempotent
+
+    expect($bare->purchaseUnits()->pluck('contains_qty')->all())->toBe([1.0]);
+});

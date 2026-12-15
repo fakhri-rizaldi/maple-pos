@@ -144,6 +144,7 @@ class IngredientController extends Controller
             $kept[] = $unit ? tap($unit)->update($attrs)->id : $ingredient->purchaseUnits()->create($attrs)->id;
         }
         $ingredient->purchaseUnits()->whereNotIn('id', $kept)->delete();
+        $ingredient->ensureBasePurchaseUnit();
 
         return $ingredient;
     }

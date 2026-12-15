@@ -28,6 +28,14 @@ class Ingredient extends Model
         return $this->hasMany(PurchaseUnit::class);
     }
 
+    /** Goods receipts only take purchase units, so an ingredient with none gets its base unit (×1). */
+    public function ensureBasePurchaseUnit(): void
+    {
+        if (! $this->purchaseUnits()->exists()) {
+            $this->purchaseUnits()->create(['name' => $this->baseUnit->symbol, 'contains_qty' => 1]);
+        }
+    }
+
     /** Cost of one usable base unit: average cost spread over the yield. */
     public function recipeCostPerBase(): float
     {
