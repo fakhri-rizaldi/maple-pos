@@ -397,8 +397,29 @@
   transform-origin: bottom;
   animation: grow-up 600ms ease-out both;
 }
+/* Overview line: area, line and dots are revealed left to right by one clip, so nothing shows ahead of the line.
+   Clip (not dashoffset) because the stroke is non-scaling and follows x, matching the dot delays. */
+@keyframes reveal-x {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes dot-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+.reveal-x {
+  animation: reveal-x 1000ms ease-out both;
+}
+.dot-pop {
+  animation: dot-pop 200ms ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .grow-up {
+  .grow-up,
+  .reveal-x,
+  .dot-pop {
     animation: none;
   }
 }
