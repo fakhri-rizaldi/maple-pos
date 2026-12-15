@@ -108,6 +108,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
         Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
         Route::delete('suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
+        Route::post('supplier-payables/{goodsReceipt}/paid', [SupplierController::class, 'markPaid'])->name('suppliers.paid');
+        Route::delete('supplier-payables/{goodsReceipt}/paid', [SupplierController::class, 'undoPaid'])->name('suppliers.unpaid');
     });
 
     Route::middleware('can:stock.receive')->group(function () {

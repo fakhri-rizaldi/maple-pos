@@ -517,8 +517,11 @@ class FidelitySeeder extends Seeder
         // Posted receipts of December: [supplier, day, receipt total, lines of [ingredient, price per purchase unit]]. 12 receipts, Rp 4.820.000.
         $n = 0;
         $receipt = function (string $supplier, string $day, int $total, array $lines) use (&$n, $suppliers, $ids, $user) {
+            // Everything is paid except the dairy receipt of the 9th, which falls due on 23 Dec (the design's Payment due card).
+            $paid = ! ($supplier === 'CV Segar Dairy' && $day === '09');
+            $at = CarbonImmutable::parse("2026-12-$day 09:00", 'Asia/Jakarta');
             $gr = GoodsReceipt::forceCreate(['number' => sprintf('GR-%04d', ++$n), 'supplier_id' => $suppliers[$supplier]->id, 'received_on' => "2026-12-$day", 'user_id' => $user->id,
-                'status' => 'posted', 'total' => $total, 'posted_at' => CarbonImmutable::parse("2026-12-$day 09:00", 'Asia/Jakarta')]);
+                'status' => 'posted', 'total' => $total, 'posted_at' => $at, 'due_on' => $at->addDays(ParameterValue::termDays($suppliers[$supplier]->payment_terms))->toDateString(), 'paid_at' => $paid ? $at->subDays(8) : null]);
             foreach ($lines as [$name, $price]) {
                 [$ingredient, $unit] = $ids[$name];
                 $gr->lines()->create(['ingredient_id' => $ingredient->id, 'purchase_unit_id' => $unit->id, 'qty' => 1, 'price' => $price, 'line_total' => $price, 'base_qty' => $unit->contains_qty]);

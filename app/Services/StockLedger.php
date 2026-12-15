@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
+use App\Models\ParameterValue;
 use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -59,7 +60,8 @@ class StockLedger
                 self::move($ingredient, $line->base_qty, 'goods_receipt', $gr, unitCost: $line->line_total / $line->base_qty);
                 $line->purchaseUnit->forceFill(['last_price' => $line->price])->save();
             }
-            $gr->forceFill(['status' => 'posted', 'posted_at' => now()])->save();
+            // The due date is fixed now, so a later change of the supplier's term does not move it.
+            $gr->forceFill(['status' => 'posted', 'posted_at' => now(), 'due_on' => $gr->received_on->copy()->addDays(ParameterValue::paymentDays($gr->supplier?->payment_terms))])->save();
         });
     }
 

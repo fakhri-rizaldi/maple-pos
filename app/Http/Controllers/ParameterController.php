@@ -201,9 +201,11 @@ class ParameterController extends Controller
     {
         $this->active($request);
 
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('parameter_values', 'name')->where('group', $group)->ignore($value)],
             'is_active' => ['required', 'boolean'],
         ]);
+
+        return $group === 'payment_term' ? $data + ['meta' => ['days' => ParameterValue::termDays($data['name'])]] : $data;
     }
 }

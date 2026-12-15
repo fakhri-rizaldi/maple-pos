@@ -56,8 +56,20 @@ class ParameterValue extends Model
     {
         $name = trim($name);
         if ($name !== '') {
-            self::firstOrCreate(['group' => $group, 'name' => $name], ['sort' => (int) self::where('group', $group)->max('sort') + 1]);
+            self::firstOrCreate(['group' => $group, 'name' => $name], ['sort' => (int) self::where('group', $group)->max('sort') + 1] + ($group === 'payment_term' ? ['meta' => ['days' => self::termDays($name)]] : []));
         }
+    }
+
+    /** Days to pay read from a term's name when the term is created ("Transfer · 14 days" is 14; "Cash" or no number is 0). Stored in meta; never parsed at runtime. */
+    public static function termDays(string $name): int
+    {
+        return preg_match('/(\d+)\s*days?\b/i', $name, $m) ? (int) $m[1] : 0;
+    }
+
+    /** The stored days of a supplier's term; 0 when the supplier has none. */
+    public static function paymentDays(?string $term): int
+    {
+        return $term ? (int) (self::where(['group' => 'payment_term', 'name' => $term])->first()?->meta['days'] ?? 0) : 0;
     }
 
     /** Names offered for a new choice; the record's current value stays readable even when it was deactivated since. */

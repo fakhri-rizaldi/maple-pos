@@ -2564,20 +2564,13 @@
     28,
     42,
     42
-   ],
-   [
-    855,
-    178,
-    275,
-    94
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (407238)",
    "sidebar nav list (band; later-module items shift the rest) (407112)",
-   "user avatar photo (no avatar feature; initials shown)",
-   "\"Payment due\" card: no supplier payment tracking feature"
+   "user avatar photo (no avatar feature; initials shown)"
   ]
  },
  "suppliers-detail": {
