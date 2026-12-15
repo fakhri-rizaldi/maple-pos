@@ -1,5 +1,5 @@
 import { Head, router, useForm } from "@inertiajs/react";
-import { AlertIcon, CheckIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, PlusIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Money } from "@/components/maple/money";
@@ -33,6 +33,8 @@ type Receipt = {
     supplier_note_no: string | null;
     status: "draft" | "posted";
     total: number;
+    discount: number;
+    photo_url: string | null;
     received_on: string;
     created_at: string;
     posted_at: string | null;
@@ -129,6 +131,7 @@ export default function GoodsReceiptEdit({
         supplier_id: receipt.supplier_id ? String(receipt.supplier_id) : "",
         received_on: receipt.received_on,
         supplier_note_no: receipt.supplier_note_no ?? "",
+        discount: String(receipt.discount),
         lines: lines.map((l) => ({
             ingredient_id: String(l.ingredient_id ?? ""),
             purchase_unit_id: String(l.purchase_unit_id ?? ""),
@@ -139,6 +142,7 @@ export default function GoodsReceiptEdit({
 
     // Average cost after and price flags are computed on the server: partial reload with the unsaved lines.
     const linesJson = JSON.stringify(form.data.lines);
+    const discountValue = form.data.discount;
     const first = useRef(true);
     useEffect(() => {
         if (first.current || !draft) {
@@ -149,12 +153,12 @@ export default function GoodsReceiptEdit({
             () =>
                 router.reload({
                     only: ["lines"],
-                    data: { lines: JSON.parse(linesJson) },
+                    data: { lines: JSON.parse(linesJson), discount: discountValue },
                 }),
             400,
         );
         return () => clearTimeout(t);
-    }, [linesJson, draft]);
+    }, [linesJson, discountValue, draft]);
 
     const setLine = (n: number, patch: Partial<Line>) =>
         form.setData(
@@ -165,6 +169,10 @@ export default function GoodsReceiptEdit({
         (sum, l) => sum + Math.round(Number(l.qty || 0) * Number(l.price || 0)),
         0,
     );
+    const discount = Math.min(Number(form.data.discount || 0), total);
+    const photoInput = useRef<HTMLInputElement>(null);
+    const uploadPhoto = (file: File | undefined) =>
+        file && router.post(`/goods-receipts/${receipt.id}/photo`, { photo: file }, { forceFormData: true, preserveScroll: true });
     const busy = posting || form.processing;
 
     const post = () => {
@@ -213,8 +221,7 @@ export default function GoodsReceiptEdit({
                 </div>
                 {err0.receipt && <p className="text-body text-destructive">{err0.receipt}</p>}
 
-                {/* The last column is room for "Photo of note" (not built yet); it keeps the fields at the design's widths. */}
-                <div className="grid grid-cols-1 items-end gap-4 rounded-xl bg-card p-5 shadow-e1 md:grid-cols-[1fr_170px_190px] xl:grid-cols-[1fr_170px_190px_162px]">
+                                <div className="grid grid-cols-1 items-end gap-4 rounded-xl bg-card p-5 shadow-e1 md:grid-cols-[1fr_170px_190px] xl:grid-cols-[1fr_170px_190px_162px]">
                     <div className="flex flex-col gap-1.5">
                         <span className="text-body-strong text-foreground">Supplier</span>
                         <Select value={form.data.supplier_id} onValueChange={(v) => form.setData("supplier_id", v)} disabled={!draft}>
@@ -245,6 +252,31 @@ export default function GoodsReceiptEdit({
                         onChange={(e) => form.setData("supplier_note_no", e.target.value)}
                         error={form.errors.supplier_note_no}
                     />
+                    {/* Allowed on posted receipts too: the note often arrives after posting. */}
+                    <div className="flex flex-col gap-1.5">
+                        <input
+                            ref={photoInput}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            aria-label="Photo of note file"
+                            onChange={(e) => {
+                                uploadPhoto(e.target.files?.[0]);
+                                e.target.value = "";
+                            }}
+                        />
+                        {(form.errors as Record<string, string>).photo && <span className="text-caption text-destructive">{(form.errors as Record<string, string>).photo}</span>}
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" className="min-w-0 flex-1" onClick={() => photoInput.current?.click()}>
+                                <UploadIcon /> Photo of note
+                            </Button>
+                            {receipt.photo_url && (
+                                <a href={receipt.photo_url} target="_blank" rel="noreferrer" aria-label="View photo of note" className="shrink-0">
+                                    <img src={receipt.photo_url} alt="Photo of note" className="size-10 rounded-md border border-border object-cover" />
+                                </a>
+                            )}
+                        </div>
+                    </div>
                 </div>
 
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
@@ -410,15 +442,27 @@ export default function GoodsReceiptEdit({
                         <div className="flex w-full flex-col gap-2 rounded-lg bg-secondary p-4 md:w-80">
                             <div className="flex items-center justify-between text-body text-subtle-foreground">
                                 <span>Subtotal</span>
-                                <Money amount={draft ? total : receipt.total} className="text-foreground" />
+                                <Money amount={draft ? total : receipt.total + receipt.discount} className="text-foreground" />
                             </div>
                             <div className="flex items-center justify-between text-body text-subtle-foreground">
-                                <span>Lines</span>
-                                <span className="text-foreground">{form.data.lines.length}</span>
+                                <span>Discount</span>
+                                {draft ? (
+                                    <FormattedInput
+                                        aria-label="Discount"
+                                        className="h-6 w-32 rounded-sm border-transparent bg-transparent px-0 text-right text-foreground shadow-none hover:border-border focus:px-2"
+                                        value={form.data.discount}
+                                        format={formatRupiah}
+                                        onValue={(v) => form.setData("discount", v.replace(/\D/g, ""))}
+                                        error={!!form.errors.discount}
+                                    />
+                                ) : (
+                                    <Money amount={receipt.discount} className="text-foreground" />
+                                )}
                             </div>
+                            {form.errors.discount && <span className="text-caption text-destructive">{form.errors.discount}</span>}
                             <div className="flex items-center justify-between text-body-strong text-foreground">
                                 <span>Total paid</span>
-                                <Money amount={draft ? total : receipt.total} className="text-price" />
+                                <Money amount={draft ? total - discount : receipt.total} className="text-price" />
                             </div>
                             {!draft && (
                                 <Badge tone="success" className="self-start">

@@ -39,7 +39,7 @@ Every key uses the 1% default threshold; none was raised. Component keys mask th
 | tables-edit | 0.73% | 1% | 15: header bell; QR code x13; sidebar nav list | - |
 | tables-print | 0.89% | 1% | 15: header bell; QR code x13; sidebar nav list | Print QR is a dialog on /tables; Download PNG/PDF, Manage areas, Wi-Fi not rendered |
 | goods-receipts-all | 0.63% | 1% | 3: header bell; suggested to buy card; sidebar nav list | tab/card numbers differ in fixture; 360px spacer instead of Suggested to buy |
-| goods-receipts-new | 0.60% | 1% | 4: header bell; photo of note button (feature not built); totals card Discount row (no discount feature; the app shows Lines there); sidebar nav list | - |
+| goods-receipts-new | 0.64% | 1% | 2: header bell; sidebar nav list | - |
 | stock-history | 0.81% | 1% | 3: header bell; Export button (Reports/export not built); sidebar nav list | no spoiled waste/opname rows; footer "of 22"; pages of 8 |
 | settings-general | 0.68% | 1% | 8: header bell; settings section list; App name, Short name and WhatsApp fields (features not built; Restaurant name and Instagram are compared); Mark logo card (feature not built); Opening hours grou... | section "Tax & service"; Appearance section added (inside masked section list) |
 | settings-printer-receipt | 0.90% | 1% | 8: header bell; settings section list; Test print button (feature not built); Printer status, connection, printing toggles and receipt content checks (features not built, four narrow masks; Paper width and Footer text are compared); sidebar nav list | receipt font Poppins, label "Invoice"; Save always enabled; no separate diff of receipt page (shared component) |

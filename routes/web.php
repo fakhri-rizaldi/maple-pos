@@ -118,6 +118,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::get('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'show'])->name('goods-receipts.show');
         Route::put('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'update'])->name('goods-receipts.update');
         Route::post('goods-receipts/{goodsReceipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
+        Route::post('goods-receipts/{goodsReceipt}/photo', [GoodsReceiptController::class, 'photo'])->name('goods-receipts.photo');
     });
 
     Route::middleware('can:master.tables')->group(function () {

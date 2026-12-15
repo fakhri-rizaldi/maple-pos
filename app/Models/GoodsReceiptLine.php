@@ -9,7 +9,7 @@ class GoodsReceiptLine extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['ingredient_id', 'purchase_unit_id', 'qty', 'price', 'line_total', 'base_qty'];
+    protected $fillable = ['ingredient_id', 'purchase_unit_id', 'qty', 'price', 'line_total', 'discount', 'base_qty'];
 
     protected $casts = ['qty' => 'float', 'base_qty' => 'float'];
 
