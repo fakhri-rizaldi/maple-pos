@@ -23,9 +23,19 @@ class IngredientController extends Controller
     {
         $usedIn = DB::table('recipe_lines')->groupBy('ingredient_id')->selectRaw('ingredient_id, count(distinct menu_item_id) as n')->pluck('n', 'ingredient_id');
 
+        $referenced = Ingredient::whereExists(fn ($q) => $q->from('recipe_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('option_recipe_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('stock_movements')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('goods_receipt_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->orWhereExists(fn ($q) => $q->from('opname_lines')->whereColumn('ingredient_id', 'ingredients.id'))
+            ->pluck('id');
+
         return Inertia::render('ingredients/index', [
             'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier'])->orderBy('id')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
+                'archived' => $i->archived_at !== null,
+                // Tells the confirm dialog what Delete will do; destroy() decides the same way.
+                'referenced' => $referenced->contains($i->id),
                 'menu_items_count' => (int) ($usedIn[$i->id] ?? 0),
                 'name' => $i->name,
                 'category' => $i->category,
@@ -70,11 +80,29 @@ class IngredientController extends Controller
         return back();
     }
 
+    /** Never used: delete it. Otherwise archive (hidden everywhere, history intact). */
     public function destroy(Ingredient $ingredient): RedirectResponse
     {
-        $ingredient->update(['is_active' => false]);
-        Audit::log('ingredient.deactivated', $ingredient);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient deactivated']);
+        if ($ingredient->isReferenced()) {
+            // is_active=false is what hides it from every picker.
+            $ingredient->forceFill(['archived_at' => now(), 'is_active' => false])->save();
+            Audit::log('ingredient.archived', $ingredient);
+            $message = 'Ingredient archived';
+        } else {
+            $ingredient->delete();
+            Audit::log('ingredient.deleted', $ingredient);
+            $message = 'Ingredient deleted';
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    public function restore(Ingredient $ingredient): RedirectResponse
+    {
+        $ingredient->forceFill(['archived_at' => null, 'is_active' => true])->save();
+        Audit::log('ingredient.restored', $ingredient);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ingredient restored']);
 
         return back();
     }

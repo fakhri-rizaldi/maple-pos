@@ -60,7 +60,7 @@ it('never accepts stock_qty or avg_cost from the form', function () {
     expect($i->fresh()->stock_qty)->toBe(0.0)->and($i->fresh()->avg_cost)->toBe(0.0);
 });
 
-it('updates purchase units keeping the last price and deactivates instead of deleting', function () {
+it('updates purchase units keeping the last price and archives a used ingredient instead of deleting', function () {
     $this->post('/ingredients', ingredientPayload());
     $i = Ingredient::firstOrFail();
     $pu = $i->purchaseUnits->first();
@@ -71,8 +71,10 @@ it('updates purchase units keeping the last price and deactivates instead of del
     ]))->assertRedirect();
     expect($pu->fresh())->name->toBe('Sack')->last_price->toBe(75000);
 
+    // A stock movement makes it used, so Delete archives it.
+    DB::table('stock_movements')->insert(['ingredient_id' => $i->id, 'type' => 'adjustment', 'qty_change' => 1, 'balance_after' => 1, 'unit_cost' => 0]);
     $this->delete("/ingredients/{$i->id}")->assertRedirect();
-    expect($i->fresh()->is_active)->toBeFalse();
+    expect($i->fresh())->is_active->toBeFalse()->archived_at->not->toBeNull();
 });
 
 it('blocks ingredient pages without master.ingredients', function () {

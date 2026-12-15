@@ -11,7 +11,17 @@ class Ingredient extends Model
     // stock_qty and avg_cost are deliberately not fillable: only the stock ledger changes them.
     protected $fillable = ['name', 'category', 'base_unit_id', 'yield_pct', 'min_stock', 'supplier_id', 'lead_time_days', 'buy_every_days', 'is_active'];
 
-    protected $casts = ['stock_qty' => 'float', 'avg_cost' => 'float', 'min_stock' => 'float', 'is_active' => 'boolean'];
+    protected $casts = ['archived_at' => 'datetime', 'stock_qty' => 'float', 'avg_cost' => 'float', 'min_stock' => 'float', 'is_active' => 'boolean'];
+
+    /** True once recipes, stock or receipts point at it: such an ingredient can only be archived, never deleted. */
+    public function isReferenced(): bool
+    {
+        return RecipeLine::where('ingredient_id', $this->id)->exists()
+            || OptionRecipeLine::where('ingredient_id', $this->id)->exists()
+            || StockMovement::where('ingredient_id', $this->id)->exists()
+            || GoodsReceiptLine::where('ingredient_id', $this->id)->exists()
+            || OpnameLine::where('ingredient_id', $this->id)->exists();
+    }
 
     public function baseUnit(): BelongsTo
     {

@@ -8,9 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MenuItem extends Model
 {
-    protected $fillable = ['menu_category_id', 'name', 'description', 'price', 'is_available', 'show_in_qr', 'allow_notes'];
+    protected $fillable = ['menu_category_id', 'name', 'description', 'price', 'is_available', 'show_in_qr', 'allow_notes', 'archived_at'];
 
-    protected $casts = ['price' => 'int', 'is_available' => 'boolean', 'show_in_qr' => 'boolean', 'allow_notes' => 'boolean'];
+    protected $casts = ['archived_at' => 'datetime', 'price' => 'int', 'is_available' => 'boolean', 'show_in_qr' => 'boolean', 'allow_notes' => 'boolean'];
+
+    /** True once an order line points at it: such an item can only be archived, never deleted. */
+    public function isReferenced(): bool
+    {
+        return OrderLine::where('menu_item_id', $this->id)->exists();
+    }
 
     public function category(): BelongsTo
     {

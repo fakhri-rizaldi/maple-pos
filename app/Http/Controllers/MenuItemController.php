@@ -28,15 +28,19 @@ class MenuItemController extends Controller
         $items = MenuItem::with(['category', 'recipeLines.ingredient', 'optionGroups.choices.recipeLines'])->orderBy('sort')->orderBy('name')->get();
         // Option adjustments are stored in base units; the form edits them in each ingredient's base unit.
         $baseUnit = Ingredient::pluck('base_unit_id', 'id');
+        $referenced = DB::table('order_lines')->distinct()->pluck('menu_item_id');
 
         return Inertia::render('menu/index', [
             // The server clock decides what "Today" means in the Updated column, not the device's.
             'now' => now()->toIso8601String(),
-            'items' => $items->map(function (MenuItem $m) use ($baseUnit) {
+            'items' => $items->map(function (MenuItem $m) use ($baseUnit, $referenced) {
                 $cost = $m->portionCost();
 
                 return [
                     'id' => $m->id,
+                    'archived' => $m->archived_at !== null,
+                    // Tells the confirm dialog what Delete will do; destroy() decides the same way.
+                    'referenced' => $referenced->contains($m->id),
                     'menu_category_id' => $m->menu_category_id,
                     'category' => $m->category->name,
                     'name' => $m->name,
@@ -90,6 +94,33 @@ class MenuItemController extends Controller
         $this->persist($menuItem, $data, $request);
         Audit::log('menu.item_saved', $menuItem, ['name' => $menuItem->name, 'price' => $menuItem->price, 'old_price' => $old]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item saved']);
+
+        return back();
+    }
+
+    /** Never ordered: delete it (and its photo). Otherwise archive, so history and reports keep it. */
+    public function destroy(MenuItem $menuItem): RedirectResponse
+    {
+        if ($menuItem->isReferenced()) {
+            $menuItem->update(['archived_at' => now()]);
+            Audit::log('menu.item_archived', $menuItem, ['name' => $menuItem->name]);
+            $message = 'Menu item archived';
+        } else {
+            DB::transaction(fn () => $menuItem->delete());
+            $menuItem->photo_path && Storage::disk('public')->delete($menuItem->photo_path);
+            Audit::log('menu.item_deleted', $menuItem, ['name' => $menuItem->name]);
+            $message = 'Menu item deleted';
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    public function restore(MenuItem $menuItem): RedirectResponse
+    {
+        $menuItem->update(['archived_at' => null]);
+        Audit::log('menu.item_restored', $menuItem, ['name' => $menuItem->name]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item restored']);
 
         return back();
     }

@@ -1,0 +1,139 @@
+<?php
+
+use App\Models\Ingredient;
+use App\Models\MenuItem;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\OrderService;
+use App\Services\ShiftService;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    alwaysOpen();
+    $this->owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    $this->kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $this->bun = stocked('Bun', 20);
+    $this->burger = dish('Cheese Burger', [$this->bun->id => 1]);
+    $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+});
+
+function orderOf(MenuItem $item, $by = null)
+{
+    return OrderService::place([
+        'type' => 'dine_in', 'table_id' => test()->table->id, 'guest_name' => 'Dimas',
+        'lines' => [['menu_item_id' => $item->id, 'qty' => 1, 'choice_ids' => []]],
+    ], $by ?? test()->kasir, (string) Str::uuid());
+}
+
+function menuRows(): array
+{
+    return collect(test()->actingAs(test()->owner)->get('/menu')->inertiaProps('items'))->keyBy('id')->all();
+}
+
+it('hard-deletes a never-ordered menu item with its photo', function () {
+    Storage::fake('public');
+    $item = dish('Soup', []);
+    $item->forceFill(['photo_path' => UploadedFile::fake()->image('a.jpg')->store('menu', 'public')])->save();
+    $path = $item->photo_path;
+
+    expect(menuRows()[$item->id]['referenced'])->toBeFalse();
+    $this->actingAs($this->owner)->delete("/menu/{$item->id}")->assertRedirect();
+
+    expect(MenuItem::find($item->id))->toBeNull();
+    Storage::disk('public')->assertMissing($path);
+});
+
+it('archives an ordered menu item, keeps its photo, hides it, and restores it', function () {
+    Storage::fake('public');
+    $this->burger->forceFill(['photo_path' => UploadedFile::fake()->image('a.jpg')->store('menu', 'public')])->save();
+    orderOf($this->burger);
+
+    expect(menuRows()[$this->burger->id]['referenced'])->toBeTrue();
+    $this->actingAs($this->owner)->delete("/menu/{$this->burger->id}")->assertRedirect();
+
+    expect($this->burger->fresh()->archived_at)->not->toBeNull()->and(menuRows()[$this->burger->id]['archived'])->toBeTrue();
+    Storage::disk('public')->assertExists($this->burger->photo_path);
+
+    $this->actingAs($this->owner)->post("/menu/{$this->burger->id}/restore")->assertRedirect();
+    expect($this->burger->fresh()->archived_at)->toBeNull();
+});
+
+it('hides an archived menu item from the POS and the QR menu and refuses new orders for it', function () {
+    $open = orderOf($this->burger);
+    $this->burger->update(['archived_at' => now()]);
+    $this->table->refresh();
+
+    $ids = fn ($props) => collect($props)->flatMap(fn ($c) => $c['items'])->pluck('id');
+    expect($ids($this->actingAs($this->kasir)->get('/pos')->inertiaProps('categories')))->not->toContain($this->burger->id)
+        ->and($ids($this->get("/t/{$this->table->qr_token}")->inertiaProps('categories')))->not->toContain($this->burger->id);
+
+    $line = ['lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]], 'idempotency_key' => (string) Str::uuid(), 'guest_name' => 'Budi'];
+    $this->postJson("/t/{$this->table->qr_token}/orders", $line)->assertUnprocessable()->assertJsonValidationErrors('item');
+    expect(fn () => orderOf($this->burger))->toThrow(Illuminate\Validation\ValidationException::class);
+
+    // The bill that was already open is still payable.
+    ShiftService::open($this->kasir, 0, (string) Str::uuid());
+    $this->actingAs($this->kasir)->postJson("/bills/{$open->bill_id}/payments", [
+        'idempotency_key' => (string) Str::uuid(), 'line_ids' => $open->lines->modelKeys(), 'line_discounts' => [], 'bill_discount' => null, 'received' => 100000,
+    ])->assertRedirect();
+    expect($open->bill->fresh()->status)->toBe('paid');
+
+    // History still names the archived item.
+    expect(json_encode($this->actingAs($this->owner)->get('/orders')->inertiaProps()))->toContain('Cheese Burger');
+    expect(json_encode($this->actingAs($this->owner)->get('/reports/sales')->inertiaProps()))->toContain('Cheese Burger');
+});
+
+it('deletes an unused ingredient', function () {
+    $i = stocked('Salt', 0);
+    expect(collect($this->actingAs($this->owner)->get('/ingredients')->inertiaProps('ingredients'))->firstWhere('id', $i->id)['referenced'])->toBeFalse();
+    $this->actingAs($this->owner)->delete("/ingredients/{$i->id}")->assertRedirect();
+    expect(Ingredient::find($i->id))->toBeNull();
+});
+
+it('archives an ingredient referenced by a recipe', function () {
+    $i = stocked('Thing', 5);
+    $dish = dish('Dish', [$i->id => 1]);
+    $this->actingAs($this->owner)->delete("/ingredients/{$i->id}")->assertRedirect();
+    $i->refresh();
+    expect($i->archived_at)->not->toBeNull()->and($i->is_active)->toBeFalse();
+
+    // Hidden from the pickers, kept in Stock History's filter.
+    $ids = fn (string $url, string $prop) => collect($this->get($url)->inertiaProps($prop))->pluck('id');
+    expect($ids('/menu', 'ingredients'))->not->toContain($i->id)
+        ->and($ids('/stock-history', 'ingredients'))->toContain($i->id);
+
+    $this->post("/ingredients/{$i->id}/restore")->assertRedirect();
+    expect($i->fresh())->archived_at->toBeNull()->is_active->toBeTrue();
+});
+
+it('archives an ingredient referenced by option recipes, stock movements, opname lines or receipt lines', function (string $kind) {
+    $i = stocked('Thing', 0);
+    $pu = $i->purchaseUnits()->create(['name' => 'pcs', 'contains_qty' => 1]);
+    $now = now();
+    match ($kind) {
+        'option' => dish('Dish', [])->optionGroups()->create(['name' => 'G', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+            ->choices()->create(['name' => 'C', 'price_delta' => 0, 'sort' => 0, 'is_active' => true])
+            ->recipeLines()->create(['ingredient_id' => $i->id, 'base_qty' => 1]),
+        'movement' => DB::table('stock_movements')->insert(['ingredient_id' => $i->id, 'type' => 'adjustment', 'qty_change' => 1, 'balance_after' => 1, 'unit_cost' => 0]),
+        'opname' => DB::table('opname_lines')->insert(['opname_id' => DB::table('opnames')->insertGetId(['number' => 'OP-1', 'title' => 't', 'scope' => 'Chosen', 'user_id' => $this->owner->id, 'created_at' => $now, 'updated_at' => $now]), 'ingredient_id' => $i->id, 'snapshot_qty' => 0]),
+        'receipt' => DB::table('goods_receipt_lines')->insert(['goods_receipt_id' => DB::table('goods_receipts')->insertGetId(['number' => 'GR-1', 'received_on' => $now->toDateString(), 'user_id' => $this->owner->id, 'created_at' => $now, 'updated_at' => $now]), 'ingredient_id' => $i->id, 'purchase_unit_id' => $pu->id, 'qty' => 1, 'price' => 0, 'line_total' => 0, 'base_qty' => 1]),
+    };
+
+    $this->actingAs($this->owner)->delete("/ingredients/{$i->id}")->assertRedirect();
+    expect($i->fresh()->archived_at)->not->toBeNull();
+})->with(['option', 'movement', 'opname', 'receipt']);
+
+it('denies archive, delete and restore without the master permission', function () {
+    $i = stocked('Thing', 0);
+    $this->actingAs($this->kasir)->delete("/menu/{$this->burger->id}")->assertForbidden();
+    $this->actingAs($this->kasir)->post("/menu/{$this->burger->id}/restore")->assertForbidden();
+    $this->actingAs($this->kasir)->delete("/ingredients/{$i->id}")->assertForbidden();
+    $this->actingAs($this->kasir)->post("/ingredients/{$i->id}/restore")->assertForbidden();
+});

@@ -3,6 +3,7 @@ import { ArrowRightIcon, CheckIcon, DatabaseIcon, EditIcon, PlusIcon, TrashIcon 
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { FormattedInput } from '@/components/maple/formatted-input';
+import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
 import { IconButton } from '@/components/maple/icon-button';
 import { ParameterSelect } from '@/components/maple/parameter-select';
 import { SearchBar } from '@/components/maple/search-bar';
@@ -22,6 +23,8 @@ type PurchaseUnit = { id: number; name: string; contains_qty: number; last_price
 const PAGE_SIZE = 8;
 type Row = {
     id: number;
+    archived: boolean;
+    referenced: boolean;
     name: string;
     category: string | null;
     base_unit_id: number;
@@ -71,6 +74,7 @@ export default function Ingredients({
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('all');
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
+    const [deleting, setDeleting] = useState<Row | null>(null);
     const [page, setPage] = useState(1);
     const canOpname = usePage().props.auth.user.permissions.some((p) => p === 'stock.opname' || p === 'stock.opname_approve');
 
@@ -81,7 +85,7 @@ export default function Ingredients({
     const stockValue = active.reduce((sum, i) => sum + Math.max(i.stock_qty, 0) * i.avg_cost, 0);
     const shown = ingredients.filter(
         (i) =>
-            (tab === 'inactive' ? !i.is_active : i.is_active) &&
+            (tab === 'archived' ? i.archived : tab === 'inactive' ? !i.is_active && !i.archived : i.is_active) &&
             (tab !== 'low' || (i.low_stock && i.stock_qty > 0)) &&
             (tab !== 'out' || i.stock_qty <= 0) &&
             (category === 'all' || i.category === category) &&
@@ -92,7 +96,8 @@ export default function Ingredients({
     const current = Math.min(page, pageCount);
     const rows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
     useEffect(() => setPage(1), [tab, query, category]);
-    const inactive = ingredients.length - active.length;
+    const archived = ingredients.filter((i) => i.archived).length;
+    const inactive = ingredients.length - active.length - archived;
 
     return (
         <>
@@ -132,6 +137,7 @@ export default function Ingredients({
                                 { value: 'low', label: `Low stock ${low.length}` },
                                 { value: 'out', label: `Out of stock ${out.length}` },
                                 ...(inactive || tab === 'inactive' ? [{ value: 'inactive', label: `Inactive ${inactive}` }] : []),
+                                ...(archived || tab === 'archived' ? [{ value: 'archived', label: `Archived ${archived}` }] : []),
                             ]}
                         />
                         <div className="ml-auto flex items-center gap-3">
@@ -210,7 +216,13 @@ export default function Ingredients({
                                                 </TableCell>
                                                 <TableCell className={`${cell} text-subtle-foreground`}>{days(i.effective_lead_time)}</TableCell>
                                                 <TableCell className={`${cell} text-right`}>
-                                                    <IconButton variant="ghost" size="sm" className="text-muted-foreground" aria-label={`Edit ${i.name}`} icon={<EditIcon />} onClick={() => setEditing(i)} />
+                                                    {i.archived ? (
+                                                        <Button variant="outline" size="sm" onClick={() => router.post(`/ingredients/${i.id}/restore`, {}, { preserveScroll: true })}>
+                                                            Restore
+                                                        </Button>
+                                                    ) : (
+                                                        <IconButton variant="ghost" size="sm" className="text-muted-foreground" aria-label={`Edit ${i.name}`} icon={<EditIcon />} onClick={() => setEditing(i)} />
+                                                    )}
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -228,6 +240,7 @@ export default function Ingredients({
                 </div>
             </div>
 
+            {deleting && <DeleteOrArchiveDialog name={deleting.name} kind="ingredient" referenced={deleting.referenced} url={`/ingredients/${deleting.id}`} onClose={() => setDeleting(null)} />}
             {editing && (
                 <IngredientSheet
                     key={editing === 'new' ? 'new' : editing.id}
@@ -235,6 +248,10 @@ export default function Ingredients({
                     units={units}
                     suppliers={suppliers}
                     categoryOptions={category_options}
+                    onDelete={(row) => {
+                        setEditing(null);
+                        setDeleting(row);
+                    }}
                     onClose={() => setEditing(null)}
                 />
             )}
@@ -247,12 +264,14 @@ function IngredientSheet({
     units,
     suppliers,
     categoryOptions,
+    onDelete,
     onClose,
 }: {
     ingredient: Row | null;
     units: UnitRow[];
     suppliers: SupplierRow[];
     categoryOptions: string[];
+    onDelete: (row: Row) => void;
     onClose: () => void;
 }) {
     const bases = units.filter((u) => u.is_base);
@@ -553,14 +572,9 @@ function IngredientSheet({
                     )}
                 </div>
                 <div className="mt-auto flex items-center justify-end gap-2.5">
-                    {ingredient?.is_active && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            className="mr-auto"
-                            onClick={() => router.delete(`/ingredients/${ingredient.id}`, { preserveScroll: true, onSuccess: onClose })}
-                        >
-                            Deactivate
+                    {ingredient && (
+                        <Button type="button" variant="ghost" className="mr-auto" onClick={() => onDelete(ingredient)}>
+                            <TrashIcon /> Delete
                         </Button>
                     )}
                     <Button type="button" variant="secondary" onClick={onClose}>

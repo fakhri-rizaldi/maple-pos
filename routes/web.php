@@ -96,6 +96,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
         // Multipart forms reach this as POST with _method=put.
         Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');
+        Route::delete('menu/{menuItem}', [MenuItemController::class, 'destroy'])->name('menu.destroy');
+        Route::post('menu/{menuItem}/restore', [MenuItemController::class, 'restore'])->name('menu.restore');
     });
 
     Route::middleware('can:master.ingredients')->group(function () {
@@ -103,6 +105,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('ingredients', [IngredientController::class, 'store'])->name('ingredients.store');
         Route::put('ingredients/{ingredient}', [IngredientController::class, 'update'])->name('ingredients.update');
         Route::delete('ingredients/{ingredient}', [IngredientController::class, 'destroy'])->name('ingredients.destroy');
+        Route::post('ingredients/{ingredient}/restore', [IngredientController::class, 'restore'])->name('ingredients.restore');
     });
 
     Route::middleware('can:master.suppliers')->group(function () {

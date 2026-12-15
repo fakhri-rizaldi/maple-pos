@@ -26,7 +26,7 @@ class PosController extends Controller
     {
         return Inertia::render('pos/index', [
             'categories' => fn () => MenuCategory::where('is_active', true)->orderBy('sort')
-                ->with(['items' => fn ($q) => $q->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get()
+                ->with(['items' => fn ($q) => $q->whereNull('archived_at')->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get()
                 ->map(fn (MenuCategory $c) => [
                     'id' => $c->id,
                     'name' => $c->name,
