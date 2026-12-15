@@ -47,6 +47,10 @@ const CALM: Record<number, string> = {
     419: 'Your session expired. Refresh the page and try again.',
     429: 'Too many tries. Wait a minute and try again.',
 };
+// back() needs the page URL; Safari may trim the Referer to the origin, so send it explicitly (server checks same-origin).
+router.on('before', (event) => {
+    event.detail.visit.headers = { ...event.detail.visit.headers, 'X-Return-To': window.location.href };
+});
 router.on('httpException', (event) => {
     const { status, data } = event.detail.response;
     const guest = window.location.pathname.startsWith('/t/');
