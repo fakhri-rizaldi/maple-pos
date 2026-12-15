@@ -85,6 +85,7 @@ class HandleInertiaRequests extends Middleware
                 ['Parameters', null, 'parameters.index', 'master.parameters'],
                 ['Stock', null, [
                     ['Goods Receipt', null, 'goods-receipts.index', 'stock.receive'],
+                    ['Stock Opname', null, 'stock-opname.index', ['stock.opname', 'stock.opname_approve']],
                     ['Stock History', null, 'stock.history', 'stock.history'],
                 ]],
             ]],

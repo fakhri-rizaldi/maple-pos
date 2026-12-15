@@ -18,7 +18,7 @@ class ParameterValue extends Model
         'packaging' => ['Packaging', 'Stock', []],
         'ingredient_category' => ['Ingredient categories', 'Stock', [['ingredients', 'category']]],
         'waste_reason' => ['Waste reasons', 'Stock', []],
-        'opname_reason' => ['Opname difference reasons', 'Stock', []],
+        'opname_reason' => ['Opname difference reasons', 'Stock', [['opname_lines', 'reason']]],
         'table_area' => ['Table areas', 'Sales', [['tables', 'area']]],
         'void_reason' => ['Void and refund reasons', 'Sales', [['order_lines', 'void_reason'], ['payments', 'refund_reason']]],
         'reject_reason' => ['Order reject reasons', 'Sales', [['orders', 'reject_reason']]],

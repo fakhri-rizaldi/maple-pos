@@ -8,6 +8,7 @@ use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuItemController;
+use App\Http\Controllers\OpnameController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderHistoryController;
 use App\Http\Controllers\ParameterController;
@@ -130,6 +131,22 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('parameters/{group}', [ParameterController::class, 'store'])->name('parameters.store');
         Route::put('parameters/{group}/{id}', [ParameterController::class, 'update'])->name('parameters.update');
         Route::delete('parameters/{group}/{id}', [ParameterController::class, 'destroy'])->name('parameters.destroy');
+    });
+
+    Route::controller(OpnameController::class)->prefix('stock-opname')->name('stock-opname.')->group(function () {
+        // Either permission opens the list and a count; the actions are split: counters count, the approver posts.
+        Route::get('/', 'index')->name('index');
+        Route::get('{opname}', 'show')->name('show');
+        Route::middleware('can:stock.opname')->group(function () {
+            Route::post('/', 'store')->name('store');
+            Route::put('{opname}', 'update')->name('update');
+            Route::post('{opname}/submit', 'submit')->name('submit');
+        });
+        Route::middleware('can:stock.opname_approve')->group(function () {
+            Route::post('{opname}/approve', 'approve')->name('approve');
+            Route::post('{opname}/reject', 'reject')->name('reject');
+        });
+        Route::post('{opname}/cancel', 'cancel')->name('cancel'); // permission by status, in the controller
     });
 
     Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');

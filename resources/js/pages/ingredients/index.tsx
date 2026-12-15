@@ -1,5 +1,5 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import { CheckIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { ArrowRightIcon, CheckIcon, DatabaseIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { FormattedInput } from '@/components/maple/formatted-input';
@@ -71,6 +71,7 @@ export default function Ingredients({
     const [category, setCategory] = useState('all');
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
     const [page, setPage] = useState(1);
+    const canOpname = usePage().props.auth.user.permissions.some((p) => p === 'stock.opname' || p === 'stock.opname_approve');
 
     const active = ingredients.filter((i) => i.is_active);
     const low = active.filter((i) => i.low_stock && i.stock_qty > 0);
@@ -101,6 +102,13 @@ export default function Ingredients({
                         <h1 className="text-h1 text-foreground">Master Ingredients</h1>
                         <p className="text-body text-muted-foreground">Raw materials used in recipes · stock, units, cost and suppliers</p>
                     </div>
+                    {canOpname && (
+                        <Button asChild variant="outline">
+                            <Link href="/stock-opname">
+                                <DatabaseIcon /> Stock Opname
+                            </Link>
+                        </Button>
+                    )}
                     <Button onClick={() => setEditing('new')}>
                         <PlusIcon /> Add ingredient
                     </Button>
@@ -247,6 +255,7 @@ function IngredientSheet({
     onClose: () => void;
 }) {
     const bases = units.filter((u) => u.is_base);
+    const canOpname = usePage().props.auth.user.permissions.some((p) => p === 'stock.opname' || p === 'stock.opname_approve');
     const form = useForm({
         name: ingredient?.name ?? '',
         category: ingredient?.category ?? '',
@@ -358,7 +367,15 @@ function IngredientSheet({
                             ) : (
                                 <Badge tone="success">In stock</Badge>
                             )}
-                            <span className="w-[166px] shrink-0" aria-hidden />
+                            {canOpname ? (
+                                <Button asChild variant="link" size="sm" className="shrink-0">
+                                    <Link href="/stock-opname">
+                                        Adjust in Stock Opname <ArrowRightIcon />
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <span className="w-[166px] shrink-0" aria-hidden />
+                            )}
                         </div>
                     )}
 

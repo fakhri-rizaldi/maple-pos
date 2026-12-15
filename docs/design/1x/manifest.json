@@ -2478,12 +2478,6 @@
     42
    ],
    [
-    1066,
-    107,
-    172,
-    38
-   ],
-   [
     1068,
     492,
     112,
@@ -2495,7 +2489,6 @@
    "header bell (398408)",
    "sidebar nav list (band; later-module items shift the rest) (398282)",
    "user avatar photo (no avatar feature; initials shown)",
-   "\"Stock Opname\" button: no Stock Opname feature",
    "\"up 12% in 30 days\" cost note: no average-cost history feature"
   ]
  },
@@ -2529,12 +2522,6 @@
     42
    ],
    [
-    1226,
-    320,
-    190,
-    20
-   ],
-   [
     1228,
     570,
     184,
@@ -2552,7 +2539,6 @@
    "header bell (398821)",
    "sidebar nav list (band; later-module items shift the rest) (398701)",
    "user avatar photo (no avatar feature; initials shown)",
-   "\"Adjust in Stock Opname\" link: no Stock Opname feature",
    "\"Last 30 days\" cost change: no average-cost history feature",
    "\"Buy every\" field: no purchase-interval feature"
   ]
@@ -5718,7 +5704,8 @@
    "header bell (428469)",
    "user avatar photo (no avatar feature) (428475)",
    "clock/date \"Blind count: system quan\" (428485)"
-  ]
+  ],
+  "keep_focus": true
  },
  "opname-review": {
   "frame": "Stock Opname / Review",

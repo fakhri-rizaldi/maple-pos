@@ -7,6 +7,7 @@ use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\Opname;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\ParameterValue;
@@ -58,6 +59,7 @@ class FidelitySeeder extends Seeder
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
+            'opname-list', 'opname-count', 'opname-review' => self::opname(),
             'goods-receipts-all', 'goods-receipts-new' => self::stock(false),
             'stock-history' => self::stock(true),
             'tables-all', 'tables-edit', 'tables-print' => self::tables(),
@@ -237,6 +239,67 @@ class FidelitySeeder extends Seeder
     {
         Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
         User::firstWhere('username', 'tazrin.nahar')->syncRoles('Admin');
+    }
+
+    /**
+     * Stock Opname samples on the inventory world (48 ingredients, stock Rp 18.640.000) at 22:00 on Saturday 12 Dec 2026: SO-0009..SO-0012 as the design lists them
+     * (differences and net values are set per ingredient to land on its figures), and SO-0013, the Drinks count with 3 of 9 counted, whose nine
+     * ingredients are the design's (renamed from nine fixture rows; the list and review screens do not show them).
+     */
+    private static function opname(): void
+    {
+        self::inventory();
+        $now = CarbonImmutable::parse('2026-12-12 22:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        $make = fn (string $name) => tap(User::create(['name' => $name, 'username' => Str::slug($name, '.'), 'pin' => '123456']), fn ($u) => $u->assignRole('Dapur'));
+        $sari = $make('Sari Wulandari');
+        $budi = $make('Budi Santoso');
+        foreach (['Dropped, not recorded', 'Spoiled', 'Used, not recorded', 'Miscount last time'] as $reason) {
+            ParameterValue::ensure('opname_reason', $reason);
+        }
+
+        // The drinks of the Counting screen: [fixture name => [new name, base unit, purchase unit, contains]].
+        $units = Unit::pluck('id', 'symbol');
+        $bottle = Unit::create(['name' => 'Bottle', 'symbol' => 'bottle', 'type' => 'count', 'factor' => 1, 'is_base' => true]);
+        $drinks = [];
+        foreach ([['Orange', 'Orange', 'g', 'Kg', 1000], ['Lemon', 'Lemon', 'pcs', 'Bag', 20], ['Syrup', 'Sugar syrup', 'ml', 'Bottle', 1000], ['Milk', 'Fresh milk', 'ml', 'Carton', 1000],
+            ['Coffee beans', 'Coffee beans', 'g', 'Pack', 1000], ['Tea leaves', 'Tea bags', 'pcs', 'Box', 50], ['Sparkling water', 'Soda water', 'bottle', 'Crate', 24],
+            ['Cocoa powder', 'Mint leaves', 'g', 'Pack', 100], ['Cola syrup', 'Ice cubes', 'kg', 'Bag', 5]] as [$old, $new, $unit, $pack, $contains]) {
+            $i = Ingredient::firstWhere('name', $old);
+            $i->update(['name' => $new, 'base_unit_id' => $unit === 'bottle' ? $bottle->id : $units[$unit]]);
+            $i->purchaseUnits()->orderBy('id')->first()->update(['name' => $pack, 'contains_qty' => $contains]); // receipts point at it: edit in place
+            $drinks[] = $i;
+        }
+
+        // [number, title, scope, status, who, created, ingredients, differences by ingredient name => qty, reasons by name]. Posted counts freeze expected, difference and cost.
+        $all = Ingredient::orderBy('id')->get();
+        $dairy = $all->where('category', 'Dairy')->take(6);
+        $count = function (string $number, string $title, string $scope, string $status, User $by, string $created, $ingredients, array $diffs = [], array $reasons = [], bool $counted = true) use ($budi) {
+            $at = CarbonImmutable::parse($created, 'Asia/Jakarta');
+            $o = Opname::forceCreate(['number' => $number, 'title' => $title, 'scope' => $scope, 'status' => $status, 'user_id' => $by->id, 'created_at' => $at, 'updated_at' => $at,
+                'submitted_at' => in_array($status, ['submitted', 'posted'], true) ? $at->addMinutes(20) : null, 'posted_at' => $status === 'posted' ? $at->addHours(1) : null, 'approved_by' => $status === 'posted' ? $budi->id : null]);
+            foreach ($ingredients as $i) {
+                $diff = $diffs[$i->name] ?? 0;
+                $posted = $status === 'posted';
+                $o->lines()->forceCreate(['ingredient_id' => $i->id, 'snapshot_qty' => $i->stock_qty, 'snapshot_movement_id' => 0, 'counted_qty' => $counted ? $i->stock_qty + $diff : null,
+                    'expected_qty' => $posted ? $i->stock_qty : null, 'difference' => $posted ? $diff : null, 'unit_cost' => $posted ? $i->avg_cost : null, 'reason' => $diff != 0 ? ($reasons[$i->name] ?? 'Counting error') : null]);
+            }
+
+            return $o;
+        };
+        $count('SO-0009', 'Weekly kitchen count', 'All ingredients', 'posted', $budi, '2026-11-28 21:35', $all->take(47), ['Tomato' => 25, 'Carrot' => 50, 'Potato' => 40, 'Orange concentrate' => 10]);
+        $count('SO-0010', 'Spot check · dairy', 'Dairy', 'posted', $budi, '2026-12-02 15:10', $dairy, ['Mozzarella' => -36.25]);
+        $count('SO-0011', 'Weekly kitchen count', 'All ingredients', 'posted', $sari, '2026-12-05 21:40', $all,
+            ['Lettuce' => -900, 'Beef patty' => -1, 'Burger bun' => -2, 'Cheddar slice' => -1, 'Carrot' => -100, 'Pickles' => -20, 'Potato' => -20], ['Lettuce' => 'Spoiled']);
+        $count('SO-0012', 'Weekly kitchen count', 'All ingredients', 'submitted', $budi, '2026-12-12 21:30', $all,
+            ['Beef patty' => -2, 'Ground beef' => -50, 'Cheddar slice' => -2, 'Lettuce' => -300, 'Tomato' => 120],
+            ['Beef patty' => 'Dropped, not recorded', 'Ground beef' => 'Spoiled', 'Cheddar slice' => 'Used, not recorded', 'Lettuce' => 'Spoiled', 'Tomato' => 'Miscount last time']);
+        $o = $count('SO-0013', 'Bar count', 'Drinks', 'counting', $sari, '2026-12-12 14:05', $drinks, counted: false);
+        foreach (['Orange' => 14200, 'Lemon' => 36, 'Sugar syrup' => 2750] as $name => $value) {
+            $o->lines()->where('ingredient_id', collect($drinks)->firstWhere('name', $name)->id)->update(['counted_qty' => $value, 'note' => $name === 'Sugar syrup' ? '1 bottle opened' : null]);
+        }
     }
 
     /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
