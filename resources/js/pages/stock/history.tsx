@@ -1,6 +1,10 @@
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, useForm } from "@inertiajs/react";
 import { useState } from "react";
 import { EmptyState } from "@/components/maple/empty-state";
+import { ParameterSelect } from "@/components/maple/parameter-select";
+import { PosDialog } from "@/components/pos/pos-panel";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { SummaryCard } from "@/components/maple/summary-card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,7 +34,7 @@ type Movement = {
     ingredient: string;
     unit: string;
     type:
-        "goods_receipt" | "sale" | "return_void" | "waste_void" | "adjustment";
+        "goods_receipt" | "sale" | "return_void" | "waste_void" | "waste_spoiled" | "adjustment";
     reference: string | null;
     reference_url: string | null;
     qty_change: number;
@@ -51,8 +55,14 @@ const TYPES = {
     sale: ["Sale", "neutral"],
     return_void: ["Return (void)", "primary"],
     waste_void: ["Waste (void)", "danger"],
+    waste_spoiled: ["Waste (spoiled)", "danger"],
     adjustment: ["Opname adjustment", "info"],
 } as const;
+type WasteForm = {
+    ingredients: { id: number; name: string; base_unit_id: number; stock_qty: number }[];
+    units: { id: number; symbol: string; type: string; factor: number }[];
+    reasons: string[];
+};
 const num = (n: number) =>
     n.toLocaleString("id-ID", { maximumFractionDigits: 3 });
 const signed = (n: number, f: (n: number) => string) =>
@@ -88,6 +98,7 @@ export default function StockHistory({
     movements,
     filters,
     ingredients,
+    waste,
     stats,
 }: {
     today: string;
@@ -99,10 +110,12 @@ export default function StockHistory({
     };
     filters: Filters;
     ingredients: { id: number; name: string }[];
+    waste: WasteForm | null;
     stats: {
         goods_receipt: Stat;
         sale: Stat;
         waste_void: Stat;
+        waste_spoiled: Stat;
         adjustment: Stat;
     };
 }) {
@@ -123,6 +136,8 @@ export default function StockHistory({
     const showCustom = custom || !matched;
     const preset = showCustom ? "custom" : matched;
     const latest = stats.adjustment.latest;
+    const [logging, setLogging] = useState(false);
+    const spoiled = stats.waste_spoiled;
 
     return (
         <>
@@ -135,6 +150,11 @@ export default function StockHistory({
                             Every stock movement · sales, goods receipts, waste, voids and opname adjustments
                         </p>
                     </div>
+                    {waste && (
+                        <Button variant="outline" onClick={() => setLogging(true)}>
+                            Log waste
+                        </Button>
+                    )}
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard
@@ -146,8 +166,8 @@ export default function StockHistory({
                     <SummaryCard label="Used in sales" value={signed(stats.sale.value, formatRupiah)} caption="at average cost" />
                     <SummaryCard
                         label="Waste"
-                        value={signed(stats.waste_void.value, formatRupiah)}
-                        caption={`${stats.waste_void.count ?? 0} voids after cooking`}
+                        value={signed(stats.waste_void.value + spoiled.value, formatRupiah)}
+                        caption={`${stats.waste_void.count ?? 0} voids after cooking${spoiled.count ? ` · ${spoiled.count} spoiled` : ""}`}
                         tone="destructive"
                     />
                     <SummaryCard
@@ -281,6 +301,79 @@ export default function StockHistory({
                     </div>
                 </div>
             </div>
+            {waste && logging && <WasteDialog {...waste} onClose={() => setLogging(false)} />}
         </>
+    );
+}
+
+/** Spoiled or dropped stock; the quantity is typed in any unit of the ingredient's type and the server converts it. One key per open dialog, so a double submit logs once. */
+function WasteDialog({ ingredients, units, reasons, onClose }: WasteForm & { onClose: () => void }) {
+    const [key] = useState(() => crypto.randomUUID());
+    const form = useForm({ idempotency_key: key, ingredient_id: "", qty: "", unit_id: "", reason: "", note: "" });
+    const err = form.errors as Record<string, string>;
+    const ingredient = ingredients.find((i) => String(i.id) === form.data.ingredient_id);
+    const type = units.find((u) => u.id === ingredient?.base_unit_id)?.type;
+
+    return (
+        <PosDialog onOpenChange={(o) => !o && onClose()} title="Log waste" subtitle="Takes the quantity out of stock at the average cost" width={480}>
+            <form
+                className="flex flex-col gap-5"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post("/stock-waste", { preserveScroll: true, onSuccess: onClose });
+                }}
+            >
+                <Field id="waste-ingredient" label="Ingredient" error={err.ingredient_id}>
+                    <Select
+                        value={form.data.ingredient_id}
+                        onValueChange={(v) => form.setData((d) => ({ ...d, ingredient_id: v, unit_id: String(ingredients.find((i) => String(i.id) === v)?.base_unit_id ?? "") }))}
+                    >
+                        <SelectTrigger id="waste-ingredient">
+                            <SelectValue placeholder="Select…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {ingredients.map((i) => (
+                                <SelectItem key={i.id} value={String(i.id)}>
+                                    {i.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </Field>
+                <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                        <Input label="Quantity" type="number" inputMode="decimal" min="0" step="any" value={form.data.qty} onChange={(e) => form.setData("qty", e.target.value)} error={err.qty} />
+                    </div>
+                    <div className="w-[96px]">
+                        <Field id="waste-unit" label="Unit" error={err.unit_id}>
+                            <Select value={form.data.unit_id} onValueChange={(v) => form.setData("unit_id", v)} disabled={!ingredient}>
+                                <SelectTrigger id="waste-unit">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {units
+                                        .filter((u) => u.type === type)
+                                        .map((u) => (
+                                            <SelectItem key={u.id} value={String(u.id)}>
+                                                {u.symbol}
+                                            </SelectItem>
+                                        ))}
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                    </div>
+                </div>
+                <ParameterSelect id="waste-reason" label="Reason" value={form.data.reason} options={reasons} onChange={(v) => form.setData("reason", v)} error={err.reason} />
+                <Input label="Note (optional)" value={form.data.note} onChange={(e) => form.setData("note", e.target.value)} error={err.note} />
+                <div className="flex items-center justify-end gap-2.5">
+                    <Button type="button" variant="secondary" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" loading={form.processing}>
+                        Log waste
+                    </Button>
+                </div>
+            </form>
+        </PosDialog>
     );
 }

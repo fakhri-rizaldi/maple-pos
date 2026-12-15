@@ -18,7 +18,7 @@ class StockLedger
      * Caller holds the transaction; the ingredient row stays locked until it commits.
      * unit_cost is the current avg_cost unless the caller knows the movement's own cost (a receipt's purchase price).
      */
-    public static function move(Ingredient $ingredient, float $qtyChange, string $type, ?Model $reference = null, ?string $note = null, ?float $unitCost = null): StockMovement
+    public static function move(Ingredient $ingredient, float $qtyChange, string $type, ?Model $reference = null, ?string $note = null, ?float $unitCost = null, ?string $idempotencyKey = null, ?string $wasteReason = null): StockMovement
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('StockLedger::move must run inside a transaction.');
@@ -44,6 +44,8 @@ class StockLedger
             'reference_id' => $reference?->getKey(),
             'user_id' => Auth::id(),
             'note' => $note,
+            'idempotency_key' => $idempotencyKey,
+            'waste_reason' => $wasteReason,
         ]);
     }
 

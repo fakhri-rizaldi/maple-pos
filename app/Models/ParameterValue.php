@@ -17,7 +17,7 @@ class ParameterValue extends Model
     public const GROUPS = [
         'packaging' => ['Packaging', 'Stock', []],
         'ingredient_category' => ['Ingredient categories', 'Stock', [['ingredients', 'category']]],
-        'waste_reason' => ['Waste reasons', 'Stock', []],
+        'waste_reason' => ['Waste reasons', 'Stock', [['stock_movements', 'waste_reason']]],
         'opname_reason' => ['Opname difference reasons', 'Stock', [['opname_lines', 'reason']]],
         'table_area' => ['Table areas', 'Sales', [['tables', 'area']]],
         'void_reason' => ['Void and refund reasons', 'Sales', [['order_lines', 'void_reason'], ['payments', 'refund_reason']]],

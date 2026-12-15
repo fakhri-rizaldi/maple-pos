@@ -24,6 +24,7 @@ use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WasteController;
 use App\Http\Middleware\EnsureUserCanSignIn;
 use Illuminate\Support\Facades\Route;
 
@@ -149,6 +150,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('{opname}/cancel', 'cancel')->name('cancel'); // permission by status, in the controller
     });
 
+    Route::post('stock-waste', [WasteController::class, 'store'])->middleware('can:stock.waste')->name('stock.waste');
     Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');
 
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).

@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
+use App\Models\ParameterValue;
 use App\Models\Setting;
 use App\Models\StockMovement;
+use App\Models\Unit;
 use App\Services\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -19,7 +21,7 @@ class StockHistoryController extends Controller
     private const TABS = [
         'in' => ['goods_receipt', 'return_void'],
         'sales' => ['sale'],
-        'waste' => ['waste_void'],
+        'waste' => ['waste_void', 'waste_spoiled'],
         'adjustments' => ['adjustment'],
     ];
 
@@ -73,7 +75,12 @@ class StockHistoryController extends Controller
             'movements' => $movements,
             'filters' => $filters,
             'ingredients' => Ingredient::orderBy('name')->get(['id', 'name']),
-            'stats' => collect(['goods_receipt', 'sale', 'waste_void', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
+            'waste' => $request->user()->can('stock.waste') ? [
+                'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id', 'stock_qty']),
+                'units' => Unit::where('is_active', true)->orderBy('factor')->get(['id', 'symbol', 'type', 'factor']),
+                'reasons' => ParameterValue::options('waste_reason'),
+            ] : null,
+            'stats' => collect(['goods_receipt', 'sale', 'waste_void', 'waste_spoiled', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
                 'value' => (int) round($sums[$t]->value ?? 0),
                 'refs' => (int) ($sums[$t]->refs ?? 0),
                 'count' => (int) ($sums[$t]->n ?? 0),
