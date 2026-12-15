@@ -143,7 +143,7 @@ export default function Login() {
                             {!form.processing && <ArrowRightIcon />}
                         </Button>
                         <p className="text-center text-caption text-muted-foreground">
-                            Forgot your PIN? Ask the outlet manager to reset it. · Auto-deploy test ✓
+                            Forgot your PIN? Ask the outlet manager to reset it.
                         </p>
                     </form>
                 </main>
