@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -53,7 +54,7 @@ class ParameterController extends Controller
         abort_unless($this->known($group), 404);
         $model = match ($group) {
             'units' => Unit::create($this->unitData($request) + ['is_base' => false]),
-            'menu_categories' => MenuCategory::create($this->categoryData($request) + ['sort' => (int) MenuCategory::max('sort') + 1]),
+            'menu_categories' => $this->saveCategory(new MenuCategory(['sort' => (int) MenuCategory::max('sort') + 1]), $this->categoryData($request), $request),
             default => ParameterValue::create($this->valueData($request, $group) + ['group' => $group, 'sort' => (int) ParameterValue::where('group', $group)->max('sort') + 1]),
         };
         Audit::log('parameter.created', $model, ['group' => $group]);
@@ -85,7 +86,7 @@ class ParameterController extends Controller
                 throw ValidationException::withMessages(['name' => 'In use: it cannot be renamed. Deactivate it and add a new value.']);
             }
         }
-        $model->update($data);
+        $group === 'menu_categories' ? $this->saveCategory($model, $data, $request) : $model->update($data);
         Audit::log('parameter.updated', $model, ['group' => $group]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved']);
 
@@ -103,6 +104,7 @@ class ParameterController extends Controller
             throw new ConflictHttpException('This value is in use, so it cannot be deleted. Deactivate it instead.');
         }
         $model->delete();
+        $group === 'menu_categories' && $model->photo_path && Storage::disk('public')->delete($model->photo_path);
         Audit::log('parameter.deleted', null, ['group' => $group, 'name' => $model->name]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Deleted']);
 
@@ -147,7 +149,7 @@ class ParameterController extends Controller
     private function menuCategoryRows(): array
     {
         return MenuCategory::withCount('items')->orderBy('sort')->orderBy('id')->get()->map(fn (MenuCategory $c) => [
-            ...$c->only('id', 'name', 'sort', 'is_active'), 'used' => $c->items_count, 'used_label' => $this->count($c->items_count, 'item'),
+            ...$c->only('id', 'name', 'sort', 'is_active'), 'photo_url' => $c->photo_path ? Storage::disk('public')->url($c->photo_path) : null, 'used' => $c->items_count, 'used_label' => $this->count($c->items_count, 'item'),
         ])->all();
     }
 
@@ -194,7 +196,31 @@ class ParameterController extends Controller
             'name' => ['required', 'string', 'max:100', Rule::unique('menu_categories', 'name')->ignore($category)],
             'sort' => ['sometimes', 'integer', 'min:0', 'max:1000'],
             'is_active' => ['required', 'boolean'],
+            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_photo' => ['sometimes', 'boolean'],
         ]);
+    }
+
+    /** Photo files change only around the commit, so a rollback never loses or orphans one (same as menu item photos). */
+    private function saveCategory(MenuCategory $category, array $data, Request $request): MenuCategory
+    {
+        $newPhoto = $request->hasFile('photo') ? $request->file('photo')->store('categories', 'public') : null;
+        $oldPhoto = $category->photo_path;
+        $change = $newPhoto || ($data['remove_photo'] ?? false);
+        unset($data['photo'], $data['remove_photo']);
+
+        try {
+            DB::transaction(function () use ($category, $data, $newPhoto, $change) {
+                $category->fill($data)->save();
+                $change && $category->forceFill(['photo_path' => $newPhoto])->save();
+            });
+        } catch (\Throwable $e) {
+            $newPhoto && Storage::disk('public')->delete($newPhoto);
+            throw $e;
+        }
+        $change && $oldPhoto && Storage::disk('public')->delete($oldPhoto);
+
+        return $category;
     }
 
     private function valueData(Request $request, string $group, ?ParameterValue $value = null): array

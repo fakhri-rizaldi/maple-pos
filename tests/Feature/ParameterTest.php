@@ -11,7 +11,9 @@ use App\Models\User;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -165,3 +167,46 @@ it('loads the page in a bounded number of queries', function () {
 
     expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(15);
 });
+
+it('uploads, replaces and removes a menu category photo, deleting the old file', function () {
+    Storage::fake('public');
+    $this->post('/parameters/menu_categories', ['name' => 'Pasta', 'is_active' => true, 'photo' => UploadedFile::fake()->image('a.jpg')])->assertRedirect();
+    $cat = MenuCategory::firstWhere('name', 'Pasta');
+    Storage::disk('public')->assertExists($first = $cat->photo_path);
+
+    $this->put("/parameters/menu_categories/{$cat->id}", ['name' => 'Pasta', 'is_active' => true, 'photo' => UploadedFile::fake()->image('b.png')])->assertRedirect();
+    Storage::disk('public')->assertMissing($first);
+    Storage::disk('public')->assertExists($second = $cat->fresh()->photo_path);
+    $this->get('/parameters?group=menu_categories')->assertInertia(fn (Assert $p) => $p->where('rows', fn ($rows) => collect($rows)->firstWhere('name', 'Pasta')['photo_url'] === Storage::disk('public')->url($second)));
+
+    $this->put("/parameters/menu_categories/{$cat->id}", ['name' => 'Pasta', 'is_active' => true])->assertRedirect(); // no photo field: untouched
+    expect($cat->fresh()->photo_path)->toBe($second);
+
+    $this->put("/parameters/menu_categories/{$cat->id}", ['name' => 'Pasta', 'is_active' => true, 'remove_photo' => true])->assertRedirect();
+    expect($cat->fresh()->photo_path)->toBeNull();
+    Storage::disk('public')->assertMissing($second);
+
+    $this->put("/parameters/menu_categories/{$cat->id}", ['name' => 'Pasta', 'is_active' => true, 'photo' => UploadedFile::fake()->image('c.webp')])->assertRedirect();
+    $kept = $cat->fresh()->photo_path;
+    $this->delete("/parameters/menu_categories/{$cat->id}")->assertRedirect();
+    Storage::disk('public')->assertMissing($kept);
+});
+
+it('rejects a category photo that is not an image or is over 2 MB, keeping the old one', function () {
+    Storage::fake('public');
+    $cat = MenuCategory::first()->forceFill(['photo_path' => 'categories/old.jpg']);
+    $cat->save();
+    Storage::disk('public')->put('categories/old.jpg', 'x');
+
+    $row = ['name' => $cat->name, 'is_active' => true];
+    $this->put("/parameters/menu_categories/{$cat->id}", $row + ['photo' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')])->assertSessionHasErrors('photo');
+    $this->put("/parameters/menu_categories/{$cat->id}", $row + ['photo' => UploadedFile::fake()->image('big.jpg')->size(3000)])->assertSessionHasErrors('photo');
+    expect($cat->fresh()->photo_path)->toBe('categories/old.jpg');
+    Storage::disk('public')->assertExists('categories/old.jpg');
+});
+
+it('keeps category photo changes behind master.parameters', function (string $role) {
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole($role)));
+    $cat = MenuCategory::first();
+    $this->put("/parameters/menu_categories/{$cat->id}", ['name' => 'X', 'is_active' => true, 'photo' => UploadedFile::fake()->image('a.jpg')])->assertForbidden();
+})->with(['Kasir', 'Dapur']);

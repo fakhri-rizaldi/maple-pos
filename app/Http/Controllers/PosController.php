@@ -30,6 +30,7 @@ class PosController extends Controller
                 ->map(fn (MenuCategory $c) => [
                     'id' => $c->id,
                     'name' => $c->name,
+                    'photo_url' => $c->photo_path ? Storage::disk('public')->url($c->photo_path) : null,
                     'items' => $c->items->map(fn (MenuItem $i) => [
                         ...$i->only('id', 'name', 'description', 'price', 'allow_notes'),
                         'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null,

@@ -618,6 +618,11 @@ class FidelitySeeder extends Seeder
             $source = base_path("../maple-design-system-work/assets/$photo.png");
             is_file($source) && Storage::disk('public')->put("menu/$photo.png", file_get_contents($source)) && MenuItem::firstWhere('name', $name)->forceFill(['photo_path' => "menu/$photo.png"])->save();
         }
+        // The category tiles show the design's four category photos.
+        foreach (['Food' => 'burger', 'Drinks' => 'drinks', 'Snacks' => 'snacks', 'Dessert' => 'dessert'] as $name => $photo) {
+            $source = base_path("../maple-design-system-work/assets/cat-$photo.png");
+            is_file($source) && Storage::disk('public')->put("categories/cat-$photo.png", file_get_contents($source)) && MenuCategory::firstWhere('name', $name)->forceFill(['photo_path' => "categories/cat-$photo.png"])->save();
+        }
         if ($pay === 'cash') {
             Role::findByName('Kasir')->revokePermissionTo('pos.discount'); // this cashier cannot give discounts
         }

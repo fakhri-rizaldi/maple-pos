@@ -1,8 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckIcon, EditIcon, InfoIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
+import { ImageUpload } from '@/components/maple/image-upload';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import { cn } from '@/lib/utils';
 
 type Used = { used: number; used_label?: string };
 type UnitRow = Used & { id: number; name: string; symbol: string; type: 'weight' | 'volume' | 'count'; factor: number; is_base: boolean; is_active: boolean };
-type CategoryRow = Used & { id: number; name: string; sort: number; is_active: boolean };
+type CategoryRow = Used & { id: number; name: string; sort: number; is_active: boolean; photo_url: string | null };
 type ValueRow = Used & { id: number; name: string; is_active: boolean };
 type Row = UnitRow | CategoryRow | ValueRow;
 type Props = { sections: { title: string; groups: { key: string; title: string; count: number }[] }[]; group: string; title: string; rows: Row[] };
@@ -198,7 +199,10 @@ function ValueDialog({ group, title, add, row, onClose }: { group: string; title
         factor: u ? decimal(u.factor) : '',
         sort: (row as CategoryRow | null)?.sort ?? 0,
         is_active: row?.is_active ?? true,
+        photo: null as File | null,
+        remove_photo: false,
     });
+    const preview = useMemo(() => (form.data.photo ? URL.createObjectURL(form.data.photo) : form.data.remove_photo ? undefined : (row as CategoryRow | null)?.photo_url ?? undefined), [form.data.photo, form.data.remove_photo, row]);
     const err = form.errors as Record<string, string>;
     const factor = Number(form.data.factor.replace(/\./g, '').replace(',', '.'));
     const base = BASE[form.data.type];
@@ -206,19 +210,30 @@ function ValueDialog({ group, title, add, row, onClose }: { group: string; title
     const valid = factor > 0;
     const locked = !!u && u.used > 0;
     // The server wants plain numbers; the field shows the Indonesian comma.
-    const body = (d: typeof form.data) => (units ? { name: d.name, symbol: d.symbol, type: d.type, factor, is_active: d.is_active } : group === 'menu_categories' ? { name: d.name, sort: d.sort, is_active: d.is_active } : { name: d.name, is_active: d.is_active });
+    const body = (d: typeof form.data) => (units ? { name: d.name, symbol: d.symbol, type: d.type, factor, is_active: d.is_active } : group === 'menu_categories' ? { name: d.name, sort: d.sort, is_active: d.is_active, photo: d.photo, remove_photo: d.remove_photo, ...(row && { _method: 'put' }) } : { name: d.name, is_active: d.is_active });
 
     const save = (e: React.FormEvent) => {
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: onClose };
         form.transform(body);
-        if (row) form.put(`/parameters/${group}/${row.id}`, options);
+        // A file needs multipart, and PHP only reads multipart on POST; _method turns it into the PUT route.
+        if (group === 'menu_categories') form.post(row ? `/parameters/${group}/${row.id}` : `/parameters/${group}`, { ...options, forceFormData: true });
+        else if (row) form.put(`/parameters/${group}/${row.id}`, options);
         else form.post(`/parameters/${group}`, options);
     };
 
     return (
         <PosDialog onOpenChange={(o) => !o && onClose()} title={row ? `Edit ${row.name}` : add} subtitle={title} width={520}>
             <form className="flex flex-col gap-5" onSubmit={save}>
+                {group === 'menu_categories' && (
+                    <ImageUpload
+                        zoneClassName="h-32"
+                        value={preview}
+                        error={err.photo}
+                        onFile={(f) => form.setData((d) => ({ ...d, photo: f, remove_photo: false }))}
+                        onRemove={() => form.setData((d) => ({ ...d, photo: null, remove_photo: true }))}
+                    />
+                )}
                 <div className="flex gap-3">
                     <div className="flex-1">
                         <Input label="Name" autoFocus value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={err.name} />
