@@ -3,6 +3,7 @@ import { BanknoteIcon, CheckIcon, SplitIcon } from '@/components/icons';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Money } from '@/components/maple/money';
+import type { PaidTakeaway } from '@/components/pos/pickup-dialog';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,7 +16,7 @@ import type { OpenBill, Rates } from '@/types/pos';
 const HINT = 'Type 10% or an amount like 7.000. Max 100% or the price; nothing goes below Rp 0 (checked on screen and on the server).';
 
 /** Payment of an open bill. Cashiers who can give discounts get the item-by-item table; the others get the recap. Cash is the only method switched on, so QRIS and Debit keep an empty slot. */
-export function PaymentDialog({ bill, rates, onClose }: { bill: OpenBill; rates: Rates; onClose: () => void }) {
+export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void }) {
     const canDiscount = usePage().props.auth.user.permissions.includes('pos.discount');
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
     const canSplit = bill.type === 'dine_in' && lines.length > 1;
@@ -62,7 +63,7 @@ export function PaymentDialog({ bill, rates, onClose }: { bill: OpenBill; rates:
                 bill_discount: billD,
                 received,
             },
-            { preserveScroll: true, onSuccess: onClose, onError: (e) => setErrors(Object.values(e)), onFinish: () => setPaying(false) },
+            { preserveScroll: true, onSuccess: (page) => { onClose(); const t = page.flash.paid_takeaway as PaidTakeaway | undefined; if (t) onPaidTakeaway(t); }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setPaying(false) },
         );
     };
 

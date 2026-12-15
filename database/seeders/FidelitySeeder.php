@@ -7,8 +7,10 @@ use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\Opname;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\ParameterValue;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Shift;
@@ -17,6 +19,7 @@ use App\Models\Supplier;
 use App\Models\Table;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Numbers;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -55,11 +58,14 @@ class FidelitySeeder extends Seeder
             'pos-ready-toast' => self::pos(cooking: '#MK10264'),
             'pos-payment-cash' => self::pos(pay: 'cash'),
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
+            'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17) && Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // T-018 as in the design; the cashier has a shift to pay into
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
+            'opname-list', 'opname-count', 'opname-review' => self::opname(),
             'goods-receipts-all', 'goods-receipts-new' => self::stock(false),
             'stock-history' => self::stock(true),
             'tables-all', 'tables-edit', 'tables-print' => self::tables(),
+            'parameters', 'parameters-add-unit' => self::parameters(),
             'users-all', 'users-edit', 'users-reset-pin' => self::staff(true),
             'access-roles', 'access-add-role' => self::staff(false),
             'kitchen-columns' => self::kitchen(true),
@@ -237,6 +243,67 @@ class FidelitySeeder extends Seeder
         User::firstWhere('username', 'tazrin.nahar')->syncRoles('Admin');
     }
 
+    /**
+     * Stock Opname samples on the inventory world (48 ingredients, stock Rp 18.640.000) at 22:00 on Saturday 12 Dec 2026: SO-0009..SO-0012 as the design lists them
+     * (differences and net values are set per ingredient to land on its figures), and SO-0013, the Drinks count with 3 of 9 counted, whose nine
+     * ingredients are the design's (renamed from nine fixture rows; the list and review screens do not show them).
+     */
+    private static function opname(): void
+    {
+        self::inventory();
+        $now = CarbonImmutable::parse('2026-12-12 22:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        $make = fn (string $name) => tap(User::create(['name' => $name, 'username' => Str::slug($name, '.'), 'pin' => '123456']), fn ($u) => $u->assignRole('Dapur'));
+        $sari = $make('Sari Wulandari');
+        $budi = $make('Budi Santoso');
+        foreach (['Dropped, not recorded', 'Spoiled', 'Used, not recorded', 'Miscount last time'] as $reason) {
+            ParameterValue::ensure('opname_reason', $reason);
+        }
+
+        // The drinks of the Counting screen: [fixture name => [new name, base unit, purchase unit, contains]].
+        $units = Unit::pluck('id', 'symbol');
+        $bottle = Unit::create(['name' => 'Bottle', 'symbol' => 'bottle', 'type' => 'count', 'factor' => 1, 'is_base' => true]);
+        $drinks = [];
+        foreach ([['Orange', 'Orange', 'g', 'Kg', 1000], ['Lemon', 'Lemon', 'pcs', 'Bag', 20], ['Syrup', 'Sugar syrup', 'ml', 'Bottle', 1000], ['Milk', 'Fresh milk', 'ml', 'Carton', 1000],
+            ['Coffee beans', 'Coffee beans', 'g', 'Pack', 1000], ['Tea leaves', 'Tea bags', 'pcs', 'Box', 50], ['Sparkling water', 'Soda water', 'bottle', 'Crate', 24],
+            ['Cocoa powder', 'Mint leaves', 'g', 'Pack', 100], ['Cola syrup', 'Ice cubes', 'kg', 'Bag', 5]] as [$old, $new, $unit, $pack, $contains]) {
+            $i = Ingredient::firstWhere('name', $old);
+            $i->update(['name' => $new, 'base_unit_id' => $unit === 'bottle' ? $bottle->id : $units[$unit]]);
+            $i->purchaseUnits()->orderBy('id')->first()->update(['name' => $pack, 'contains_qty' => $contains]); // receipts point at it: edit in place
+            $drinks[] = $i;
+        }
+
+        // [number, title, scope, status, who, created, ingredients, differences by ingredient name => qty, reasons by name]. Posted counts freeze expected, difference and cost.
+        $all = Ingredient::orderBy('id')->get();
+        $dairy = $all->where('category', 'Dairy')->take(6);
+        $count = function (string $number, string $title, string $scope, string $status, User $by, string $created, $ingredients, array $diffs = [], array $reasons = [], bool $counted = true) use ($budi) {
+            $at = CarbonImmutable::parse($created, 'Asia/Jakarta');
+            $o = Opname::forceCreate(['number' => $number, 'title' => $title, 'scope' => $scope, 'status' => $status, 'user_id' => $by->id, 'created_at' => $at, 'updated_at' => $at,
+                'submitted_at' => in_array($status, ['submitted', 'posted'], true) ? $at->addMinutes(20) : null, 'posted_at' => $status === 'posted' ? $at->addHours(1) : null, 'approved_by' => $status === 'posted' ? $budi->id : null]);
+            foreach ($ingredients as $i) {
+                $diff = $diffs[$i->name] ?? 0;
+                $posted = $status === 'posted';
+                $o->lines()->forceCreate(['ingredient_id' => $i->id, 'snapshot_qty' => $i->stock_qty, 'snapshot_movement_id' => 0, 'counted_qty' => $counted ? $i->stock_qty + $diff : null,
+                    'expected_qty' => $posted ? $i->stock_qty : null, 'difference' => $posted ? $diff : null, 'unit_cost' => $posted ? $i->avg_cost : null, 'reason' => $diff != 0 ? ($reasons[$i->name] ?? 'Counting error') : null]);
+            }
+
+            return $o;
+        };
+        $count('SO-0009', 'Weekly kitchen count', 'All ingredients', 'posted', $budi, '2026-11-28 21:35', $all->take(47), ['Tomato' => 25, 'Carrot' => 50, 'Potato' => 40, 'Orange concentrate' => 10]);
+        $count('SO-0010', 'Spot check · dairy', 'Dairy', 'posted', $budi, '2026-12-02 15:10', $dairy, ['Mozzarella' => -36.25]);
+        $count('SO-0011', 'Weekly kitchen count', 'All ingredients', 'posted', $sari, '2026-12-05 21:40', $all,
+            ['Lettuce' => -900, 'Beef patty' => -1, 'Burger bun' => -2, 'Cheddar slice' => -1, 'Carrot' => -100, 'Pickles' => -20, 'Potato' => -20], ['Lettuce' => 'Spoiled']);
+        $count('SO-0012', 'Weekly kitchen count', 'All ingredients', 'submitted', $budi, '2026-12-12 21:30', $all,
+            ['Beef patty' => -2, 'Ground beef' => -50, 'Cheddar slice' => -2, 'Lettuce' => -300, 'Tomato' => 120],
+            ['Beef patty' => 'Dropped, not recorded', 'Ground beef' => 'Spoiled', 'Cheddar slice' => 'Used, not recorded', 'Lettuce' => 'Spoiled', 'Tomato' => 'Miscount last time']);
+        $o = $count('SO-0013', 'Bar count', 'Drinks', 'counting', $sari, '2026-12-12 14:05', $drinks, counted: false);
+        foreach (['Orange' => 14200, 'Lemon' => 36, 'Sugar syrup' => 2750] as $name => $value) {
+            $o->lines()->where('ingredient_id', collect($drinks)->firstWhere('name', $name)->id)->update(['counted_qty' => $value, 'note' => $name === 'Sugar syrup' ? '1 bottle opened' : null]);
+        }
+    }
+
     /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
     private static function settings(string $key): void
     {
@@ -305,6 +372,13 @@ class FidelitySeeder extends Seeder
         }
 
         if (! $ledger) {
+            // Suggested to buy: 14 days of consumption (daily usage x 14 in one sale) gives the card its five rows; Mozzarella is out of stock.
+            foreach ([['Mozzarella', 100, 7], ['Cheddar slice', 9, 7], ['Ground beef', 700, 2], ['Burger bun', 45, 7], ['Orange', 750, 4]] as [$name, $daily, $every]) {
+                $i = $ingredient($name);
+                $i->update(['buy_every_days' => $every]);
+                StockMovement::forceCreate(['ingredient_id' => $i->id, 'type' => 'sale', 'qty_change' => -$daily * 14, 'balance_after' => $i->stock_qty, 'unit_cost' => $i->avg_cost, 'created_at' => $at('08 10:00')]);
+            }
+
             return;
         }
 
@@ -330,6 +404,19 @@ class FidelitySeeder extends Seeder
         $move('Beef patty', 'return_void', 1, 238, 7500, '12 13:40', 'tazrin.nahar', '#MK10268 · Table 8');
         $move('French fries', 'waste_void', -150, 4850, 20, '12 14:20', 'rafi', '#MK10266 · Table 7');
         $move('Cheddar slice', 'sale', -2, 16, 2000, '12 14:36', 'tazrin.nahar', '#MK10270 · T-018');
+    }
+
+    /** The Parameters sample, signed in as an Admin: 6 units (Ounce inactive), 7 ingredient categories and 5 menu categories (Seasonal inactive); the other lists keep their defaults. */
+    private static function parameters(): void
+    {
+        Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
+        User::firstWhere('username', 'tazrin.nahar')->syncRoles('Admin');
+        Unit::create(['name' => 'Ounce', 'symbol' => 'oz', 'type' => 'weight', 'factor' => 28.35, 'is_base' => false, 'is_active' => false]);
+        MenuCategory::create(['name' => 'Seasonal', 'sort' => 4, 'is_active' => false]);
+        ParameterValue::where('group', 'ingredient_category')->delete();
+        foreach (['Vegetables', 'Meat', 'Dairy', 'Bakery', 'Dry goods', 'Beverages', 'Condiments'] as $name) {
+            ParameterValue::ensure('ingredient_category', $name);
+        }
     }
 
     /**
@@ -423,6 +510,7 @@ class FidelitySeeder extends Seeder
             $i->forceFill(['stock_qty' => $stock, 'avg_cost' => $avg])->save();
             $ids[$name] = [$i, $i->purchaseUnits()->create(['name' => $buy, 'contains_qty' => $contains])];
         }
+        $ids['Lettuce'][0]->update(['buy_every_days' => 3]);
         // Lettuce is bought by the kilo or the 5 kg bag; the panel lists both with their last prices.
         $ids['Lettuce'][1]->forceFill(['last_price' => 16000])->save();
         $ids['Lettuce'][0]->purchaseUnits()->create(['name' => 'Bag 5 kg', 'contains_qty' => 5000])->forceFill(['last_price' => 75000])->save();
@@ -431,8 +519,11 @@ class FidelitySeeder extends Seeder
         // Posted receipts of December: [supplier, day, receipt total, lines of [ingredient, price per purchase unit]]. 12 receipts, Rp 4.820.000.
         $n = 0;
         $receipt = function (string $supplier, string $day, int $total, array $lines) use (&$n, $suppliers, $ids, $user) {
+            // Everything is paid except the dairy receipt of the 9th, which falls due on 23 Dec (the design's Payment due card).
+            $paid = ! ($supplier === 'CV Segar Dairy' && $day === '09');
+            $at = CarbonImmutable::parse("2026-12-$day 09:00", 'Asia/Jakarta');
             $gr = GoodsReceipt::forceCreate(['number' => sprintf('GR-%04d', ++$n), 'supplier_id' => $suppliers[$supplier]->id, 'received_on' => "2026-12-$day", 'user_id' => $user->id,
-                'status' => 'posted', 'total' => $total, 'posted_at' => CarbonImmutable::parse("2026-12-$day 09:00", 'Asia/Jakarta')]);
+                'status' => 'posted', 'total' => $total, 'posted_at' => $at, 'due_on' => $at->addDays(ParameterValue::termDays($suppliers[$supplier]->payment_terms))->toDateString(), 'paid_at' => $paid ? $at->subDays(8) : null]);
             foreach ($lines as [$name, $price]) {
                 [$ingredient, $unit] = $ids[$name];
                 $gr->lines()->create(['ingredient_id' => $ingredient->id, 'purchase_unit_id' => $unit->id, 'qty' => 1, 'price' => $price, 'line_total' => $price, 'base_qty' => $unit->contains_qty]);
@@ -526,6 +617,11 @@ class FidelitySeeder extends Seeder
         foreach (['Chicken Biryani' => 'food-biryani', 'Cheese Burger' => 'food-burger', 'Creamy Alfredo Pasta' => 'food-pasta', 'Margherita Pizza' => 'food-pizza'] as $name => $photo) {
             $source = base_path("../maple-design-system-work/assets/$photo.png");
             is_file($source) && Storage::disk('public')->put("menu/$photo.png", file_get_contents($source)) && MenuItem::firstWhere('name', $name)->forceFill(['photo_path' => "menu/$photo.png"])->save();
+        }
+        // The category tiles show the design's four category photos.
+        foreach (['Food' => 'burger', 'Drinks' => 'drinks', 'Snacks' => 'snacks', 'Dessert' => 'dessert'] as $name => $photo) {
+            $source = base_path("../maple-design-system-work/assets/cat-$photo.png");
+            is_file($source) && Storage::disk('public')->put("categories/cat-$photo.png", file_get_contents($source)) && MenuCategory::firstWhere('name', $name)->forceFill(['photo_path' => "categories/cat-$photo.png"])->save();
         }
         if ($pay === 'cash') {
             Role::findByName('Kasir')->revokePermissionTo('pos.discount'); // this cashier cannot give discounts

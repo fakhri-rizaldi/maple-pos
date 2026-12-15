@@ -8,8 +8,10 @@ use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuItemController;
+use App\Http\Controllers\OpnameController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderHistoryController;
+use App\Http\Controllers\ParameterController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\QueueController;
@@ -22,6 +24,7 @@ use App\Http\Controllers\StockHistoryController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WasteController;
 use App\Http\Middleware\EnsureUserCanSignIn;
 use Illuminate\Support\Facades\Route;
 
@@ -105,6 +108,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
         Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
         Route::delete('suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
+        Route::post('supplier-payables/{goodsReceipt}/paid', [SupplierController::class, 'markPaid'])->name('suppliers.paid');
+        Route::delete('supplier-payables/{goodsReceipt}/paid', [SupplierController::class, 'undoPaid'])->name('suppliers.unpaid');
     });
 
     Route::middleware('can:stock.receive')->group(function () {
@@ -113,6 +118,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::get('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'show'])->name('goods-receipts.show');
         Route::put('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'update'])->name('goods-receipts.update');
         Route::post('goods-receipts/{goodsReceipt}/post', [GoodsReceiptController::class, 'post'])->name('goods-receipts.post');
+        Route::post('goods-receipts/{goodsReceipt}/photo', [GoodsReceiptController::class, 'photo'])->name('goods-receipts.photo');
     });
 
     Route::middleware('can:master.tables')->group(function () {
@@ -124,6 +130,30 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
         Route::post('tables/{table}/regenerate', [TableController::class, 'regenerate'])->name('tables.regenerate');
     });
 
+    Route::middleware('can:master.parameters')->group(function () {
+        Route::get('parameters', [ParameterController::class, 'index'])->name('parameters.index');
+        Route::post('parameters/{group}', [ParameterController::class, 'store'])->name('parameters.store');
+        Route::put('parameters/{group}/{id}', [ParameterController::class, 'update'])->name('parameters.update');
+        Route::delete('parameters/{group}/{id}', [ParameterController::class, 'destroy'])->name('parameters.destroy');
+    });
+
+    Route::controller(OpnameController::class)->prefix('stock-opname')->name('stock-opname.')->group(function () {
+        // Either permission opens the list and a count; the actions are split: counters count, the approver posts.
+        Route::get('/', 'index')->name('index');
+        Route::get('{opname}', 'show')->name('show');
+        Route::middleware('can:stock.opname')->group(function () {
+            Route::post('/', 'store')->name('store');
+            Route::put('{opname}', 'update')->name('update');
+            Route::post('{opname}/submit', 'submit')->name('submit');
+        });
+        Route::middleware('can:stock.opname_approve')->group(function () {
+            Route::post('{opname}/approve', 'approve')->name('approve');
+            Route::post('{opname}/reject', 'reject')->name('reject');
+        });
+        Route::post('{opname}/cancel', 'cancel')->name('cancel'); // permission by status, in the controller
+    });
+
+    Route::post('stock-waste', [WasteController::class, 'store'])->middleware('can:stock.waste')->name('stock.waste');
     Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');
 
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).

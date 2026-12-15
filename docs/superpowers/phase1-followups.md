@@ -90,3 +90,15 @@ Gaps that stop a cafe from running a full day on Phase 1 alone. Proposal only, f
 - Daily sales report (totals by method and by hour, for the business day).
 - Shift close cash recap (expected vs counted cash).
 These pull the smallest useful slices from Phase 3 forward; Phase 3 would then extend them.
+
+## Phase 2 follow-ups
+Deferred at the Phase 2 final review (none block the demo):
+- Menu category: icon, "Shown in" and drag-to-reorder are not built.
+- Packaging is not wired to the purchase-unit form.
+- Void and refund reasons are still free text (not Parameters lists).
+- Payment terms have no explicit "days" field; days are read from the term name ("Transfer" without a number means 0 days).
+- "Print list" on Suggested to buy prints the whole page.
+- Goods receipt photo of the note has no remove-only action.
+- The Log waste dialog has no browser test.
+- pos-split-* fidelity keys (skipped) lost their category masks; menu photo upload has no browser test.
+- Hosting move (after all phases, on its own branch from development): Render + office GitLab + Cloudflare R2.

@@ -1,6 +1,11 @@
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, useForm } from "@inertiajs/react";
 import { useState } from "react";
 import { EmptyState } from "@/components/maple/empty-state";
+import { ParameterSelect } from "@/components/maple/parameter-select";
+import { WasteDialog } from "@/components/pos/waste-dialog";
+import type { WasteForm } from "@/components/pos/waste-dialog";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { SummaryCard } from "@/components/maple/summary-card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,7 +35,7 @@ type Movement = {
     ingredient: string;
     unit: string;
     type:
-        "goods_receipt" | "sale" | "return_void" | "waste_void" | "adjustment";
+        "goods_receipt" | "sale" | "return_void" | "waste_void" | "waste_spoiled" | "adjustment";
     reference: string | null;
     reference_url: string | null;
     qty_change: number;
@@ -51,6 +56,7 @@ const TYPES = {
     sale: ["Sale", "neutral"],
     return_void: ["Return (void)", "primary"],
     waste_void: ["Waste (void)", "danger"],
+    waste_spoiled: ["Waste (spoiled)", "danger"],
     adjustment: ["Opname adjustment", "info"],
 } as const;
 const num = (n: number) =>
@@ -88,6 +94,7 @@ export default function StockHistory({
     movements,
     filters,
     ingredients,
+    waste,
     stats,
 }: {
     today: string;
@@ -99,10 +106,12 @@ export default function StockHistory({
     };
     filters: Filters;
     ingredients: { id: number; name: string }[];
+    waste: WasteForm | null;
     stats: {
         goods_receipt: Stat;
         sale: Stat;
         waste_void: Stat;
+        waste_spoiled: Stat;
         adjustment: Stat;
     };
 }) {
@@ -123,6 +132,8 @@ export default function StockHistory({
     const showCustom = custom || !matched;
     const preset = showCustom ? "custom" : matched;
     const latest = stats.adjustment.latest;
+    const [logging, setLogging] = useState(false);
+    const spoiled = stats.waste_spoiled;
 
     return (
         <>
@@ -135,6 +146,11 @@ export default function StockHistory({
                             Every stock movement · sales, goods receipts, waste, voids and opname adjustments
                         </p>
                     </div>
+                    {waste && (
+                        <Button variant="outline" onClick={() => setLogging(true)}>
+                            Log waste
+                        </Button>
+                    )}
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard
@@ -146,8 +162,8 @@ export default function StockHistory({
                     <SummaryCard label="Used in sales" value={signed(stats.sale.value, formatRupiah)} caption="at average cost" />
                     <SummaryCard
                         label="Waste"
-                        value={signed(stats.waste_void.value, formatRupiah)}
-                        caption={`${stats.waste_void.count ?? 0} voids after cooking`}
+                        value={signed(stats.waste_void.value + spoiled.value, formatRupiah)}
+                        caption={`${stats.waste_void.count ?? 0} voids after cooking${spoiled.count ? ` · ${spoiled.count} spoiled` : ""}`}
                         tone="destructive"
                     />
                     <SummaryCard
@@ -281,6 +297,7 @@ export default function StockHistory({
                     </div>
                 </div>
             </div>
+            {waste && logging && <WasteDialog {...waste} onClose={() => setLogging(false)} />}
         </>
     );
 }

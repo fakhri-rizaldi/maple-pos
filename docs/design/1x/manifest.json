@@ -1,7 +1,7 @@
 {
  "login-desktop-default": {
-  "frame": "Desktop · Default",
-  "page": "10 Screens · Login",
+  "frame": "Desktop \u00b7 Default",
+  "page": "10 Screens \u00b7 Login",
   "node": 377798,
   "viewport": [
    1440,
@@ -23,8 +23,8 @@
   ]
  },
  "login-desktop-error": {
-  "frame": "Desktop · Error",
-  "page": "10 Screens · Login",
+  "frame": "Desktop \u00b7 Error",
+  "page": "10 Screens \u00b7 Login",
   "node": 378048,
   "viewport": [
    1440,
@@ -46,8 +46,8 @@
   ]
  },
  "login-tablet-default": {
-  "frame": "Tablet · Default",
-  "page": "10 Screens · Login",
+  "frame": "Tablet \u00b7 Default",
+  "page": "10 Screens \u00b7 Login",
   "node": 378349,
   "viewport": [
    1024,
@@ -70,7 +70,7 @@
  },
  "dashboard-before-clock-in": {
   "frame": "Dashboard / Before clock in",
-  "page": "12 Screens · Dashboard",
+  "page": "12 Screens \u00b7 Dashboard",
   "node": 379655,
   "viewport": [
    1440,
@@ -135,7 +135,7 @@
  },
  "dashboard-shift-active": {
   "frame": "Dashboard / Shift active",
-  "page": "12 Screens · Dashboard",
+  "page": "12 Screens \u00b7 Dashboard",
   "node": 379210,
   "viewport": [
    1440,
@@ -207,7 +207,7 @@
  },
  "pos-order-at-cashier": {
   "frame": "POS Menu / Order at cashier",
-  "page": "13 Screens · POS Menu",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 380467,
   "viewport": [
    1440,
@@ -301,30 +301,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -347,16 +323,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-takeaway-order-at-cashier": {
   "frame": "Takeaway / Order at cashier",
-  "page": "13 Screens · POS Menu",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 386266,
   "viewport": [
    1440,
@@ -450,30 +422,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -496,16 +444,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-incoming-orders": {
   "frame": "POS Menu / Incoming orders",
-  "page": "13 Screens · POS Menu",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 380915,
   "viewport": [
    1440,
@@ -599,30 +543,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -651,17 +571,13 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature",
    "pos| Accepted / Rejected tabs: only new orders are listed"
   ]
  },
  "pos-open-bills": {
   "frame": "POS Menu / Open bills",
-  "page": "13 Screens · POS Menu",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 381477,
   "viewport": [
    1440,
@@ -755,30 +671,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -801,16 +693,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-ready-panel": {
   "frame": "Ready to serve / Panel",
-  "page": "13 Screens · POS Menu",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 388226,
   "viewport": [
    1440,
@@ -904,30 +792,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -956,17 +820,13 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature",
    "pos| served card with Undo: served history and undo do not exist"
   ]
  },
  "pos-ready-toast": {
   "frame": "Ready to serve / Toast",
-  "page": "13 Screens · POS Menu",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 387774,
   "viewport": [
    1440,
@@ -1060,30 +920,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -1106,16 +942,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-payment-cash": {
-  "frame": "POS Menu / Payment · Cash",
-  "page": "13 Screens · POS Menu",
+  "frame": "POS Menu / Payment \u00b7 Cash",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 382008,
   "viewport": [
    1440,
@@ -1221,30 +1053,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -1269,16 +1077,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-payment-with-discount": {
   "frame": "POS Menu / Payment with discount",
-  "page": "33 Screens · Bundles & Discounts",
+  "page": "33 Screens \u00b7 Bundles & Discounts",
   "node": 433955,
   "viewport": [
    1440,
@@ -1384,30 +1188,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -1438,17 +1218,13 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature",
    "pos| Cash tile and the amount/change block it reveals: user-approved deviation: Cash preselected (2026-12-13)"
   ]
  },
  "pos-split-by-item": {
-  "frame": "POS Menu / Split bill · by item",
-  "page": "13 Screens · POS Menu",
+  "frame": "POS Menu / Split bill \u00b7 by item",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 384173,
   "viewport": [
    1440,
@@ -1548,30 +1324,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -1595,16 +1347,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-split-pay-share": {
-  "frame": "POS Menu / Split by item · Pay on a guest opens Payment for that share",
-  "page": "13 Screens · POS Menu",
+  "frame": "POS Menu / Split by item \u00b7 Pay on a guest opens Payment for that share",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 384787,
   "viewport": [
    1440,
@@ -1710,30 +1458,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -1758,16 +1482,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-split-all-paid": {
-  "frame": "POS Menu / Split by item · all shares paid, bill closed",
-  "page": "13 Screens · POS Menu",
+  "frame": "POS Menu / Split by item \u00b7 all shares paid, bill closed",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 385331,
   "viewport": [
    1440,
@@ -1861,30 +1581,6 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
@@ -1907,16 +1603,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
    "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-takeaway-paid": {
   "frame": "Takeaway / Paid",
-  "page": "13 Screens · POS Menu",
+  "page": "13 Screens \u00b7 POS Menu",
   "node": 387251,
   "viewport": [
    1440,
@@ -2010,34 +1702,16 @@
     22
    ],
    [
-    390,
-    148,
-    77,
-    66
-   ],
-   [
-    497,
-    148,
-    77,
-    66
-   ],
-   [
-    604,
-    148,
-    77,
-    66
-   ],
-   [
-    711,
-    148,
-    77,
-    66
-   ],
-   [
     1254,
     28,
     42,
     42
+   ],
+   [
+    610,
+    184,
+    220,
+    18
    ]
   ],
   "threshold": 0.01,
@@ -2056,16 +1730,13 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| category tile image: categories have no images (icon shown instead)",
-   "pos| header avatar photo: no avatar feature"
+   "pos| header avatar photo: no avatar feature",
+   "pos| paid subtitle with clock time \"QRIS \u00b7 Takeaway for Dimas \u00b7 14:36\""
   ]
  },
  "menu-all-items": {
   "frame": "Menu List / All items",
-  "page": "14 Screens · Menu List",
+  "page": "14 Screens \u00b7 Menu List",
   "node": 388792,
   "viewport": [
    1440,
@@ -2109,7 +1780,7 @@
  },
  "menu-add-item": {
   "frame": "Menu List / Add item",
-  "page": "14 Screens · Menu List",
+  "page": "14 Screens \u00b7 Menu List",
   "node": 389237,
   "viewport": [
    1440,
@@ -2166,8 +1837,8 @@
   ]
  },
  "menu-edit-details": {
-  "frame": "Menu List / Edit item · Details",
-  "page": "14 Screens · Menu List",
+  "frame": "Menu List / Edit item \u00b7 Details",
+  "page": "14 Screens \u00b7 Menu List",
   "node": 389771,
   "viewport": [
    1440,
@@ -2224,8 +1895,8 @@
   ]
  },
  "menu-edit-recipe": {
-  "frame": "Menu List / Edit item · Recipe",
-  "page": "14 Screens · Menu List",
+  "frame": "Menu List / Edit item \u00b7 Recipe",
+  "page": "14 Screens \u00b7 Menu List",
   "node": 390324,
   "viewport": [
    1440,
@@ -2283,7 +1954,7 @@
  },
  "kitchen-columns": {
   "frame": "Kitchen Display / Columns",
-  "page": "15 Screens · Kitchen Display",
+  "page": "15 Screens \u00b7 Kitchen Display",
   "node": 227092,
   "viewport": [
    1280,
@@ -2362,7 +2033,7 @@
  },
  "kitchen-new-order": {
   "frame": "Kitchen Display / New order",
-  "page": "15 Screens · Kitchen Display",
+  "page": "15 Screens \u00b7 Kitchen Display",
   "node": 227301,
   "viewport": [
    1280,
@@ -2441,7 +2112,7 @@
  },
  "queue-tv": {
   "frame": "Queue Monitor / TV 1920 fullscreen",
-  "page": "11 Screens · Queue Monitor",
+  "page": "11 Screens \u00b7 Queue Monitor",
   "node": 379108,
   "viewport": [
    1920,
@@ -2471,7 +2142,7 @@
  },
  "ingredients-all": {
   "frame": "Master Ingredients / All ingredients",
-  "page": "21 Screens · Master Ingredients",
+  "page": "21 Screens \u00b7 Master Ingredients",
   "node": 398273,
   "viewport": [
    1440,
@@ -2499,12 +2170,6 @@
     42
    ],
    [
-    1066,
-    107,
-    172,
-    38
-   ],
-   [
     1068,
     492,
     112,
@@ -2516,13 +2181,12 @@
    "header bell (398408)",
    "sidebar nav list (band; later-module items shift the rest) (398282)",
    "user avatar photo (no avatar feature; initials shown)",
-   "\"Stock Opname\" button: no Stock Opname feature",
    "\"up 12% in 30 days\" cost note: no average-cost history feature"
   ]
  },
  "ingredients-edit": {
   "frame": "Master Ingredients / Edit ingredient",
-  "page": "21 Screens · Master Ingredients",
+  "page": "21 Screens \u00b7 Master Ingredients",
   "node": 398692,
   "viewport": [
    1440,
@@ -2550,22 +2214,10 @@
     42
    ],
    [
-    1226,
-    320,
-    190,
-    20
-   ],
-   [
     1228,
     570,
     184,
     56
-   ],
-   [
-    1298,
-    696,
-    114,
-    66
    ]
   ],
   "threshold": 0.01,
@@ -2573,14 +2225,12 @@
    "header bell (398821)",
    "sidebar nav list (band; later-module items shift the rest) (398701)",
    "user avatar photo (no avatar feature; initials shown)",
-   "\"Adjust in Stock Opname\" link: no Stock Opname feature",
-   "\"Last 30 days\" cost change: no average-cost history feature",
-   "\"Buy every\" field: no purchase-interval feature"
+   "\"Last 30 days\" cost change: no average-cost history feature"
   ]
  },
  "suppliers-all": {
   "frame": "Suppliers / All suppliers",
-  "page": "29 Screens · Suppliers",
+  "page": "29 Screens \u00b7 Suppliers",
   "node": 407103,
   "viewport": [
    1440,
@@ -2606,25 +2256,18 @@
     28,
     42,
     42
-   ],
-   [
-    855,
-    178,
-    275,
-    94
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (407238)",
    "sidebar nav list (band; later-module items shift the rest) (407112)",
-   "user avatar photo (no avatar feature; initials shown)",
-   "\"Payment due\" card: no supplier payment tracking feature"
+   "user avatar photo (no avatar feature; initials shown)"
   ]
  },
  "suppliers-detail": {
   "frame": "Suppliers / Supplier detail",
-  "page": "29 Screens · Suppliers",
+  "page": "29 Screens \u00b7 Suppliers",
   "node": 407444,
   "viewport": [
    1440,
@@ -2668,7 +2311,7 @@
  },
  "users-all": {
   "frame": "Users / All users",
-  "page": "23 Screens · Users",
+  "page": "23 Screens \u00b7 Users",
   "node": 400681,
   "viewport": [
    1440,
@@ -2733,7 +2376,7 @@
  },
  "users-edit": {
   "frame": "Users / Edit user",
-  "page": "23 Screens · Users",
+  "page": "23 Screens \u00b7 Users",
   "node": 401092,
   "viewport": [
    1440,
@@ -2833,7 +2476,7 @@
  },
  "users-reset-pin": {
   "frame": "Users / Reset PIN",
-  "page": "23 Screens · Users",
+  "page": "23 Screens \u00b7 Users",
   "node": 401622,
   "viewport": [
    1440,
@@ -2905,7 +2548,7 @@
  },
  "access-roles": {
   "frame": "User Access / Roles and permissions",
-  "page": "22 Screens · User Access",
+  "page": "22 Screens \u00b7 User Access",
   "node": 431421,
   "viewport": [
    1440,
@@ -2955,7 +2598,7 @@
  },
  "access-add-role": {
   "frame": "User Access / Add role",
-  "page": "22 Screens · User Access",
+  "page": "22 Screens \u00b7 User Access",
   "node": 432300,
   "viewport": [
    1440,
@@ -3013,7 +2656,7 @@
  },
  "tables-all": {
   "frame": "Tables / All tables",
-  "page": "25 Screens · Tables",
+  "page": "25 Screens \u00b7 Tables",
   "node": 403457,
   "viewport": [
    1440,
@@ -3127,7 +2770,7 @@
  },
  "tables-edit": {
   "frame": "Tables / Edit table",
-  "page": "25 Screens · Tables",
+  "page": "25 Screens \u00b7 Tables",
   "node": 403936,
   "viewport": [
    1440,
@@ -3248,7 +2891,7 @@
  },
  "tables-print": {
   "frame": "Tables / Print QR",
-  "page": "25 Screens · Tables",
+  "page": "25 Screens \u00b7 Tables",
   "node": 404505,
   "viewport": [
    1440,
@@ -3369,7 +3012,7 @@
  },
  "goods-receipts-all": {
   "frame": "Goods Receipt / All receipts",
-  "page": "28 Screens · Goods Receipt",
+  "page": "28 Screens \u00b7 Goods Receipt",
   "node": 428969,
   "viewport": [
    1440,
@@ -3385,12 +3028,6 @@
     36
    ],
    [
-    1061,
-    292,
-    360,
-    648
-   ],
-   [
     30,
     131,
     208,
@@ -3400,13 +3037,12 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (429114)",
-   "suggested to buy card (429274)",
    "sidebar nav list (band; later-module items shift the rest) (428978)"
   ]
  },
  "goods-receipts-new": {
   "frame": "Goods Receipt / New receipt",
-  "page": "28 Screens · Goods Receipt",
+  "page": "28 Screens \u00b7 Goods Receipt",
   "node": 429329,
   "viewport": [
    1440,
@@ -3422,18 +3058,6 @@
     36
    ],
    [
-    1239,
-    223,
-    162,
-    38
-   ],
-   [
-    1090,
-    679,
-    300,
-    22
-   ],
-   [
     30,
     131,
     208,
@@ -3443,14 +3067,12 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (429474)",
-   "photo of note button (feature not built)",
-   "totals card Discount row (no discount feature; the app shows Lines there)",
    "sidebar nav list (band; later-module items shift the rest) (429338)"
   ]
  },
  "stock-history": {
   "frame": "Stock History / All movements",
-  "page": "27 Screens · Stock History",
+  "page": "27 Screens \u00b7 Stock History",
   "node": 406009,
   "viewport": [
    1440,
@@ -3487,7 +3109,7 @@
  },
  "settings-general": {
   "frame": "Settings / General",
-  "page": "31 Screens · Settings",
+  "page": "31 Screens \u00b7 Settings",
   "node": 411564,
   "viewport": [
    1440,
@@ -3559,7 +3181,7 @@
  },
  "settings-printer-receipt": {
   "frame": "Settings / Printer & receipt",
-  "page": "31 Screens · Settings",
+  "page": "31 Screens \u00b7 Settings",
   "node": 412700,
   "viewport": [
    1440,
@@ -4506,7 +4128,7 @@
  },
  "shell-dashboard": {
   "frame": "Dashboard / Before clock in (shell only)",
-  "page": "12 Screens · Dashboard",
+  "page": "12 Screens \u00b7 Dashboard",
   "node": 379655,
   "reference": "dashboard-before-clock-in",
   "viewport": [
@@ -4586,7 +4208,7 @@
  },
  "orders-all": {
   "frame": "Order History / All orders",
-  "page": "16 Screens · Order History",
+  "page": "16 Screens \u00b7 Order History",
   "node": 390947,
   "viewport": [
    1440,
@@ -4700,7 +4322,7 @@
  },
  "orders-detail": {
   "frame": "Order History / Order detail",
-  "page": "16 Screens · Order History",
+  "page": "16 Screens \u00b7 Order History",
   "node": 391356,
   "viewport": [
    1440,
@@ -4840,16 +4462,16 @@
    "clock/date \"Today, 11:52\" (391686)",
    "clock/date \"Today, 11:30\" (391708)",
    "clock/date \"Today, 10:58\" (391730)",
-   "clock/date \"13:05 · Tazrin Nahar (gu\" (391784)",
-   "clock/date \"13:06 · by Tazrin (cashi\" (391793)",
-   "clock/date \"13:07 · Kitchen\" (391802)",
-   "clock/date \"13:19 · Kitchen\" (391811)",
-   "clock/date \"13:24 · by Tazrin (cashi\" (391820)"
+   "clock/date \"13:05 \u00b7 Tazrin Nahar (gu\" (391784)",
+   "clock/date \"13:06 \u00b7 by Tazrin (cashi\" (391793)",
+   "clock/date \"13:07 \u00b7 Kitchen\" (391802)",
+   "clock/date \"13:19 \u00b7 Kitchen\" (391811)",
+   "clock/date \"13:24 \u00b7 by Tazrin (cashi\" (391820)"
   ]
  },
  "orders-void": {
   "frame": "Order History / Void items",
-  "page": "16 Screens · Order History",
+  "page": "16 Screens \u00b7 Order History",
   "node": 391875,
   "viewport": [
    1440,
@@ -4963,7 +4585,7 @@
  },
  "shifts-all": {
   "frame": "Shift Logs / All shifts",
-  "page": "17 Screens · Shift Logs",
+  "page": "17 Screens \u00b7 Shift Logs",
   "node": 392365,
   "viewport": [
    1440,
@@ -5117,30 +4739,30 @@
    "header bell (392494)",
    "user avatar photo (no avatar feature) (392500)",
    "Export button (export not built) (392516)",
-   "clock/date \"since 08:00 · 6h 32m\" (392526)",
+   "clock/date \"since 08:00 \u00b7 6h 32m\" (392526)",
    "user avatar photo (no avatar feature) (392561)",
    "clock/date \"Today\" (392565)",
-   "clock/date \"08:00 – now\" (392568)",
+   "clock/date \"08:00 \u2013 now\" (392568)",
    "user avatar photo (no avatar feature) (392586)",
    "clock/date \"9 Dec 2026\" (392590)",
-   "clock/date \"16:00 – 23:05\" (392593)",
+   "clock/date \"16:00 \u2013 23:05\" (392593)",
    "user avatar photo (no avatar feature) (392615)",
    "clock/date \"9 Dec 2026\" (392619)",
-   "clock/date \"08:00 – 16:02\" (392622)",
+   "clock/date \"08:00 \u2013 16:02\" (392622)",
    "user avatar photo (no avatar feature) (392641)",
    "clock/date \"8 Dec 2026\" (392645)",
-   "clock/date \"16:00 – 23:10\" (392648)",
+   "clock/date \"16:00 \u2013 23:10\" (392648)",
    "user avatar photo (no avatar feature) (392667)",
    "clock/date \"8 Dec 2026\" (392671)",
-   "clock/date \"12:00 – 20:00\" (392674)",
+   "clock/date \"12:00 \u2013 20:00\" (392674)",
    "user avatar photo (no avatar feature) (392696)",
    "clock/date \"8 Dec 2026\" (392700)",
-   "clock/date \"08:00 – 12:00\" (392703)"
+   "clock/date \"08:00 \u2013 12:00\" (392703)"
   ]
  },
  "sales-report": {
   "frame": "Sales Report / This month",
-  "page": "18 Screens · Sales Report",
+  "page": "18 Screens \u00b7 Sales Report",
   "node": 393563,
   "viewport": [
    1440,
@@ -5317,11 +4939,11 @@
    "sidebar nav list (band; later-module items shift the rest) (393572)",
    "header bell (393698)",
    "user avatar photo (no avatar feature) (393704)",
-   "clock/date \"1–10 December 2026 · com\" (393714)",
-   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (393719)",
+   "clock/date \"1\u201310 December 2026 \u00b7 com\" (393714)",
+   "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (393719)",
    "Export button (export not built) (393727)",
-   "clock/date \"1–10 Dec\" (393789)",
-   "clock/date \"21–30 Nov\" (393792)",
+   "clock/date \"1\u201310 Dec\" (393789)",
+   "clock/date \"21\u201330 Nov\" (393792)",
    "clock/date \"1 Dec\" (393805)",
    "clock/date \"2 Dec\" (393810)",
    "clock/date \"3 Dec\" (393815)",
@@ -5332,8 +4954,8 @@
    "clock/date \"8 Dec\" (393840)",
    "clock/date \"9 Dec\" (393845)",
    "clock/date \"10 Dec\" (393850)",
-   "clock/date \"6 Dec 2026 · Rp 11,4 jt\" (393852)",
-   "clock/date \"26 Nov 2026 · Rp 10,4 jt\" (393853)",
+   "clock/date \"6 Dec 2026 \u00b7 Rp 11,4 jt\" (393852)",
+   "clock/date \"26 Nov 2026 \u00b7 Rp 10,4 jt\" (393853)",
    "5th KPI tile (Gross margin: no recipe cost data; the page shows Refunds)",
    "Day / Week / Month switch (only the automatic Day / Hour granularity exists)",
    "By payment method card (QRIS and Debit are deferred; cash only)",
@@ -5345,7 +4967,7 @@
  },
  "sales-custom-range": {
   "frame": "Sales Report / Custom range",
-  "page": "18 Screens · Sales Report",
+  "page": "18 Screens \u00b7 Sales Report",
   "node": 393973,
   "viewport": [
    1440,
@@ -5570,11 +5192,11 @@
    "sidebar nav list (band; later-module items shift the rest) (393982)",
    "header bell (394108)",
    "user avatar photo (no avatar feature) (394114)",
-   "clock/date \"1–10 December 2026 · com\" (394124)",
-   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (394129)",
+   "clock/date \"1\u201310 December 2026 \u00b7 com\" (394124)",
+   "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (394129)",
    "Export button (export not built) (394137)",
-   "clock/date \"1–10 Dec\" (394199)",
-   "clock/date \"21–30 Nov\" (394202)",
+   "clock/date \"1\u201310 Dec\" (394199)",
+   "clock/date \"21\u201330 Nov\" (394202)",
    "clock/date \"1 Dec\" (394215)",
    "clock/date \"2 Dec\" (394220)",
    "clock/date \"3 Dec\" (394225)",
@@ -5585,15 +5207,15 @@
    "clock/date \"8 Dec\" (394250)",
    "clock/date \"9 Dec\" (394255)",
    "clock/date \"10 Dec\" (394260)",
-   "clock/date \"6 Dec 2026 · Rp 11,4 jt\" (394262)",
-   "clock/date \"26 Nov 2026 · Rp 10,4 jt\" (394263)",
-   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (394386)",
+   "clock/date \"6 Dec 2026 \u00b7 Rp 11,4 jt\" (394262)",
+   "clock/date \"26 Nov 2026 \u00b7 Rp 10,4 jt\" (394263)",
+   "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (394386)",
    "clock/date \"Today\" (394395)",
    "clock/date \"Yesterday\" (394397)",
    "clock/date \"This month\" (394401)",
    "clock/date \"November 2026\" (394416)",
    "clock/date \"December 2026\" (394544)",
-   "clock/date \"1 Dec 2026 – 10 Dec 2026\" (394667)",
+   "clock/date \"1 Dec 2026 \u2013 10 Dec 2026\" (394667)",
    "5th KPI tile (Gross margin: no recipe cost data; the page shows Refunds)",
    "Day / Week / Month switch (only the automatic Day / Hour granularity exists)",
    "By payment method card (QRIS and Debit are deferred; cash only)",
@@ -5603,5 +5225,290 @@
    "range presets list (only Today, This week, This month and Custom range exist)",
    "top item thumbnails (the page shows the uploaded menu photo; the design composites its own asset crop)"
   ]
+ },
+ "opname-list": {
+  "frame": "Stock Opname / All counts",
+  "page": "26 Screens \u00b7 Stock Opname",
+  "node": 428011,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/stock-opname",
+  "state": "list of counts",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    290,
+    213,
+    106,
+    26
+   ],
+   [
+    581,
+    193,
+    152,
+    18
+   ],
+   [
+    1162,
+    241,
+    148,
+    15
+   ],
+   [
+    526,
+    426,
+    78,
+    20
+   ],
+   [
+    526,
+    486,
+    108,
+    20
+   ],
+   [
+    526,
+    546,
+    105,
+    20
+   ],
+   [
+    526,
+    606,
+    109,
+    20
+   ],
+   [
+    526,
+    666,
+    111,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (428020)",
+   "header bell (428156)",
+   "user avatar photo (no avatar feature) (428162)",
+   "clock/date \"Sat, 12 Dec\" (428182)",
+   "clock/date \"Net difference this mont\" (428185)",
+   "clock/date \"\u2212900 g this month \u00b7 spoi\" (428195)",
+   "clock/date \"Today, 14:05\" (428234)",
+   "clock/date \"Sat, 12 Dec \u00b7 21:30\" (428252)",
+   "clock/date \"Sat, 5 Dec \u00b7 21:40\" (428270)",
+   "clock/date \"Wed, 2 Dec \u00b7 15:10\" (428288)",
+   "clock/date \"Sat, 28 Nov \u00b7 21:35\" (428306)"
+  ]
+ },
+ "opname-count": {
+  "frame": "Stock Opname / Counting",
+  "page": "26 Screens \u00b7 Stock Opname",
+  "node": 428324,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/stock-opname",
+  "state": "counting screen (blind count)",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    591,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (428333)",
+   "header bell (428469)",
+   "user avatar photo (no avatar feature) (428475)",
+   "clock/date \"Blind count: system quan\" (428485)"
+  ],
+  "keep_focus": true
+ },
+ "opname-review": {
+  "frame": "Stock Opname / Review",
+  "page": "26 Screens \u00b7 Stock Opname",
+  "node": 428661,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/stock-opname",
+  "state": "review screen before approval",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    454,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (428670)",
+   "header bell (428806)",
+   "user avatar photo (no avatar feature) (428812)",
+   "clock/date \"Counted by Budi Santoso \" (428822)"
+  ]
+ },
+ "parameters": {
+  "frame": "Parameters / Units of measure",
+  "page": "30 Screens \u00b7 Parameters",
+  "node": 429663,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/parameters",
+  "state": "Units of measure group",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1100,
+    308,
+    140,
+    314
+   ],
+   [
+    290,
+    535,
+    258,
+    400
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (429672)",
+   "header bell (429798)",
+   "user avatar photo (no avatar feature) (429804)",
+   "\"Used in\" counts: live usage data (the design counts purchase units, which the app does not store per unit) (430000)",
+   "group list below Table areas: payment methods, shift templates and leave types are hidden (features that do not exist), so the rest shifts up (429700)"
+  ]
+ },
+ "parameters-add-unit": {
+  "frame": "Parameters / Add unit",
+  "page": "30 Screens \u00b7 Parameters",
+  "node": 430018,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/parameters",
+  "state": "Add unit dialog",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    829
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1100,
+    308,
+    140,
+    314
+   ],
+   [
+    290,
+    535,
+    258,
+    400
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (430027)",
+   "header bell (430147)",
+   "user avatar photo (no avatar feature) (430153)",
+   "\"Used in\" counts: live usage data (the design counts purchase units, which the app does not store per unit) (430000)",
+   "group list below Table areas: payment methods, shift templates and leave types are hidden (features that do not exist), so the rest shifts up (429700)"
+  ],
+  "keep_focus": true
  }
 }

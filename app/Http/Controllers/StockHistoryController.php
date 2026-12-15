@@ -19,7 +19,7 @@ class StockHistoryController extends Controller
     private const TABS = [
         'in' => ['goods_receipt', 'return_void'],
         'sales' => ['sale'],
-        'waste' => ['waste_void'],
+        'waste' => ['waste_void', 'waste_spoiled'],
         'adjustments' => ['adjustment'],
     ];
 
@@ -73,7 +73,8 @@ class StockHistoryController extends Controller
             'movements' => $movements,
             'filters' => $filters,
             'ingredients' => Ingredient::orderBy('name')->get(['id', 'name']),
-            'stats' => collect(['goods_receipt', 'sale', 'waste_void', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
+            'waste' => $request->user()->can('stock.waste') ? WasteController::dialogProps() : null,
+            'stats' => collect(['goods_receipt', 'sale', 'waste_void', 'waste_spoiled', 'adjustment'])->mapWithKeys(fn ($t) => [$t => [
                 'value' => (int) round($sums[$t]->value ?? 0),
                 'refs' => (int) ($sums[$t]->refs ?? 0),
                 'count' => (int) ($sums[$t]->n ?? 0),

@@ -24,11 +24,11 @@ export function MenuGrid({ categories, onAdd, toolbar }: { categories: Category[
             </div>
 
             <div className="flex gap-3 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Categories">
-                {[{ id: null, name: 'All Items' }, ...categories].map((c) => (
+                {[{ id: null, name: 'All Items', photo_url: null as string | null | undefined }, ...categories].map((c) => (
                     <button key={c.id ?? 'all'} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}
                         className={cn('flex h-[105px] w-[95px] shrink-0 flex-col items-center justify-end gap-1.5 rounded-lg pb-3 text-[13px] font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30',
                             cat === c.id ? 'bg-primary text-primary-foreground shadow-glow' : 'border border-border bg-secondary text-foreground hover:border-maple-200 hover:bg-accent')}>
-                        <SoupIcon size={44} className={cn('stroke-[1.6]', cat === c.id ? 'text-primary-foreground' : 'text-link')} />
+                        {c.photo_url ? <img src={c.photo_url} alt="" className="h-[62px] w-[72px] object-contain" /> : <SoupIcon size={44} className={cn('stroke-[1.6]', cat === c.id ? 'text-primary-foreground' : 'text-link')} />}
                         {c.name}
                     </button>
                 ))}

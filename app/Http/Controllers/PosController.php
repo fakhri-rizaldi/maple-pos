@@ -7,6 +7,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\ParameterValue;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Table;
@@ -29,6 +30,7 @@ class PosController extends Controller
                 ->map(fn (MenuCategory $c) => [
                     'id' => $c->id,
                     'name' => $c->name,
+                    'photo_url' => $c->photo_path ? Storage::disk('public')->url($c->photo_path) : null,
                     'items' => $c->items->map(fn (MenuItem $i) => [
                         ...$i->only('id', 'name', 'description', 'price', 'allow_notes'),
                         'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null,
@@ -37,6 +39,7 @@ class PosController extends Controller
                         ])->values(),
                     ])->values(),
                 ])->values(),
+            'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => fn () => Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area']),
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),

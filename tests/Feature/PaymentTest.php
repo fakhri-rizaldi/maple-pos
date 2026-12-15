@@ -259,3 +259,13 @@ it('needs an active cash payment method', function () {
     payPost($order)->assertStatus(422)->assertJsonValidationErrors(['payment_method' => 'No active cash payment method']);
     expect(Payment::count())->toBe(0);
 });
+
+it('keeps a paid takeaway on the POS with the pickup details, and sends dine-in to the receipt', function () {
+    $take = designOrder('takeaway');
+    payPost($take)->assertRedirect(url()->previous());
+    $p = Payment::latest('id')->first();
+    expect(session('inertia.flash_data.paid_takeaway'))->toBe(['payment_id' => $p->id, 'pickup' => 'T-001', 'name' => 'Dimas', 'items' => 5, 'total' => $p->total, 'change' => 200000 - $p->total, 'method' => 'Cash']);
+
+    $p2 = payPost(designOrder('dine_in'))->assertRedirect();
+    expect($p2->headers->get('Location'))->toContain('/receipt?print=1');
+});

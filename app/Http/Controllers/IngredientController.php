@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ingredient;
+use App\Models\ParameterValue;
 use App\Models\PurchaseUnit;
 use App\Models\StockMovement;
 use App\Models\Supplier;
@@ -39,9 +40,11 @@ class IngredientController extends Controller
                 'supplier_id' => $i->supplier_id,
                 'lead_time_days' => $i->lead_time_days,
                 'effective_lead_time' => $i->effectiveLeadTime(),
+                'buy_every_days' => $i->buy_every_days,
                 'is_active' => $i->is_active,
                 'purchase_units' => $i->purchaseUnits->map(fn (PurchaseUnit $p) => $p->only('id', 'name', 'contains_qty', 'last_price')),
             ]),
+            'category_options' => ParameterValue::options('ingredient_category'),
             'units' => Unit::where('is_active', true)->orderBy('id')->get(['id', 'name', 'symbol', 'type', 'factor', 'is_base']),
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'lead_time_days']),
         ]);
@@ -82,12 +85,13 @@ class IngredientController extends Controller
 
         $validator = validator($request->all(), [
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:100', ParameterValue::rule('ingredient_category', $ingredient?->category)],
             'base_unit_id' => ['required', Rule::exists('units', 'id')->where('is_base', true)],
             'yield_pct' => ['required', 'integer', 'min:1', 'max:100'],
             'min_stock' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'supplier_id' => ['nullable', $activeSupplier],
             'lead_time_days' => ['nullable', 'integer', 'min:0', 'max:60'],
+            'buy_every_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:90'],
             'is_active' => ['required', 'boolean'],
             'purchase_units' => ['present', 'array'],
             'purchase_units.*.id' => ['nullable', 'integer'],

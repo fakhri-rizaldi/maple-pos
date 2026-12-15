@@ -11,7 +11,7 @@ class StockMovement extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['ingredient_id', 'type', 'qty_change', 'balance_after', 'unit_cost', 'reference_type', 'reference_id', 'user_id', 'note'];
+    protected $fillable = ['ingredient_id', 'type', 'qty_change', 'balance_after', 'unit_cost', 'reference_type', 'reference_id', 'user_id', 'note', 'idempotency_key', 'waste_reason'];
 
     protected $casts = ['qty_change' => 'float', 'balance_after' => 'float', 'unit_cost' => 'float'];
 

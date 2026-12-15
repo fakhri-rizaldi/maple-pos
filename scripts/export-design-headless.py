@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""Headless 1x references + manifest entries for pages 16-18 (no live FigCraft app needed; uses figcraft-cli).
+"""Headless 1x references + manifest entries for pages 16-18, 26, 30 (no live FigCraft app needed; uses figcraft-cli).
 Run: python3 -I scripts/export-design-headless.py   (adds/overwrites only the keys below in docs/design/1x/manifest.json)"""
 import os, re, json, subprocess, tempfile
 
@@ -13,6 +13,11 @@ K = {
  'orders-void': ('16 Screens · Order History', 'Order History / Void items', '/orders', 'Void items dialog'),
  'shifts-all': ('17 Screens · Shift Logs', 'Shift Logs / All shifts', '/shifts', 'list'),
  'sales-report': ('18 Screens · Sales Report', 'Sales Report / This month', '/reports/sales', 'this month'),
+ 'opname-list': ('26 Screens · Stock Opname', 'Stock Opname / All counts', '/stock-opname', 'list of counts'),
+ 'opname-count': ('26 Screens · Stock Opname', 'Stock Opname / Counting', '/stock-opname', 'counting screen (blind count)'),
+ 'opname-review': ('26 Screens · Stock Opname', 'Stock Opname / Review', '/stock-opname', 'review screen before approval'),
+ 'parameters': ('30 Screens · Parameters', 'Parameters / Units of measure', '/parameters', 'Units of measure group'),
+ 'parameters-add-unit': ('30 Screens · Parameters', 'Parameters / Add unit', '/parameters', 'Add unit dialog'),
  'sales-custom-range': ('18 Screens · Sales Report', 'Sales Report / Custom range', '/reports/sales', 'date range picker open'),
 }
 TIME = re.compile(r'\d{1,2}:\d{2}|\b(Today|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d\d\b|\bthis month\b', re.I)

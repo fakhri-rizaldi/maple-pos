@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { FormattedInput } from '@/components/maple/formatted-input';
 import { IconButton } from '@/components/maple/icon-button';
+import { ParameterSelect } from '@/components/maple/parameter-select';
 import { SearchBar } from '@/components/maple/search-bar';
 import { SummaryCard } from '@/components/maple/summary-card';
 import { PosSheet } from '@/components/pos/pos-panel';
@@ -16,6 +17,8 @@ import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Price = { ingredient: string; price: number; unit: string; bought_on: string; change: number | null };
+type Payable = { id: number; number: string; total: number; due_on: string; paid_at: string | null };
+type PaymentDue = { total: number; overdue: { count: number; amount: number }; soon: { count: number; amount: number }; next: { supplier: string | null; due_on: string } | null };
 type Row = {
     id: number;
     name: string;
@@ -31,6 +34,7 @@ type Row = {
     since: string;
     month_total: number;
     prices: Price[];
+    payables: Payable[];
 };
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -48,23 +52,41 @@ function boughtLabel(on: string, today: string) {
     return new Date(`${on}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(/^(\w+) /, '$1, ');
 }
 
+/** "23 Dec" for a business date. */
+const dueLabel = (on: string) => new Date(`${on}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+function dueCaption(d: PaymentDue) {
+    const parts = [
+        d.overdue.count > 0 && `${d.overdue.count} overdue · ${formatRupiah(d.overdue.amount)}`,
+        d.soon.count > 0 && `${d.soon.count} due in 7 days · ${formatRupiah(d.soon.amount)}`,
+    ].filter(Boolean);
+    if (parts.length) return parts.join(' · ');
+
+    return d.next ? `${d.next.supplier} · due ${dueLabel(d.next.due_on)}` : 'Nothing owed';
+}
+
 export default function Suppliers({
     suppliers,
+    payment_due,
     today,
     month_total,
     month_receipts,
     price_increases,
+    term_options,
 }: {
     suppliers: Row[];
+    payment_due: PaymentDue;
     today: string;
     month_total: number;
     month_receipts: number;
     price_increases: number;
+    term_options: string[];
 }) {
     const [tab, setTab] = useState('active');
     const [query, setQuery] = useState('');
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
 
+    const current = editing && editing !== 'new' ? (suppliers.find((s) => s.id === editing.id) ?? editing) : editing;
     const active = suppliers.filter((s) => s.is_active);
     const q = query.toLowerCase();
     const shown = suppliers.filter(
@@ -87,7 +109,7 @@ export default function Suppliers({
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard label="Suppliers" value={active.length} caption="all active" />
                     <SummaryCard label="Bought this month" value={formatRupiah(month_total)} caption={`${month_receipts} goods receipts`} />
-                    <div aria-hidden />
+                    <SummaryCard label="Payment due" value={formatRupiah(payment_due.total)} caption={dueCaption(payment_due)} tone={payment_due.total > 0 ? 'warning' : undefined} />
                     <SummaryCard label="Price increases" value={`${price_increases} ${price_increases === 1 ? 'item' : 'items'}`} caption="vs their previous purchase" tone="warning" />
                 </div>
 
@@ -135,7 +157,7 @@ export default function Suppliers({
                                     {shown.map((s) => (
                                         <TableRow
                                             key={s.id}
-                                            className={cn('h-[60px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', editing !== 'new' && editing?.id === s.id && 'bg-secondary')}
+                                            className={cn('h-[60px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', current !== 'new' && current?.id === s.id && 'bg-secondary')}
                                         >
                                             <TableCell className={cell}>
                                                 <div className="flex flex-col">
@@ -185,14 +207,14 @@ export default function Suppliers({
                 </div>
             </div>
 
-            {editing && (
-                <SupplierSheet key={editing === 'new' ? 'new' : editing.id} supplier={editing === 'new' ? null : editing} today={today} onClose={() => setEditing(null)} />
+            {current && (
+                <SupplierSheet key={current === 'new' ? 'new' : current.id} supplier={current === 'new' ? null : current} today={today} terms={term_options} onClose={() => setEditing(null)} />
             )}
         </>
     );
 }
 
-function SupplierSheet({ supplier, today, onClose }: { supplier: Row | null; today: string; onClose: () => void }) {
+function SupplierSheet({ supplier, today, terms, onClose }: { supplier: Row | null; today: string; terms: string[]; onClose: () => void }) {
     const form = useForm({
         name: supplier?.name ?? '',
         contact_name: supplier?.contact_name ?? '',
@@ -236,7 +258,7 @@ function SupplierSheet({ supplier, today, onClose }: { supplier: Row | null; tod
                             <Input label="WhatsApp" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} error={form.errors.phone} />
                         </div>
                         <div className="w-[150px] shrink-0">
-                            <Input label="Payment" placeholder="e.g. Transfer · 7 days" value={form.data.payment_terms} onChange={(e) => form.setData('payment_terms', e.target.value)} error={form.errors.payment_terms} />
+                            <ParameterSelect id="supplier-payment" label="Payment" optional value={form.data.payment_terms} options={terms} onChange={(v) => form.setData('payment_terms', v)} error={form.errors.payment_terms} />
                         </div>
                         <div className="w-[100px] shrink-0">
                             <FormattedInput label="Lead time" value={form.data.lead_time_days} format={days} onValue={(v) => form.setData('lead_time_days', v)} error={form.errors.lead_time_days} />
@@ -302,6 +324,32 @@ function SupplierSheet({ supplier, today, onClose }: { supplier: Row | null; tod
                                 <p className="text-caption text-muted-foreground">No goods received from this supplier yet.</p>
                             )}
                             <p className="text-caption text-muted-foreground">Filled from Goods Receipt. Change = last price vs the purchase before it.</p>
+                        </>
+                    )}
+                    {supplier && supplier.payables.length > 0 && (
+                        <>
+                            <span className="text-body-strong">Payments</span>
+                            <div className="overflow-hidden rounded-md border border-border">
+                                {supplier.payables.map((r) => {
+                                    const overdue = !r.paid_at && r.due_on < today;
+                                    return (
+                                        <div key={r.id} className="flex h-11 items-center gap-3 border-t border-border px-4 first:border-t-0">
+                                            <span className="flex-1 text-body-strong">{r.number}</span>
+                                            <span className={cn('w-[110px]', overdue ? 'text-destructive' : 'text-subtle-foreground')}>{r.paid_at ? 'Paid' : `${overdue ? 'Overdue' : 'Due'} ${dueLabel(r.due_on)}`}</span>
+                                            <span className="w-[100px] text-right tabular-nums">{formatRupiah(r.total)}</span>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={r.paid_at ? 'ghost' : 'outline'}
+                                                aria-label={`${r.paid_at ? 'Undo paid' : 'Mark paid'} ${r.number}`}
+                                                onClick={() => (r.paid_at ? router.delete(`/supplier-payables/${r.id}/paid`, { preserveScroll: true }) : router.post(`/supplier-payables/${r.id}/paid`, {}, { preserveScroll: true }))}
+                                            >
+                                                {r.paid_at ? 'Undo' : 'Mark paid'}
+                                            </Button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </>
                     )}
                     <Input label="Note" value={form.data.note} onChange={(e) => form.setData('note', e.target.value)} error={form.errors.note} />

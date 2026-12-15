@@ -8,11 +8,13 @@ use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\ShiftService;
+use App\Models\MenuCategory;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -60,6 +62,15 @@ it('serves the POS page with categories, items, sold-out ids, incoming, open bil
         ->has('tables', 1));
 
     $this->actingAs($this->dapur)->get('/pos')->assertForbidden();
+});
+
+it('gives the POS tile the category photo URL, or null without one', function () {
+    Storage::fake('public');
+    MenuCategory::first()->forceFill(['photo_path' => 'categories/food.png'])->save();
+
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
+        ->where('categories.0.photo_url', Storage::disk('public')->url('categories/food.png'))
+        ->where('categories.1.photo_url', null));
 });
 
 it('tells the incoming panel how many orders the table already has, lists open bills in the order they were opened, and keeps empty categories', function () {

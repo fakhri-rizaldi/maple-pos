@@ -10,6 +10,7 @@ import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
 import { OpenBills } from '@/components/pos/open-bills';
 import { OrderSummary } from '@/components/pos/order-summary';
+import { PickupDialog, type PaidTakeaway as JustPaid } from '@/components/pos/pickup-dialog';
 import { PaymentDialog } from '@/components/pos/payment-dialog';
 import { ReadyToServe } from '@/components/pos/ready-to-serve';
 import { Toast } from '@/components/maple/toast';
@@ -29,17 +30,19 @@ type Props = {
     rates: Rates;
     ready: OrderCard[];
     takeaways: PaidTakeaway[];
+    reject_reasons: string[];
 };
 type Panel = 'incoming' | 'bills' | 'ready' | null;
 
 /** Props that change while the cashier works; reloaded on every Echo event and, as a safety net, every few seconds. */
 const LIVE = ['incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids'];
 
-export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways }: Props) {
+export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
     const [picked, setPicked] = useState<Item | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
     const [payingId, setPayingId] = useState<number | null>(null);
+    const [justPaid, setJustPaid] = useState<JustPaid | null>(null);
     const paying = open_bills.find((b) => b.id === payingId);
     usePoll(5000, { only: LIVE }); // safety net for a dropped websocket; Echo events reload the same props at once
 
@@ -96,9 +99,10 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
             </div>
 
             {picked && <ItemSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
-            <IncomingOrders orders={incoming} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
+            <IncomingOrders orders={incoming} reasons={reject_reasons} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
             <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); setPayingId(b.id); }} />
-            {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} />}
+            {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} />}
+            {justPaid && <PickupDialog paid={justPaid} onClose={() => setJustPaid(null)} />}
             {readyToast && (
                 <div className="fixed bottom-6 left-[calc(var(--sidebar-width)+42px)] z-40 max-md:left-4"><Toast tone="success">{readyToast}</Toast></div>
             )}

@@ -2,6 +2,10 @@
 
 use App\Models\AuditLog;
 use App\Models\Bill;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\ParameterValue;
 use App\Models\Table;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -10,6 +14,9 @@ use Illuminate\Support\Facades\DB;
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
     $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
+    foreach (['Main hall', 'Terrace', 'A'] as $area) {
+        ParameterValue::ensure('table_area', $area);
+    }
 });
 
 function openBill(Table $table): void
@@ -87,9 +94,9 @@ it('blocks tables pages without master.tables', function () {
 it('lists the open bill total per table and the QR share of today\'s dine-in orders', function () {
     $table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => true]);
     $bill = Bill::forceCreate(['number' => 'B-1', 'type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => 'Guest', 'business_date' => today(), 'opened_at' => now()]);
-    $item = App\Models\MenuItem::create(['name' => 'Burger', 'menu_category_id' => App\Models\MenuCategory::create(['name' => 'Food'])->id, 'price' => 35000]);
+    $item = MenuItem::create(['name' => 'Burger', 'menu_category_id' => MenuCategory::create(['name' => 'Food'])->id, 'price' => 35000]);
     foreach (['qr' => 'served', 'cashier' => 'served', 'rejected-qr' => 'rejected'] as $i => $status) {
-        $order = App\Models\Order::forceCreate(['bill_id' => $bill->id, 'number' => "#O$i", 'source' => str_replace('rejected-', '', $i), 'status' => $status]);
+        $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => "#O$i", 'source' => str_replace('rejected-', '', $i), 'status' => $status]);
         $order->lines()->forceCreate(['menu_item_id' => $item->id, 'name' => 'Burger', 'qty' => 2, 'unit_price' => 35000, 'options' => [], 'choice_ids' => [], 'discount_amount' => 0]);
     }
 

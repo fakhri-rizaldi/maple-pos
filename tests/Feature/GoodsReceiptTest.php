@@ -6,8 +6,11 @@ use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\StockLedger;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -120,6 +123,8 @@ it('lists stock history read-only with type, reference, change, balance', functi
     $gr = draftReceipt();
     $this->post("/goods-receipts/{$gr->id}/post", receiptPayload(['idempotency_key' => (string) Str::uuid()]));
 
+    $this->get('/stock-history')->assertForbidden(); // Dapur: a blind opname count must not see balances
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
     $this->get('/stock-history')->assertOk()->assertInertia(fn ($p) => $p
         ->component('stock/history')
         ->where('movements.data.0.type', 'goods_receipt')
@@ -155,7 +160,7 @@ it('values a goods receipt movement at its purchase price', function () {
     $this->post("/goods-receipts/{$gr->id}/post", receiptPayload(['idempotency_key' => (string) Str::uuid()]));
 
     expect(StockMovement::sole()->unit_cost)->toBe(145.0);
-    $this->get('/stock-history')->assertInertia(fn ($p) => $p
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->get('/stock-history')->assertInertia(fn ($p) => $p
         ->where('movements.data.0.value', 435000)
         ->where('stats.goods_receipt.value', 435000)
         ->where('stats.goods_receipt.refs', 1));
@@ -178,7 +183,119 @@ it('pages stock history by 8 and names the latest adjustment', function () {
         StockMovement::forceCreate(['ingredient_id' => $this->beef->id, 'type' => 'adjustment', 'qty_change' => -$n, 'balance_after' => 100, 'unit_cost' => 10, 'note' => "SO-{$n}"]);
     }
 
-    $this->get('/stock-history')->assertInertia(fn ($p) => $p
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->get('/stock-history')->assertInertia(fn ($p) => $p
         ->has('movements.data', 8)->where('movements.total', 9)->where('movements.last_page', 2)
         ->where('stats.adjustment.latest.note', 'SO-9')->where('stats.sale.value', 0)->has('today'));
+});
+
+function postReceipt(GoodsReceipt $gr, array $over = [])
+{
+    return test()->post("/goods-receipts/{$gr->id}/post", receiptPayload($over + ['idempotency_key' => (string) Str::uuid()]));
+}
+
+it('spreads a discount over lines so the shares add up exactly', function (array $totals, int $discount, array $expected) {
+    $shares = StockLedger::spreadDiscount($totals, $discount);
+    expect($shares)->toBe($expected)->and(array_sum($shares))->toBe($discount);
+})->with([
+    'odd remainder' => [[100, 100, 100], 100, [34, 33, 33]],
+    'ties keep line order' => [[1, 1, 1], 2, [1, 1, 0]],
+    'largest remainder wins' => [[333, 667], 10, [3, 7]],
+    'whole subtotal' => [[7, 11], 18, [7, 11]],
+    'none' => [[50, 50], 0, [0, 0]],
+]);
+
+it('books the discounted cost basis and last price, and stores each line share', function () {
+    $gr = draftReceipt();
+    postReceipt($gr, ['discount' => 35000])->assertSessionHasNoErrors();
+
+    // (2050 x 130 + 400.000) / 5050
+    expect($this->beef->fresh()->avg_cost)->toBe(131.9802)
+        ->and($this->kg->fresh()->last_price)->toBe(133333)
+        ->and($gr->fresh())->total->toBe(400000)->discount->toBe(35000)
+        ->and($gr->lines()->sole())->line_total->toBe(435000)->discount->toBe(35000)
+        ->and((float) StockMovement::sole()->unit_cost)->toBe(133.3333);
+});
+
+it('splits the discount across two lines before averaging', function () {
+    $milk = Ingredient::create(['name' => 'Milk', 'base_unit_id' => Unit::where('symbol', 'g')->value('id')]);
+    $ltr = $milk->purchaseUnits()->create(['name' => 'Ltr', 'contains_qty' => 1000]);
+    $gr = draftReceipt();
+    postReceipt($gr, ['discount' => 100001, 'lines' => [
+        ['ingredient_id' => $this->beef->id, 'purchase_unit_id' => $this->kg->id, 'qty' => 1, 'price' => 300000],
+        ['ingredient_id' => $milk->id, 'purchase_unit_id' => $ltr->id, 'qty' => 1, 'price' => 100000],
+    ]])->assertSessionHasNoErrors();
+
+    expect($gr->lines()->orderBy('id')->pluck('discount')->all())->toBe([75001, 25000])
+        ->and($gr->fresh()->total)->toBe(299999)
+        ->and($milk->fresh()->avg_cost)->toBe(75.0);
+});
+
+it('rejects a discount above the subtotal or below zero', function () {
+    $gr = draftReceipt();
+    postReceipt($gr, ['discount' => 435001])->assertSessionHasErrors('discount');
+    postReceipt($gr, ['discount' => -1])->assertSessionHasErrors('discount');
+    $this->put("/goods-receipts/{$gr->id}", receiptPayload(['discount' => 999999999]))->assertSessionHasErrors('discount');
+    postReceipt($gr, ['discount' => 435000])->assertSessionHasNoErrors();
+
+    expect($gr->fresh())->total->toBe(0)->status->toBe('posted');
+});
+
+it('saves a draft discount and shows the discounted average cost and price change in the preview', function () {
+    $gr = draftReceipt();
+    $this->put("/goods-receipts/{$gr->id}", receiptPayload(['discount' => 10000]))->assertSessionHasNoErrors();
+    expect($gr->fresh())->total->toBe(425000)->discount->toBe(10000);
+
+    $line = ['ingredient_id' => $this->beef->id, 'purchase_unit_id' => $this->kg->id, 'qty' => 3, 'price' => 145000];
+    // 145.000 less 35.000 / 3 = 133.333 against a last price of 129.500: +3%, not +12%.
+    $this->get("/goods-receipts/{$gr->id}?".http_build_query(['lines' => [$line], 'discount' => 35000]))
+        ->assertInertia(fn ($p) => $p->where('lines.0.price_change_pct', 3)->where('lines.0.avg_after', 131.9802));
+});
+
+it('does not let a posted receipt change its discount', function () {
+    $gr = draftReceipt();
+    postReceipt($gr, ['discount' => 1000])->assertSessionHasNoErrors();
+
+    $this->put("/goods-receipts/{$gr->id}", receiptPayload(['discount' => 5000]))->assertSessionHasErrors('receipt');
+    postReceipt($gr, ['discount' => 5000])->assertSessionHasErrors('receipt');
+    expect($gr->fresh())->discount->toBe(1000)->total->toBe(434000);
+});
+
+it('uploads and replaces the photo of the note and deletes the old file', function () {
+    Storage::fake('public');
+    $gr = draftReceipt();
+
+    $this->post("/goods-receipts/{$gr->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')])->assertSessionHasNoErrors();
+    $first = $gr->fresh()->photo_path;
+    Storage::disk('public')->assertExists($first);
+
+    $this->post("/goods-receipts/{$gr->id}/photo", ['photo' => UploadedFile::fake()->image('b.png')])->assertSessionHasNoErrors();
+    $second = $gr->fresh()->photo_path;
+    Storage::disk('public')->assertMissing($first);
+    Storage::disk('public')->assertExists($second);
+
+    $this->get("/goods-receipts/{$gr->id}")->assertInertia(fn ($p) => $p->where('receipt.photo_url', Storage::disk('public')->url($second)));
+    $this->post("/goods-receipts/{$gr->id}/photo", ['photo' => UploadedFile::fake()->create('n.pdf', 10, 'application/pdf')])->assertSessionHasErrors('photo');
+    $this->post("/goods-receipts/{$gr->id}/photo", ['photo' => UploadedFile::fake()->image('big.jpg')->size(3000)])->assertSessionHasErrors('photo');
+    expect($gr->fresh()->photo_path)->toBe($second);
+});
+
+it('attaches a photo to a posted receipt without changing any amount', function () {
+    Storage::fake('public');
+    $gr = draftReceipt();
+    postReceipt($gr, ['discount' => 35000]);
+    $before = [$gr->fresh()->only('total', 'discount', 'status', 'posted_at', 'due_on'), $gr->lines()->first()->only('line_total', 'discount'), $this->beef->fresh()->avg_cost];
+
+    $this->post("/goods-receipts/{$gr->id}/photo", ['photo' => UploadedFile::fake()->image('late.webp')])->assertSessionHasNoErrors();
+
+    expect($gr->fresh()->photo_path)->not->toBeNull()
+        ->and([$gr->fresh()->only('total', 'discount', 'status', 'posted_at', 'due_on'), $gr->lines()->first()->only('line_total', 'discount'), $this->beef->fresh()->avg_cost])->toEqual($before);
+});
+
+it('keeps the photo endpoint behind stock.receive', function () {
+    Storage::fake('public');
+    $gr = draftReceipt();
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+
+    $this->actingAs($kasir)->post("/goods-receipts/{$gr->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')])->assertForbidden();
+    expect($gr->fresh()->photo_path)->toBeNull();
 });

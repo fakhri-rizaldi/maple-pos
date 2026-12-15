@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 /** Payments; the rules (shift, discounts, idempotency, takeaway release) live in PaymentService. */
@@ -19,8 +20,15 @@ class PaymentController extends Controller
         $p = PaymentService::pay($bill, array_map('intval', $request->validated('line_ids')), $request->lineDiscounts(), $request->billDiscount(),
             (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user());
 
-        $change = $p->change > 0 ? ' · change '.'Rp '.number_format($p->change, 0, ',', '.') : '';
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Paid Rp '.number_format($p->total, 0, ',', '.').$change.($bill->type === 'takeaway' ? " · pickup {$p->bill->pickup_number}" : '')]);
+        if ($bill->type === 'takeaway') {
+            // Stay on /pos: the page opens the pickup dialog, whose Print receipt opens the receipt with ?print=1.
+            Inertia::flash('paid_takeaway', ['payment_id' => $p->id, 'pickup' => $p->bill->pickup_number, 'name' => $bill->guest_name, 'items' => (int) $p->lines()->sum('qty'), 'total' => $p->total, 'change' => $p->change, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name')]);
+
+            return back();
+        }
+
+        $change = $p->change > 0 ? ' · change Rp '.number_format($p->change, 0, ',', '.') : '';
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Paid Rp '.number_format($p->total, 0, ',', '.').$change]);
 
         return redirect()->route('payments.receipt', [$p, 'print' => 1]); // the receipt page prints itself
     }

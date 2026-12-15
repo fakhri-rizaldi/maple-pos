@@ -9,21 +9,24 @@ use App\Models\Supplier;
 use App\Services\Audit;
 use App\Services\BusinessDay;
 use App\Services\Numbers;
+use App\Services\Restock;
 use App\Services\StockLedger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class GoodsReceiptController extends Controller
 {
     private const MAX_MONEY = 2_000_000_000; // goods_receipts.total and line_total are int4
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $monthStart = BusinessDay::date()->startOfMonth()->toDateString();
         $month = GoodsReceipt::where('status', 'posted')->where('received_on', '>=', $monthStart);
@@ -51,6 +54,7 @@ class GoodsReceiptController extends Controller
                 'status' => $gr->status,
             ]),
             'today' => BusinessDay::date()->toDateString(),
+            'restock' => $request->user()->can('stock.receive') ? Restock::suggestions(withStock: $request->user()->can('stock.history')) : [],
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
             'stats' => [
                 'received' => (int) (clone $month)->sum('total'),
@@ -81,15 +85,18 @@ class GoodsReceiptController extends Controller
         $lines = $gr->status === 'draft' && is_array($request->query('lines'))
             ? $request->query('lines')
             : $gr->lines->map->only('ingredient_id', 'purchase_unit_id', 'qty', 'price')->all();
+        $draft = $gr->status === 'draft';
+        $discount = $draft && $request->query('discount') !== null ? (int) $request->query('discount') : $gr->discount;
 
         return Inertia::render('goods-receipts/edit', [
-            'receipt' => $gr->only('id', 'number', 'supplier_id', 'supplier_note_no', 'status', 'total') + [
+            'receipt' => $gr->only('id', 'number', 'supplier_id', 'supplier_note_no', 'status', 'total', 'discount') + [
+                'photo_url' => $gr->photo_path ? Storage::disk('public')->url($gr->photo_path) : null,
                 'received_on' => $gr->received_on->toDateString(),
                 'created_at' => $gr->created_at->toIso8601String(),
                 'posted_at' => $gr->posted_at?->toIso8601String(),
                 'user' => $gr->user->name,
             ],
-            'lines' => $this->preview($lines, $gr->status === 'draft'),
+            'lines' => $this->preview($lines, $draft, $discount),
             'suppliers' => Supplier::where('is_active', true)->orWhere('id', $gr->supplier_id)->orderBy('name')->get(['id', 'name']),
             'ingredients' => Ingredient::with('baseUnit:id,symbol', 'purchaseUnits:id,ingredient_id,name,contains_qty,last_price')
                 ->where('is_active', true)->orderBy('name')->get()
@@ -140,6 +147,25 @@ class GoodsReceiptController extends Controller
         return to_route('goods-receipts.show', $goodsReceipt);
     }
 
+    /** Photo of the supplier's note: allowed on posted receipts too (notes arrive late) and never touches amounts. */
+    public function photo(Request $request, GoodsReceipt $goodsReceipt): RedirectResponse
+    {
+        $request->validate(['photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048']]);
+        $new = $request->file('photo')->store('goods-receipts', 'public');
+        $old = $goodsReceipt->photo_path;
+        try {
+            $goodsReceipt->forceFill(['photo_path' => $new])->save();
+        } catch (Throwable $e) {
+            Storage::disk('public')->delete($new);
+            throw $e;
+        }
+        $old && Storage::disk('public')->delete($old);
+        Audit::log('goods_receipt.photo', $goodsReceipt, ['number' => $goodsReceipt->number]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Photo of note saved']);
+
+        return back();
+    }
+
     private function ensureDraft(GoodsReceipt $gr): void
     {
         if ($gr->status !== 'draft') {
@@ -153,6 +179,7 @@ class GoodsReceiptController extends Controller
             'supplier_id' => [$posting ? 'required' : 'nullable', Rule::exists('suppliers', 'id')->where('is_active', true)],
             'received_on' => ['required', 'date'],
             'supplier_note_no' => ['nullable', 'string', 'max:100'],
+            'discount' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_MONEY],
             'lines' => [$posting ? 'required' : 'present', 'array', 'max:200'],
             'lines.*.ingredient_id' => ['required', 'integer', Rule::exists('ingredients', 'id')->where('is_active', true)],
             'lines.*.purchase_unit_id' => ['required', 'integer'],
@@ -179,7 +206,10 @@ class GoodsReceiptController extends Controller
                     // Same rounding as save(): a line that adds nothing would break the average cost.
                     $v->errors()->add("lines.$n.qty", 'Quantity is too small.');
                 }
-                $total += round($line['qty'] * $line['price']);
+                $total += round(round((float) $line['qty'], 3) * $line['price']);
+            }
+            if ((int) ($v->getData()['discount'] ?? 0) > $total) {
+                $v->errors()->add('discount', 'The discount cannot be more than the subtotal.');
             }
             if ($total > self::MAX_MONEY) {
                 $v->errors()->add('lines', 'The receipt total is too large.');
@@ -209,19 +239,31 @@ class GoodsReceiptController extends Controller
             ]);
         }
         $gr->fill(collect($data)->only('supplier_id', 'received_on', 'supplier_note_no')->all());
-        $gr->forceFill(['total' => $total])->save();
+        $discount = (int) ($data['discount'] ?? 0);
+        $gr->forceFill(['discount' => $discount, 'total' => $total - $discount])->save();
     }
 
     /**
      * Line totals, base quantity added, average cost after and price change vs the last purchase.
      * Lines of the same ingredient chain, as StockLedger::receive applies them one after another.
      */
-    private function preview(array $lines, bool $draft): array
+    private function preview(array $lines, bool $draft, int $discount = 0): array
     {
         $units = PurchaseUnit::with('ingredient.baseUnit')->whereIn('id', collect($lines)->pluck('purchase_unit_id')->filter(fn ($id) => is_numeric($id)))->get()->keyBy('id');
         $state = [];
+        // Same spread as StockLedger::receive, so the preview shows the cost the post will book.
+        $totals = collect($lines)->values()->map(fn ($l) => is_array($l) && is_numeric($l['qty'] ?? null) && is_numeric($l['price'] ?? null) ? (int) round(round((float) $l['qty'], 3) * (int) $l['price']) : 0)->all();
+        $shares = array_fill(0, count($totals), 0);
+        if ($draft) {
+            // Spread in posting order (ingredient id, then entry order) so tie-breaks match StockLedger::receive.
+            $order = array_keys($totals);
+            usort($order, fn ($a, $b) => [(int) ($lines[$a]['ingredient_id'] ?? 0), $a] <=> [(int) ($lines[$b]['ingredient_id'] ?? 0), $b]);
+            foreach (StockLedger::spreadDiscount(array_map(fn ($k) => $totals[$k], $order), max(0, min($discount, array_sum($totals)))) as $pos => $share) {
+                $shares[$order[$pos]] = $share;
+            }
+        }
 
-        return collect($lines)->values()->map(function ($line) use ($units, $draft, &$state) {
+        return collect($lines)->values()->map(function ($line, $n) use ($units, $draft, &$state, $shares) {
             $line = is_array($line) ? $line : [];
             $unit = $units[$line['purchase_unit_id'] ?? null] ?? null;
             $qty = is_numeric($line['qty'] ?? null) ? round((float) $line['qty'], 3) : 0.0;
@@ -245,13 +287,15 @@ class GoodsReceiptController extends Controller
             }
             [$stock, $avg] = $state[$i->id] ??= [$i->stock_qty, $i->avg_cost];
             $row['avg_before'] = $avg;
+            $net = $row['line_total'] - $shares[$n];
             if ($row['base_qty'] > 0) {
-                $row['avg_after'] = StockLedger::averageAfter($stock, $avg, $row['line_total'], $row['base_qty']);
+                $row['avg_after'] = StockLedger::averageAfter($stock, $avg, $net, $row['base_qty']);
                 $state[$i->id] = [round($stock + $row['base_qty'], 3), $row['avg_after']];
             }
             $row['last_price'] = $unit->last_price;
             if ($unit->last_price) {
-                $row['price_change_pct'] = (int) round(($price - $unit->last_price) / $unit->last_price * 100);
+                $paid = $shares[$n] && $qty > 0 ? $net / $qty : $price; // discounted unit price
+                $row['price_change_pct'] = (int) round(($paid - $unit->last_price) / $unit->last_price * 100);
             }
 
             return $row;

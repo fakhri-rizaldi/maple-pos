@@ -2,6 +2,9 @@
 
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\ParameterValue;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\StockLedger;
@@ -13,6 +16,7 @@ beforeEach(function () {
     $this->seed([PermissionSeeder::class, UnitSeeder::class]);
     $this->owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
     $this->actingAs($this->owner);
+    ParameterValue::ensure('ingredient_category', 'Vegetables');
     $this->g = Unit::where('symbol', 'g')->first();
     $this->kg = Unit::where('symbol', 'kg')->first();
     $this->ml = Unit::where('symbol', 'ml')->first();
@@ -117,11 +121,11 @@ it('blocks a base unit change once the ingredient has stock movements', function
 });
 
 it('counts the menu items whose recipe uses an ingredient, once each, and lists in creation order', function () {
-    $cat = App\Models\MenuCategory::create(['name' => 'Food']);
+    $cat = MenuCategory::create(['name' => 'Food']);
     $lettuce = Ingredient::create(['name' => 'Lettuce', 'base_unit_id' => $this->g->id]);
     $beef = Ingredient::create(['name' => 'Beef', 'base_unit_id' => $this->g->id]);
     foreach (['Burger', 'Salad'] as $name) {
-        $item = App\Models\MenuItem::create(['name' => $name, 'menu_category_id' => $cat->id, 'price' => 1000]);
+        $item = MenuItem::create(['name' => $name, 'menu_category_id' => $cat->id, 'price' => 1000]);
         $item->recipeLines()->create(['ingredient_id' => $lettuce->id, 'qty' => 10, 'unit_id' => $this->g->id, 'base_qty' => 10]);
         $item->recipeLines()->create(['ingredient_id' => $lettuce->id, 'qty' => 5, 'unit_id' => $this->g->id, 'base_qty' => 5]); // twice in one recipe still counts one menu item
     }

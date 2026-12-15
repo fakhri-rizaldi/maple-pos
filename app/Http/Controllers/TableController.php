@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Bill;
 use App\Models\Order;
+use App\Models\ParameterValue;
 use App\Models\Table;
 use App\Services\Audit;
 use App\Services\BusinessDay;
@@ -24,6 +25,7 @@ class TableController extends Controller
 
         return Inertia::render('tables/index', [
             'tables' => $this->rows(),
+            'area_options' => ParameterValue::options('table_area'),
             'qr_orders_today' => $qr = (clone $today)->where('source', 'qr')->count(),
             'qr_share' => $dineIn ? (int) round($qr * 100 / $dineIn) : 0,
         ]);
@@ -115,7 +117,7 @@ class TableController extends Controller
 
         return $request->validate([
             'name' => ['required', 'string', 'max:50', Rule::unique('tables', 'name')->ignore($table)],
-            'area' => ['required', 'string', 'max:100'],
+            'area' => ['required', 'string', 'max:100', ParameterValue::rule('table_area', $table?->area)],
             'seats' => ['required', 'integer', 'min:1', 'max:50'],
             'is_active' => ['boolean'],
         ]);

@@ -1,9 +1,10 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import { CheckIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { ArrowRightIcon, CheckIcon, DatabaseIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { FormattedInput } from '@/components/maple/formatted-input';
 import { IconButton } from '@/components/maple/icon-button';
+import { ParameterSelect } from '@/components/maple/parameter-select';
 import { SearchBar } from '@/components/maple/search-bar';
 import { SummaryCard } from '@/components/maple/summary-card';
 import { PosSheet } from '@/components/pos/pos-panel';
@@ -34,6 +35,7 @@ type Row = {
     supplier_id: number | null;
     lead_time_days: number | null;
     effective_lead_time: number;
+    buy_every_days: number;
     is_active: boolean;
     purchase_units: PurchaseUnit[];
     menu_items_count: number;
@@ -58,16 +60,19 @@ export default function Ingredients({
     ingredients,
     units,
     suppliers,
+    category_options,
 }: {
     ingredients: Row[];
     units: UnitRow[];
     suppliers: SupplierRow[];
+    category_options: string[];
 }) {
     const [tab, setTab] = useState('all');
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('all');
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
     const [page, setPage] = useState(1);
+    const canOpname = usePage().props.auth.user.permissions.some((p) => p === 'stock.opname' || p === 'stock.opname_approve');
 
     const active = ingredients.filter((i) => i.is_active);
     const low = active.filter((i) => i.low_stock && i.stock_qty > 0);
@@ -98,6 +103,13 @@ export default function Ingredients({
                         <h1 className="text-h1 text-foreground">Master Ingredients</h1>
                         <p className="text-body text-muted-foreground">Raw materials used in recipes · stock, units, cost and suppliers</p>
                     </div>
+                    {canOpname && (
+                        <Button asChild variant="outline">
+                            <Link href="/stock-opname">
+                                <DatabaseIcon /> Stock Opname
+                            </Link>
+                        </Button>
+                    )}
                     <Button onClick={() => setEditing('new')}>
                         <PlusIcon /> Add ingredient
                     </Button>
@@ -222,7 +234,7 @@ export default function Ingredients({
                     ingredient={editing === 'new' ? null : editing}
                     units={units}
                     suppliers={suppliers}
-                    categories={categories}
+                    categoryOptions={category_options}
                     onClose={() => setEditing(null)}
                 />
             )}
@@ -234,16 +246,17 @@ function IngredientSheet({
     ingredient,
     units,
     suppliers,
-    categories,
+    categoryOptions,
     onClose,
 }: {
     ingredient: Row | null;
     units: UnitRow[];
     suppliers: SupplierRow[];
-    categories: string[];
+    categoryOptions: string[];
     onClose: () => void;
 }) {
     const bases = units.filter((u) => u.is_base);
+    const canOpname = usePage().props.auth.user.permissions.some((p) => p === 'stock.opname' || p === 'stock.opname_approve');
     const form = useForm({
         name: ingredient?.name ?? '',
         category: ingredient?.category ?? '',
@@ -252,6 +265,7 @@ function IngredientSheet({
         min_stock: ingredient?.min_stock ?? 0,
         supplier_id: ingredient?.supplier_id ?? (null as number | null),
         lead_time_days: ingredient?.lead_time_days ?? (null as number | null),
+        buy_every_days: ingredient?.buy_every_days ?? (7 as number | string),
         is_active: ingredient?.is_active ?? true,
         // contains_qty is stored in base units, so existing rows are shown in the base unit.
         purchase_units: (ingredient?.purchase_units ?? []).map((p) => ({
@@ -292,19 +306,8 @@ function IngredientSheet({
                             <Input label="Name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
                         </div>
                         <div className="w-[180px] shrink-0">
-                            <Input
-                                label="Category"
-                                list="ingredient-categories"
-                                value={form.data.category}
-                                onChange={(e) => form.setData('category', e.target.value)}
-                                error={form.errors.category}
-                            />
+                            <ParameterSelect id="ingredient-category" label="Category" optional value={form.data.category} options={categoryOptions} onChange={(v) => form.setData('category', v)} error={form.errors.category} />
                         </div>
-                        <datalist id="ingredient-categories">
-                            {categories.map((c) => (
-                                <option key={c} value={c} />
-                            ))}
-                        </datalist>
                     </div>
                     <div className="flex gap-3">
                         <div className="flex flex-1 flex-col gap-1.5">
@@ -366,7 +369,15 @@ function IngredientSheet({
                             ) : (
                                 <Badge tone="success">In stock</Badge>
                             )}
-                            <span className="w-[166px] shrink-0" aria-hidden />
+                            {canOpname ? (
+                                <Button asChild variant="link" size="sm" className="shrink-0">
+                                    <Link href="/stock-opname">
+                                        Adjust in Stock Opname <ArrowRightIcon />
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <span className="w-[166px] shrink-0" aria-hidden />
+                            )}
                         </div>
                     )}
 
@@ -517,7 +528,15 @@ function IngredientSheet({
                                 error={form.errors.lead_time_days}
                             />
                         </div>
-                        <div className="w-[110px] shrink-0" aria-hidden />
+                        <div className="w-[110px] shrink-0">
+                            <FormattedInput
+                                label="Buy every"
+                                value={form.data.buy_every_days}
+                                format={days}
+                                onValue={(v) => form.setData('buy_every_days', v)}
+                                error={form.errors.buy_every_days}
+                            />
+                        </div>
                     </div>
                     <p className="text-caption text-muted-foreground">
                         Lead time follows the main supplier (Master Data &gt; Suppliers); change it here only for this ingredient.
