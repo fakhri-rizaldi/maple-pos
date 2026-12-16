@@ -12,13 +12,17 @@ use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Payment;
 use App\Models\RecipeLine;
+use App\Models\Setting;
 use App\Models\Shift;
 use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\BusinessDay;
+use App\Services\Notify;
+use App\Services\OpeningHours;
 use App\Services\OrderService;
 use App\Services\PaymentService;
+use App\Services\SalesFigures;
 use App\Services\ShiftService;
 use App\Services\StockLedger;
 use Illuminate\Database\Seeder;
@@ -43,6 +47,9 @@ class DemoHistorySeeder extends Seeder
 
     private int $keys = 0;
 
+    /** Third block of the keys: '4000' for the history, '4001' for today(), so the two never replay each other's orders. */
+    private string $series = '4000';
+
     public function run(int $days = 14): void
     {
         $this->call([PermissionSeeder::class]); // roles for the demo users, idempotent
@@ -52,7 +59,7 @@ class DemoHistorySeeder extends Seeder
             return tap($user)->assignRole('Kasir');
         });
         $owner = User::role('Owner')->first() ?? throw new \RuntimeException('No Owner user: seed the Owner first.');
-        $items = MenuItem::with('optionGroups.choices')->where('is_available', true)->orderBy('id')->get();
+        $items = $this->items();
         $tables = Table::where('is_active', true)->orderBy('id')->pluck('id'); // ordered: the seed must pick the same rows each run
         if ($items->isEmpty() || $tables->isEmpty()) {
             throw new \RuntimeException('No menu items or tables: run DemoSeeder first.');
@@ -63,21 +70,159 @@ class DemoHistorySeeder extends Seeder
         $today = BusinessDay::date();
         // The clock is faked per simulated moment; no broadcasts, so the kitchen screens and queue TV stay quiet.
         Event::fake([OrderUpdated::class]);
-        $keep = DB::table('notifications')->pluck('id'); // the real services tell the bell about voids, stock and cash of this fake history: it must not
         try {
-            for ($d = $days; $d >= 1; $d--) {
-                $this->day($today->subDays($d)->toDateString(), $d, $cashiers, $owner, $items, $tables);
-            }
+            // The real services would tell the bell about voids, stock and cash of this fake history.
+            Notify::muted(function () use ($days, $today, $cashiers, $owner, $items, $tables) {
+                for ($d = $days; $d >= 1; $d--) {
+                    $this->day($today->subDays($d)->toDateString(), $d, $cashiers, $owner, $items, $tables);
+                }
+            });
         } finally {
             Carbon::setTestNow();
             Auth::logout();
-            DB::table('notifications')->whereNotIn('id', $keep)->delete();
+            $this->dropAttendance();
         }
     }
 
     public function exists(): bool
     {
-        return Order::whereRaw('idempotency_key::text like ?', [self::TAG.'%'])->exists();
+        return Order::whereRaw('idempotency_key::text like ?', [self::TAG.'____-4000-%'])->exists();
+    }
+
+    /** Opening a cash shift clocks the cashier in; the fake shifts must leave no attendance behind. */
+    private function dropAttendance(): void
+    {
+        DB::delete("delete from attendances a using shifts s where s.idempotency_key::text like ? and a.user_id = s.opened_by and a.clock_in_at = s.opened_at", [self::TAG.'%']);
+    }
+
+    /** What a guest can order now, straight from the menu in this database. */
+    private function items()
+    {
+        return MenuItem::with(['optionGroups.choices' => fn ($q) => $q->where('is_active', true)])->where('is_available', true)->whereNull('archived_at')
+            ->whereHas('category', fn ($q) => $q->where('is_active', true))->orderBy('id')->get()
+            ->reject(fn (MenuItem $i) => $i->optionGroups->contains(fn ($g) => $g->choices->count() < $g->min_select))->values();
+    }
+
+    /** Today's sales as they are now: what today() would delete. Bills count by their business day. */
+    public function todaysSales(): array
+    {
+        $bills = Bill::where('business_date', BusinessDay::date()->toDateString())->pluck('id');
+        $orders = Order::whereIn('bill_id', $bills)->pluck('id');
+        $payments = Payment::whereIn('bill_id', $bills)->pluck('id');
+        $start = SalesFigures::window(BusinessDay::date(), BusinessDay::date());
+        // Only shifts of today that no other day's payment or refund points at.
+        $shifts = Shift::where('opened_at', '>=', $start[0])->where('opened_at', '<', $start[1])
+            ->whereNotExists(fn ($q) => $q->from('payments')->whereNotIn('payments.id', $payments)->where(fn ($q) => $q->whereColumn('payments.shift_id', 'shifts.id')->orWhereColumn('payments.refund_shift_id', 'shifts.id')))->pluck('id');
+
+        return ['bills' => $bills, 'orders' => $orders, 'payments' => $payments, 'shifts' => $shifts, 'total' => (int) Payment::whereKey($payments)->whereNull('refunded_at')->sum('total')];
+    }
+
+    /**
+     * Replaces today's sales with a believable day up to now, on the menu, tables and cashiers that exist. All or nothing.
+     * Stock, menu, customers, attendance, staff and other days stay exactly as they are: the fake sales leave no stock movement,
+     * and the stock taken by the deleted orders goes back.
+     *
+     * @return array{orders: int, total: int}
+     */
+    public function today(): array
+    {
+        $now = Carbon::now('Asia/Jakarta');
+        $date = BusinessDay::date()->toDateString();
+        $minutes = (int) Carbon::parse($date, 'Asia/Jakarta')->diffInMinutes($now);
+        $open = collect(OpeningHours::hours([]))->map(fn ($h) => $h < 4 ? $h + 24 : $h);
+        $first = (int) $open->min() * 60;
+        $last = min($minutes, ((int) $open->max() + 1) * 60) - 30; // the last guest has time to eat and pay
+        if ($last - $first < 60) {
+            throw new \RuntimeException('Too early: the outlet has been open for less than an hour and a half. Run this again later today.');
+        }
+        $clock = Carbon::getTestNow();
+        mt_srand((int) str_replace('-', '', $date));
+        $this->keys = 0;
+        $this->series = '4001';
+        try {
+            return Notify::muted(fn () => DB::transaction(function () use ($date, $first, $last) {
+                $this->deleteToday();
+                if ($old = ShiftService::current()) {
+                    throw new \RuntimeException("Close the shift opened on {$old->opened_at->format('j M, H:i')} first: it belongs to an earlier day.");
+                }
+                $items = $this->items();
+                $tables = Table::where('is_active', true)->whereNotIn('id', Bill::where('status', 'open')->whereNotNull('table_id')->pluck('table_id'))->orderBy('id')->pluck('id');
+                $owner = User::role('Owner')->where('is_active', true)->orderBy('id')->first();
+                $cashiers = User::role('Kasir')->where('is_active', true)->orderBy('id')->get()->whenEmpty(fn ($c) => $owner ? $c->push($owner) : $c);
+                if ($items->isEmpty() || $tables->isEmpty() || ! $owner || $cashiers->isEmpty()) {
+                    throw new \RuntimeException('Needs at least one menu item on sale, one free table, an Owner and a cashier.');
+                }
+
+                // Plenty of stock while the day is replayed, then every balance goes back to what it was.
+                $stock = DB::table('ingredients')->orderBy('id')->lockForUpdate()->pluck('stock_qty', 'id');
+                DB::table('ingredients')->update(['stock_qty' => 10_000_000]);
+                Event::fakeFor(fn () => $this->replay($date, $first, $last, $cashiers, $owner, $items, $tables), [OrderUpdated::class]);
+                $lines = OrderLine::whereIn('order_id', $this->todaysSales()['orders'])->pluck('id');
+                StockMovement::where('reference_type', (new OrderLine)->getMorphClass())->whereIn('reference_id', $lines)->delete();
+                $stock->each(fn ($qty, $id) => DB::table('ingredients')->where('id', $id)->update(['stock_qty' => $qty]));
+                $this->dropAttendance();
+                $made = $this->todaysSales();
+
+                return ['orders' => $made['orders']->count(), 'total' => $made['total']];
+            }));
+        } finally {
+            Carbon::setTestNow($clock);
+            Auth::logout();
+            $this->series = '4000';
+        }
+    }
+
+    private function replay(string $date, int $first, int $last, $cashiers, User $owner, $items, $tables): void
+    {
+        $hours = collect(range(intdiv($first, 60), intdiv($last, 60)))->mapWithKeys(fn ($h) => [$h => self::HOURS[$h] ?? 2]);
+        $slots = collect(range(1, max(6, (int) round($hours->sum() * 0.75))))->map(function () use ($hours, $first, $last) {
+            $r = mt_rand(1, $hours->sum());
+            $hour = $hours->keys()->first(function ($h) use (&$r, $hours) {
+                return ($r -= $hours[$h]) <= 0;
+            });
+
+            return max($first, min($last, $hour * 60 + mt_rand(0, 59)));
+        })->sort()->values();
+        // A morning and an evening cashier once the day is long enough; a short day has one.
+        $change = 16 * 60;
+        $spans = $first < $change && $last > $change + 60 ? [[$first, $change], [$change, $last + 1]] : [[$first, $last + 1]];
+        foreach ($spans as $n => [$from, $to]) {
+            $cashier = $cashiers[$n % $cashiers->count()];
+            Auth::setUser($cashier);
+            $this->at($date, $from);
+            ShiftService::open($cashier, 500_000, $this->key(3));
+            // Orders near the hand-over are paid before the drawer is counted.
+            foreach ($slots->filter(fn ($m) => $m >= $from && $m < $to) as $minute) {
+                $this->order($date, $to === $change ? min($minute, $change - 27) : $minute, $cashier, $owner, $items, $tables);
+            }
+            $this->at($date, $to === $change ? $change : $last + 28);
+            $shift = ShiftService::current();
+            ShiftService::close($shift, $cashier, ShiftService::expectedCash($shift), null);
+        }
+    }
+
+    /** Deletes today's bills, orders, payments and shifts, whoever made them, and puts the stock they took back. Nothing else. */
+    private function deleteToday(): void
+    {
+        $t = $this->todaysSales();
+        $lines = OrderLine::whereIn('order_id', $t['orders'])->pluck('id');
+        $moves = StockMovement::where('reference_type', (new OrderLine)->getMorphClass())->whereIn('reference_id', $lines);
+        foreach ((clone $moves)->selectRaw('ingredient_id, sum(qty_change) as net')->groupBy('ingredient_id')->orderBy('ingredient_id')->get() as $m) {
+            Ingredient::whereKey($m->ingredient_id)->decrement('stock_qty', $m->net);
+        }
+        $moves->delete();
+        foreach ([Order::class => $t['orders'], Payment::class => $t['payments'], Shift::class => $t['shifts'], Bill::class => $t['bills']] as $class => $ids) {
+            AuditLog::where('subject_type', (new $class)->getMorphClass())->whereIn('subject_id', $ids)->delete();
+        }
+        // Bell items about the deleted orders and shifts would point at nothing.
+        DB::table('notifications')->whereIn('subject', [...$t['orders']->map(fn ($id) => "order:$id"), ...$t['payments']->map(fn ($id) => "refund:$id"), ...$t['shifts']->map(fn ($id) => "cash:$id")])->delete();
+        $t['shifts']->each(fn ($id) => DB::table('notifications')->where('subject', 'like', "voids:$id:%")->delete());
+        OrderLine::whereKey($lines)->update(['payment_id' => null]);
+        Payment::whereKey($t['payments'])->delete();
+        OrderLine::whereKey($lines)->delete();
+        Order::whereKey($t['orders'])->delete();
+        Bill::whereKey($t['bills'])->delete();
+        Shift::whereKey($t['shifts'])->delete();
     }
 
     /** Delete only tagged rows, and take their stock movements back out of the ingredient balances. */
@@ -122,7 +267,7 @@ class DemoHistorySeeder extends Seeder
 
     private function key(int $kind): string
     {
-        return sprintf(self::TAG.'%04x-4000-8000-%012x', $kind, ++$this->keys);
+        return sprintf(self::TAG.'%04x-%s-8000-%012x', $kind, $this->series, ++$this->keys);
     }
 
     private function day(string $date, int $d, $cashiers, User $owner, $items, $tables): void
@@ -173,7 +318,7 @@ class DemoHistorySeeder extends Seeder
 
         $lines = [];
         foreach ($items->sortBy(fn () => mt_rand())->take(mt_rand(1, 4)) as $item) {
-            $choices = $item->optionGroups->filter->isRequired()->map(fn ($g) => $g->choices->first()->id)->values()->all();
+            $choices = $item->optionGroups->filter->isRequired()->flatMap(fn ($g) => $g->choices->take(max(1, (int) $g->min_select))->pluck('id'))->values()->all();
             $lines[] = ['menu_item_id' => $item->id, 'qty' => mt_rand(1, 10) <= 7 ? 1 : 2, 'choice_ids' => $choices];
         }
         $this->at($date, $minute);
@@ -192,11 +337,11 @@ class DemoHistorySeeder extends Seeder
             return;
         }
 
-        $discount = mt_rand(1, 100) <= 12;
+        $discount = mt_rand(1, 100) <= 12 && $cashier->can('pos.discount');
         $lineDiscounts = $discount && mt_rand(0, 1) ? [$order->lines->first()->id => ['type' => 'percent', 'value' => 10]] : [];
         $billDiscount = $discount && ! $lineDiscounts ? ['type' => 'percent', 'value' => 5] : null;
         $gross = $order->lines->sum(fn ($l) => $l->qty * $l->unit_price);
-        $received = (int) (ceil($gross * 1.1 / 10000) * 10000); // cash handed over, rounded up; always covers tax
+        $received = (int) (ceil($gross * (1 + ((int) Setting::get('tax_rate') + (int) Setting::get('service_rate')) / 100) * 1.02 / 10000) * 10000); // cash handed over, rounded up; always covers tax, service and rounding
         $pay = fn () => PaymentService::pay($order->bill, $order->lines->modelKeys(), $lineDiscounts, $billDiscount, $received, $this->key(2), $cashier);
         $advance = function (array $steps) use ($order, $date, $minute, $cashier) {
             foreach ($steps as $to => $offset) {

@@ -26,12 +26,28 @@ class Notify
 {
     public const KEEP_DAYS = 30;
 
+    private static bool $muted = false;
+
+    /** Runs $work without telling anyone: replayed demo sales must not pop up on devices in use. */
+    public static function muted(\Closure $work): mixed
+    {
+        self::$muted = true;
+        try {
+            return $work();
+        } finally {
+            self::$muted = false;
+        }
+    }
+
     /** Sound and popups are only for items this young (seconds); anything older reaches the bell count silently. Twice the slow poll, so a missed tick is not lost. */
     public const FRESH_SECONDS = 120;
 
     /** Recipients = active users whose role is ticked + active users holding the acting permission + the Owner for Bell events, once each. Never throws. */
     public static function event(string $key, array $payload, ?string $dedupeKey = null): void
     {
+        if (self::$muted) {
+            return;
+        }
         $actor = Auth::id();
         // Rows and broadcast wait for the surrounding transaction, so nobody hears about an order that rolled back.
         DB::afterCommit(function () use ($key, $payload, $dedupeKey, $actor) {
@@ -59,6 +75,9 @@ class Notify
     /** The action of this subject was taken (opname approved, PIN reset, goods received): drop it from everyone's "Needs action". */
     public static function done(string $subject): void
     {
+        if (self::$muted) {
+            return;
+        }
         DB::afterCommit(function () use ($subject) {
             try {
                 $q = DB::table('notifications')->where('subject', $subject)->where('needs_action', true);
