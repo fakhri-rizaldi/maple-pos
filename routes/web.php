@@ -125,6 +125,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
         Route::post('/', 'store')->middleware('can:pos.order')->name('store');
         Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');
+        Route::get('{order}/ticket', 'ticket')->middleware(PermissionMiddleware::using('pos.order|pos.accept_qr'))->name('ticket');
         Route::post('{order}/reject', 'reject')->middleware('can:pos.accept_qr')->name('reject');
         // pos.mark_served or kitchen.update, by target status: checked in the controller.
         Route::post('{order}/status', 'status')->name('status');

@@ -2,7 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { PrinterIcon } from '@/components/icons';
 import { Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ReceiptPaper, type ReceiptData, type ReceiptOutlet } from '@/components/maple/receipt-paper';
+import { ReceiptPaper, type ReceiptData, type ReceiptOptions, type ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { PinInput } from '@/components/maple/pin-input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,13 +15,14 @@ type Props = {
     outlet: ReceiptOutlet;
     paper_width: 58 | 80;
     footer: string;
+    options: ReceiptOptions;
     receipt: Receipt;
     can_cancel: boolean;
 };
 
 /** Thermal receipt (58/80 mm from settings). ?print=1 prints it once; ?print=auto (right after a payment) follows this device's printing options. */
 export default function ReceiptShow(props: Props) {
-    const { outlet, paper_width, footer, receipt: r, can_cancel } = props;
+    const { outlet, paper_width, footer, options, receipt: r, can_cancel } = props;
     const [printing, setPrinting] = useState(false);
     const printed = useRef(false);
     const [cancelling, setCancelling] = useState(false);
@@ -57,7 +58,7 @@ export default function ReceiptShow(props: Props) {
                 )}
             </div>
             <div className="flex justify-center">
-                <ReceiptPaper outlet={outlet} paperWidth={paper_width} footer={footer} receipt={r} />
+                <ReceiptPaper outlet={outlet} paperWidth={paper_width} footer={footer} receipt={r} options={options} />
             </div>
             {cancelling && <CancelDialog receipt={r} onClose={() => setCancelling(false)} />}
         </>

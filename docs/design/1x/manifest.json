@@ -2656,9 +2656,15 @@
    ],
    [
     574,
-    482,
+    525,
     439,
-    440
+    140
+   ],
+   [
+    574,
+    293,
+    439,
+    24
    ]
   ],
   "threshold": 0.01,
@@ -2668,7 +2674,8 @@
    "sidebar nav list (band; later-module items shift the rest) (412709)",
    "Printer status card (live state of this device, not the sample printer)",
    "Connection select (our wording: browser print or QZ Tray)",
-   "Printing toggles and receipt content (kitchen ticket and content checks not built, the rest moves up)"
+   "Printing switches (this device's own state: in the design QZ Tray is connected, here the browser prints, so the drawer and kitchen ticket switches are off and say 'Needs the QZ Tray connection')",
+   "Printer heading row (our caption: the printer and printing options are saved on this device only)"
   ]
  },
  "component-button": {

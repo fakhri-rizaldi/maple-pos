@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Customers;
+use App\Services\ReceiptOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -35,6 +36,7 @@ class ReceiptController extends Controller
             ],
             'paper_width' => (int) Setting::get('paper_width'),
             'footer' => Setting::get('receipt_footer'),
+            'options' => ReceiptOptions::forReceipt($bill),
             'receipt' => [
                 'id' => $payment->id,
                 'bill_number' => $bill->number,

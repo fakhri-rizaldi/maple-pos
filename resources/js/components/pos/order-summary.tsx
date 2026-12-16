@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
+import { printKitchenTickets } from '@/lib/printer';
 import { uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
 import type { PosTable, Rates } from '@/types/pos';
@@ -65,7 +66,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
                 guest_phone: knownPhone === null && phone ? phone : null,
                 ...orderPayload(cart),
             },
-            { preserveScroll: true, onSuccess: (page) => { clear(); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
+            { preserveScroll: true, onSuccess: (page) => { clear(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
         );
     };
 
