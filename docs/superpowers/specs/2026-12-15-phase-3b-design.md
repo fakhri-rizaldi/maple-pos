@@ -8,7 +8,7 @@ Finish the "people & ops" half of Phase 3 from the FigCraft design. The owner sh
 ## Goals
 
 ### 1. Attendance (Reports › Attendance, FigCraft p.19: overview, current week, staff detail, change shift)
-- **Clock in / Clock out for every active staff member**, separate from the cash shift. It is a header/dashboard control visible to every signed-in role.
+- **Clock in / Clock out for every active staff member**, separate from the cash shift. It is a row in the sidebar footer, above the signed-in user, visible to every signed-in role (see Shell placement).
   - For a cashier, opening the cash shift also clocks them in if they aren't clocked in yet: one tap.
   - Closing the cash shift does **not** clock them out.
   - At most one open attendance record per user. Clock-out is the user's own action, or the Owner's fix-up.
@@ -26,10 +26,10 @@ Finish the "people & ops" half of Phase 3 from the FigCraft design. The owner sh
   - Options: Usual shift / Different hours / Day off / Leave (not counted as absent) / Swap with another staff member (both shifts change for that day).
   - Optional reason.
   - The default schedule stays as it is. The day shows a swap mark. The change is written to the audit log.
-- Permission to view Attendance: a new `reports.attendance` key (Owner, seeded).
+- Permission to view Attendance: the existing `staff.attendance` key (Owner).
 
 ### 2. Notifications (FigCraft p.32: owner bell, cashier popups, Settings › Notifications)
-- **Header bell on every staff screen.**
+- **Bell on every staff screen**, in the sidebar footer next to the user; below 768px in the phone header (see Shell placement).
   - Unread count.
   - Tabs: All / Unread / Needs action.
   - Grouped Today / Earlier.
@@ -56,7 +56,7 @@ Finish the "people & ops" half of Phase 3 from the FigCraft design. The owner sh
   - Cards: Active staff, On shift now (from Attendance), Locked, Inactive.
   - Filters: All / Active / Inactive, role filter, search.
 - Edit user:
-  - Upload photo, with initials when there is none. The header avatar shows the photo on every screen.
+  - Upload photo, with initials when there is none. The sidebar user avatar shows the photo on every screen.
   - Phone (optional).
   - Default shift, effective from, days off.
   - 6-digit PIN block: "Set · last changed …" and Reset PIN.
@@ -109,7 +109,14 @@ Finish the "people & ops" half of Phase 3 from the FigCraft design. The owner sh
 ## Owner decisions (2026-12-15)
 - **Forgotten clock-out:** at the business-day end the open record is auto-closed at the scheduled end time and flagged "No clock-out". If there is no schedule, it closes at the clock-in time, so 0 hours. The Owner can edit In/Out times; every edit is audited.
 - **Clock in on a day off or with no schedule:** always allowed. It is recorded as an **Extra** day: hours counted, no Late status. It is never counted as Absent.
-- **Access:** the Attendance page (`reports.attendance`) and Change shift / Leave (`staff.shifts`) are Owner-only by default; other roles can be ticked in User Access. Other staff see only their own Clock in/out control and status.
+- **Access:** the Attendance page (`staff.attendance`) and Change shift / Leave (`staff.shifts`) are Owner-only by default; other roles can be ticked in User Access. Other staff see only their own Clock in/out control and status.
+
+## Shell placement (revised 2026-12-16)
+The user removed the desktop header (PR #17), so what the design puts there moves:
+- **User + photo:** sidebar footer (already built as `NavUser`).
+- **Bell:** sidebar footer, next to the user; stacked above the avatar when the sidebar is icon-only; in the phone header below 768px. The panel itself follows the design and opens beside the sidebar.
+- **Clock in / Clock out:** one row above the user: "Clock in", or "On shift since 08:02" with Clock out (asks for confirmation). Icon-only sidebar: one icon button with a tooltip. The dashboard's existing Clock In / Close Shift button stays the cash shift.
+- Clocking out while the user's cash shift is open is allowed, with a warning in the confirmation.
 
 ## Details settled after the builder check (my calls)
 - **Business-day end:** the 04:00 Jakarta cutoff that `BusinessDay` already uses. A late shift that crosses midnight belongs to the day it started.
