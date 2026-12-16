@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Money } from '@/components/maple/money';
 import type { PaidTakeaway } from '@/components/pos/pickup-dialog';
+import { SoonRow, SoonTile } from '@/components/pos/soon-method';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,7 +15,7 @@ import type { OpenBill, Rates } from '@/types/pos';
 
 const HINT = 'Type 10% or an amount like 7.000. Max 100% or the price; nothing goes below Rp 0 (checked on screen and on the server).';
 
-/** Payment of an open bill. Cashiers who can give discounts get the item-by-item table; the others get the recap. Cash is the only method switched on, so QRIS and Debit keep an empty slot. */
+/** Payment of an open bill. Cashiers who can give discounts get the item-by-item table; the others get the recap. Cash is the only method switched on; QRIS and Debit show as coming soon. */
 export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void; onSplit: () => void }) {
     const canDiscount = usePage().props.auth.user.permissions.includes('pos.discount');
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
@@ -87,7 +88,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
             <SplitIcon size={20} className="shrink-0 text-subtle-foreground" />
             <div className="flex-1">
                 <p className="text-body-strong">Split bill</p>
-                <p className="text-caption text-muted-foreground">Pay in parts: equally or by item</p>
+                {!canDiscount && <p className="text-caption text-muted-foreground">Pay in parts: equally or by item</p>} {/* no room in the narrow column */}
             </div>
             <Switch aria-label="Split bill" checked={false} onCheckedChange={onSplit} />
         </div>
@@ -99,7 +100,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
             <div className="flex gap-6">
                 {canDiscount ? (
                     <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                        <div className="flex items-center gap-3 text-overline font-medium tracking-[0.06em] text-muted-foreground uppercase">
+                        <div className="flex items-center gap-3 text-overline font-medium text-muted-foreground">
                             <span className="flex-1">Item</span><span className="w-[110px]">Discount</span><span className="w-[100px] text-right">Total</span>
                         </div>
                         {rows.map((r) => (
@@ -155,12 +156,12 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                 {canDiscount ? (
                     <div role="radiogroup" aria-label="Payment method" className="flex w-[220px] shrink-0 flex-col gap-2.5">
                         <span className="text-body-strong">Payment method</span>
-                        <div aria-hidden className="h-[52px]" /> {/* QRIS: switched off */}
+                        <SoonRow label="QRIS" />
                         <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')}
                             className={cn('flex h-[50px] items-center gap-2.5 rounded-md p-3.5 text-left text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/30', cash ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                             <span className={cn('size-5 shrink-0 rounded-full bg-card', cash ? 'border-[6px] border-primary' : 'border-[1.5px] border-input')} /> Cash
                         </button>
-                        {!cash && <div aria-hidden className="h-[50px]" />} {/* Debit: switched off; its slot holds the amount block once Cash is chosen */}
+                        <SoonRow label="Debit" />
                         {cash && <>{amount}{quickButtons}{change}</>}
                         {splitRow}
                     </div>
@@ -168,14 +169,14 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
                         <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
-                            <div aria-hidden /> {/* QRIS: switched off */}
+                            <SoonTile label="QRIS" />
                             <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')} className="relative flex flex-col items-start gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>
                                 <span className="text-body-strong">Cash</span>
                                 <span className="text-caption text-muted-foreground">Count change</span>
                                 <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>
                             </button>
-                            <div aria-hidden /> {/* Debit: switched off */}
+                            <SoonTile label="Debit" />
                         </div>
                         {amount}
                         {quickButtons}

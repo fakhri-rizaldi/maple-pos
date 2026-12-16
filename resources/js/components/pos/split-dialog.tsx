@@ -5,6 +5,7 @@ import { ArrowRightIcon, BanknoteIcon, CheckCircleIcon, CheckIcon, ChevronLeftIc
 import { IconButton } from '@/components/maple/icon-button';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
+import { SoonTile } from '@/components/pos/soon-method';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -149,14 +150,14 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
                         <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
-                            <div aria-hidden /> {/* QRIS: switched off */}
+                            <SoonTile label="QRIS" />
                             <button role="radio" aria-checked className="relative flex flex-col items-start gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>
                                 <span className="text-body-strong">Cash</span>
                                 <span className="text-caption text-muted-foreground">Count change</span>
                                 <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>
                             </button>
-                            <div aria-hidden /> {/* Debit: switched off */}
+                            <SoonTile label="Debit" />
                         </div>
                         <Input size="lg" label="Amount received" inputMode="numeric" value={receivedText ? formatRupiah(received) : ''} placeholder="Rp 0"
                             error={receivedText !== '' && received < due ? 'Less than the total' : undefined}
