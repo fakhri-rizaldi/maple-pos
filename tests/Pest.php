@@ -9,6 +9,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\ShiftService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -104,4 +105,37 @@ function alwaysOpen(): void
     Setting::put('opens', '00:00');
     Setting::put('closes', '00:00');
     Setting::put('open_days', [1, 2, 3, 4, 5, 6, 7]);
+}
+
+/**
+ * A paid order written straight to the tables, for long sales histories. $lines: menu item id => quantity, at the menu price.
+ * Needs a shift and returns the order id.
+ */
+function soldOrder(string $at, array $lines, int $discount = 0, bool $refunded = false): int
+{
+    static $n = 0;
+    $n++;
+    $shift = Shift::value('id') ?? openShift(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->id;
+    $prices = MenuItem::whereKey(array_keys($lines))->pluck('price', 'id');
+    $subtotal = collect($lines)->map(fn ($qty, $id) => $qty * $prices[$id])->sum();
+    $bill = DB::table('bills')->insertGetId(['number' => "SO-$n", 'type' => 'takeaway', 'guest_name' => 'G', 'status' => 'paid', 'business_date' => substr($at, 0, 10), 'opened_at' => $at]);
+    $order = DB::table('orders')->insertGetId(['bill_id' => $bill, 'number' => "SO-$n", 'source' => 'cashier', 'status' => 'picked_up', 'created_at' => $at]);
+    $payment = DB::table('payments')->insertGetId(['bill_id' => $bill, 'shift_id' => $shift, 'payment_method_id' => 1, 'user_id' => Shift::find($shift)->opened_by, 'idempotency_key' => (string) Str::uuid(),
+        'subtotal' => $subtotal, 'bill_discount_amount' => $discount, 'tax' => 999, 'total' => $subtotal - $discount + 999, 'received' => $subtotal + 999, 'created_at' => $at, 'refunded_at' => $refunded ? $at : null]);
+    foreach ($lines as $id => $qty) {
+        DB::table('order_lines')->insert(['order_id' => $order, 'menu_item_id' => $id, 'name' => 'x', 'qty' => $qty, 'unit_price' => $prices[$id], 'options' => '[]', 'choice_ids' => '[]', 'payment_id' => $payment, 'created_at' => $at]);
+    }
+
+    return $order;
+}
+
+/** A finished insights run of $day with these stored net sales forecasts (date => value). */
+function pastRun(string $day, array $sales, string $status = 'success'): int
+{
+    $run = DB::table('insight_runs')->insertGetId(['kind' => 'weekly', 'status' => $status, 'business_date' => $day, 'params' => '{}', 'result' => '{}', 'started_at' => "$day 05:00"]);
+    foreach ($sales as $date => $v) {
+        DB::table('insight_forecasts')->insert(['run_id' => $run, 'date' => $date, 'metric' => 'sales', 'value' => $v, 'low' => $v, 'high' => $v]);
+    }
+
+    return $run;
 }
