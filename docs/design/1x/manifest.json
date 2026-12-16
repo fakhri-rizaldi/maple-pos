@@ -7174,7 +7174,7 @@
    1440,
    1350
   ],
-  "route": "/insights",
+  "route": "/reports/insights",
   "state": "overview",
   "masks": [
    [
@@ -7230,6 +7230,252 @@
     1175,
     135,
     20
+   ],
+   [
+    1310,
+    112,
+    95,
+    28
+   ],
+   [
+    351,
+    254,
+    90,
+    24
+   ],
+   [
+    311,
+    290,
+    236,
+    106
+   ],
+   [
+    311,
+    378,
+    222,
+    40
+   ],
+   [
+    631,
+    254,
+    82,
+    24
+   ],
+   [
+    591,
+    290,
+    236,
+    106
+   ],
+   [
+    591,
+    378,
+    222,
+    40
+   ],
+   [
+    911,
+    254,
+    52,
+    24
+   ],
+   [
+    871,
+    290,
+    236,
+    106
+   ],
+   [
+    871,
+    378,
+    222,
+    40
+   ],
+   [
+    1190,
+    254,
+    42,
+    24
+   ],
+   [
+    1150,
+    290,
+    236,
+    106
+   ],
+   [
+    1150,
+    378,
+    222,
+    40
+   ],
+   [
+    294,
+    492,
+    425,
+    44
+   ],
+   [
+    730,
+    494,
+    297,
+    40
+   ],
+   [
+    292,
+    544,
+    30,
+    186
+   ],
+   [
+    300,
+    728,
+    712,
+    20
+   ],
+   [
+    632,
+    552,
+    50,
+    18
+   ],
+   [
+    668,
+    563,
+    137,
+    32
+   ],
+   [
+    1081,
+    492,
+    225,
+    22
+   ],
+   [
+    1081,
+    528,
+    300,
+    56
+   ],
+   [
+    1081,
+    596,
+    300,
+    56
+   ],
+   [
+    1081,
+    664,
+    300,
+    56
+   ],
+   [
+    1081,
+    732,
+    300,
+    56
+   ],
+   [
+    1081,
+    800,
+    300,
+    56
+   ],
+   [
+    294,
+    914,
+    410,
+    44
+   ],
+   [
+    738,
+    926,
+    30,
+    20
+   ],
+   [
+    986,
+    926,
+    40,
+    20
+   ],
+   [
+    334,
+    974,
+    570,
+    16
+   ],
+   [
+    294,
+    994,
+    34,
+    192
+   ],
+   [
+    1081,
+    914,
+    160,
+    22
+   ],
+   [
+    1093,
+    981,
+    130,
+    18
+   ],
+   [
+    1250,
+    967,
+    142,
+    26
+   ],
+   [
+    1093,
+    1052,
+    130,
+    18
+   ],
+   [
+    1250,
+    1038,
+    142,
+    26
+   ],
+   [
+    1093,
+    1123,
+    130,
+    18
+   ],
+   [
+    1250,
+    1109,
+    142,
+    26
+   ],
+   [
+    1093,
+    1194,
+    130,
+    18
+   ],
+   [
+    1250,
+    1180,
+    142,
+    26
+   ],
+   [
+    1081,
+    1238,
+    140,
+    22
+   ],
+   [
+    294,
+    1300,
+    790,
+    20
    ]
   ],
   "threshold": 0.01,
@@ -7242,7 +7488,48 @@
    "clock/date \"Jum 11 \u00b7 18:00\u201322:00\" (431378)",
    "clock/date \"Sab 12 \u00b7 14:00\u201322:00\" (431385)",
    "clock/date \"Min 13 \u00b7 12:00\u201320:00\" (431392)",
-   "clock/date \"Sen 14 \u00b7 10:00\u201318:00\" (431399)"
+   "clock/date \"Sen 14 \u00b7 10:00\u201318:00\" (431399)",
+   "English text over the Indonesian design: Refresh button label",
+   "English text over the Indonesian design: card 1 type chip",
+   "English text over the Indonesian design: card 1 title and body",
+   "English text over the Indonesian design: card 1 confidence",
+   "English text over the Indonesian design: card 2 type chip",
+   "English text over the Indonesian design: card 2 title and body",
+   "English text over the Indonesian design: card 2 confidence",
+   "English text over the Indonesian design: card 3 type chip",
+   "English text over the Indonesian design: card 3 title and body",
+   "English text over the Indonesian design: card 3 confidence",
+   "English text over the Indonesian design: card 4 type chip",
+   "English text over the Indonesian design: card 4 title and body",
+   "English text over the Indonesian design: card 4 confidence",
+   "English text over the Indonesian design: chart title",
+   "English text over the Indonesian design: chart legend",
+   "English text over the Indonesian design: y axis labels",
+   "English text over the Indonesian design: day labels",
+   "English text over the Indonesian design: Today label",
+   "English text over the Indonesian design: busiest day pill",
+   "English text over the Indonesian design: Next 7 days title",
+   "English text over the Indonesian design: figure 1",
+   "English text over the Indonesian design: figure 2",
+   "English text over the Indonesian design: figure 3",
+   "English text over the Indonesian design: figure 4",
+   "English text over the Indonesian design: figure 5",
+   "English text over the Indonesian design: busy hours title",
+   "English text over the Indonesian design: Quiet",
+   "English text over the Indonesian design: Busy",
+   "English text over the Indonesian design: hour labels",
+   "English text over the Indonesian design: weekday labels",
+   "English text over the Indonesian design: staffing title",
+   "English text over the Indonesian design: staffing need 1",
+   "English text over the Indonesian design: staffing badge 1",
+   "English text over the Indonesian design: staffing need 2",
+   "English text over the Indonesian design: staffing badge 2",
+   "English text over the Indonesian design: staffing need 3",
+   "English text over the Indonesian design: staffing badge 3",
+   "English text over the Indonesian design: staffing need 4",
+   "English text over the Indonesian design: staffing badge 4",
+   "English text over the Indonesian design: staff schedule link",
+   "English text over the Indonesian design: footnote"
   ]
  }
 }

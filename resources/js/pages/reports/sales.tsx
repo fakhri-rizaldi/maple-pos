@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
-import { formatRupiah } from '@/lib/money';
+import { formatRupiah, jt } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Stat = { value: number; change_pct: number | null };
@@ -41,7 +41,6 @@ const span = (a: string, b: string) => {
 };
 /** "1–10 Dec" (legend). */
 const shortSpan = (a: string, b: string) => span(a, b).replace(/ 20\d\d$/, '').replace(/(January|February|March|April|May|June|July|August|September|October|November|December)/g, (m) => m.slice(0, 3));
-const jt = (n: number) => (Math.abs(n) >= 100_000 ? `Rp ${(n / 1e6).toFixed(1).replace('.', ',')} jt` : formatRupiah(n));
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
 function Trend({ pct }: { pct: number | null }) {

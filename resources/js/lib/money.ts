@@ -3,6 +3,9 @@ export function formatRupiah(n: number): string {
     return `Rp ${Math.round(n).toLocaleString('id-ID')}`
 }
 
+/** Rounded for summaries: "Rp 11,8 jt"; small amounts stay whole rupiah. */
+export const jt = (n: number) => (Math.abs(n) >= 100_000 ? `Rp ${(n / 1e6).toFixed(1).replace('.', ',')} jt` : formatRupiah(n))
+
 /** "10%" -> percent 10, "7.000" -> amount 7000; anything else (or <= 0) is null. */
 export function parseDiscount(input: string): { type: 'percent' | 'amount'; value: number } | null {
     const text = input.trim()

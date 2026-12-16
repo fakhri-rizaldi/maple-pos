@@ -10,6 +10,7 @@ use App\Models\Bundle;
 use App\Models\Customer;
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
+use App\Models\InsightCard;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Opname;
@@ -25,6 +26,7 @@ use App\Models\Table;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Customers;
+use App\Services\Insights\Params;
 use App\Services\Numbers;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -97,6 +99,7 @@ class FidelitySeeder extends Seeder
             'customers-all', 'customers-detail', 'customers-remove-data' => self::customers(),
             'sales-report', 'sales-custom-range' => self::sales(),
             'attendance-overview', 'attendance-current-week', 'attendance-staff-detail', 'attendance-change-shift' => self::attendance($key),
+            'insights' => self::insights(),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
@@ -322,6 +325,50 @@ class FidelitySeeder extends Seeder
             $order = Order::forceCreate(['bill_id' => $billId, 'number' => '#SR'.($i + 1), 'source' => 'cashier', 'status' => 'served', 'created_at' => $at('2026-12-06'), 'updated_at' => $at('2026-12-06')]);
             $unit = (int) ceil($revenue / $qty);
             $order->lines()->forceCreate(['menu_item_id' => ($m = MenuItem::firstWhere('name', $name))->id, 'name' => $name, 'qty' => $qty, 'unit_price' => $unit, 'discount_amount' => $qty * $unit - $revenue, 'options' => [], 'choice_ids' => [], 'payment_id' => $paymentId]);
+        }
+    }
+
+    /**
+     * Insights on Thursday 10 Dec 2026: the run of Monday 7 Dec with the design's figures (Rp jt), busy hours and staffing, its texts in English.
+     * Sunday's block is one kitchen short instead of "as scheduled": the page lists blocks that are off.
+     */
+    private static function insights(): void
+    {
+        $at = fn (string $when) => CarbonImmutable::parse("2026-12-$when", 'Asia/Jakarta');
+        Carbon::setTestNow($at('10 22:30'));
+        CarbonImmutable::setTestNow($at('10 22:30'));
+        self::admin();
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('04 08:00'), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid()]);
+        foreach (['04' => 9.1, '05' => 8.4, '06' => 10.2, '07' => 11.4, '08' => 8.4, '09' => 6.9, '10' => 7.7] as $day => $jt) {
+            $bill = Bill::forceCreate(['number' => "FI-$day", 'type' => 'dine_in', 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => "2026-12-$day", 'opened_at' => $at("$day 12:00")]);
+            DB::table('payments')->insert(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => 1, 'user_id' => $user->id, 'idempotency_key' => (string) Str::uuid(), 'subtotal' => $jt * 1e6, 'total' => $jt * 1e6, 'received' => $jt * 1e6, 'created_at' => $at("$day 12:00")]);
+        }
+
+        $run = function (string $day, array $result, array $sales) {
+            $id = DB::table('insight_runs')->insertGetId(['kind' => 'weekly', 'status' => 'success', 'business_date' => "2026-$day", 'params' => json_encode((new Params)->all()), 'result' => json_encode($result), 'text_source' => 'gemini',
+                'started_at' => CarbonImmutable::parse("2026-$day 05:00", 'Asia/Jakarta'), 'finished_at' => CarbonImmutable::parse("2026-$day 05:00", 'Asia/Jakarta')]);
+            foreach ($sales as $date => [$value, $low, $high]) {
+                DB::table('insight_forecasts')->insert(['run_id' => $id, 'date' => "2026-12-$date", 'metric' => 'sales', 'value' => $value * 1e6, 'low' => $low * 1e6, 'high' => $high * 1e6]);
+            }
+
+            return $id;
+        };
+        $heat = ['0011112232110', '0011112232210', '0112112332210', '0112122343210', '0112122344321', '1223333444432', '1223333433221'];
+        $block = fn (string $day, string $start, string $end, array $needed, array $diff) => ['date' => "2026-12-$day", 'start' => $start, 'end' => $end, 'orders_per_hour' => 20, 'needed' => array_combine(['cashier', 'kitchen'], $needed), 'scheduled' => null, 'diff' => array_combine(['cashier', 'kitchen'], $diff)];
+        $run('11-30', [], ['07' => [9.5, 8.5, 10.5]]);
+        $id = $run('12-07', [
+            'missing' => null, 'history_weeks' => 12, 'accuracy_pct' => 8, 'confidence' => 'high',
+            'heatmap' => ['missing' => null, 'weeks' => 8, 'levels' => 5, 'hours' => range(10, 22), 'rows' => array_map(fn ($row, $i) => ['weekday' => $i + 1, 'open' => true, 'cells' => array_map(fn ($l) => ['orders' => $l * 4.5, 'level' => (int) $l], str_split($row))], $heat, array_keys($heat))],
+            'staffing' => [$block('11', '18:00', '22:00', [2, 3], [0, 1]), $block('12', '14:00', '22:00', [2, 3], [1, 1]), $block('13', '12:00', '20:00', [2, 2], [0, 1]), $block('14', '10:00', '18:00', [1, 1], [-1, 0])],
+        ], ['08' => [8.9, 8, 9.8], '09' => [7.5, 6.6, 8.4], '11' => [9.6, 8.6, 10.6], '12' => [11.8, 10.5, 13.1], '13' => [10.4, 9.2, 11.6], '14' => [7.4, 6.4, 8.4], '15' => [7.9, 6.9, 8.9], '16' => [8.3, 7.2, 9.4], '17' => [9.1, 7.9, 10.3]]);
+        foreach ([
+            ['opportunity', 'opportunity', 'high', '78% of Burger orders also add an Iced Orange', 'Together they cost Rp 60.000. Offer them as one bundle to sell more drinks with every burger.', ['orders_a' => 412]],
+            ['warning', 'warning', 'high', 'Cheddar slice runs out on Sat 12 Dec', 'About 9 pcs a day are expected to be used and 18 pcs are left. Order it on Fri 11 Dec at the latest.', []],
+            ['risk', 'risk_cost', 'medium', 'Margin on Cheese Burger fell from 61% to 54%', 'Ground beef costs 12% more than 30 days ago. Look at the price (Rp 35.000) or the patty size.', []],
+            ['info', 'busiest', 'medium', 'Saturday looks like the busiest day', 'Net sales of about Rp 11,8 jt are expected, 23% above the average day. Plan one more person in the kitchen.', []],
+        ] as $sort => [$type, $template, $confidence, $title, $body, $numbers]) {
+            InsightCard::forceCreate(['run_id' => $id, 'sort' => $sort, 'type' => $type, 'score' => 0, 'confidence' => $confidence, 'payload' => ['template' => $template, 'facts' => [], 'money' => [], 'numbers' => $numbers, 'ids' => []], 'title' => $title, 'body' => $body, 'source' => 'gemini']);
         }
     }
 
