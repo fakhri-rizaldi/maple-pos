@@ -62,9 +62,12 @@ type Props = {
 };
 
 /** Soft tile per status, as the design's legend; Extra is the one status the design does not have (same style, maple tint). */
-const STATUS: Record<Exclude<Status, 'none'>, { label: string; cls: string; icon?: typeof CheckIcon; text?: string }> = {
+type Key = Exclude<Status, 'none'> | 'not_in';
+const STATUS: Record<Key, { label: string; cls: string; icon?: typeof CheckIcon; text?: string }> = {
     on_time: { label: 'On time', cls: 'bg-success-soft text-success', icon: CheckIcon },
     late: { label: 'Late', cls: 'bg-warning-soft text-warning', icon: ClockIcon },
+    // Scheduled, past the threshold, not clocked in yet: counted as Late only once they really arrive late.
+    not_in: { label: 'Not in yet', cls: 'bg-warning-soft text-warning', icon: ClockIcon },
     absent: { label: 'Absent', cls: 'bg-error-100 text-error-700', icon: XIcon },
     leave: { label: 'Leave', cls: 'bg-info-soft text-info', text: 'L' },
     off: { label: 'Off', cls: 'bg-secondary text-muted-foreground', icon: MinusIcon },
@@ -87,6 +90,8 @@ const initials = (name: string) =>
         .join('')
         .slice(0, 2)
         .toUpperCase();
+/** A 'late' day with no clock-in is not late yet: it is waiting for them. */
+const chipKey = (c: Chip): Key => (c.status === 'late' && !c.in ? 'not_in' : (c.status as Key));
 const MARK = { swap: { glyph: '⇄', cls: 'text-info', text: 'Swapped shift' }, no_clock_out: { glyph: '!', cls: 'text-warning', text: 'No clock-out' } };
 
 /** One day tile (28px). Swapped days and forgotten clock-outs carry a corner mark (a glyph, with the same words for screen readers). */
@@ -99,9 +104,9 @@ function DayChip({ chip, label, onClick }: { chip: Chip; label: string; onClick?
             </span>
         );
     }
-    const s = STATUS[chip.status];
+    const s = STATUS[chipKey(chip)];
     const marks = [chip.change === 'swap' && MARK.swap, chip.no_clock_out && MARK.no_clock_out].filter(Boolean) as (typeof MARK.swap)[];
-    const words = [s.label + (chip.status === 'late' && chip.late_minutes ? ` ${chip.late_minutes} min` : ''), ...marks.map((m) => m.text), chip.change === 'hours' && 'Different hours'].filter(Boolean).join(', ');
+    const words = [s.label + (chipKey(chip) === 'late' && chip.late_minutes ? ` ${chip.late_minutes} min` : ''), ...marks.map((m) => m.text), chip.change === 'hours' && 'Different hours'].filter(Boolean).join(', ');
     const body = (
         <>
             <Glyph s={s} />
@@ -163,7 +168,7 @@ export default function Attendance(p: Props) {
     const [fixing, setFixing] = useState<{ day: DetailDay } | null>(null);
     const weekIndex = p.weeks.findIndex((w) => w.n === p.week);
     const openChange = (id: number, date: string) => go({ change: `${id}_${date}` }, ['change']);
-    const legend: Exclude<Status, 'none'>[] = ['on_time', 'late', 'absent', 'leave', 'off', 'upcoming', ...(rows.some((r) => r.days.some((d) => d.status === 'extra')) ? (['extra'] as const) : [])];
+    const legend: Key[] = ['on_time', 'late', ...(rows.some((r) => r.days.some((d) => chipKey(d) === 'not_in')) ? (['not_in'] as const) : []), 'absent', 'leave', 'off', 'upcoming', ...(rows.some((r) => r.days.some((d) => d.status === 'extra')) ? (['extra'] as const) : [])];
     const anySwap = rows.some((r) => r.days.some((d) => d.change === 'swap'));
     const anyOpen = rows.some((r) => r.days.some((d) => d.no_clock_out));
     const dayName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(/^(\w+) /, '$1, ');
@@ -203,7 +208,7 @@ export default function Attendance(p: Props) {
                         label="Hours this week"
                         value={hm(cards.hours.minutes)}
                         delta={cards.hours.pct === null ? <Delta>—</Delta> : <Delta up={cards.hours.pct > 0} down={cards.hours.pct < 0}>{Math.abs(cards.hours.pct)}%</Delta>}
-                        note={cards.hours.partial ? `${cards.hours.partial.days} of ${cards.hours.partial.of} days` : undefined}
+                        note={cards.hours.partial ? (cards.hours.partial.days ? `${cards.hours.partial.days} completed ${cards.hours.partial.days === 1 ? 'day' : 'days'}` : 'no completed day yet') : undefined}
                         helper={`Month to date ${hm(cards.hours.month_minutes)}`}
                     />
                 </div>
@@ -381,57 +386,59 @@ function StaffSheet({ detail, can, month, onWeek, onClose, onChange, onFix }: { 
                     <IconButton variant="outline" className="size-6 [&_svg]:size-4" aria-label="Next week" disabled={detail.week >= detail.weeks} icon={<ArrowRightIcon />} onClick={() => onWeek(detail.week + 1)} />
                 </div>
 
-                <table className="w-full table-fixed rounded-2xl border border-border text-body">
-                    <caption className="sr-only">{detail.title}</caption>
-                    <colgroup>
-                        <col style={{ width: 118 }} />
-                        <col style={{ width: 68 }} />
-                        <col style={{ width: 68 }} />
-                        <col style={{ width: 78 }} />
-                        <col />
-                    </colgroup>
-                    <thead>
-                        <tr className="h-[34px] text-left text-overline font-medium text-muted-foreground [&>th]:font-medium [&>th:first-child]:pl-4">
-                            <th scope="col">Day</th>
-                            <th scope="col">In</th>
-                            <th scope="col">Out</th>
-                            <th scope="col">Hours</th>
-                            <th scope="col">
-                                <span className="sr-only">Status</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {detail.days.map((d) => {
-                            const fixable = canEdit && d.records.length > 0;
-                            const time = (v: string | null, late?: boolean) =>
-                                fixable ? (
-                                    <button type="button" onClick={() => onFix(d)} aria-label={`Fix In/Out, ${d.label}`} className={cn('rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/30', late && 'text-warning')}>
-                                        {v ?? '—'}
-                                    </button>
-                                ) : (
-                                    <span className={late ? 'text-warning' : undefined}>{v ?? '—'}</span>
-                                );
+                <div className="overflow-hidden rounded-2xl border border-border">
+                    <table className="w-full table-fixed text-body">
+                        <caption className="sr-only">{detail.title}</caption>
+                        <colgroup>
+                            <col style={{ width: 118 }} />
+                            <col style={{ width: 68 }} />
+                            <col style={{ width: 68 }} />
+                            <col style={{ width: 78 }} />
+                            <col />
+                        </colgroup>
+                        <thead>
+                            <tr className="h-[34px] text-left text-overline font-medium text-muted-foreground [&>th]:font-medium [&>th:first-child]:pl-4">
+                                <th scope="col">Day</th>
+                                <th scope="col">In</th>
+                                <th scope="col">Out</th>
+                                <th scope="col">Hours</th>
+                                <th scope="col">
+                                    <span className="sr-only">Status</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {detail.days.map((d) => {
+                                const fixable = canEdit && d.records.length > 0;
+                                const time = (v: string | null, late?: boolean) =>
+                                    fixable ? (
+                                        <button type="button" onClick={() => onFix(d)} aria-label={`Fix In/Out, ${d.label}`} title="Fix In/Out" className={cn('rounded-sm underline decoration-dotted decoration-1 underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-3 focus-visible:ring-ring/30', late ? 'text-warning decoration-warning/50' : 'decoration-muted-foreground/50')}>
+                                            {v ?? '—'}
+                                        </button>
+                                    ) : (
+                                        <span className={late ? 'text-warning' : undefined}>{v ?? '—'}</span>
+                                    );
 
-                            return (
-                                <tr key={d.date} className="h-[49px] border-t border-border">
-                                    <th scope="row" className="pl-4 text-left text-body-strong">
-                                        {d.label}
-                                    </th>
-                                    <td>{time(d.in, d.status === 'late' && !!d.in)}</td>
-                                    <td>{time(d.out)}</td>
-                                    <td>{d.in ? hm(d.minutes) : '—'}</td>
-                                    <td className="pr-4">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                            <span className="truncate text-caption text-muted-foreground">{d.note}</span>
-                                            <DayChip chip={{ ...d, in: !!d.in }} label={`${u.name}, ${d.label}`} onClick={canEdit ? () => onChange(d.date) : undefined} />
-                                        </div>
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
+                                return (
+                                    <tr key={d.date} className="h-[49px] border-t border-border">
+                                        <th scope="row" className="pl-4 text-left text-body-strong">
+                                            {d.label}
+                                        </th>
+                                        <td>{time(d.in, d.status === 'late' && !!d.in)}</td>
+                                        <td>{time(d.out)}</td>
+                                        <td>{d.in ? hm(d.minutes) : '—'}</td>
+                                        <td className="pr-4">
+                                            <div className="flex items-center justify-end gap-1.5">
+                                                <span className="truncate text-caption text-muted-foreground">{d.note}</span>
+                                                <DayChip chip={{ ...d, in: !!d.in }} label={`${u.name}, ${d.label}`} onClick={canEdit ? () => onChange(d.date) : undefined} />
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
 
                 <div className="flex justify-end gap-2.5">
                     {can.edit_user && (

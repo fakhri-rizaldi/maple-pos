@@ -81,14 +81,15 @@ class AttendanceService
     }
 
     /**
-     * The one notice a person can cause per business day: late (clock-in, or still not in after the threshold) or absent. Whichever
-     * comes first is the one told; the dedupe key makes it once per person and day in total.
+     * Late (clock-in, or still not in after the threshold) is told once per person and day; so is absent, with its own key, because
+     * "not in yet" turning into "absent" is news (ruling L).
      */
     public static function announce(User $user, CarbonImmutable $date, string $what, string $detail): void
     {
+        $key = ($what === 'was absent' ? 'absent' : 'staff').":{$user->id}:{$date->toDateString()}";
         $week = intdiv($date->day - 1, 7) + 1;
-        Notify::event('staff_late_absent', ['title' => "{$user->name} $what", 'detail' => $detail, 'subject' => "staff:{$user->id}:{$date->toDateString()}",
-            'action' => ['label' => 'View attendance', 'url' => "/reports/attendance?month={$date->format('Y-m')}&week=$week&open={$user->id}"]], "staff:{$user->id}:{$date->toDateString()}");
+        Notify::event('staff_late_absent', ['title' => "{$user->name} $what", 'detail' => $detail, 'subject' => $key,
+            'action' => ['label' => 'View attendance', 'url' => "/reports/attendance?month={$date->format('Y-m')}&week=$week&open={$user->id}"]], $key);
     }
 
     /** Closes the user's open record; null when none is open (a double tap is harmless). */

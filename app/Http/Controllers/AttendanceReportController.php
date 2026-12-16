@@ -220,7 +220,11 @@ class AttendanceReportController extends Controller
             ->where(fn ($q) => $q->whereNull('clock_out_at')->orWhere('clock_out_at', '>', $then))->distinct()->count('user_id');
 
         $minutes = (int) $c->sum(fn ($e) => $e[1]['worked_minutes']);
-        $before_minutes = (int) $p->sum(fn ($e) => $e[1]['worked_minutes']);
+        // The % compares finished days only: today is still running, so it is left out (and so are the same days of the week before).
+        $done = $w['from'] > $today ? 0 : min(count($this->weekDates($w)), (int) $w['from']->diffInDays($today));
+        $doneMinutes = fn (CarbonImmutable $from) => (int) $each($done ? collect(range(0, $done - 1))->map(fn ($i) => $from->addDays($i)->toDateString()) : collect())->sum(fn ($e) => $e[1]['worked_minutes']);
+        $now_minutes = $doneMinutes($w['from']);
+        $before_minutes = $doneMinutes($prevFrom);
         $leave = $of($c, 'leave');
         $absent = $of($c, 'absent');
 
@@ -229,8 +233,8 @@ class AttendanceReportController extends Controller
             'late' => ['value' => $lates($c)->count(), 'delta' => $lates($c)->count() - $lates($p)->count(), 'detail' => $lates($c)->isEmpty() ? '—' : $this->describe($lates($c)->map($item))],
             'absent' => ['value' => $absent->count(), 'delta' => $absent->count() - $of($p, 'absent')->count(),
                 'detail' => $absent->isNotEmpty() ? $this->describe($absent->map($item)).', no notice' : ($leave->isNotEmpty() ? 'Leave: '.$this->describe($leave->map($item)) : '—')],
-            'hours' => ['minutes' => $minutes, 'pct' => $before_minutes ? round(($minutes - $before_minutes) / $before_minutes * 100) : null,
-                'partial' => $upto && $upto < count($this->weekDates($w)) ? ['days' => $upto, 'of' => count($this->weekDates($w))] : null,
+            'hours' => ['minutes' => $minutes, 'pct' => $before_minutes ? round(($now_minutes - $before_minutes) / $before_minutes * 100) : null,
+                'partial' => $done < count($this->weekDates($w)) && $w['from'] <= $today ? ['days' => $done, 'of' => count($this->weekDates($w))] : null,
                 'month_minutes' => (int) $rows->sum('month_minutes')],
         ];
     }
@@ -378,7 +382,7 @@ class AttendanceReportController extends Controller
             foreach ($users as $u) {
                 for ($d = $from; $d <= $to; $d = $d->addDay()) {
                     $day = $c['days'][$u->id][$d->toDateString()];
-                    $write([$u->name, $u->roles->first()?->name, $day['date'], ucfirst(str_replace('_', ' ', $day['status'])), $day['scheduled'] ? "{$day['scheduled']['start']}–{$day['scheduled']['end']}" : '',
+                    $write([$u->name, $u->roles->first()?->name, $day['date'], $day['status'] === 'late' && ! $day['in'] ? 'Not in yet' : ucfirst(str_replace('_', ' ', $day['status'])), $day['scheduled'] ? "{$day['scheduled']['start']}–{$day['scheduled']['end']}" : '',
                         $fmt($day['in']), $fmt($day['out']), $day['worked_minutes'], $day['in'] ? $day['late_minutes'] : 0, $day['overtime_minutes'], $day['auto_closed'] ? 'Yes' : 'No', $this->note($day, null)]);
                 }
             }

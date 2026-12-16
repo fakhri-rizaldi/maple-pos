@@ -89,10 +89,24 @@ it('adds up the week and compares a week in progress with the same days of the w
         ->and($row('Anna Late'))->toMatchArray(['present' => 3, 'scheduled' => 3, 'late' => 1])
         ->and($row('Budi On')['minutes'])->toBe(3 * 480)
         ->and(collect($row('Budi On')['days'])->pluck('status')->all())->toBe(['on_time', 'on_time', 'on_time', 'upcoming', 'upcoming', 'upcoming', 'upcoming'])
-        // 8–10 against 1–3: late 1 vs 1, hours 2×(3×8h) + ... same days, so the delta is 0 and not a drop from a whole week.
+        // Late: 8–10 against 1–3, 1 vs 1. Hours: the running 10th is left out, so the 8th and 9th meet the 1st and 2nd (7h50 + 8h + 16h against 32h), not a whole week.
         ->and($p['cards']['late'])->toMatchArray(['value' => 1, 'delta' => 0, 'detail' => 'Anna 8 Dec'])
-        ->and($p['cards']['hours'])->toMatchArray(['partial' => ['days' => 3, 'of' => 7], 'pct' => -3.0])
+        ->and($p['cards']['hours'])->toMatchArray(['partial' => ['days' => 2, 'of' => 7], 'pct' => -1.0])
         ->and($p['cards']['on_shift'])->toMatchArray(['value' => 1, 'of' => 2, 'detail' => 'Anna']);
+});
+
+it('keeps someone who is scheduled but not in yet out of the Late count', function () {
+    rptStaff('Ghost Missing'); // 08:00 start, it is 14:40 on the 10th and no one has clocked in
+    $a = rptStaff('Anna Late');
+    rptIn($a, '2026-12-10', '08:30', null);
+
+    $p = rptProps($this->owner);
+    $ghost = collect($p['rows'])->firstWhere('name', 'Ghost Missing');
+    expect($ghost['days'][2])->toMatchArray(['status' => 'late', 'in' => false])->and($ghost['late'])->toBe(0)
+        ->and(collect($p['rows'])->firstWhere('name', 'Anna Late')['late'])->toBe(1)
+        ->and($p['cards']['late']['value'])->toBe(1)->and($p['cards']['late']['detail'])->toBe('Anna 10 Dec');
+    $csv = $this->actingAs($this->owner)->get('/reports/attendance/export?week=2')->streamedContent();
+    expect($csv)->toContain('Ghost Missing')->toContain('Not in yet');
 });
 
 it('lists absences and leave of a closed week', function () {

@@ -13,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\Notify;
+use App\Services\NotifyEvents;
 use App\Services\OpnameService;
 use App\Services\OrderService;
 use App\Services\PaymentService;
@@ -108,8 +109,8 @@ it('tells the Owner once when one cashier passes the voids limit in the open shi
     $void($this->kasir);
 
     $rows = ($this->rows)(null, 'many_voids');
-    // Told: the Owner and the other cashier (Kasir holds reports.orders, the event's permission); not Kay, who did it.
-    expect($rows->pluck('notifiable_id')->sort()->values()->all())->toBe(collect([$this->owner->id, $other->id])->sort()->values()->all())
+    // Told: the Owner only. A plain cashier (here $other) does not hear about a colleague's voids (ruling K); Kay did it herself.
+    expect($rows->pluck('notifiable_id')->all())->toBe([$this->owner->id])
         ->and(($this->data)($rows->first())['title'])->toContain('Kay Kasir')->and(($this->data)($rows->first())['detail'])->toContain('3 voided')
         ->and(($this->data)($rows->first())['action']['url'])->toBe('/orders');
 
@@ -130,7 +131,8 @@ it('tells the Owner about a refund, with who, amount and reason, and not the cas
     PaymentService::cancelTakeaway($p, 'Guest changed their mind', $this->kasir, $this->owner);
 
     $rows = ($this->rows)(null, 'refund_done');
-    expect($rows->pluck('notifiable_id')->all())->toContain($this->owner->id)->not->toContain($this->kasir->id);
+    $colleague = tap(User::factory()->create(['name' => 'Other Kasir']), fn ($u) => $u->assignRole('Kasir'));
+    expect($rows->pluck('notifiable_id')->all())->toContain($this->owner->id)->not->toContain($this->kasir->id)->not->toContain($colleague->id);
     $d = ($this->data)(($this->rows)($this->owner, 'refund_done')->first());
     expect($d['detail'])->toContain('Rp '.number_format($p->total, 0, ',', '.'))->toContain('Guest changed their mind')->toContain('Kay Kasir')->and($d['action']['url'])->toBe('/orders');
     expect(($this->rows)(null, 'item_voided_after_cooking'))->toHaveCount(0); // the refund's own voids are not "after cooking"
@@ -162,6 +164,18 @@ it('tells the Owner about a cash difference above the limit, short or over, and 
     $close(1000);
     $close(0);
     expect(($this->rows)($this->owner, 'cash_difference'))->toHaveCount(3);
+
+    // A plain cashier never hears about a colleague's cash difference (no acting permission, ruling K).
+    $colleague = tap(User::factory()->create(['name' => 'Other Kasir']), fn ($u) => $u->assignRole('Kasir'));
+    expect(($this->rows)($colleague, 'cash_difference'))->toHaveCount(0);
+});
+
+it('gives the acting permission of refunds and voids only to approvers, not to every cashier', function () {
+    $plain = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $lead = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $lead->givePermissionTo('pos.approve_refund');
+    expect(NotifyEvents::receives($plain, 'refund_done'))->toBeFalse()->and(NotifyEvents::receives($plain, 'many_voids'))->toBeFalse()->and(NotifyEvents::receives($plain, 'cash_difference'))->toBeFalse()
+        ->and(NotifyEvents::receives($lead, 'refund_done'))->toBeTrue()->and(NotifyEvents::receives($lead, 'many_voids'))->toBeFalse();
 });
 
 // ---- stock ------------------------------------------------------------------------------------------------------------
@@ -382,21 +396,23 @@ it('tells when a scheduled person clocks in late, or is still missing after the 
     $run('2026-12-14 08:30:00');
     expect(($this->rows)($this->owner, 'staff_late_absent'))->toHaveCount(1); // Nadia is in (and was told once); Dewi is off; Sari has no schedule; Rafi was on time
 
-    // Someone who has not arrived: told once from the schedule check, however often it runs, and not again as "absent" after the day.
+    // Someone who has not arrived: told once from the schedule check, however often it runs; "absent" follows once the day is over.
     $late = nWork(tap(User::factory()->create(['name' => 'Joko Missing']), fn ($u) => $u->assignRole('Kasir')), '09:00', '17:00');
     $run('2026-12-14 09:04:00');
     expect(($this->rows)($this->owner, 'staff_late_absent'))->toHaveCount(1);
     $run('2026-12-14 09:10:00');
     $run('2026-12-14 09:20:00');
     expect(($this->rows)($this->owner, 'staff_late_absent')->map(fn ($r) => ($this->data)($r)['title'])->all())->toBe(['Nadia Putri is late', 'Joko Missing is late']);
-    $run('2026-12-15 04:10:00'); // business day over: Joko was already told today; the others were never scheduled to miss
-    expect(($this->rows)($this->owner, 'staff_late_absent'))->toHaveCount(2);
+    $run('2026-12-15 04:10:00'); // business day over: Joko never came, so "absent" follows "not in yet" (ruling L); the others were never scheduled to miss
+    expect(($this->rows)($this->owner, 'staff_late_absent')->map(fn ($r) => ($this->data)($r)['title'])->all())->toBe(['Nadia Putri is late', 'Joko Missing is late', 'Joko Missing was absent']);
+    $run('2026-12-15 04:20:00');
+    expect(($this->rows)($this->owner, 'staff_late_absent'))->toHaveCount(3); // and only once
 
     // A person never told before who never came: "absent", once, after the business day ended (the scheduler saw nothing in between).
     nWork(tap(User::factory()->create(['name' => 'Gina Ghost']), fn ($u) => $u->assignRole('Kasir')), '20:00', '23:00');
     $run('2026-12-15 04:05:00');
     $run('2026-12-15 04:10:00');
-    expect(($this->rows)($this->owner, 'staff_late_absent')->map(fn ($r) => ($this->data)($r)['title'])->all())->toBe(['Nadia Putri is late', 'Joko Missing is late', 'Gina Ghost was absent']);
+    expect(($this->rows)($this->owner, 'staff_late_absent')->map(fn ($r) => ($this->data)($r)['title'])->sort()->values()->all())->toBe(['Gina Ghost was absent', 'Joko Missing is late', 'Joko Missing was absent', 'Nadia Putri is late']);
 });
 
 it('never calls someone on leave or off absent, and says nothing before their shift is due', function () {
