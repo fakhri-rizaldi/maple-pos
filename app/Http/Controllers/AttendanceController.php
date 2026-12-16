@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Attendance;
+use App\Services\AttendanceService;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+/** Clock in/out are for the signed-in user only (no id in the URL); fix() is behind staff.shifts. */
+class AttendanceController extends Controller
+{
+    public function clockIn(Request $request): RedirectResponse
+    {
+        AttendanceService::clockIn($request->user());
+
+        return $this->done('Clocked in');
+    }
+
+    public function clockOut(Request $request): RedirectResponse
+    {
+        AttendanceService::clockOut($request->user());
+
+        return $this->done('Clocked out');
+    }
+
+    /** Times are Jakarta wall-clock ("2026-12-14 08:02") unless they carry an offset. */
+    public function fix(Request $request, Attendance $attendance): RedirectResponse
+    {
+        $data = $request->validate(['clock_in_at' => ['required', 'date'], 'clock_out_at' => ['nullable', 'date']]);
+        $parse = fn (?string $t) => $t ? CarbonImmutable::parse($t, 'Asia/Jakarta') : null;
+        AttendanceService::fix($attendance, $parse($data['clock_in_at']), $parse($data['clock_out_at'] ?? null));
+
+        return $this->done('Attendance updated');
+    }
+
+    private function done(string $message): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+}

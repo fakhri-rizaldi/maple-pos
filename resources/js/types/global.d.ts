@@ -12,6 +12,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            attendance: { open: boolean; since: string | null; cash_shift_open: boolean } | null;
             nav: ServerNavItem[];
             sidebarOpen: boolean;
             [key: string]: unknown;

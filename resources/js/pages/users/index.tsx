@@ -56,7 +56,7 @@ const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const roleTone = (role: string | null) => (role === 'Owner' ? 'primary' : role === 'Kasir' ? 'info' : 'neutral');
 
-export default function Users({ users, roles, shifts, today, edit }: { users: Row[]; roles: string[]; shifts: string[]; today: string; edit: number | null }) {
+export default function Users({ users, roles, shifts, today, edit, on_shift }: { users: Row[]; roles: string[]; shifts: string[]; today: string; edit: number | null; on_shift: string[] }) {
     const [status, setStatus] = useState('all');
     const [query, setQuery] = useState('');
     const [roleFilter, setRoleFilter] = useState('all');
@@ -89,7 +89,7 @@ export default function Users({ users, roles, shifts, today, edit }: { users: Ro
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard label="Active staff" value={active.length} caption={roles.map((r) => `${count(r)} ${r}`).join(' · ')} />
-                    <div aria-hidden />
+                    <SummaryCard label="On shift now" value={on_shift.length} caption={on_shift.length ? on_shift.join(', ') : 'Nobody clocked in'} />
                     <SummaryCard label="Locked" value={locked} caption="after 5 wrong PINs" tone="warning" />
                     <SummaryCard label="Inactive" value={users.length - active.length} caption="cannot sign in, history kept" tone="muted" />
                 </div>

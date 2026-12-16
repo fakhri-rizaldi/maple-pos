@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Setting;
+use App\Services\AttendanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
@@ -51,6 +52,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // Resolved theme (guest pages and the TV are forced light), so the client can sync the <html> class on every visit.
             'appearance' => fn () => View::shared('appearance', 'light'),
+            // The signed-in user's own clock state for the sidebar row: one query.
+            'attendance' => fn () => $request->user() ? AttendanceService::own($request->user()) : null,
             'nav' => fn () => $request->user() ? $this->nav($request) : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

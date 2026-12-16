@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ParameterValue;
 use App\Models\User;
 use App\Models\UserSchedule;
+use App\Services\AttendanceService;
 use App\Services\Audit;
 use App\Services\BusinessDay;
 use App\Services\Customers;
@@ -25,6 +26,7 @@ class UserController extends Controller
     {
         $today = BusinessDay::date();
         $users = User::with(['roles', 'schedules'])->orderBy('id')->get();
+        $in = AttendanceService::openUserIds();
 
         return Inertia::render('users/index', [
             'users' => $users->map(function (User $u) use ($today) {
@@ -51,6 +53,8 @@ class UserController extends Controller
                     'must_change_pin' => $u->must_change_pin,
                 ];
             }),
+            // Clocked in right now: first names for the "On shift now" card.
+            'on_shift' => $users->filter(fn (User $u) => in_array($u->id, $in, true))->map(fn (User $u) => strtok($u->name, ' '))->values(),
             'roles' => Role::orderByRaw("name = 'Owner' desc")->orderBy('id')->pluck('name'),
             'shifts' => ParameterValue::options('shift_template'),
             'today' => $today->toDateString(),

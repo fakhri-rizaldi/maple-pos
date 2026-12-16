@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
 import { XIcon } from '@/components/icons';
+import { NavClock } from '@/components/nav-clock';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -68,6 +69,7 @@ export function SidebarInner({ nav, sheet = false }: { nav: ServerNavItem[]; she
             </SidebarContent>
 
             <SidebarFooter className="border-t border-sidebar-border px-3 py-4 group-data-[collapsible=icon]:items-center">
+                <NavClock />
                 <NavUser />
             </SidebarFooter>
         </>
