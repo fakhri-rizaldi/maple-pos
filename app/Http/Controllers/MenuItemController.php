@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ingredient;
+use App\Models\ItemRating;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OptionChoice;
@@ -35,6 +36,9 @@ class MenuItemController extends Controller
         // Option adjustments are stored in base units; the form edits them in each ingredient's base unit.
         $baseUnit = Ingredient::pluck('base_unit_id', 'id');
         $referenced = DB::table('order_lines')->distinct()->pluck('menu_item_id');
+        // Ratings and comments are for people who manage the menu; plain text, newest first, at most 50 comments per item.
+        $ratings = $canItems ? ItemRating::selectRaw('menu_item_id, avg(stars) as avg, count(*) as n')->groupBy('menu_item_id')->get()->keyBy('menu_item_id') : collect();
+        $comments = $canItems ? ItemRating::whereNotNull('comment')->latest('created_at')->latest('id')->get(['menu_item_id', 'stars', 'comment', 'created_at'])->groupBy('menu_item_id') : collect();
 
         return Inertia::render('menu/index', [
             // The server clock decides what "Today" means in the Updated column, not the device's.
@@ -42,7 +46,7 @@ class MenuItemController extends Controller
             'bundles' => $canBundles ? Bundles::listing() : null,
             // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
             'catalog' => $canBundles ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => $m->recipeLines->isEmpty() ? null : $m->portionCost()]) : [],
-            'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced) {
+            'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced, $ratings, $comments) {
                 $cost = $m->portionCost();
 
                 return [
@@ -60,6 +64,8 @@ class MenuItemController extends Controller
                     'show_in_qr' => $m->show_in_qr,
                     'allow_notes' => $m->allow_notes,
                     'updated_at' => $m->updated_at->toIso8601String(),
+                    'rating' => isset($ratings[$m->id]) ? ['avg' => round((float) $ratings[$m->id]->avg, 1), 'count' => (int) $ratings[$m->id]->n] : null,
+                    'comments' => ($comments[$m->id] ?? collect())->take(50)->map(fn ($r) => ['stars' => $r->stars, 'comment' => $r->comment, 'date' => $r->created_at->setTimezone('Asia/Jakarta')->toDateString()])->values(),
                     'cost' => $cost,
                     'margin' => $m->recipeLines->isNotEmpty() && $m->price > 0 ? (int) round(($m->price - $cost) / $m->price * 100) : null,
                     'recipe' => $m->recipeLines->map(fn (RecipeLine $l) => $l->only('ingredient_id', 'qty', 'unit_id'))->values(),

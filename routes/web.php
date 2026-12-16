@@ -9,7 +9,9 @@ use App\Http\Controllers\BannerController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FavouriteController;
 use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\Guest\FeedbackController;
 use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\KitchenController;
@@ -64,6 +66,12 @@ Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(funct
     Route::post('orders', 'store')->middleware('throttle:guest-order')->name('guest.orders.store');
 });
 
+// Feedback after paying: the unguessable token in the link is the only key. Guests share the wifi IP, so the budget is per token and IP like the rest.
+Route::prefix('f/{token}')->controller(FeedbackController::class)->group(function () {
+    Route::get('/', 'show')->middleware('throttle:guest-view')->name('guest.feedback');
+    Route::post('/', 'store')->middleware('throttle:guest-order')->name('guest.feedback.store');
+});
+
 Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
 // The only pages open to a user who must still choose their own PIN (plus logout above).
@@ -98,6 +106,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
+    Route::put('favourites/{menuItem}', [FavouriteController::class, 'add'])->middleware('can:pos.order')->name('favourites.add');
+    Route::delete('favourites/{menuItem}', [FavouriteController::class, 'remove'])->middleware('can:pos.order')->name('favourites.remove');
     Route::post('bills/{bill}/payments', [PaymentController::class, 'store'])->middleware('can:pos.order')->name('payments.store');
     Route::post('bills/{bill}/shares', [PaymentController::class, 'share'])->middleware('can:pos.order')->name('payments.share');
     Route::middleware('can:pos.order')->group(function () {

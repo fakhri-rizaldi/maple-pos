@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { CheckIcon, EditIcon, InfoIcon, MoreIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { CheckIcon, EditIcon, InfoIcon, MoreIcon, PlusIcon, StarIcon, TrashIcon } from '@/components/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
@@ -39,6 +39,8 @@ type Item = {
     is_available: boolean;
     show_in_qr: boolean;
     allow_notes: boolean;
+    rating: { avg: number; count: number } | null;
+    comments: { stars: number; comment: string; date: string }[];
     cost: number;
     margin: number | null;
     updated_at: string;
@@ -199,6 +201,7 @@ function Items({ now, items, categories, ingredients, units, views }: Omit<Props
                                                     <div className="min-w-0">
                                                         <div className="truncate text-body-strong">{i.name}</div>
                                                         <div className="truncate text-caption text-muted-foreground">{i.description}</div>
+                                                        {i.rating && <div className="flex items-center gap-1 text-caption text-subtle-foreground"><StarIcon size={11} filled className="text-warning-400" /> {i.rating.avg.toFixed(1)} ({i.rating.count})</div>}
                                                     </div>
                                                 </div>
                                             </TableCell>
@@ -472,6 +475,23 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                     </div>
                                 ),
                             },
+                            ...(item?.rating ? [{
+                                value: 'ratings',
+                                label: `Ratings ${item.rating.count}`,
+                                content: (
+                                    <div className="flex flex-col gap-3">
+                                        <p className="flex items-center gap-1.5 text-body-strong"><StarIcon size={16} filled className="text-warning-400" /> {item.rating.avg.toFixed(1)} from {item.rating.count} {item.rating.count === 1 ? 'rating' : 'ratings'}</p>
+                                        {item.comments.length === 0 && <p className="text-body text-muted-foreground">No comments yet.</p>}
+                                        {/* Guest text: always plain text, never markup. */}
+                                        {item.comments.map((c, k) => (
+                                            <div key={k} className="flex flex-col gap-0.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                                                <p className="text-caption text-muted-foreground">{'★'.repeat(c.stars)} · {c.date}</p>
+                                                <p className="text-body [overflow-wrap:anywhere] whitespace-pre-wrap">{c.comment}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ),
+                            }] : []),
                         ]}
                     />
                     <div className="mt-auto flex items-center justify-end gap-2.5">

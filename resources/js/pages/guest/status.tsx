@@ -9,7 +9,7 @@ import type { BundleTag } from '@/lib/bundles';
 import { cn } from '@/lib/utils';
 
 type Line = BundleTag & { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null };
-type Order = { id: number; number: string; status: string; reject_reason: string | null; lines: Line[] };
+type Order = { id: number; number: string; status: string; reject_reason: string | null; feedback_url: string | null; lines: Line[] };
 
 const STEPS = [
     ['waiting', 'Waiting', 'Sent to the cashier, waiting to be accepted'],
@@ -25,14 +25,16 @@ export default function Status({ order }: { order: Order }) {
     const [bill, setBill] = useState(false);
     const [gone, setGone] = useState(false);
     const final = FINAL.includes(order.status);
+    // A served order stays on screen until the bill is paid, which is when "Rate your food" appears.
+    const done = ['rejected', 'voided'].includes(order.status) || !!order.feedback_url;
 
     // Guests poll every 10 s (no websocket for guests). A 404 means the QR token changed or the table closed: stop for good.
     useEffect(() => {
-        if (final || gone) return;
+        if (done || gone) return;
         const onHttpException = (r: { status: number }) => (r.status === 404 ? (setGone(true), false) : undefined);
         const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order'], onHttpException }), 10_000);
         return () => clearInterval(id);
-    }, [final, gone]);
+    }, [done, gone]);
 
     if (gone) {
         return (
@@ -86,6 +88,7 @@ export default function Status({ order }: { order: Order }) {
                     ))}
                 </div>
 
+                {order.feedback_url && <Button asChild><a href={order.feedback_url}>Rate your food</a></Button>}
                 <Button variant="outline" onClick={() => setBill(true)}>My table's bill</Button>
                 <Button variant="ghost" onClick={() => router.visit(`/t/${token}`)}>Order more</Button>
             </div>

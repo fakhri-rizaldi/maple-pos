@@ -19,7 +19,7 @@ export function printerPrefs(): PrinterPrefs {
 
 export const savePrinterPrefs = (prefs: PrinterPrefs) => localStorage.setItem(KEY, JSON.stringify(prefs));
 
-const headers = () => ({ Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '') });
+export const headers = () => ({ Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '') });
 
 async function load() {
     const { default: qz } = await import('qz-tray');
