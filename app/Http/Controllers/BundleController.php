@@ -107,7 +107,7 @@ class BundleController extends Controller
 
         try {
             DB::transaction(function () use ($bundle, $data, $newPhoto, $changePhoto) {
-                $bundle->fill($data)->save();
+                $bundle->fill(array_merge($data, ['days' => array_map('intval', $data['days'])]))->save();
                 $changePhoto && $bundle->forceFill(['photo_path' => $newPhoto])->save();
                 // Order lines point at the bundle, not at its parts, so the parts are simply rewritten.
                 $bundle->items()->delete();

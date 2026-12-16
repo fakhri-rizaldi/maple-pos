@@ -3,6 +3,7 @@
 use App\Models\AuditLog;
 use App\Models\Bundle;
 use App\Models\OrderLine;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
@@ -308,7 +309,10 @@ function bundleForm(array $over = []): array
 
 it('creates, updates, toggles and deletes bundles for master.bundles only', function () {
     $this->actingAs($this->kasir)->post('/bundles', bundleForm())->assertForbidden();
+    $this->actingAs($this->kasir)->put("/bundles/{$this->combo->id}", bundleForm())->assertForbidden();
     $this->actingAs($this->kasir)->post("/bundles/{$this->combo->id}/toggle")->assertForbidden();
+    $this->actingAs($this->kasir)->delete("/bundles/{$this->combo->id}")->assertForbidden();
+    expect($this->combo->fresh())->not->toBeNull()->name->toBe('Combo');
 
     $this->actingAs($this->owner)->post('/bundles', bundleForm())->assertSessionHasNoErrors();
     $b = Bundle::firstWhere('name', 'Breakfast');
@@ -342,4 +346,81 @@ it('deactivates instead of deleting a bundle that was ordered', function () {
     $this->actingAs($this->owner)->delete("/bundles/{$this->combo->id}");
 
     expect($this->combo->fresh())->is_active->toBeFalse()->and(Bundles::listing()[0]['referenced'])->toBeTrue();
+});
+
+it('never goes below zero when a negative option delta outweighs the price', function () {
+    $size = $this->burger->optionGroups()->create(['name' => 'Size', 'min_select' => 1, 'max_select' => 1, 'sort' => 0]);
+    $deal = $size->choices()->create(['name' => 'Voucher', 'price_delta' => -90000, 'sort' => 0, 'is_active' => true]);
+    $req = comboReq();
+    $req['picks']['choices'] = [$this->combo->items->first()->id => [$deal->id]];
+    $order = bundleOrder([$req]);
+
+    expect($order->lines->pluck('unit_price')->min())->toBeGreaterThanOrEqual(0)->and($order->lines->sum('unit_price'))->toBe(0)
+        ->and(array_sum(Bundles::shares(max(0, -5000), [10000, 12000])))->toBe(0);
+});
+
+it('puts the bundle note on the first unit that takes notes, or refuses it', function () {
+    $this->icedTea->update(['allow_notes' => true]); // the burger (first unit) does not
+    $order = bundleOrder([comboReq(over: ['note' => 'no ice'])]);
+    expect($order->lines->firstWhere('menu_item_id', $this->icedTea->id)->note)->toBe('no ice')->and($order->lines->whereNotNull('note'))->toHaveCount(1);
+
+    $this->icedTea->update(['allow_notes' => false]);
+    expect(fn () => bundleOrder([comboReq(over: ['note' => 'no ice'])]))->toThrow(ValidationException::class, 'note');
+    expect(bundleOrder([comboReq()])->lines->whereNotNull('note'))->toHaveCount(0); // no note, nothing to refuse
+});
+
+it('answers 422, never 500, to malformed picks on the public QR endpoint', function (array $picks) {
+    alwaysOpen();
+    $res = $this->postJson("/t/{$this->table->qr_token}/orders", ['idempotency_key' => (string) Str::uuid(), 'guest_name' => 'Budi', 'bundles' => [['bundle_id' => $this->combo->id, 'qty' => 1, 'picks' => $picks]]]);
+
+    $res->assertStatus(422);
+    expect(OrderLine::count())->toBe(0);
+})->with(fn () => [
+    'groups a string' => [['groups' => 'x']],
+    'group entries a scalar' => [['groups' => [1 => 5]]],
+    'entry a scalar' => [['groups' => [1 => [5]]]],
+    'choice_ids a string' => [['groups' => [1 => [['option_id' => 1, 'choice_ids' => '5']]]]],
+    'choice id not an integer' => [['groups' => [1 => [['option_id' => 1, 'choice_ids' => [[1]]]]]]],
+    'option_id an array' => [['groups' => [1 => [['option_id' => [1, 2]]]]]],
+    'option_id missing' => [['groups' => [1 => [['choice_ids' => []]]]]],
+    'choices a string' => [['choices' => 'x']],
+    'choices entries a scalar' => [['choices' => [1 => 5]]],
+    'choices ids an array' => [['choices' => [1 => [[1]]]]],
+]);
+
+it('refuses a bad bundle request with an error on that bundle', function () {
+    $e = null;
+    try {
+        bundleOrder([comboReq(), comboReq(over: ['picks' => ['groups' => []]])]);
+    } catch (ValidationException $e) {
+    }
+
+    expect(array_keys($e->errors()))->each->toStartWith('bundles');
+});
+
+it('stores the days of a multipart save as integers', function () {
+    $this->actingAs($this->owner)->post('/bundles', bundleForm(['days' => ['2', '1']]))->assertSessionHasNoErrors();
+
+    expect(DB::table('bundles')->where('name', 'Breakfast')->value('days'))->toBe('[2, 1]');
+});
+
+it('counts the units of a fixed item when judging sold out', function () {
+    $b = makeBundle(['name' => 'Double'], false);
+    $b->items()->create(['menu_item_id' => $this->burger->id, 'qty' => 2]);
+    $this->bun->forceFill(['stock_qty' => 1])->save();
+
+    expect(Bundles::soldOutIds())->toBe([$b->id]); // the combo needs 1 bun, the double 2
+    $this->bun->forceFill(['stock_qty' => 2])->save();
+    expect(Bundles::soldOutIds())->toBe([]);
+});
+
+it('counts a voided bundle once towards the voids limit', function () {
+    Setting::put('notify_voids_per_shift', 1);
+    $order = bundleOrder([comboReq()]);
+    OrderService::voidLines($order, [$order->lines[0]->id], 'Mistake', $this->kasir); // 2 lines, 1 bundle
+    expect(DB::table('notifications')->where('event', 'many_voids')->count())->toBe(0);
+
+    $second = bundleOrder([comboReq()]);
+    OrderService::voidLines($second, [$second->lines[0]->id], 'Mistake', $this->kasir);
+    expect(DB::table('notifications')->where('event', 'many_voids')->count())->toBeGreaterThan(0);
 });

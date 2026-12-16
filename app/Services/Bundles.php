@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Bundle;
+use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Setting;
 use Carbon\CarbonImmutable;
@@ -48,7 +49,7 @@ class Bundles
 
         $deltas = array_map(fn ($u) => (int) $u[0]->optionGroups->flatMap->choices->whereIn('id', $u[1])->sum('price_delta'), $units);
         $normal = array_map(fn ($u, $d) => max(0, $u[0]->price + $d), $units, $deltas);
-        $shares = self::shares($b->price + array_sum(array_column($units, 2)) + array_sum($deltas), $normal);
+        $shares = self::shares(max(0, $b->price + array_sum(array_column($units, 2)) + array_sum($deltas)), $normal); // negative deltas never pay the guest
         $group = (string) Str::uuid();
 
         return array_map(fn ($u, $share) => [
@@ -104,8 +105,9 @@ class Bundles
     public static function soldOutIds(): array
     {
         $out = Availability::soldOutItemIds();
+        $stock = Ingredient::pluck('stock_qty', 'id');
 
-        return self::load()->filter(fn (Bundle $b) => self::soldOut($b, $out))->pluck('id')->values()->all();
+        return self::load()->filter(fn (Bundle $b) => self::soldOut($b, $out, $stock))->pluck('id')->values()->all();
     }
 
     /**
@@ -126,12 +128,13 @@ class Bundles
 
     private static function load()
     {
-        return Bundle::with('items.menuItem.optionGroups.choices', 'groups.options.menuItem.optionGroups.choices')->orderBy('name')->get();
+        return Bundle::with('items.menuItem.optionGroups.choices', 'items.menuItem.recipeLines', 'groups.options.menuItem.optionGroups.choices')->orderBy('name')->get();
     }
 
     private static function rows($bundles): array
     {
         $out = Availability::soldOutItemIds();
+        $stock = Ingredient::pluck('stock_qty', 'id');
         $disabled = Availability::disabledChoiceIds();
         $used = DB::table('order_lines')->whereNotNull('bundle_id')->distinct()->pluck('bundle_id');
         $item = fn (MenuItem $i) => ['menu_item_id' => $i->id, 'name' => $i->name, 'price' => $i->price, 'allow_notes' => $i->allow_notes,
@@ -142,16 +145,25 @@ class Bundles
         return $bundles->map(fn (Bundle $b) => $b->only('id', 'name', 'description', 'price', 'days', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'show_pos', 'show_qr', 'show_banner', 'is_active') + [
             'photo_url' => $b->photo_path ? Storage::disk('public')->url($b->photo_path) : null,
             'referenced' => $used->contains($b->id),
-            'sold_out' => self::soldOut($b, $out),
+            'sold_out' => self::soldOut($b, $out, $stock),
             'items' => $b->items->map(fn ($bi) => ['id' => $bi->id, 'qty' => $bi->qty] + $item($bi->menuItem))->values()->all(),
             'groups' => $b->groups->map(fn ($g) => $g->only('id', 'name', 'pick') + ['options' => $g->options->map(fn ($o) => ['id' => $o->id, 'upcharge' => $o->upcharge,
                 'sold_out' => self::gone($o->menuItem, $out)] + $item($o->menuItem))->values()->all()])->values()->all(),
         ])->values()->all();
     }
 
-    private static function soldOut(Bundle $b, array $out): bool
+    /** A fixed item is gone, or the stock does not cover all its units together (2 burgers on one bun), or a group has no option left. */
+    private static function soldOut(Bundle $b, array $out, $stock): bool
     {
+        $needs = [];
+        foreach ($b->items as $bi) {
+            foreach ($bi->menuItem->recipeLines->groupBy('ingredient_id')->map->sum('base_qty') as $id => $need) { // no ingredientNeeds(): it queries per call
+                $needs[$id] = ($needs[$id] ?? 0) + $need * $bi->qty;
+            }
+        }
+
         return $b->items->contains(fn ($bi) => self::gone($bi->menuItem, $out))
+            || collect($needs)->contains(fn ($need, $id) => $need > ($stock[$id] ?? 0) + 1e-9)
             || $b->groups->contains(fn ($g) => $g->options->reject(fn ($o) => self::gone($o->menuItem, $out))->isEmpty());
     }
 
