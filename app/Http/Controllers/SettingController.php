@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Setting;
 use App\Services\Audit;
+use App\Services\Customers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +16,10 @@ use Inertia\Response;
 class SettingController extends Controller
 {
     /** Field groups by the permission that edits them. */
-    private const OUTLET = ['outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days'];
+    private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days'];
+
+    /** Wi-Fi of the table tents (settings.outlet too), edited on Tables; never sent to the Settings page or any shared prop. */
+    private const WIFI = ['wifi_name', 'wifi_password'];
 
     private const PRINTER = ['paper_width', 'receipt_footer'];
 
@@ -23,15 +27,18 @@ class SettingController extends Controller
     {
         $outlet = $request->user()->can('settings.outlet');
         $printer = $request->user()->can('settings.printer');
+        $notifications = $request->user()->can('settings.notifications');
         $keys = [...($outlet ? self::OUTLET : []), ...($printer ? self::PRINTER : [])];
         $logo = Setting::get('logo_path');
+        $mark = Setting::get('mark_path');
 
         return Inertia::render('settings/index', [
-            'settings' => collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all()
-                + ($outlet ? ['logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'queue_display_token' => Setting::get('queue_display_token')] : []),
-            'can' => ['outlet' => $outlet, 'printer' => $printer],
+            'settings' => [...collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all(), ...($outlet ? ['outlet_whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '', 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'mark_url' => $mark ? Storage::disk('public')->url($mark) : null,
+                    'queue_display_token' => Setting::get('queue_display_token')] : [])],
+            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications],
+            'notifications' => $notifications ? NotificationSettingController::props() : null,
             // Outlet identity is on every receipt, so the preview shows it to printer-only users too.
-            'outlet' => ['name' => Setting::get('outlet_name'), 'address' => Setting::get('outlet_address'), 'phone' => Setting::get('outlet_phone'), 'instagram' => Setting::get('outlet_instagram'),
+            'outlet' => ['name' => Setting::get('outlet_name'), 'address' => Setting::get('outlet_address'), 'phone' => Setting::get('outlet_phone'), 'instagram' => Setting::get('outlet_instagram'), 'whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '',
                 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null],
         ]);
     }
@@ -47,10 +54,16 @@ class SettingController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_if(($request->hasAny(self::OUTLET) || $request->hasFile('logo')) && $user->cannot('settings.outlet'), 403);
+        abort_if(($request->hasAny([...self::OUTLET, ...self::WIFI]) || $request->hasFile('logo') || $request->hasFile('mark_logo')) && $user->cannot('settings.outlet'), 403);
         abort_if($request->hasAny(self::PRINTER) && $user->cannot('settings.printer'), 403);
 
         $data = $request->validate([
+            'app_name' => ['sometimes', 'required', 'string', 'max:40'],
+            'short_name' => ['sometimes', 'required', 'string', 'max:30'],
+            'outlet_whatsapp' => ['sometimes', 'nullable', 'string', 'max:30', fn ($a, $v, $fail) => $v === null || $v === '' || preg_match(Customers::PHONE_RULE, preg_replace('/[\s\-]+/', '', $v)) || $fail('Enter a valid phone number.')],
+            // 32 and 63 are the longest a Wi-Fi name and a WPA password can be. A password needs its network.
+            'wifi_name' => ['nullable', 'string', 'max:32', 'required_with:wifi_password'],
+            'wifi_password' => ['nullable', 'string', 'max:63'],
             'outlet_name' => ['sometimes', 'required', 'string', 'max:100'],
             'outlet_address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'outlet_phone' => ['sometimes', 'nullable', 'string', 'max:30'],
@@ -69,7 +82,11 @@ class SettingController extends Controller
             'receipt_footer' => ['sometimes', 'nullable', 'string', 'max:200'],
             // SVG is rejected on purpose: it can carry scripts and there is no sanitiser installed.
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'mark_logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
         ]);
+        isset($data['outlet_whatsapp']) && $data['outlet_whatsapp'] = Customers::normalizePhone($data['outlet_whatsapp']) ?? '';
+        // No network name, no password (the tent prints neither).
+        array_key_exists('wifi_name', $data) && blank($data['wifi_name']) && $data['wifi_password'] = '';
 
         foreach (['rounding', 'paper_width', 'kitchen_late_minutes'] as $k) {
             isset($data[$k]) && $data[$k] = (int) $data[$k];
@@ -80,12 +97,14 @@ class SettingController extends Controller
         if (isset($data['open_days'])) {
             $data['open_days'] = collect($data['open_days'])->map(fn ($d) => (int) $d)->sort()->values()->all();
         }
-        if ($request->hasFile('logo')) {
-            $data['logo_path'] = $request->file('logo')->store('logos', 'public');
-            $old = Setting::get('logo_path');
-            $old && Storage::disk('public')->delete($old);
+        foreach (['logo' => 'logo_path', 'mark_logo' => 'mark_path'] as $field => $key) {
+            if ($request->hasFile($field)) {
+                $data[$key] = $request->file($field)->store('logos', 'public');
+                $old = Setting::get($key);
+                $old && Storage::disk('public')->delete($old);
+            }
+            unset($data[$field]);
         }
-        unset($data['logo']);
 
         $changed = [];
         foreach ($data as $key => $value) {

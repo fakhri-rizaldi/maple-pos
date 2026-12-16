@@ -23,6 +23,13 @@ K = {
  'customers-all': ('24 Screens · Customers', 'Customers / All customers', '/customers', 'list'),
  'customers-detail': ('24 Screens · Customers', 'Customers / Customer detail', '/customers', 'detail panel open'),
  'customers-remove-data': ('24 Screens · Customers', 'Customers / Remove personal data', '/customers', 'Remove personal data confirmation'),
+ 'attendance-overview': ('19 Screens · Attendance', 'Attendance / Overview', '/reports/attendance', 'week 1, closed week'),
+ 'attendance-current-week': ('19 Screens · Attendance', 'Attendance / Current week', '/reports/attendance', 'week 2, in progress'),
+ 'attendance-staff-detail': ('19 Screens · Attendance', 'Attendance / Staff detail', '/reports/attendance', 'staff side panel open'),
+ 'attendance-change-shift': ('19 Screens · Attendance', 'Attendance / Change shift', '/reports/attendance', 'Change shift dialog, swap picked'),
+ 'notifications-owner-bell': ('32 Screens · Notifications', 'Notifications / Owner bell', '/dashboard', 'bell panel open'),
+ 'notifications-cashier-popups': ('32 Screens · Notifications', 'Notifications / Cashier popups', '/pos', 'three popups'),
+ 'settings-notifications': ('32 Screens · Notifications', 'Settings / Notifications', '/settings', 'Notifications section'),
 }
 TIME = re.compile(r'\d{1,2}:\d{2}|\b(Today|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d\d\b|\bthis month\b', re.I)
 

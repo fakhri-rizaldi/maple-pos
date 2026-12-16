@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Services\BusinessDay;
 use App\Services\Csv;
 use App\Services\OpeningHours;
+use App\Services\SalesFigures;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,10 +53,10 @@ class SalesReportController extends Controller
         $pTo = $from->subDay();
         $pFrom = $pTo->subDays($days - 1);
 
-        $cur = $this->window($from, $to);
-        $prev = $this->window($pFrom, $pTo);
-        $a = $this->figures($cur);
-        $b = $this->figures($prev);
+        $cur = SalesFigures::window($from, $to);
+        $prev = SalesFigures::window($pFrom, $pTo);
+        $a = SalesFigures::figures($cur);
+        $b = SalesFigures::figures($prev);
         $pct = fn (int $c, int $p) => $p === 0 ? null : round(($c - $p) / $p * 100, 1);
         $avg = fn (array $f) => $f['orders'] ? intdiv($f['net'], $f['orders']) : 0;
         $kpi = fn (string $k) => ['value' => $a[$k], 'change_pct' => $pct($a[$k], $b[$k])];
@@ -86,8 +87,8 @@ class SalesReportController extends Controller
     {
         [, , $from, $to, $days] = $this->span($request);
         $pFrom = $from->subDays($days);
-        $cur = $this->window($from, $to);
-        $f = $this->figures($cur);
+        $cur = SalesFigures::window($from, $to);
+        $f = SalesFigures::figures($cur);
         $summary = ['Gross sales' => $f['gross'], 'Discounts' => $f['discounts'], 'Service' => $f['service'], 'Tax' => $f['tax'], 'Rounding' => $f['rounding'], 'Total' => $f['total'],
             'Refunds' => $f['refunds'], 'Net sales' => $f['net'], 'Orders' => $f['orders'], 'Dine in orders' => $f['dine_in'], 'Takeaway orders' => $f['takeaway']];
 
@@ -120,29 +121,6 @@ class SalesReportController extends Controller
         });
     }
 
-    /** [start, end) of a run of business days. */
-    private function window(CarbonImmutable $from, CarbonImmutable $to): array
-    {
-        $at = fn (CarbonImmutable $d) => CarbonImmutable::parse($d->toDateString().' '.Setting::get('business_day_start'), 'Asia/Jakarta');
-
-        return [$at($from), $at($to->addDay())];
-    }
-
-    /** gross = subtotal before line discounts; total = gross − discounts + service + tax + rounding; net = total − refunds paid out in the window. */
-    private function figures(array $w): array
-    {
-        $lineDiscounts = DB::table('order_lines')->whereNotNull('payment_id')->groupBy('payment_id')->selectRaw('payment_id, sum(discount_amount) as d');
-        $r = DB::table('payments')->join('bills', 'bills.id', '=', 'payments.bill_id')->leftJoinSub($lineDiscounts, 'ld', 'ld.payment_id', '=', 'payments.id')
-            ->where('payments.created_at', '>=', $w[0])->where('payments.created_at', '<', $w[1])
-            ->selectRaw("coalesce(sum(payments.subtotal + coalesce(ld.d, 0)), 0) as gross, coalesce(sum(coalesce(ld.d, 0) + payments.bill_discount_amount), 0) as discounts,
-                coalesce(sum(payments.service), 0) as service, coalesce(sum(payments.tax), 0) as tax, coalesce(sum(payments.rounding), 0) as rounding, coalesce(sum(payments.total), 0) as total,
-                count(distinct payments.bill_id) as orders, count(distinct payments.bill_id) filter (where bills.type = 'dine_in') as dine_in, count(distinct payments.bill_id) filter (where bills.type = 'takeaway') as takeaway")->first();
-        $ref = DB::table('payments')->where('refunded_at', '>=', $w[0])->where('refunded_at', '<', $w[1])->selectRaw('coalesce(sum(total), 0) as amount, count(*) as n')->first();
-        $f = array_map('intval', (array) $r);
-
-        return [...$f, 'refunds' => (int) $ref->amount, 'refund_count' => (int) $ref->n, 'net' => $f['total'] - (int) $ref->amount];
-    }
-
     /** Payments by method (generic: whatever methods exist), biggest first. */
     private function methods(array $w): array
     {
@@ -162,7 +140,7 @@ class SalesReportController extends Controller
         // Hours are the shop clock; they are listed in trading order (04, 05 ... 23, 00 ... 03).
         $key = $hourly ? '(extract(hour from %s)::int)' : "((%s - interval '$shift')::date)";
         $series = function (CarbonImmutable $f, CarbonImmutable $t) use ($key): array {
-            $w = $this->window($f, $t);
+            $w = SalesFigures::window($f, $t);
             $bucket = fn (string $col) => sprintf($key, $col);
             $sales = DB::table('payments')->where('created_at', '>=', $w[0])->where('created_at', '<', $w[1])->groupByRaw($bucket('created_at'))->selectRaw($bucket('created_at').' as b, sum(total) as t')->pluck('t', 'b');
             $refunds = DB::table('payments')->where('refunded_at', '>=', $w[0])->where('refunded_at', '<', $w[1])->groupByRaw($bucket('refunded_at'))->selectRaw($bucket('refunded_at').' as b, sum(total) as t')->pluck('t', 'b');

@@ -11,13 +11,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
+import { NotificationsPanel, type NotificationSettings } from '@/components/notifications/settings-panel';
 
 type S = {
+    app_name?: string;
+    short_name?: string;
+    outlet_whatsapp?: string;
     outlet_name?: string;
     outlet_address?: string;
     outlet_phone?: string;
     outlet_instagram?: string;
     logo_url?: string | null;
+    mark_url?: string | null;
     tax_rate?: number;
     rounding?: number;
     service_rate?: number;
@@ -31,7 +36,7 @@ type S = {
     paper_width?: number;
     receipt_footer?: string;
 };
-type Key = Exclude<keyof S, 'logo_url' | 'queue_display_token' | 'open_days'>;
+type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'open_days'>;
 
 const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
@@ -41,6 +46,7 @@ const SECTIONS = [
     { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },
     { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', sub: 'When an order counts as late on the Kitchen Display.', outlet: true },
     { id: 'queue', title: 'Queue display', hint: 'TV link', sub: 'The link the pickup TV opens.', outlet: true },
+    { id: 'notifications', title: 'Notifications', hint: 'Bell alerts per role', sub: '', outlet: 'notifications' },
     { id: 'appearance', title: 'Appearance', hint: 'Light or dark', sub: 'Stored on this device only.', outlet: null },
 ];
 
@@ -55,6 +61,43 @@ const SAMPLE: ReceiptData = {
     subtotal: 150000, bill_discount: 0, service: 0, tax: 15000, rounding: 0, total: 165000, received: 165000, change: 0, refunded: false,
 };
 
+/** One logo slot of Settings > General: preview, words and a Replace button that picks a file (sent with Save changes). */
+function LogoCard({ field, title, hint, src, fallback, tile, error, onPick }: { field: string; title: string; hint: string; src?: string | null; fallback: React.ReactNode; tile?: boolean; error?: string; onPick: (f: File, url: string) => void }) {
+    const input = useRef<HTMLInputElement>(null);
+
+    return (
+        <div className="flex items-center gap-4 rounded-lg border border-border p-4">
+            <div className="flex h-[88px] w-[120px] shrink-0 items-center justify-center rounded-md bg-secondary">
+                {src ? <img src={src} alt={`Current ${title}`} className={cn('object-contain', tile ? 'size-16 rounded-md' : 'max-h-[60px] max-w-[100px]')} /> : fallback}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+                <span className="text-body-strong">{title}</span>
+                <span className="text-caption text-muted-foreground">{hint}</span>
+                <input
+                    ref={input}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="sr-only"
+                    aria-label={`Upload ${title}`}
+                    data-field={field}
+                    onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        f && onPick(f, URL.createObjectURL(f));
+                    }}
+                />
+                <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
+                    <UploadIcon /> Replace
+                </Button>
+                {error && (
+                    <span role="alert" className="text-caption text-destructive">
+                        {error}
+                    </span>
+                )}
+            </div>
+        </div>
+    );
+}
+
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
     return (
         <section className="flex flex-col gap-3 border-t border-border pt-4">
@@ -64,15 +107,15 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     );
 }
 
-export default function Settings({ settings, can, outlet }: { settings: S; can: { outlet: boolean; printer: boolean }; outlet: ReceiptOutlet }) {
+export default function Settings({ settings, can, outlet, notifications }: { settings: S; can: { outlet: boolean; printer: boolean; notifications: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null }) {
     const { appearance, updateAppearance } = useAppearance();
-    const sections = SECTIONS.filter((s) => (s.outlet === null || (s.outlet ? can.outlet : can.printer)));
-    const [active, setActive] = useState(sections[0].id);
-    const { logo_url, queue_display_token, ...values } = settings;
+    const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet ? can.outlet : can.printer));
+    // ?section=notifications deep-links a section (the bell's "Notification settings").
+    const [active, setActive] = useState(() => sections.find((s) => s.id === new URLSearchParams(window.location.search).get('section'))?.id ?? sections[0].id);
+    const { logo_url, mark_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
-    const form = useForm<Record<string, string | number | number[] | File | null>>({ ...values, logo: null, _method: 'put' } as Record<string, string | number | number[] | File | null>);
-    const [logoPreview, setLogoPreview] = useState<string>();
-    const logoInput = useRef<HTMLInputElement>(null);
+    const form = useForm<Record<string, string | number | number[] | File | null>>({ ...values, logo: null, mark_logo: null, _method: 'put' } as Record<string, string | number | number[] | File | null>);
+    const [previews, setPreviews] = useState<{ logo?: string; mark_logo?: string }>({});
     const section = sections.find((s) => s.id === active);
     const text = (key: Key, label: string, props: React.ComponentProps<typeof Input> = {}) => (
         <Input label={label} value={String(form.data[key] ?? '')} onChange={(e) => form.setData(key, e.target.value)} error={form.errors[key]} {...props} />
@@ -98,7 +141,6 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
     );
     const queueUrl = `${window.location.origin}/queue?token=${queue_display_token}`;
 
-    const logo = logoPreview ?? logo_url ?? undefined;
     const paperWidth = Number(form.data.paper_width ?? 80);
 
     return (
@@ -124,15 +166,15 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                             </button>
                         ))}
                     </nav>
-                    <form
+                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : <form
                         onSubmit={(e) => {
                             e.preventDefault();
                             form.post('/settings', {
                                 forceFormData: true,
                                 preserveScroll: true,
                                 onSuccess: () => {
-                                    form.setData('logo', null);
-                                    setLogoPreview(undefined);
+                                    form.setData((d) => ({ ...d, logo: null, mark_logo: null }));
+                                    setPreviews({});
                                 },
                             });
                         }}
@@ -154,51 +196,46 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                         {active === 'general' && (
                             <>
                                 <Group title="App identity">
-                                    <div className="grid gap-3 md:grid-cols-3">
-                                        <div aria-hidden /> {/* App name: not built */}
+                                    <div className="grid gap-3 md:grid-cols-[1fr_1fr_180px]">
+                                        {text('app_name', 'App name', { maxLength: 40 })}
                                         {text('outlet_name', 'Restaurant name')}
-                                        <div aria-hidden /> {/* Short name: not built */}
+                                        {text('short_name', 'Short name', { maxLength: 30 })}
                                     </div>
                                 </Group>
                                 <Group title="Logo">
                                     <div className="grid gap-4 md:grid-cols-2">
-                                        <div className="flex items-center gap-4 rounded-lg border border-border p-4">
-                                            <div className="flex h-[88px] w-[120px] shrink-0 items-center justify-center rounded-md bg-secondary">
-                                                {logo ? <img src={logo} alt="Current logo" className="max-h-[60px] max-w-[100px] object-contain" /> : <Logo variant="full" className="[&_img]:h-[30px]" />}
-                                            </div>
-                                            <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-                                                <span className="text-body-strong">Full logo · transparent</span>
-                                                <span className="text-caption text-muted-foreground">Shown on receipts. PNG or JPG, at least 512 px wide, up to 2 MB.</span>
-                                                <input
-                                                    ref={logoInput}
-                                                    type="file"
-                                                    accept="image/png,image/jpeg"
-                                                    className="sr-only"
-                                                    aria-label="Upload logo"
-                                                    onChange={(e) => {
-                                                        const f = e.target.files?.[0];
-                                                        if (!f) return;
-                                                        form.setData('logo', f);
-                                                        setLogoPreview(URL.createObjectURL(f));
-                                                    }}
-                                                />
-                                                <Button type="button" variant="outline" size="sm" onClick={() => logoInput.current?.click()}>
-                                                    <UploadIcon /> Replace
-                                                </Button>
-                                                {form.errors.logo && (
-                                                    <span role="alert" className="text-caption text-destructive">
-                                                        {form.errors.logo}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
+                                        <LogoCard
+                                            field="logo"
+                                            title="Full logo · transparent"
+                                            hint="Sidebar, login, receipts. PNG or JPG, at least 512 px wide, up to 2 MB."
+                                            src={previews.logo ?? logo_url}
+                                            fallback={<Logo variant="full" className="[&_img]:h-[30px]" />}
+                                            error={form.errors.logo}
+                                            onPick={(f, url) => {
+                                                form.setData('logo', f);
+                                                setPreviews((p) => ({ ...p, logo: url }));
+                                            }}
+                                        />
+                                        <LogoCard
+                                            field="mark_logo"
+                                            title="Mark · on tile"
+                                            hint="App icon, favicon, Kitchen Display. Square, at least 512 × 512 px."
+                                            src={previews.mark_logo ?? mark_url}
+                                            tile
+                                            fallback={<Logo variant="mark" background="tile" className="size-16 [&_img]:drop-shadow-none" />}
+                                            error={form.errors.mark_logo}
+                                            onPick={(f, url) => {
+                                                form.setData('mark_logo', f);
+                                                setPreviews((p) => ({ ...p, mark_logo: url }));
+                                            }}
+                                        />
                                     </div>
                                 </Group>
                                 <Group title="Address and contact">
                                     {text('outlet_address', 'Address')}
                                     <div className="grid gap-3 md:grid-cols-3">
                                         {text('outlet_phone', 'Phone', { type: 'tel' })}
-                                        <div aria-hidden /> {/* WhatsApp: not built */}
+                                        {text('outlet_whatsapp', 'WhatsApp', { type: 'tel', placeholder: '0812 7180 2233' })}
                                         {text('outlet_instagram', 'Instagram', { placeholder: '@themaple.bgc' })}
                                     </div>
                                 </Group>
@@ -314,7 +351,7 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                                 </Button>
                             </div>
                         )}
-                    </form>
+                    </form>}
                 </div>
             </div>
         </>

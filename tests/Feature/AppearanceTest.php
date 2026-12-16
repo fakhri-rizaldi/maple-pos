@@ -30,7 +30,7 @@ it('applies dark from the cookie on first paint', function () {
 it('lets Dapur open Settings but only Appearance', function () {
     ($this->as)('Dapur');
 
-    $this->get('/settings')->assertOk()->assertInertia(fn ($p) => $p->where('can', ['outlet' => false, 'printer' => false])->where('settings', []));
+    $this->get('/settings')->assertOk()->assertInertia(fn ($p) => $p->where('can', ['outlet' => false, 'printer' => false, 'notifications' => false])->where('settings', []));
     $this->put('/settings', ['outlet_name' => 'X'])->assertForbidden();
     $this->put('/settings', ['paper_width' => 58])->assertForbidden();
     $this->post('/settings/appearance', ['appearance' => 'dark'])->assertRedirect();

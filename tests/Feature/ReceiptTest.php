@@ -29,6 +29,7 @@ it('renders the receipt with outlet info, lines, discounts, tax, rounding, total
     Setting::put('outlet_address', 'Jl. Taman Kemang No. 12');
     Setting::put('outlet_phone', '021 7180 2233');
     Setting::put('outlet_instagram', '@themaple.bgc');
+    Setting::put('outlet_whatsapp', '6281271802233');
     Setting::put('paper_width', 58);
     Carbon::setTestNow('2026-12-10 06:05:00 UTC'); // 13:05 in Jakarta
     $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Tazrin', 'lines' => [
@@ -46,6 +47,7 @@ it('renders the receipt with outlet info, lines, discounts, tax, rounding, total
         ->where('outlet.address', 'Jl. Taman Kemang No. 12')
         ->where('outlet.phone', '021 7180 2233')
         ->where('outlet.instagram', '@themaple.bgc')
+        ->where('outlet.whatsapp', '0812 7180 2233')
         ->where('footer', 'Thank you for playing with us! · See you next game.')
         ->where('receipt.orders', [$order->number])
         ->where('receipt.date', '10 Dec 2026 · 13:05')

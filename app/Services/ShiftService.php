@@ -42,6 +42,13 @@ class ShiftService
             return DB::transaction(function () use ($by, $openingCash, $key) {
                 $shift = Shift::forceCreate(['opened_by' => $by->id, 'opened_at' => now(), 'opening_cash' => $openingCash, 'idempotency_key' => $key]);
                 Audit::log('shift.opened', $shift, ['opening_cash' => $openingCash]);
+                // Opening the till also clocks the opener in (nothing changes when already in). A savepoint, so a failure here neither
+                // aborts the till's transaction nor passes for "a shift is already open"; it is reported and the till still opens.
+                try {
+                    DB::transaction(fn () => AttendanceService::clockIn($by));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
 
                 return $shift;
             });
@@ -90,6 +97,10 @@ class ShiftService
             }
             $s->forceFill(['closed_by' => $by->id, 'counted_cash' => $counted, 'expected_cash' => $expected, 'difference' => $difference, 'close_note' => $note ?: null])->save();
             Audit::log('shift.closed', $s, ['expected_cash' => $expected, 'counted_cash' => $counted, 'difference' => $difference, 'note' => $note ?: null]);
+            // Short or over, the size counts: a limit of 0 tells about every difference.
+            abs($difference) > NotifyEvents::limit('notify_cash_difference') && Notify::safely(fn () => Notify::event('cash_difference', [
+                'title' => 'Cash difference at close shift', 'detail' => ($difference < 0 ? 'Short Rp ' : 'Over Rp ').number_format(abs($difference), 0, ',', '.').' · closed by '.$by->name.($note ? " · $note" : ''),
+                'subject' => "cash:{$s->id}", 'action' => ['label' => 'View shifts', 'url' => '/shifts']], "cash:{$s->id}"));
 
             return $s;
         });

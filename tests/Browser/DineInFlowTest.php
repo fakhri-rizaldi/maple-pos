@@ -117,7 +117,7 @@ it('makes the cashier start a shift on the POS before an order can go to the kit
         ->assertSee('No shift is open. Start one to take orders.')
         ->click('button:has-text("Start shift")')
         ->fill('internal:label="Opening cash in the drawer"i', '500000')
-        ->click('internal:role=dialog >> button:has-text("Clock In")')
+        ->click('internal:role=dialog >> button:has-text("Start shift")')
         ->assertDontSee('No shift is open');
 
     expect(ShiftService::current()->opening_cash)->toBe(500_000);

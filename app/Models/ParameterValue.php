@@ -22,6 +22,7 @@ class ParameterValue extends Model
         'table_area' => ['Table areas', 'Sales', [['tables', 'area']]],
         'void_reason' => ['Void and refund reasons', 'Sales', [['order_lines', 'void_reason'], ['payments', 'refund_reason']]],
         'reject_reason' => ['Order reject reasons', 'Sales', [['orders', 'reject_reason']]],
+        'shift_template' => ['Shift templates', 'Staff', []], // schedules keep the times, not the name, so a template is never "in use"
         'payment_term' => ['Supplier payment terms', 'Purchasing', [['suppliers', 'payment_terms']]],
     ];
 
@@ -31,6 +32,7 @@ class ParameterValue extends Model
         'opname_reason' => ['Counting error', 'Spillage or breakage', 'Theft or loss', 'Not recorded', 'Other'],
         'void_reason' => ['Wrong item', 'Guest changed mind', 'Out of stock', 'Waited too long', 'Other'],
         'reject_reason' => ['Item sold out', 'Table is wrong', 'Duplicate order', 'Other'],
+        'shift_template' => ['08:00–16:00', '12:00–20:00', '16:00–23:00'],
         'payment_term' => ['Cash', 'Transfer · 7 days', 'Transfer · 14 days', 'Transfer · 30 days'],
     ];
 
@@ -60,6 +62,12 @@ class ParameterValue extends Model
         if ($name !== '') {
             self::firstOrCreate(['group' => $group, 'name' => $name], ['sort' => (int) self::where('group', $group)->max('sort') + 1] + ($group === 'payment_term' ? ['meta' => ['days' => self::termDays($name)]] : []));
         }
+    }
+
+    /** "08:00–16:00" (or with a hyphen) as ['08:00', '16:00']; null when it is not a shift name. */
+    public static function shiftTimes(string $name): ?array
+    {
+        return preg_match('/^([01]\d|2[0-3]):([0-5]\d)\s*[–-]\s*([01]\d|2[0-3]):([0-5]\d)$/u', trim($name), $m) && "$m[1]:$m[2]" !== "$m[3]:$m[4]" ? ["$m[1]:$m[2]", "$m[3]:$m[4]"] : null;
     }
 
     /** Days to pay read from a term's name when the term is created ("Transfer · 14 days" is 14; "Cash" or no number is 0). Stored in meta; never parsed at runtime. */

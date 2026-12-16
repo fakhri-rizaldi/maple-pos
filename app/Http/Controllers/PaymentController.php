@@ -62,7 +62,7 @@ class PaymentController extends Controller
             'approver_pin' => ['required', 'digits:6'],
         ]);
         // PIN first (counted and locked like sign in), then the permission: cancelTakeaway trusts the approver it gets.
-        $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect');
+        $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect', approver: true);
         abort_unless($approver->is_active && $approver->can('pos.approve_refund'), 403, 'This user cannot approve refunds');
         PaymentService::cancelTakeaway($payment, $data['reason'], $request->user(), $approver);
 

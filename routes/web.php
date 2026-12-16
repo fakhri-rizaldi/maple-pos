@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\AccessController;
+use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceReportController;
+use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -9,6 +12,8 @@ use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuItemController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\NotificationSettingController;
 use App\Http\Controllers\OpnameController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderHistoryController;
@@ -26,6 +31,7 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WasteController;
+use App\Http\Middleware\EnsurePinIsOwn;
 use App\Http\Middleware\EnsureUserCanSignIn;
 use Illuminate\Support\Facades\Route;
 
@@ -56,13 +62,29 @@ Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(funct
 
 Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
+// The only pages open to a user who must still choose their own PIN (plus logout above).
 Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
+    Route::get('choose-pin', [ChoosePinController::class, 'create'])->name('pin.choose');
+    Route::post('choose-pin', [ChoosePinController::class, 'store'])->middleware('throttle:10,1')->name('pin.choose.store');
+});
+
+Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    // Everyone clocks themselves in and out; only staff.shifts fixes someone's times.
+    Route::post('attendance/clock-in', [AttendanceController::class, 'clockIn'])->name('attendance.clock-in');
+    Route::post('attendance/clock-out', [AttendanceController::class, 'clockOut'])->name('attendance.clock-out');
+    Route::post('attendances', [AttendanceController::class, 'add'])->middleware('can:staff.shifts')->name('attendances.add');
+    Route::put('attendances/{attendance}', [AttendanceController::class, 'fix'])->middleware('can:staff.shifts')->name('attendances.fix');
     Route::middleware('can:pos.shift')->group(function () {
         Route::get('shifts', ShiftLogController::class)->name('shifts.index');
         Route::post('shifts', [ShiftController::class, 'store'])->name('shifts.store');
         Route::post('shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
     });
+
+    // The bell: each user reads and marks only their own items.
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::post('notifications/{id}/read', [NotificationController::class, 'read'])->name('notifications.read');
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
@@ -77,6 +99,9 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     Route::get('stock-history/export', [StockHistoryController::class, 'export'])->middleware('can:stock.history', 'can:reports.export')->name('stock.history.export');
     Route::get('orders', OrderHistoryController::class)->middleware('can:reports.orders')->name('orders.index');
     Route::get('reports/sales', SalesReportController::class)->middleware('can:reports.sales')->name('reports.sales');
+    Route::get('reports/attendance/export', [AttendanceReportController::class, 'export'])->middleware('can:staff.attendance', 'can:reports.export')->name('reports.attendance.export');
+    Route::get('reports/attendance', [AttendanceReportController::class, 'index'])->middleware('can:staff.attendance')->name('reports.attendance');
+    Route::post('reports/attendance/day', [AttendanceReportController::class, 'changeDay'])->middleware('can:staff.shifts')->name('reports.attendance.day');
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
         Route::post('/', 'store')->middleware('can:pos.order')->name('store');
         Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');
@@ -173,6 +198,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).
     Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
     Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+    Route::put('settings/notifications', [NotificationSettingController::class, 'update'])->middleware('can:settings.notifications')->name('settings.notifications');
     Route::post('settings/appearance', [SettingController::class, 'appearance'])->name('settings.appearance');
     Route::post('settings/queue-token', [SettingController::class, 'regenerateToken'])->middleware('can:settings.outlet')->name('settings.queue-token');
 

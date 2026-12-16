@@ -1,9 +1,7 @@
-import { Head, router, usePoll } from '@inertiajs/react';
+import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
 import { CheckCircleIcon, QrIcon, ReceiptIcon } from '@/components/icons';
-import { Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { ItemSheet } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
 import { IncomingOrders } from '@/components/pos/incoming-orders';
@@ -18,6 +16,7 @@ import { Toast } from '@/components/maple/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { chime } from '@/lib/chime';
+import { announceLocal, claim } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import type { OpenBill, OrderCard, PaidTakeaway, PosTable, Rates } from '@/types/pos';
 
@@ -50,6 +49,24 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     const [splitting, setSplitting] = useState<OpenBill | null>(null);
     const splitBill = splitting && (open_bills.find((b) => b.id === splitting.id) ?? splitting);
     const photos = Object.fromEntries(categories.flatMap((c) => c.items).map((i) => [i.id, i.photo_url]));
+    const page = usePage();
+    const url = page.url;
+    const receives = (event: string) => !!page.props.notifications?.receives.includes(event);
+    // A popup's "View" link (/pos?panel=incoming) opens that panel, from this page or another.
+    useEffect(() => {
+        const p = new URLSearchParams(url.split('?')[1]).get('panel');
+        if (p === 'incoming' || p === 'bills' || p === 'ready') setPanel(p);
+    }, [url]);
+    // The same, when the popup is used on this page: no visit, so nothing on the screen is lost.
+    useEffect(() => {
+        const open = (e: Event) => {
+            const p = (e as CustomEvent<string>).detail;
+            if (p === 'incoming' || p === 'bills' || p === 'ready') setPanel(p);
+        };
+        window.addEventListener('panel:open', open);
+
+        return () => window.removeEventListener('panel:open', open);
+    }, []);
     usePoll(5000, { only: LIVE }); // safety net for a dropped websocket; Echo events reload the same props at once
 
     // A toast and a chime when an order turns Ready; the first render only learns which orders already are.
@@ -58,10 +75,11 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(toastTimer.current), []);
     useEffect(() => {
+        // Only users whose role is ticked for "Order ready" hear and see it (the matrix); one popup per order even if the server's copy arrives too.
         const fresh = ready.filter((o) => !known.current.has(o.id));
         known.current = new Set(ready.map((o) => o.id));
-        if (fresh.length === 0) return;
-        const o = fresh[fresh.length - 1];
+        const o = fresh.filter((f) => receives('order_ready') && claim('order_ready', `order:${f.id}`)).pop();
+        if (!o) return;
         chime();
         setReadyToast(`Ready · ${o.number} · ${o.type === 'dine_in' ? o.table : `Takeaway ${o.pickup_number ?? ''}`}`);
         // Not cleared on reload: a poll within 8 s must not leave the toast open for good.
@@ -98,7 +116,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     return (
         <>
             <Head title="POS" />
-            {echoIsConfigured() && <Live onOpen={setPanel} />}
+            {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
             <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
                 <MenuGrid categories={menu} onAdd={add} toolbar={toolbar} />
                 <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={setPayingId} />
@@ -120,38 +138,18 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
 
 type OrderEvent = Pick<OrderCard, 'id' | 'number' | 'status' | 'source' | 'type' | 'table' | 'pickup_number'> & { lines: { qty: number }[] };
 
-/** Private 'cashier' channel: refresh the live props and pop up (with a chime) on a new QR order or an order turning Ready. */
-function Live({ onOpen }: { onOpen: (panel: Panel) => void }) {
+/** Private 'cashier' channel: refresh the live props at once, and show the QR-order popup right away (the server's copy for the same order is then skipped). */
+function Live({ receives }: { receives: boolean }) {
     useEcho<OrderEvent>('cashier', 'OrderUpdated', (e) => {
         router.reload({ only: LIVE });
-        if (e.status === 'waiting' && e.source === 'qr') {
-            chime();
-            popup(`New QR order · ${e.table}`, `${e.lines.reduce((n, l) => n + l.qty, 0)} items · just now`, 'View', () => onOpen('incoming'));
+        if (receives && e.status === 'waiting' && e.source === 'qr') {
+            const n = e.lines.reduce((n, l) => n + l.qty, 0);
+            announceLocal({
+                event: 'qr_order_waiting', subject: `order:${e.id}`, title: `New QR order · ${e.table ?? 'Takeaway'}`, detail: `${n} items · just now`, tone: 'warning', icon: 'qr', sound: true, popup: true,
+                popup_actions: [{ label: 'View', url: '/pos?panel=incoming', method: 'get', data: {}, variant: 'ghost' }, { label: 'Accept', url: `/orders/${e.id}/accept`, method: 'post', data: {}, variant: 'primary' }],
+            });
         }
     });
 
     return null;
-}
-
-/** Cashier popup for a new QR order, in the page-32 style: icon tile, title, sound tag, one action. */
-function popup(title: string, detail: string, action: string, onAction: () => void) {
-    toast.custom(
-        (id) => (
-            <div className="flex w-[356px] items-start gap-3 rounded-xl border border-primary/50 bg-card p-3 shadow-e3" role="status">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><QrIcon className="size-5" /></span>
-                <div className="min-w-0 flex-1">
-                    <p className="flex items-center justify-between gap-2 text-body-strong">
-                        <span className="truncate">{title}</span>
-                        <span className="flex items-center gap-1 text-caption font-normal text-muted-foreground"><Volume2 className="size-3" /> sound</span>
-                    </p>
-                    <p className="truncate text-body-sm text-muted-foreground">{detail}</p>
-                    <div className="mt-2 flex justify-end gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => toast.dismiss(id)}>Dismiss</Button>
-                        <Button size="sm" onClick={() => { onAction(); toast.dismiss(id); }}>{action}</Button>
-                    </div>
-                </div>
-            </div>
-        ),
-        { duration: 15000 },
-    );
 }

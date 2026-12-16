@@ -5,6 +5,7 @@ use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -96,4 +97,56 @@ it('rejects fractional tax and service rates', function () {
     $this->put('/settings', ['tax_rate' => 11.5])->assertSessionHasErrors('tax_rate');
     $this->put('/settings', ['service_rate' => 2.5])->assertSessionHasErrors('service_rate');
     expect(Setting::get('tax_rate'))->toBe(10);
+});
+
+// Staging runs CACHE_STORE=database, so every uncached Setting::get is a query.
+it('reads settings once per request on the database cache store, and sees a put at once', function () {
+    app('cache')->setDefaultDriver('database');
+    Setting::put('tax_rate', 11);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    foreach (range(1, 200) as $_) {
+        Setting::get('tax_rate');
+        Setting::get('opens');
+    }
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(3);
+
+    Setting::put('tax_rate', 5);
+    expect(Setting::get('tax_rate'))->toBe(5);
+});
+
+it('does not serve an old value to a long-running worker', function () {
+    Setting::put('tax_rate', 11);
+    expect(Setting::get('tax_rate'))->toBe(11);
+
+    // Another process saves the setting: the worker's copy lives only moments.
+    DB::table('settings')->where('key', 'tax_rate')->update(['value' => json_encode(7)]);
+    \Illuminate\Support\Facades\Cache::forget('settings');
+    $this->travel(10)->seconds();
+    expect(Setting::get('tax_rate'))->toBe(7);
+});
+
+it('keeps Attendance and an ordinary page to a handful of settings queries', function () {
+    app('cache')->setDefaultDriver('database');
+    $this->seed(PermissionSeeder::class);
+    $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    foreach (range(1, 10) as $i) {
+        $u = User::factory()->create();
+        $u->assignRole('Kasir');
+        $u->schedules()->create(['effective_from' => '2026-01-01', 'start' => '08:00', 'end' => '16:00', 'days_off' => []]);
+    }
+    $this->actingAs($owner);
+    $count = function (string $url) {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        test()->get($url)->assertOk();
+
+        return collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], '"cache"'))->count();
+    };
+
+    // The first request also fills the cache (and makes the queue token); after that a page reads it about once.
+    expect($count('/reports/attendance'))->toBeLessThanOrEqual(6)
+        ->and($count('/reports/attendance'))->toBeLessThanOrEqual(3)
+        ->and($count('/dashboard'))->toBeLessThanOrEqual(3);
 });

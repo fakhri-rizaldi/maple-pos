@@ -3,8 +3,13 @@
 namespace App\Http\Middleware;
 
 use App\Models\Setting;
+use App\Http\Controllers\NotificationController;
+use App\Services\AttendanceService;
+use App\Services\Customers;
+use App\Services\NotifyEvents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Inertia\Middleware;
 
@@ -40,18 +45,41 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => Setting::get('app_name'),
+            // Public identity only (guests see it too): never a Wi-Fi password or anything from the staff settings.
+            'brand' => fn () => $this->brand(),
             'auth' => [
                 'user' => $request->user() ? [
                     ...$request->user()->only('id', 'name', 'username'),
+                    'avatar' => $request->user()->photoUrl(),
                     'role' => $request->user()->roles->first()?->name,
                     'permissions' => $request->user()->getAllPermissions()->pluck('name')->all(),
                 ] : null,
             ],
             // Resolved theme (guest pages and the TV are forced light), so the client can sync the <html> class on every visit.
             'appearance' => fn () => View::shared('appearance', 'light'),
+            // The signed-in user's own clock state for the sidebar row: one query.
+            'attendance' => fn () => $request->user() ? AttendanceService::own($request->user()) : null,
+            // Bell counts (one aggregate query, only when a page asks) and the popup/sound events this user receives.
+            'notifications' => fn () => $request->user() ? [
+                ...NotificationController::counts($request),
+                'now' => now()->toIso8601String(),
+                'receives' => collect(NotifyEvents::EVENTS)->filter(fn ($e, $k) => $e['how'] !== 'Bell' && NotifyEvents::receives($request->user(), $k))->keys()->values()->all(),
+            ] : null,
             'nav' => fn () => $request->user() ? $this->nav($request) : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    private function brand(): array
+    {
+        $url = fn (?string $path) => $path ? Storage::disk('public')->url($path) : null;
+        $wa = Setting::get('outlet_whatsapp');
+
+        return [
+            'outlet_name' => Setting::get('outlet_name'), 'short_name' => Setting::get('short_name'),
+            'logo_url' => $url(Setting::get('logo_path')), 'mark_url' => $url(Setting::get('mark_path')),
+            'whatsapp' => Customers::format($wa), 'whatsapp_url' => $wa ? "https://wa.me/$wa" : null,
         ];
     }
 
@@ -75,6 +103,7 @@ class HandleInertiaRequests extends Middleware
             ]],
             ['Reports', 'reports', [
                 ['Sales Report', null, 'reports.sales', 'reports.sales'],
+                ['Attendance', null, 'reports.attendance', 'staff.attendance'],
             ]],
             ['Master Data', 'data', [
                 ['Master Ingredients', null, 'ingredients.index', 'master.ingredients'],

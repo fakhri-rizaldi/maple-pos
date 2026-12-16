@@ -126,6 +126,12 @@
     505,
     760,
     310
+   ],
+   [
+    1100,
+    105,
+    322,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -137,7 +143,8 @@
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
-   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)"
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
+   "cash shift status and button (user-approved revision 2026-12-16: \"Start shift\" instead of \"Clock In\", which is the attendance button)"
   ]
  },
  "dashboard-shift-active": {
@@ -2334,12 +2341,6 @@
     36
    ],
    [
-    831,
-    366,
-    140,
-    462
-   ],
-   [
     30,
     131,
     208,
@@ -2352,18 +2353,6 @@
     42
    ],
    [
-    671,
-    366,
-    160,
-    462
-   ],
-   [
-    1111,
-    366,
-    185,
-    462
-   ],
-   [
     565,
     177,
     275,
@@ -2373,12 +2362,9 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (400816)",
-   "users default-shift column (400885)",
    "sidebar nav list (band; later-module items shift the rest) (400690)",
-   "user avatar photo (no avatar feature)",
-   "users phone column (no phone field)",
-   "users last sign-in column (no sign-in tracking)",
-   "users 'On shift now' card (no attendance feature)"
+   "avatar photo in the design header (the sample user has none)",
+   "users 'On shift now' card (attendance arrives with Phase 3b Task 2)"
   ]
  },
  "users-edit": {
@@ -2399,28 +2385,10 @@
     36
    ],
    [
-    831,
-    366,
-    140,
-    462
-   ],
-   [
-    1186,
-    325,
-    226,
-    64
-   ],
-   [
     948,
     405,
     170,
     64
-   ],
-   [
-    1130,
-    405,
-    282,
-    70
    ],
    [
     30,
@@ -2435,50 +2403,19 @@
     42
    ],
    [
-    671,
-    366,
-    160,
-    462
-   ],
-   [
-    1111,
-    366,
-    185,
-    462
-   ],
-   [
     565,
     177,
     275,
     95
-   ],
-   [
-    1284,
-    106,
-    130,
-    30
-   ],
-   [
-    1186,
-    243,
-    226,
-    68
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (401221)",
-   "users default-shift column (401288)",
-   "users default shift (401554)",
-   "users effective from (401562)",
-   "users days off (401571)",
+   "users effective-from date (date input, renders the browser format)",
    "sidebar nav list (band; later-module items shift the rest) (401101)",
-   "user avatar photo (no avatar feature)",
-   "users phone column (no phone field)",
-   "users last sign-in column (no sign-in tracking)",
-   "users 'On shift now' card (no attendance feature)",
-   "users upload photo button (no photo upload)",
-   "users phone field (no phone)"
+   "avatar photo in the design header (the sample user has none)",
+   "users 'On shift now' card (attendance arrives with Phase 3b Task 2)"
   ]
  },
  "users-reset-pin": {
@@ -2499,12 +2436,6 @@
     36
    ],
    [
-    831,
-    366,
-    140,
-    462
-   ],
-   [
     30,
     131,
     208,
@@ -2517,40 +2448,18 @@
     42
    ],
    [
-    671,
-    366,
-    160,
-    462
-   ],
-   [
-    1111,
-    366,
-    185,
-    462
-   ],
-   [
     565,
     177,
     275,
     95
-   ],
-   [
-    508,
-    361,
-    424,
-    26
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (401751)",
-   "users default-shift column (401818)",
    "sidebar nav list (band; later-module items shift the rest) (401631)",
-   "user avatar photo (no avatar feature)",
-   "users phone column (no phone field)",
-   "users last sign-in column (no sign-in tracking)",
-   "users 'On shift now' card (no attendance feature)",
-   "'choose own PIN at next sign in' checkbox (feature not built)"
+   "avatar photo in the design header (the sample user has none)",
+   "users 'On shift now' card (attendance arrives with Phase 3b Task 2)"
   ]
  },
  "access-roles": {
@@ -2581,26 +2490,13 @@
     28,
     42,
     42
-   ],
-   [
-    677,
-    222,
-    340,
-    16
-   ],
-   [
-    1065,
-    222,
-    340,
-    16
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (431556)",
    "sidebar nav list (band; later-module items shift the rest) (431430)",
-   "user avatar photo (no avatar feature)",
-   "role descriptions (roles have no description)"
+   "avatar photo in the design header (the sample user has none)"
   ]
  },
  "access-add-role": {
@@ -2631,34 +2527,13 @@
     28,
     42,
     42
-   ],
-   [
-    677,
-    222,
-    340,
-    16
-   ],
-   [
-    1065,
-    222,
-    340,
-    16
-   ],
-   [
-    488,
-    243,
-    464,
-    55
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (432429)",
    "sidebar nav list (band; later-module items shift the rest) (432309)",
-   "user avatar photo (no avatar feature)",
-   "role descriptions (roles have no description)",
-   "role descriptions (roles have no description)",
-   "add role description field (no role description)"
+   "avatar photo in the design header (the sample user has none)"
   ]
  },
  "tables-all": {
@@ -3131,45 +3006,17 @@
     844
    ],
    [
-    994,
-    443,
-    403,
-    122
-   ],
-   [
     30,
     131,
     208,
     520
-   ],
-   [
-    574,
-    310,
-    309,
-    66
-   ],
-   [
-    1217,
-    310,
-    180,
-    66
-   ],
-   [
-    852,
-    712,
-    266,
-    64
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (411693)",
    "settings section list (411711)",
-   "Mark logo card (feature not built)",
-   "sidebar nav list (band; later-module items shift the rest) (411573)",
-   "App name field (feature not built)",
-   "Short name field (feature not built)",
-   "WhatsApp field (feature not built)"
+   "sidebar nav list (band; later-module items shift the rest) (411573)"
   ]
  },
  "settings-printer-receipt": {
@@ -5830,6 +5677,1091 @@
    "clock/date \"Today, 10:58\" (403321)",
    "clock/date \"8 Dec 2026\" (403345)",
    "clock/date \"Today, 13:20\" (403370)"
+  ]
+ },
+ "attendance-overview": {
+  "frame": "Attendance / Overview",
+  "page": "19 Screens \u00b7 Attendance",
+  "node": 395571,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/reports/attendance",
+  "state": "week 1, closed week",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    531,
+    20
+   ],
+   [
+    1156,
+    116,
+    104,
+    20
+   ],
+   [
+    581,
+    267,
+    129,
+    15
+   ],
+   [
+    872,
+    267,
+    118,
+    15
+   ],
+   [
+    311,
+    501,
+    32,
+    32
+   ],
+   [
+    407,
+    520,
+    65,
+    15
+   ],
+   [
+    407,
+    582,
+    64,
+    15
+   ],
+   [
+    407,
+    646,
+    63,
+    15
+   ],
+   [
+    414,
+    708,
+    65,
+    15
+   ],
+   [
+    414,
+    772,
+    63,
+    15
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (395580)",
+   "header bell (395706)",
+   "user avatar photo (no avatar feature) (395712)",
+   "clock/date \"Week 1 \u00b7 1\u20137 December 20\" (395722)",
+   "clock/date \"December 2026\" (395725)",
+   "clock/date \"Tazrin 3 Dec, Budi 7 Dec\" (395752)",
+   "clock/date \"Leave: Nadia 6\u20137 Dec\" (395761)",
+   "user avatar photo (no avatar feature) (395875)",
+   "clock/date \"08:00\u201316:00\" (395882)",
+   "clock/date \"16:00\u201323:00\" (395928)",
+   "clock/date \"12:00\u201320:00\" (395972)",
+   "clock/date \"08:00\u201316:00\" (396018)",
+   "clock/date \"14:00\u201322:00\" (396064)"
+  ]
+ },
+ "attendance-current-week": {
+  "frame": "Attendance / Current week",
+  "page": "19 Screens \u00b7 Attendance",
+  "node": 396098,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/reports/attendance",
+  "state": "week 2, in progress",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    625,
+    20
+   ],
+   [
+    1156,
+    116,
+    104,
+    20
+   ],
+   [
+    581,
+    267,
+    130,
+    15
+   ],
+   [
+    872,
+    267,
+    127,
+    15
+   ],
+   [
+    311,
+    501,
+    32,
+    32
+   ],
+   [
+    407,
+    520,
+    65,
+    15
+   ],
+   [
+    407,
+    582,
+    64,
+    15
+   ],
+   [
+    407,
+    646,
+    63,
+    15
+   ],
+   [
+    414,
+    708,
+    65,
+    15
+   ],
+   [
+    414,
+    772,
+    63,
+    15
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (396107)",
+   "header bell (396233)",
+   "user avatar photo (no avatar feature) (396239)",
+   "clock/date \"Week 2 \u00b7 8\u201314 December 2\" (396249)",
+   "clock/date \"December 2026\" (396252)",
+   "clock/date \"Tazrin 8 Dec, Sari 10 De\" (396279)",
+   "clock/date \"Nadia 10 Dec, no notice\" (396288)",
+   "user avatar photo (no avatar feature) (396402)",
+   "clock/date \"08:00\u201316:00\" (396409)",
+   "clock/date \"16:00\u201323:00\" (396453)",
+   "clock/date \"12:00\u201320:00\" (396497)",
+   "clock/date \"08:00\u201316:00\" (396541)",
+   "clock/date \"14:00\u201322:00\" (396583)"
+  ]
+ },
+ "attendance-staff-detail": {
+  "frame": "Attendance / Staff detail",
+  "page": "19 Screens \u00b7 Attendance",
+  "node": 397149,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/reports/attendance",
+  "state": "staff side panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    531,
+    20
+   ],
+   [
+    1156,
+    116,
+    104,
+    20
+   ],
+   [
+    581,
+    267,
+    129,
+    15
+   ],
+   [
+    872,
+    267,
+    118,
+    15
+   ],
+   [
+    311,
+    501,
+    32,
+    32
+   ],
+   [
+    407,
+    520,
+    65,
+    15
+   ],
+   [
+    407,
+    582,
+    64,
+    15
+   ],
+   [
+    407,
+    646,
+    63,
+    15
+   ],
+   [
+    414,
+    708,
+    65,
+    15
+   ],
+   [
+    414,
+    772,
+    63,
+    15
+   ],
+   [
+    908,
+    28,
+    56,
+    56
+   ],
+   [
+    1030,
+    61,
+    175,
+    15
+   ],
+   [
+    940,
+    195,
+    440,
+    20
+   ],
+   [
+    925,
+    286,
+    110,
+    20
+   ],
+   [
+    1043,
+    286,
+    60,
+    20
+   ],
+   [
+    1111,
+    286,
+    60,
+    20
+   ],
+   [
+    925,
+    335,
+    110,
+    20
+   ],
+   [
+    1043,
+    335,
+    60,
+    20
+   ],
+   [
+    1111,
+    335,
+    60,
+    20
+   ],
+   [
+    925,
+    384,
+    110,
+    20
+   ],
+   [
+    1043,
+    384,
+    60,
+    20
+   ],
+   [
+    1111,
+    384,
+    60,
+    20
+   ],
+   [
+    925,
+    433,
+    110,
+    20
+   ],
+   [
+    1043,
+    433,
+    60,
+    20
+   ],
+   [
+    1111,
+    433,
+    60,
+    20
+   ],
+   [
+    925,
+    482,
+    110,
+    20
+   ],
+   [
+    925,
+    531,
+    110,
+    20
+   ],
+   [
+    1043,
+    531,
+    60,
+    20
+   ],
+   [
+    1111,
+    531,
+    60,
+    20
+   ],
+   [
+    925,
+    580,
+    110,
+    20
+   ],
+   [
+    1043,
+    580,
+    60,
+    20
+   ],
+   [
+    1111,
+    580,
+    60,
+    20
+   ],
+   [
+    1298,
+    639,
+    114,
+    38
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (397158)",
+   "header bell (397278)",
+   "user avatar photo (no avatar feature) (397284)",
+   "clock/date \"Week 1 \u00b7 1\u20137 December 20\" (397294)",
+   "clock/date \"December 2026\" (397297)",
+   "clock/date \"Tazrin 3 Dec, Budi 7 Dec\" (397320)",
+   "clock/date \"Leave: Nadia 6\u20137 Dec\" (397327)",
+   "user avatar photo (no avatar feature) (397429)",
+   "clock/date \"08:00\u201316:00\" (397437)",
+   "clock/date \"16:00\u201323:00\" (397479)",
+   "clock/date \"12:00\u201320:00\" (397521)",
+   "clock/date \"08:00\u201316:00\" (397561)",
+   "clock/date \"14:00\u201322:00\" (397603)",
+   "user avatar photo (no avatar feature) (397640)",
+   "clock/date \"Schedule 08:00\u201316:00 \u00b7 T\" (397647)",
+   "clock/date \"Week 1 \u00b7 1\u20137 December 20\" (397670)",
+   "clock/date \"Tue, 1 Dec\" (397683)",
+   "clock/date \"07:57\" (397684)",
+   "clock/date \"16:01\" (397685)",
+   "clock/date \"Wed, 2 Dec\" (397692)",
+   "clock/date \"07:59\" (397693)",
+   "clock/date \"16:04\" (397694)",
+   "clock/date \"Thu, 3 Dec\" (397701)",
+   "clock/date \"08:09\" (397702)",
+   "clock/date \"16:10\" (397703)",
+   "clock/date \"Fri, 4 Dec\" (397713)",
+   "clock/date \"07:56\" (397714)",
+   "clock/date \"16:02\" (397715)",
+   "clock/date \"Sat, 5 Dec\" (397722)",
+   "clock/date \"Sun, 6 Dec\" (397734)",
+   "clock/date \"07:58\" (397735)",
+   "clock/date \"16:40\" (397736)",
+   "clock/date \"Mon, 7 Dec\" (397744)",
+   "clock/date \"07:55\" (397745)",
+   "clock/date \"16:00\" (397746)",
+   "Export button (export not built) (397759)"
+  ]
+ },
+ "attendance-change-shift": {
+  "frame": "Attendance / Change shift",
+  "page": "19 Screens \u00b7 Attendance",
+  "node": 396619,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/reports/attendance",
+  "state": "Change shift dialog, swap picked",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    625,
+    20
+   ],
+   [
+    1156,
+    116,
+    104,
+    20
+   ],
+   [
+    581,
+    267,
+    130,
+    15
+   ],
+   [
+    872,
+    267,
+    127,
+    15
+   ],
+   [
+    311,
+    501,
+    32,
+    32
+   ],
+   [
+    407,
+    520,
+    65,
+    15
+   ],
+   [
+    407,
+    582,
+    64,
+    15
+   ],
+   [
+    407,
+    646,
+    63,
+    15
+   ],
+   [
+    414,
+    708,
+    65,
+    15
+   ],
+   [
+    414,
+    772,
+    63,
+    15
+   ],
+   [
+    478,
+    88,
+    262,
+    23
+   ],
+   [
+    478,
+    113,
+    278,
+    20
+   ],
+   [
+    880,
+    172,
+    65,
+    15
+   ],
+   [
+    510,
+    415,
+    166,
+    20
+   ],
+   [
+    507,
+    466,
+    99,
+    15
+   ],
+   [
+    507,
+    481,
+    83,
+    20
+   ],
+   [
+    725,
+    466,
+    100,
+    15
+   ],
+   [
+    725,
+    481,
+    85,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (396628)",
+   "header bell (396748)",
+   "user avatar photo (no avatar feature) (396754)",
+   "clock/date \"Week 2 \u00b7 8\u201314 December 2\" (396764)",
+   "clock/date \"December 2026\" (396767)",
+   "clock/date \"Tazrin 8 Dec, Sari 10 De\" (396790)",
+   "clock/date \"Nadia 10 Dec, no notice\" (396797)",
+   "user avatar photo (no avatar feature) (396897)",
+   "clock/date \"08:00\u201316:00\" (396905)",
+   "clock/date \"16:00\u201323:00\" (396939)",
+   "clock/date \"12:00\u201320:00\" (396973)",
+   "clock/date \"08:00\u201316:00\" (397007)",
+   "clock/date \"14:00\u201322:00\" (397041)",
+   "clock/date \"Change shift \u00b7 Fri, 11 D\" (397068)",
+   "clock/date \"Tazrin Nahar \u00b7 Kasir \u00b7 u\" (397069)",
+   "clock/date \"08:00\u201316:00\" (397081)",
+   "clock/date \"Nadia Islam \u00b7 12:00\u201320:0\" (397114)",
+   "clock/date \"Tazrin on Fri 11 Dec\" (397119)",
+   "clock/date \"12:00\u201320:00\" (397120)",
+   "clock/date \"Nadia on Fri 11 Dec\" (397122)",
+   "clock/date \"08:00\u201316:00\" (397123)"
+  ]
+ },
+ "notifications-owner-bell": {
+  "frame": "Notifications / Owner bell",
+  "page": "32 Screens \u00b7 Notifications",
+  "node": 415711,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/dashboard",
+  "state": "bell panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    298,
+    137,
+    226,
+    20
+   ],
+   [
+    1137,
+    128,
+    112,
+    15
+   ],
+   [
+    974,
+    472,
+    58,
+    17
+   ],
+   [
+    311,
+    705,
+    27,
+    15
+   ],
+   [
+    377,
+    705,
+    24,
+    15
+   ],
+   [
+    438,
+    705,
+    27,
+    15
+   ],
+   [
+    499,
+    705,
+    27,
+    15
+   ],
+   [
+    559,
+    705,
+    27,
+    15
+   ],
+   [
+    620,
+    705,
+    27,
+    15
+   ],
+   [
+    686,
+    705,
+    27,
+    15
+   ],
+   [
+    751,
+    705,
+    26,
+    15
+   ],
+   [
+    814,
+    705,
+    27,
+    15
+   ],
+   [
+    874,
+    705,
+    27,
+    15
+   ],
+   [
+    934,
+    705,
+    30,
+    15
+   ],
+   [
+    999,
+    705,
+    27,
+    15
+   ],
+   [
+    1102,
+    196,
+    143,
+    22
+   ],
+   [
+    1339,
+    198,
+    35,
+    17
+   ],
+   [
+    1010,
+    195,
+    32,
+    13
+   ],
+   [
+    1054,
+    246,
+    324,
+    15
+   ],
+   [
+    1054,
+    335,
+    324,
+    15
+   ],
+   [
+    1054,
+    424,
+    324,
+    15
+   ],
+   [
+    1054,
+    513,
+    344,
+    15
+   ],
+   [
+    1054,
+    629,
+    344,
+    15
+   ],
+   [
+    1054,
+    718,
+    344,
+    15
+   ],
+   [
+    514,
+    402,
+    50,
+    8
+   ],
+   [
+    292,
+    505,
+    760,
+    310
+   ],
+   [
+    352,
+    893,
+    100,
+    26
+   ],
+   [
+    648,
+    893,
+    130,
+    26
+   ],
+   [
+    292,
+    815,
+    760,
+    75
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (415720)",
+   "header bell (415840)",
+   "user avatar photo (no avatar feature) (415846)",
+   "clock/date \"Thursday, 10 December 20\" (415860)",
+   "clock/date \"Since 08:00 \u00b7 6h 32m\" (415866)",
+   "clock/date \"Peak 19:00\" (415898)",
+   "clock/date \"10:00\" (415905)",
+   "clock/date \"11:00\" (415911)",
+   "clock/date \"12:00\" (415917)",
+   "clock/date \"13:00\" (415923)",
+   "clock/date \"14:00\" (415929)",
+   "clock/date \"15:00\" (415935)",
+   "clock/date \"16:00\" (415941)",
+   "clock/date \"17:00\" (415947)",
+   "clock/date \"18:00\" (415953)",
+   "clock/date \"19:00\" (415959)",
+   "clock/date \"20:00\" (415965)",
+   "clock/date \"21:00\" (415971)",
+   "clock/date \"Today's Overview\" (415975)",
+   "clock/date \"Today\" (415978)",
+   "clock/date \"Today\" (416159)",
+   "clock/date \"Tazrin Nahar \u00b7 \u2212Rp 12.00\" (416166)",
+   "clock/date \"Margherita Pizza is sold\" (416180)",
+   "clock/date \"Nadia Islam \u00b7 5 wrong PI\" (416194)",
+   "clock/date \"GR-0045 \u00b7 Pasar Induk \u00b7 \" (416208)",
+   "clock/date \"SO-0012 \u00b7 counted by Bud\" (416223)",
+   "clock/date \"Ringkasan minggu ini \u00b7 7\" (416236)",
+   "banner dots (as dashboard-shift-active)",
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); as dashboard-shift-active)",
+   "Total Orders figure: the design frame shows a busy day's 12.5K, the seeded dashboard shows its sample",
+   "Total Revenue figure: the design frame shows Rp 152 jt, the seeded dashboard shows its sample",
+   "Sales by hour bars and hour labels spilling below the card: the test harness's 76px header offset (Fidelity::assertMatches) pushes the chart past its fixed-height card; once the bars are filled they show"
+  ]
+ },
+ "notifications-cashier-popups": {
+  "frame": "Notifications / Cashier popups",
+  "page": "32 Screens \u00b7 Notifications",
+  "node": 416251,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "three popups",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    688,
+    717,
+    70,
+    15
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (416260)",
+   "header bell (416380)",
+   "user avatar photo (no avatar feature) (416386)",
+   "clock/date \"Baked today\" (416554)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| header avatar photo: no avatar feature (as pos-order-at-cashier)"
+  ]
+ },
+ "settings-notifications": {
+  "frame": "Settings / Notifications",
+  "page": "32 Screens \u00b7 Notifications",
+  "node": 416756,
+  "viewport": [
+   1440,
+   1640
+  ],
+  "route": "/settings",
+  "state": "Notifications section",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    591,
+    932,
+    171,
+    20
+   ],
+   [
+    591,
+    1256,
+    78,
+    15
+   ],
+   [
+    274,
+    177,
+    260,
+    480
+   ],
+   [
+    574,
+    1229,
+    822,
+    48
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (416765)",
+   "header bell (416885)",
+   "user avatar photo (no avatar feature) (416891)",
+   "clock/date \"Delivery expected today\" (417205)",
+   "clock/date \"Monday 05:00\" (417320)",
+   "settings section list (the app lists its own sections: Kitchen, Queue display, Appearance; Dashboard banner and Insights are hidden until Phase 4)",
+   "Weekly insights ready row (Phase 4): the test inserts a blank row of the same height so the rows below keep the design's position"
   ]
  },
  "pos-split-equally": {

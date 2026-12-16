@@ -16,8 +16,8 @@ class HandleAppearance
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Dark only for signed-in staff screens; login, guest QR pages and the TV stay light.
-        $dark = $request->cookie('appearance') === 'dark' && $request->user() && ! $request->routeIs('queue.index', 'guest.*');
+        // Dark only for signed-in staff screens; login, choose-PIN, guest QR pages and the TV stay light.
+        $dark = $request->cookie('appearance') === 'dark' && $request->user() && ! $request->routeIs('queue.index', 'guest.*', 'pin.choose*');
         View::share('appearance', $dark ? 'dark' : 'light');
 
         return $next($request);

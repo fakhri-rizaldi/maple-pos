@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
 type Perm = { key: string; label: string; description: string };
-type Role = { name: string; users: number; permissions: string[] };
+type Role = { name: string; description: string | null; users: number; permissions: string[] };
 
 export default function Access({
     groups,
@@ -85,7 +85,7 @@ export default function Access({
                                 </Badge>
                             </div>
                             <p className="text-caption text-muted-foreground">
-                                {r.name === 'Owner' ? 'Full access, cannot be changed' : `${r.permissions.length} permissions`}
+                                {r.description ?? (r.name === 'Owner' ? 'Full access, cannot be changed' : `${r.permissions.length} permissions`)}
                             </p>
                         </div>
                     ))}
@@ -168,13 +168,12 @@ export default function Access({
 }
 
 function AddRoleDialog({ roles, onClose }: { roles: string[]; onClose: () => void }) {
-    const form = useForm({ name: '', copy_from: 'Kasir' });
+    const form = useForm({ name: '', description: '', copy_from: 'Kasir' });
 
     return (
         <PosDialog onOpenChange={(o) => !o && onClose()} width={520} title="Add role" subtitle="Start from an existing role, then adjust the checkboxes" className="gap-4">
             <Input label="Role name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
-            {/* Role descriptions are not built yet; the slot stays empty. */}
-            <div aria-hidden className="h-[66px]" />
+            <Input label="Description" value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={form.errors.description} maxLength={120} />
             <div className="flex flex-col gap-1.5">
                 <span className="text-body-strong">Copy permissions from</span>
                 <Select value={form.data.copy_from} onValueChange={(v) => form.setData('copy_from', v)}>

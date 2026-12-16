@@ -29,7 +29,8 @@ it('builds history whose sales report equals payments minus refunds', function (
     expect(Shift::count())->toBe(4)->and(Shift::whereNull('closed_at')->count())->toBe(0)
         ->and(Order::count())->toBeGreaterThan(40)
         ->and($paid)->toBeGreaterThan(0)
-        ->and(Ingredient::where('stock_qty', '<', 0)->count())->toBe(0);
+        ->and(Ingredient::where('stock_qty', '<', 0)->count())->toBe(0)
+        ->and(DB::table('notifications')->count())->toBe(0); // the fake history leaves the bell empty
 
     $today = BusinessDay::date();
     $this->actingAs(User::role('Owner')->first())

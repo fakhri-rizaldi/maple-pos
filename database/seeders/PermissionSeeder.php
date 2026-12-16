@@ -62,6 +62,8 @@ class PermissionSeeder extends Seeder
         ],
     ];
 
+    private const DESCRIPTIONS = ['Owner' => 'Full access, cannot be changed', 'Kasir' => 'Cashier, also serves tables', 'Dapur' => 'Kitchen Display, deliveries, waste and stock counts'];
+
     private const KASIR = ['pos.order', 'pos.accept_qr', 'pos.mark_served', 'pos.void_before_kitchen', 'pos.discount', 'pos.shift', 'reports.orders', 'settings.printer'];
 
     private const DAPUR = ['kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname'];
@@ -82,6 +84,9 @@ class PermissionSeeder extends Seeder
             if ($role->wasRecentlyCreated) {
                 $role->syncPermissions($defaults);
             }
+        }
+        foreach (self::DESCRIPTIONS as $name => $text) {
+            Role::where('name', $name)->whereNull('description')->update(['description' => $text]);
         }
     }
 }

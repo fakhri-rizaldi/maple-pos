@@ -38,5 +38,5 @@ it('matches the design: roles and permissions', function () {
 });
 
 it('matches the design: add role', function () {
-    Fidelity::assertMatches(accessPage('access-add-role')->click('button:has-text("Add role")')->fill('Role name', 'Shift lead'), 'access-add-role');
+    Fidelity::assertMatches(accessPage('access-add-role')->click('button:has-text("Add role")')->fill('Role name', 'Shift lead')->fill('Description', 'Kasir who can approve voids and refunds'), 'access-add-role');
 });

@@ -75,6 +75,7 @@ class OrderService
                     self::deduct($order);
                 }
                 OrderUpdated::send($order);
+                self::announce($order, $cashierDineIn ? 'cook' : 'qr');
 
                 return $order;
             });
@@ -111,6 +112,7 @@ class OrderService
             // No stock check: an accept may push stock negative (race for the last portion); the kitchen is never blocked.
             self::deduct($order);
             OrderUpdated::send($order);
+            self::announce($order, 'cook');
 
             return $order;
         });
@@ -148,6 +150,7 @@ class OrderService
             $stamp = ['cooking' => 'cooking_at', 'ready' => 'ready_at'][$to] ?? 'done_at';
             $order->forceFill(['status' => $to, $stamp => now()])->save();
             OrderUpdated::send($order);
+            $to === 'ready' && self::announce($order, 'ready');
 
             return $order;
         });
@@ -188,6 +191,7 @@ class OrderService
                 throw ValidationException::withMessages(['lines' => 'The bill is split equally and already partly paid: lines can no longer be voided']);
             }
             self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver);
+            Notify::safely(fn () => self::checkVoids($by));
         });
     }
 
@@ -216,6 +220,7 @@ class OrderService
         OrderLine::whereKey($lines->modelKeys())->update([
             'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $approver?->id,
         ]);
+        $beforeKitchen || Notify::safely(fn () => self::announceVoid($order, $lines, $reason, $by));
         if (! $order->lines()->whereNull('voided_at')->exists()) {
             $order->forceFill(['status' => 'voided'])->save();
         }
@@ -238,7 +243,57 @@ class OrderService
             $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
             self::deduct($order);
             OrderUpdated::send($order);
+            self::announce($order, 'cook');
         }
+    }
+
+    /** Lines voided once the kitchen had them: stop cooking, it is logged as waste. One notice per void action. */
+    private static function announceVoid(Order $order, Collection $lines, string $reason, User $by): void
+    {
+        $what = $lines->map(fn (OrderLine $l) => "{$l->qty} × {$l->name}")->implode(', ');
+        Notify::event('item_voided_after_cooking', ['title' => "Item voided · {$order->number}", 'detail' => "$what · $reason", 'subject' => "order:{$order->id}"], 'void:'.$lines->min('id'));
+    }
+
+    /**
+     * More voids by one cashier in the open shift than the limit tells the Owner, once per cashier and shift. Counts voided lines of unpaid
+     * orders by that cashier since the shift opened (the cancelled paid lines of a refund are not voids by choice). A limit of 0 tells on the first one.
+     */
+    private static function checkVoids(User $by): void
+    {
+        $shift = ShiftService::current();
+        if (! $shift) {
+            return;
+        }
+        $n = OrderLine::where('voided_by', $by->id)->whereNull('payment_id')->where('voided_at', '>=', $shift->opened_at)->count();
+        $limit = NotifyEvents::limit('notify_voids_per_shift');
+        $n > $limit && Notify::event('many_voids', ['title' => "Many voids · {$by->name}", 'detail' => "$n voided items in this shift (limit $limit)",
+            'subject' => "voids:{$shift->id}:{$by->id}", 'action' => ['label' => 'View orders', 'url' => '/orders']], "voids:{$shift->id}:{$by->id}");
+    }
+
+    /** Sound/popup notices that already existed as page logic, now routed through the matrix: a QR order waits, the kitchen has a new order, an order is Ready. */
+    private static function announce(Order $order, string $what): void
+    {
+        // Building the text reads relations; whatever goes wrong there must never undo the order itself.
+        // safely() runs it in a savepoint: a failed query here would otherwise abort the whole Postgres transaction of the order.
+        Notify::safely(fn () => self::announceUnsafe($order, $what));
+    }
+
+    private static function announceUnsafe(Order $order, string $what): void
+    {
+        $order->loadMissing('bill.diningTable', 'lines');
+        $bill = $order->bill;
+        $where = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway'.($bill->pickup_number ? " {$bill->pickup_number}" : '');
+        $items = $order->lines->whereNull('voided_at')->sum('qty');
+        $subject = ['subject' => "order:{$order->id}"];
+        match ($what) {
+            'qr' => Notify::event('qr_order_waiting', [...$subject, 'title' => "New QR order · $where", 'detail' => "{$bill->guest_name} · $items items · just now",
+                'popup_actions' => [['label' => 'View', 'url' => '/pos?panel=incoming', 'variant' => 'ghost', 'can' => 'pos.order'], ['label' => 'Accept', 'url' => "/orders/{$order->id}/accept", 'method' => 'post', 'can' => 'pos.accept_qr']]],
+                "order:{$order->id}:qr"),
+            'ready' => Notify::event('order_ready', [...$subject, 'title' => ($bill->type === 'dine_in' ? 'Ready to serve' : 'Ready for pick up')." · {$order->number}", 'detail' => "$where · {$bill->guest_name}",
+                'popup_actions' => [['label' => $bill->type === 'dine_in' ? 'Mark served' : 'Mark picked up', 'url' => "/orders/{$order->id}/status", 'method' => 'post', 'data' => ['to' => $bill->type === 'dine_in' ? 'served' : 'picked_up'], 'can' => 'pos.mark_served']]],
+                "order:{$order->id}:ready"),
+            'cook' => Notify::event('new_order_to_cook', [...$subject, 'title' => "New order · {$order->number} · $where", 'detail' => "$items items"], "order:{$order->id}:cook"),
+        };
     }
 
     /** Hold the ingredient rows (id order) through the check so two sales cannot both take the last portion. */

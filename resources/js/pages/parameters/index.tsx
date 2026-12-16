@@ -36,9 +36,10 @@ const SUBTITLE: Record<string, string> = {
     table_area: 'Where tables are: the area picker on Tables.',
     void_reason: 'Reasons offered when an item is voided or a payment is refunded.',
     reject_reason: 'Reasons offered when the cashier rejects a table QR order.',
+    shift_template: 'Start–end times offered as a default shift on Users, like 08:00–16:00. A schedule keeps the times it was saved with.',
     payment_term: 'How you pay a supplier. Pick one on each supplier.',
 };
-const ADD: Record<string, string> = { units: 'Add unit', menu_categories: 'Add category' };
+const ADD: Record<string, string> = { units: 'Add unit', menu_categories: 'Add category', shift_template: 'Add shift' };
 
 export default function Parameters({ sections, group, title, rows }: Props) {
     const [editing, setEditing] = useState<Row | 'new' | null>(null);

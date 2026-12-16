@@ -117,6 +117,17 @@ it('needs an open shift', function () {
     expect($p->fresh()->refunded_at)->toBeNull();
 });
 
+it('refuses a refund approver who still has a temporary PIN', function () {
+    $p = paidTakeaway();
+    $this->manager->forceFill(['must_change_pin' => true])->save();
+
+    refundPost($p)->assertStatus(422)->assertJsonValidationErrors('approver_pin');
+    expect($p->fresh()->refunded_at)->toBeNull();
+
+    $this->manager->forceFill(['must_change_pin' => false])->save();
+    refundPost($p)->assertRedirect();
+});
+
 it('needs a correct PIN from a user who can approve refunds', function () {
     $p = paidTakeaway();
 

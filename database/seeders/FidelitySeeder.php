@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Attendance;
+use App\Models\AttendanceDayChange;
 use App\Models\Bill;
 use App\Models\Customer;
 use App\Models\GoodsReceipt;
@@ -76,12 +78,21 @@ class FidelitySeeder extends Seeder
             'kitchen-new-order' => self::kitchen(false),
             'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
             'settings-general', 'settings-printer-receipt' => self::settings($key),
+            // The design's Admin is the Owner here: the matrix has the three role columns of the design and the Owner fixed on Bell rows.
+            'settings-notifications' => User::firstWhere('username', 'tazrin.nahar')->syncRoles('Owner'),
+            'notifications-owner-bell' => (function () {
+                self::dashboard(true);
+                self::bell();
+            })(),
+            // The popups come from real Notify events fired by the test; the design's cashier (Kasir) is ticked for all three.
+            'notifications-cashier-popups' => self::pos(),
             'orders-all', 'orders-detail' => self::orders(false),
             // The void dialog of the design opens on #MK10266 while it is still cooking.
             'orders-void' => self::orders(true),
             'shifts-all' => self::shifts(),
             'customers-all', 'customers-detail', 'customers-remove-data' => self::customers(),
             'sales-report', 'sales-custom-range' => self::sales(),
+            'attendance-overview', 'attendance-current-week', 'attendance-staff-detail', 'attendance-change-shift' => self::attendance($key),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
@@ -311,6 +322,61 @@ class FidelitySeeder extends Seeder
     }
 
     /** The design header reads "Admin": the sample user is an Admin with every permission. */
+    /**
+     * Attendance at 14:40 on Thursday 10 Dec 2026, the design's five staff signed in as Tazrin (Kasir, who also holds the attendance permissions, so her row is the highlighted one).
+     * Week 1 (1-7 Dec) is whole: every worked day is exactly 8h, except Tazrin's in the staff-detail state, which uses the design's log times. Week 2 stops at today.
+     * The design's own sums do not add up (208h for five people at 48/48/32/48/48 and a month to date below one week's hours), so these figures are the real ones.
+     */
+    private static function attendance(string $key): void
+    {
+        $now = CarbonImmutable::parse('2026-12-10 14:40', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        $fixture = User::firstWhere('username', 'tazrin.nahar');
+        $fixture->syncRoles([]);
+        $fixture->delete();
+        User::firstWhere('username', 'tazrin')->update(['username' => 'tazrin.nahar']);
+        User::firstWhere('username', 'tazrin.nahar')->givePermissionTo('staff.attendance', 'staff.shifts', 'reports.export', 'master.users');
+        User::where('username', 'hendra')->update(['is_active' => false]); // the design lists five staff
+
+        $plan = ['tazrin.nahar' => ['08:00', '16:00'], 'rafi' => ['16:00', '23:00'], 'nadia' => ['12:00', '20:00'], 'budi' => ['08:00', '16:00'], 'sari' => ['14:00', '22:00']];
+        $log = ['01' => ['07:57', '16:01'], '02' => ['07:59', '16:04'], '03' => ['08:09', '16:10'], '04' => ['07:56', '16:02'], '06' => ['07:58', '16:40'], '07' => ['07:55', '16:00']]; // the staff sheet's rows
+        // user => [day => in time | [in, out] | null for still clocked in | 'off' | 'leave']; a plain time is a full 8h day.
+        $days = [
+            'tazrin.nahar' => ['01' => '08:00', '02' => '08:00', '03' => '08:09', '04' => '08:00', '05' => 'off', '06' => '08:00', '07' => '08:00', '08' => '08:08', '09' => '08:00', '10' => null],
+            'rafi' => ['01' => '16:00', '02' => '16:00', '03' => '16:00', '04' => 'off', '05' => '16:00', '06' => '16:00', '07' => '16:00', '08' => '16:00', '09' => 'off', '10' => ['13:50', '14:30']],
+            'nadia' => ['01' => '12:00', '02' => 'off', '03' => '12:00', '04' => '12:00', '05' => '12:00', '06' => 'leave', '07' => 'leave', '08' => '12:00', '09' => '12:00'],
+            'budi' => ['01' => '08:00', '02' => '08:00', '03' => '08:00', '04' => '08:00', '05' => 'off', '06' => '08:00', '07' => '08:07', '08' => '08:00', '09' => '08:00', '10' => null],
+            'sari' => ['01' => 'off', '02' => '14:00', '03' => '14:00', '04' => '14:00', '05' => '14:00', '06' => '14:00', '07' => '14:00', '08' => 'off', '09' => '14:00', '10' => ['14:12', null]],
+        ];
+        $at = fn (string $d, string $t) => CarbonImmutable::parse("2026-12-$d $t", 'Asia/Jakarta');
+        foreach ($plan as $username => [$start, $end]) {
+            $u = User::firstWhere('username', $username);
+            $u->schedules()->create(['effective_from' => '2026-01-01', 'start' => $start, 'end' => $end, 'days_off' => []]);
+            foreach ($days[$username] as $d => $v) {
+                if ($v === 'off' || $v === 'leave') {
+                    AttendanceDayChange::create(['user_id' => $u->id, 'date' => "2026-12-$d", 'kind' => $v]);
+
+                    continue;
+                }
+                $in = is_array($v) ? $v[0] : ($v ?? $start);
+                $out = is_array($v) ? $v[1] : ($v === null ? null : $at($d, $in)->addHours(8)->format('Y-m-d H:i'));
+                if ($key === 'attendance-staff-detail' && $username === 'tazrin.nahar' && isset($log[$d])) {
+                    [$in, $out] = [$log[$d][0], "2026-12-$d {$log[$d][1]}"];
+                }
+                Attendance::forceCreate(['user_id' => $u->id, 'business_date' => "2026-12-$d", 'clock_in_at' => $at($d, $in), 'clock_out_at' => $out ? CarbonImmutable::parse(str_contains($out, '-') ? $out : "2026-12-$d $out", 'Asia/Jakarta') : null,
+                    'scheduled_start' => $start, 'scheduled_end' => $end, 'kind' => 'regular']);
+            }
+        }
+        // The week before (24-26 Nov): three late days of Tazrin, so week 1 shows one late day fewer.
+        $t = User::firstWhere('username', 'tazrin.nahar');
+        foreach (['24', '25', '26'] as $d) {
+            Attendance::forceCreate(['user_id' => $t->id, 'business_date' => "2026-11-$d", 'clock_in_at' => CarbonImmutable::parse("2026-11-$d 08:20", 'Asia/Jakarta'), 'clock_out_at' => CarbonImmutable::parse("2026-11-$d 16:20", 'Asia/Jakarta'),
+                'scheduled_start' => '08:00', 'scheduled_end' => '16:00', 'kind' => 'regular']);
+        }
+    }
+
     private static function admin(): void
     {
         Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
@@ -379,6 +445,30 @@ class FidelitySeeder extends Seeder
     }
 
     /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
+    /** The design's six bell items for the signed-in Admin on Thursday 10 Dec: four unread, three needing action, two groups. "Weekly insights" belongs to Phase 4, so its row is raw data only. */
+    private static function bell(): void
+    {
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $user->givePermissionTo('settings.notifications'); // the panel's "Notification settings" link
+        $at = fn (string $when) => CarbonImmutable::parse("2026-12-$when", 'Asia/Jakarta');
+        // event, tone, icon, title, detail, action label, created, unread, needs action
+        $rows = [
+            ['cash_difference', 'warning', 'alert', 'Cash short at close shift', 'Tazrin Nahar · −Rp 12.000', 'Open shift', $at('10 14:05'), true, false],
+            ['menu_sold_out', 'danger', 'x', 'Mozzarella ran out', 'Margherita Pizza is sold out', 'Goods Receipt', $at('10 12:40'), true, true],
+            ['account_locked', 'warning', 'lock', 'Account locked', 'Nadia Islam · 5 wrong PINs', 'Reset PIN', $at('10 11:40'), true, true],
+            ['purchase_price_up', 'warning', 'arrow-up', 'Ground beef price +12%', 'GR-0045 · Pasar Induk', 'View', $at('10 10:15'), true, false],
+            ['opname_waiting', 'info', 'database', 'Stock opname waiting for approval', 'SO-0012 · counted by Budi', 'Review', $at('09 21:30'), false, true],
+            ['weekly_insights', 'info', 'chart-sq', 'Weekly insights are ready', 'Ringkasan minggu ini · 7–13 Des', 'Open', $at('08 05:00'), false, false],
+        ];
+        foreach ($rows as [$event, $tone, $icon, $title, $detail, $label, $created, $unread, $needs]) {
+            DB::table('notifications')->insert([
+                'id' => (string) Str::uuid(), 'type' => 'event', 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id,
+                'data' => json_encode(['title' => $title, 'detail' => $detail, 'tone' => $tone, 'icon' => $icon, 'action' => ['label' => $label, 'url' => '/dashboard'], 'popup_actions' => [], 'sound' => false, 'popup' => false]),
+                'read_at' => $unread ? null : $created, 'event' => $event, 'subject' => null, 'dedupe_key' => null, 'in_bell' => true, 'needs_action' => $needs, 'created_at' => $created, 'updated_at' => $created,
+            ]);
+        }
+    }
+
     private static function settings(string $key): void
     {
         Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
@@ -387,6 +477,7 @@ class FidelitySeeder extends Seeder
             'outlet_address' => $key === 'settings-general' ? 'Jl. Taman Kemang No. 12, Mampang Prapatan, Jakarta Selatan 12730' : 'Jl. Taman Kemang No. 12, Jakarta Selatan'] as $k => $v) {
             Setting::put($k, $v);
         }
+        $key === 'settings-general' && Setting::put('outlet_whatsapp', '6281271802233');
         Setting::put('open_days', [2, 3, 4, 5, 6, 7]); // the design's pills: Monday off
     }
 
@@ -861,11 +952,37 @@ class FidelitySeeder extends Seeder
         $fixture->delete();
         $tazrin = User::firstWhere('username', 'tazrin');
         $tazrin->update(['username' => 'tazrin.nahar']);
-        $tazrin->givePermissionTo('master.users', 'settings.access');
+        $tazrin->givePermissionTo('master.users', 'settings.access', 'staff.shifts');
         $tazrin->forceFill(['created_at' => '2026-03-03 09:00:00'])->save();
-        User::firstWhere('username', 'nadia')->forceFill(['failed_pin_attempts' => 5, 'locked_at' => CarbonImmutable::now()->setTime(11, 40)])->save();
+        // Monday 14 Dec 2026, noon: "Today" in the design's last sign-in column and the Effective from date of the edit panel.
+        $now = CarbonImmutable::parse('2026-12-14 12:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+        User::firstWhere('username', 'nadia')->forceFill(['failed_pin_attempts' => 5, 'locked_at' => $now->setTime(11, 40)])->save();
         if ($withInactive) {
             User::create(['name' => 'Yoga Pratama', 'username' => 'yoga', 'pin' => '123456', 'is_active' => false])->assignRole('Kasir');
         }
+        // username => [phone, shift, days off (ISO), last sign-in]
+        $sample = [
+            'hendra' => ['0811 2233 4455', null, [], '2026-12-14 07:52'],
+            'tazrin.nahar' => ['0812 3456 7890', '08:00–16:00', [1], '2026-12-14 07:58'],
+            'rafi' => ['0813 1111 2222', '16:00–23:00', [], '2026-12-13 15:55'],
+            'nadia' => ['0815 9876 5432', '12:00–20:00', [], '2026-12-14 11:40'],
+            'budi' => ['0817 2468 1357', '08:00–16:00', [], '2026-12-14 07:45'],
+            'sari' => ['0819 1357 2468', '14:00–22:00', [], '2026-12-13 13:50'],
+            'yoga' => ['0821 5555 6666', null, [], '2026-11-01 10:00'],
+        ];
+        foreach ($sample as $username => [$phone, $shift, $off, $lastSignIn]) {
+            if (! $user = User::firstWhere('username', $username)) {
+                continue;
+            }
+            $user->forceFill(['phone' => Customers::normalizePhone($phone), 'last_login_at' => CarbonImmutable::parse($lastSignIn, 'Asia/Jakarta')])->save();
+            if ($shift) {
+                [$start, $end] = ParameterValue::shiftTimes($shift);
+                $user->schedules()->create(['effective_from' => '2026-01-01', 'start' => $start, 'end' => $end, 'days_off' => $off]);
+            }
+        }
+        User::firstWhere('username', 'tazrin.nahar')->forceFill(['pin_changed_at' => CarbonImmutable::parse('2026-11-02 09:00', 'Asia/Jakarta')])->save();
+        User::firstWhere('username', 'yoga')?->forceFill(['deactivated_at' => CarbonImmutable::parse('2026-11-02 09:00', 'Asia/Jakarta')])->save();
     }
 }

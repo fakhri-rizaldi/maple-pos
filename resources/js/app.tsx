@@ -7,10 +7,9 @@ import { syncAppearance, type Appearance } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import GuestLayout from '@/layouts/guest-layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    // The app name is a setting (Settings > General), shared with every page.
+    title: (title, page) => (title ? `${title} - ${String(page.props.name)}` : String(page.props.name)),
     layout: (name) => {
         switch (true) {
             case name.startsWith('auth/'):

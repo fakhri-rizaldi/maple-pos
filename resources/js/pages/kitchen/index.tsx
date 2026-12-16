@@ -18,16 +18,19 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tabs } from '@/components/ui/tabs';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useInitials } from '@/hooks/use-initials';
+import { NotificationHost } from '@/components/notifications/popup-host';
 import { chime } from '@/lib/chime';
-import { outletBrand } from '@/lib/outlet';
+import { claim } from '@/lib/notifications';
 import { dashboard } from '@/routes';
 
 const COLUMNS = [['pending', 'Pending', 'warning'], ['cooking', 'Cooking', 'primary'], ['ready', 'Ready', 'success']] as const;
 const reload = () => router.reload({ only: ['orders'] });
 const zone = 'Asia/Jakarta';
 
-export default function Kitchen({ orders, late_minutes, outlet, now: serverNow, waste }: { orders: Ticket[]; late_minutes: number; outlet: string; now: string; waste: WasteForm | null }) {
-    const { user } = usePage().props.auth;
+export default function Kitchen({ orders, late_minutes, now: serverNow, waste }: { orders: Ticket[]; late_minutes: number; now: string; waste: WasteForm | null }) {
+    const { brand } = usePage().props;
+    const { auth: { user }, notifications } = usePage().props;
+    const receives = !!notifications?.receives.includes('new_order_to_cook');
     const getInitials = useInitials();
     const [filter, setFilter] = useState('all');
     // The server clock leads: the page keeps its offset so counters and the clock agree with the outlet, not the tablet.
@@ -55,11 +58,13 @@ export default function Kitchen({ orders, late_minutes, outlet, now: serverNow, 
     useEffect(() => () => clearTimeout(arrivalTimer.current), []);
     useEffect(() => {
         const ids = orders.map((o) => o.id);
+        // Everyone looking at the page sees the highlight and the banner; only the sound follows the matrix ("New order to cook"), once per order
+        // even if the server's copy arrives too.
         const added = seen.current ? orders.filter((o) => !seen.current!.has(o.id) && o.status === 'pending') : [];
         seen.current = new Set(ids);
         if (added.length === 0) return;
         const last = added[added.length - 1];
-        chime();
+        added.filter((o) => claim('new_order_to_cook', `order:${o.id}`)).length > 0 && receives && chime();
         setFresh((f) => [...f, ...added.map((o) => o.id)]);
         setArrival(`New order · ${ticketId(last)} · ${ticketWhere(last)}`);
         setTimeout(() => setFresh((f) => f.filter((id) => !added.some((o) => o.id === id))), 15_000);
@@ -79,12 +84,13 @@ export default function Kitchen({ orders, late_minutes, outlet, now: serverNow, 
         <>
             <Head title="Kitchen" />
             {echoIsConfigured() && <Live />}
+            <NotificationHost placement="kitchen" />
             <div className="flex min-h-dvh flex-col gap-4 bg-background p-6 font-sans text-foreground landscape:h-dvh landscape:overflow-hidden" onClick={() => muted && setMuted(false)}>
                 <header className="flex shrink-0 flex-wrap items-center gap-4">
                     <Logo className="size-10" />
                     <div>
                         <h1 className="text-h3">Kitchen Display</h1>
-                        <p className="text-caption text-muted-foreground">{outletBrand(outlet).brand} · Kitchen</p>
+                        <p className="text-caption text-muted-foreground">{brand.short_name} · Kitchen</p>
                     </div>
                     <Tabs label="Order type" value={filter} onValueChange={setFilter}
                         items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />
