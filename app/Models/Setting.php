@@ -39,6 +39,7 @@ class Setting extends Model
         'banner_rotate' => true, // the dashboard carousel (Settings > Dashboard banner)
         'banner_pause_on_hover' => true,
         'banner_interval' => 6, // seconds
+        'insights' => [], // Insights & Forecast parameters that were changed: read and written through App\Services\Insights\Params
         'receipt_footer' => 'Thank you for playing with us! · See you next game.',
     ];
 
