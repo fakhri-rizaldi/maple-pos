@@ -34,9 +34,9 @@ type Stat = { value: number; change_pct: number | null };
 type RecentOrder = {
     number: string;
     table_or_pickup: string;
-    guest: string;
+    guest: string | null;
     items: number;
-    total: number;
+    total: number | null;
     status: keyof typeof AGO_TONE;
     photo_url: string | null;
     time: string;
@@ -45,9 +45,11 @@ type Props = {
     now: string;
     stats: { orders: Stat; customers: Stat; revenue?: Stat };
     kitchen: { pending: number; cooking: number; ready: number };
+    /** One of the two: sales in rupiah, or the number of orders for people who may not see money. */
     sales_by_hour?: { hour: number; total: number }[];
-    hours?: number[];
-    recent_orders: RecentOrder[];
+    orders_by_hour?: { hour: number; total: number }[];
+    hours: number[];
+    recent_orders: RecentOrder[] | null;
     shift: Shift | null;
 };
 
@@ -86,11 +88,14 @@ const niceCeil = (n: number) => {
 };
 
 /** Centered note over a faded chart while nothing has been paid today. */
-function EmptyChart() {
+/** A chart value: rupiah, or a number of orders. */
+const hourValue = (n: number, money: boolean) => (money ? formatRupiah(n) : `${n} ${n === 1 ? "order" : "orders"}`);
+
+function EmptyChart({ money }: { money: boolean }) {
     return (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 text-center">
-            <span className="text-body-strong text-muted-foreground">No sales yet today</span>
-            <span className="text-caption text-muted-foreground">The chart fills in as orders are paid</span>
+            <span className="text-body-strong text-muted-foreground">{money ? "No sales yet today" : "No orders yet today"}</span>
+            <span className="text-caption text-muted-foreground">{money ? "The chart fills in as orders are paid" : "The chart fills in as orders come in"}</span>
         </div>
     );
 }
@@ -131,17 +136,16 @@ function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; no
 }
 
 /** Today's Overview: orders, revenue and new customers with the hourly sales line. The period picker does not exist yet. */
-function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { hour: number; total: number }[]; hours?: number[] }) {
+function Overview({ stats, byHour, money, hours }: { stats: Props["stats"]; byHour: { hour: number; total: number }[]; money: boolean; hours: number[] }) {
     const kpis = [
         { label: "Total Orders", value: String(stats.orders.value), pct: stats.orders.change_pct, icon: <UtensilsIcon size={20} />, tone: "bg-orange-100 text-orange-500" },
         ...(stats.revenue ? [{ label: "Total Revenue", value: jt(stats.revenue.value), pct: stats.revenue.change_pct, icon: <WalletIcon size={20} />, tone: "bg-warning-100 text-warning-400" }] : []),
         { label: "New Customers", value: String(stats.customers.value), pct: stats.customers.change_pct, icon: <UsersIcon size={20} />, tone: "bg-maple-100 text-maple-500" },
     ];
     // One point per opening hour: hours without sales sit on the baseline.
-    const totals = (hours ?? []).map((h) => sales?.find((s) => s.hour === h)?.total ?? 0);
-    const data = (hours ?? []).map((h, i) => ({ hour: `${h}:00`, revenue: totals[i] }));
+    const data = hours.map((h) => ({ hour: `${h}:00`, revenue: byHour.find((s) => s.hour === h)?.total ?? 0 }));
     const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const empty = !!sales && sales.length === 0;
+    const empty = byHour.length === 0;
     return (
         <section aria-label="Today's overview" className="flex flex-col gap-3 overflow-hidden rounded-xl bg-card p-4 shadow-e1 xl:h-[292px] xl:shrink-0 [&>*]:shrink-0">
             <div className="flex h-[28px] items-center">
@@ -152,7 +156,7 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
                 {kpis.map((k, i) => (
                     <div key={k.label} className={cn("flex-1 basis-0 flex flex-col items-center gap-0.5", i > 0 && "border-l border-border")}>
                         <span className={cn("flex size-9 items-center justify-center rounded-full", k.tone)}>{k.icon}</span>
-                        <span className="text-numeric text-foreground">{k.value}</span>
+                        <span className="text-numeric whitespace-nowrap text-foreground">{k.value}</span>
                         <span className="text-caption text-subtle-foreground">{k.label}</span>
                         {k.pct !== null && (
                             <span className={cn("flex items-center gap-0.5 pt-1.5 text-[12px] font-semibold", k.pct > 0 ? "text-success" : k.pct < 0 ? "text-destructive" : "text-muted-foreground")}>
@@ -166,15 +170,15 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
             <hr className="border-border" />
             {data.length > 1 && (
                 <div className="relative h-[82px]">
-                    <ChartContainer config={{ revenue: { label: "Revenue", color: "var(--color-chart-1)" } }} className={cn("aspect-auto size-full", empty && "opacity-40")}>
+                    <ChartContainer config={{ revenue: { label: money ? "Revenue" : "Orders", color: "var(--color-chart-1)" } }} className={cn("aspect-auto size-full", empty && "opacity-40")}>
                         <LineChart data={data} margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
                             <CartesianGrid vertical={false} />
                             <XAxis dataKey="hour" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" />
-                            <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(v) => <span className="font-medium text-foreground">{formatRupiah(Number(v))}</span>} />} />
+                            <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(v) => <span className="font-medium text-foreground">{hourValue(Number(v), money)}</span>} />} />
                             <Line dataKey="revenue" type="linear" stroke="var(--color-revenue)" dot={false} strokeDasharray="4 4" isAnimationActive={!empty && !reduceMotion} />
                         </LineChart>
                     </ChartContainer>
-                    {empty && <EmptyChart />}
+                    {empty && <EmptyChart money={money} />}
                     {stats.revenue?.change_pct != null && (
                         <Badge tone="primary" appearance="solid" className="absolute -top-1.5 right-0">
                             {stats.revenue.change_pct > 0 ? "+" : ""}
@@ -187,7 +191,10 @@ function Overview({ stats, sales, hours }: { stats: Props["stats"]; sales?: { ho
     );
 }
 
-export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hour, hours, recent_orders, shift }: Props) {
+export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hour, orders_by_hour, hours, recent_orders, shift }: Props) {
+    const money = sales_by_hour !== undefined;
+    const byHour = sales_by_hour ?? orders_by_hour ?? [];
+    const chartTitle = money ? "Sales by hour" : "Orders by hour";
     const perms = usePage().props.auth.user.permissions;
     const canShift = perms.includes("pos.shift");
     const [dialog, setDialog] = useState<"open" | "close" | null>(null);
@@ -200,11 +207,11 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
     }, []);
     const date = new Date(now);
     const dateLine = `${date.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Jakarta" })}, ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })} · ${clock(date.toISOString())}`;
-    const ceiling = niceCeil(Math.max(1, ...(sales_by_hour ?? []).map((h) => h.total)));
-    const dense = (hours ?? []).length > 14; // round-the-clock hours: narrower bars and "10" instead of "10:00"
-    const barData = (hours ?? []).map((h) => ({ hour: h, label: dense ? String(h).padStart(2, "0") : `${String(h).padStart(2, "0")}:00`, total: sales_by_hour?.find((x) => x.hour === h)?.total ?? 0, track: ceiling }));
+    const ceiling = niceCeil(Math.max(1, ...byHour.map((h) => h.total)));
+    const dense = hours.length > 14; // round-the-clock hours: narrower bars and "10" instead of "10:00"
+    const barData = hours.map((h) => ({ hour: h, label: dense ? String(h).padStart(2, "0") : `${String(h).padStart(2, "0")}:00`, total: byHour.find((x) => x.hour === h)?.total ?? 0, track: ceiling }));
     const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const peak = (sales_by_hour ?? []).reduce<{ hour: number; total: number } | null>((p, h) => (!p || h.total > p.total ? h : p), null);
+    const peak = byHour.reduce<{ hour: number; total: number } | null>((p, h) => (!p || h.total > p.total ? h : p), null);
 
     return (
         <>
@@ -240,20 +247,19 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
                             )}
                         </section>
 
-                        {sales_by_hour && (
                             <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex-1">
                                 <div className="flex items-center gap-2">
-                                    <h3 className="flex-1 text-h4 text-foreground">Sales by hour</h3>
+                                    <h3 className="flex-1 text-h4 text-foreground">{chartTitle}</h3>
                                     {peak && <Badge tone="primary">Peak {String(peak.hour).padStart(2, "0")}:00</Badge>}
                                 </div>
-                                <div className="relative min-h-[214px] flex-1" role="img" aria-label="Sales by hour">
-                                    <ChartContainer config={{ total: { label: "Sales", color: "var(--color-chart-1)" } }} className="absolute inset-0 aspect-auto">
+                                <div className="relative min-h-[214px] flex-1" role="img" aria-label={chartTitle}>
+                                    <ChartContainer config={{ total: { label: money ? "Sales" : "Orders", color: "var(--color-chart-1)" } }} className="absolute inset-0 aspect-auto">
                                         <BarChart data={barData} margin={{ top: 22, right: 0, left: 0, bottom: 0 }}>
                                             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
                                             {/* track on its own axis so it sits under each bar: Recharts draws no background for zero bars */}
                                             <XAxis xAxisId="track" dataKey="label" hide />
                                             <YAxis hide domain={[0, ceiling]} />
-                                            <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(v) => <span className="font-medium text-foreground">{formatRupiah(Number(v))}</span>} />} />
+                                            <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(v) => <span className="font-medium text-foreground">{hourValue(Number(v), money)}</span>} />} />
                                             <Bar xAxisId="track" dataKey="track" fill="var(--secondary)" radius={12} maxBarSize={dense ? 20 : 40} isAnimationActive={false} tooltipType="none" activeBar={false} />
                                             <Bar dataKey="total" fill="var(--color-total)" radius={12} maxBarSize={dense ? 20 : 40} isAnimationActive={!reduceMotion}>
                                                 {barData.map((d) => (
@@ -262,15 +268,14 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
                                             </Bar>
                                         </BarChart>
                                     </ChartContainer>
-                                    {sales_by_hour.length === 0 && <EmptyChart />}
+                                    {byHour.length === 0 && <EmptyChart money={money} />}
                                 </div>
                             </section>
-                        )}
                     </div>
 
                     <div className="flex flex-col gap-5 xl:w-[335px] xl:shrink-0">
-                        <Overview stats={stats} sales={sales_by_hour} hours={hours} />
-                        <section aria-label="Recent orders" className="flex flex-col gap-1 rounded-xl bg-card p-4 pb-0 shadow-e1 xl:min-h-0 xl:flex-[1_1_0px]">
+                        <Overview stats={stats} byHour={byHour} money={money} hours={hours} />
+                        {recent_orders && <section aria-label="Recent orders" className="flex flex-col gap-1 rounded-xl bg-card p-4 pb-0 shadow-e1 xl:min-h-0 xl:flex-[1_1_0px]">
                                 <h3 className="box-content flex min-h-[26px] items-center border-b border-border pb-3.5 text-h4 text-foreground">Recent Orders</h3>
                                 {recent_orders.length === 0 && (
                                     <div className="flex min-h-[160px] flex-1 flex-col items-center justify-center gap-0.5 pb-4 text-center">
@@ -288,13 +293,13 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
                                                 <span className="text-caption leading-4 text-muted-foreground">{o.time}</span>
                                             </div>
                                             <div className="flex flex-col items-end gap-1.5">
-                                                <Money amount={o.total} className="text-[13px] font-semibold text-foreground" />
+                                                {o.total !== null && <Money amount={o.total} className="text-[13px] font-semibold text-foreground" />}
                                                 <Badge tone={AGO_TONE[o.status]}>{AGO_LABEL[o.status]}</Badge>
                                             </div>
                                         </li>
                                     ))}
                                 </ul>
-                            </section>
+                            </section>}
                     </div>
                 </div>
 

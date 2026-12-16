@@ -33,23 +33,31 @@ class DashboardController extends Controller
         $revenue = fn ($from, $to) => (int) DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $from)->where('created_at', '<', $to)->sum('total');
         // Refunded payments are not revenue.
         $user = $request->user();
-        $canSales = $user->can('reports.sales');
+        $canSales = $user->can('reports.dashboard') || $user->can('reports.sales');
         $sales = DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $start)->where('created_at', '<', $end)->get(['created_at', 'total']);
         $shift = $user->can('pos.shift') ? ShiftService::current() : null;
 
-        $recent = $user->can('reports.orders') || $user->can('pos.order')
+        // The kitchen sees which orders came in, never their money or guest.
+        $canOrders = $user->can('reports.orders') || $user->can('pos.order');
+        $recent = $canOrders || $user->can('kitchen.view')
             ? Order::with(['bill.diningTable', 'lines.menuItem'])->where('created_at', '>=', $start)->where('created_at', '<', $end)->orderByDesc('created_at')->orderByDesc('id')->limit(6)->get()
                 ->map(fn ($o) => [
                     'number' => $o->number,
                     'table_or_pickup' => $o->bill->type === 'dine_in' ? "Table {$o->bill->diningTable?->name} · Dine in" : 'Pickup '.($o->bill->pickup_number ?? '').' · Takeaway',
-                    'guest' => $o->bill->guest_name,
+                    'guest' => $canOrders ? $o->bill->guest_name : null,
                     'items' => (int) $o->lines->whereNull('voided_at')->sum('qty'),
-                    'total' => (int) $o->lines->whereNull('voided_at')->sum(fn ($l) => $l->qty * $l->unit_price - $l->discount_amount),
+                    'total' => ! $canOrders ? null : (int) $o->lines->whereNull('voided_at')->sum(fn ($l) => $l->qty * $l->unit_price - $l->discount_amount),
                     'status' => $o->status,
                     'photo_url' => ($path = $o->lines->first()?->menuItem?->photo_path) ? Storage::disk('public')->url($path) : null,
                     'time' => self::ago($o->created_at, $now),
                 ])->values()
-            : [];
+            : null;
+        // App timezone is Asia/Jakarta, so created_at hours are shop clock hours; trading order puts 00:00 after 23:00.
+        $perHour = fn ($rows, \Closure $total) => $rows->groupBy(fn ($r) => CarbonImmutable::parse($r->created_at)->startOfHour()->timestamp)->sortKeys()
+            ->map(fn ($g, $ts) => ['hour' => CarbonImmutable::createFromTimestamp($ts, 'Asia/Jakarta')->hour, 'total' => $total($g)])->values();
+        $byHour = $canSales
+            ? $perHour($sales, fn ($g) => (int) $g->sum('total'))
+            : $perHour(DB::table('orders')->whereNotIn('status', ['waiting', 'rejected', 'voided'])->where('created_at', '>=', $start)->where('created_at', '<', $end)->get(['created_at']), fn ($g) => $g->count());
 
         return Inertia::render('dashboard', [
             'now' => $now->toIso8601String(),
@@ -60,13 +68,10 @@ class DashboardController extends Controller
             ],
             'recent_orders' => $recent,
             'kitchen' => collect(['pending', 'cooking', 'ready'])->mapWithKeys(fn ($s) => [$s => Order::where('status', $s)->count()]),
-            // App timezone is Asia/Jakarta, so created_at hours are shop clock hours; trading order puts 00:00 after 23:00.
-            ...($canSales ? [
-                'sales_by_hour' => $byHour = $sales->groupBy(fn ($p) => CarbonImmutable::parse($p->created_at)->startOfHour()->timestamp)->sortKeys()
-                    ->map(fn ($g, $ts) => ['hour' => CarbonImmutable::createFromTimestamp($ts, 'Asia/Jakarta')->hour, 'total' => (int) $g->sum('total')])->values(),
-                // The chart columns: opening hours, plus any hour that sold outside them.
-                'hours' => OpeningHours::hours($byHour->pluck('hour')->all()),
-            ] : []),
+            // Money for those who may see it; everyone else gets the number of orders in the same charts.
+            $canSales ? 'sales_by_hour' : 'orders_by_hour' => $byHour,
+            // The chart columns: opening hours, plus any hour that sold outside them.
+            'hours' => OpeningHours::hours($byHour->pluck('hour')->all()),
             'shift' => $shift ? [
                 ...$shift->only('id', 'opening_cash'),
                 'opened_by' => $shift->opener->name,

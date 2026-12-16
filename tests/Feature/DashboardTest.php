@@ -28,15 +28,16 @@ class DashboardTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_revenue_and_hourly_sales_need_reports_sales()
+    public function test_revenue_and_hourly_sales_show_to_owner_and_cashier_and_the_kitchen_gets_order_counts()
     {
         $this->seed(\Database\Seeders\PermissionSeeder::class);
-        foreach (['Dapur' => false, 'Kasir' => false, 'Owner' => true] as $role => $sees) {
+        foreach (['Dapur' => false, 'Kasir' => true, 'Owner' => true] as $role => $sees) {
             $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole($role)))
                 ->get(route('dashboard'))
                 ->assertInertia(fn ($page) => $page->has('kitchen')
                     ->{$sees ? 'has' : 'missing'}('stats.revenue')
-                    ->{$sees ? 'has' : 'missing'}('sales_by_hour'));
+                    ->{$sees ? 'has' : 'missing'}('sales_by_hour')
+                    ->{$sees ? 'missing' : 'has'}('orders_by_hour'));
         }
     }
 
@@ -87,16 +88,16 @@ class DashboardTest extends TestCase
             ->where('recent_orders.5.time', '1 hr ago'));
     }
 
-    public function test_recent_orders_need_reports_orders_or_pos_order()
+    public function test_recent_orders_show_to_owner_cashier_and_kitchen()
     {
         $this->seed(\Database\Seeders\PermissionSeeder::class);
-        foreach (['Dapur' => false, 'Kasir' => true, 'Owner' => true] as $role => $sees) {
+        foreach (['Dapur', 'Kasir', 'Owner'] as $role) {
             $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole($role)))->get(route('dashboard'))
                 ->assertInertia(fn ($page) => $page->has('recent_orders', 0));
         }
         $this->seed(\Database\Seeders\MenuCategorySeeder::class);
         $this->order(now()->toDateTimeString());
-        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')))->get(route('dashboard'))->assertInertia(fn ($page) => $page->has('recent_orders', 0));
+        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')))->get(route('dashboard'))->assertInertia(fn ($page) => $page->has('recent_orders', 1));
         $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir')))->get(route('dashboard'))->assertInertia(fn ($page) => $page->has('recent_orders', 1));
     }
 
@@ -121,15 +122,26 @@ class DashboardTest extends TestCase
             ->where('stats.revenue', ['value' => 130000, 'change_pct' => 30]));
     }
 
-    public function test_change_pct_is_null_when_yesterday_is_zero_and_hidden_without_reports_sales()
+    public function test_change_pct_is_null_when_yesterday_is_zero_and_money_follows_the_permission()
     {
         $this->seed(\Database\Seeders\MenuCategorySeeder::class);
         $user = $this->owner();
         $this->order(now()->toDateTimeString());
         $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('stats.orders.change_pct', null)->where('stats.revenue.change_pct', null));
 
+        // The kitchen: how many orders, in the same chart, without any money or guest name.
+        $dapur = tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur'));
+        $this->actingAs($dapur)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->missing('stats.revenue')->missing('sales_by_hour')->has('stats.orders')
+            ->where('orders_by_hour', [['hour' => now()->hour, 'total' => 1]])
+            ->has('recent_orders', 1)->where('recent_orders.0.total', null)->where('recent_orders.0.guest', null));
+
+        // The cashier sees today's sales but still cannot open the Sales Report.
         $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
-        $this->actingAs($kasir)->get(route('dashboard'))->assertInertia(fn ($page) => $page
-            ->missing('stats.revenue')->missing('stats.revenue.change_pct')->missing('sales_by_hour')->has('stats.orders'));
+        $this->actingAs($kasir)->get(route('dashboard'))->assertInertia(fn ($page) => $page->has('stats.revenue')->has('sales_by_hour')->where('recent_orders.0.total', 10000));
+        $this->get('/reports/sales')->assertForbidden();
+
+        // Someone who may see no orders at all gets no Recent Orders card rather than a false "none yet".
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('recent_orders', null));
     }
 }

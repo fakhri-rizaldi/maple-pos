@@ -13,12 +13,12 @@ function withRole(string $role): User
     return tap(User::factory()->create(), fn ($u) => $u->assignRole($role));
 }
 
-it('seeds exactly 35 permissions and the three roles', function () {
-    expect(Permission::count())->toBe(35)
-        ->and(Role::findByName('Owner')->permissions)->toHaveCount(35)
+it('seeds exactly 36 permissions and the three roles', function () {
+    expect(Permission::count())->toBe(36)
+        ->and(Role::findByName('Owner')->permissions)->toHaveCount(36)
         ->and(Role::findByName('Kasir')->permissions->pluck('name')->sort()->values()->all())->toBe(collect([
             'pos.order', 'pos.accept_qr', 'pos.mark_served', 'pos.void_before_kitchen', 'pos.discount', 'pos.shift',
-            'reports.orders', 'settings.printer',
+            'reports.orders', 'reports.dashboard', 'settings.printer',
         ])->sort()->values()->all())
         ->and(Role::findByName('Dapur')->permissions->pluck('name')->sort()->values()->all())->toBe(collect([
             'kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname',
@@ -30,7 +30,7 @@ it('owner role always has every permission and cannot be edited', function () {
         ->put('/access', ['roles' => ['Owner' => ['pos.order']]])
         ->assertForbidden();
 
-    expect(Role::findByName('Owner')->permissions)->toHaveCount(35);
+    expect(Role::findByName('Owner')->permissions)->toHaveCount(36);
 });
 
 it('owner ticks a permission for Kasir', function () {
@@ -54,7 +54,7 @@ it('creates a role copied from another', function () {
         ->post('/access/roles', ['name' => 'Shift lead', 'copy_from' => 'Kasir'])
         ->assertRedirect();
 
-    expect(Role::findByName('Shift lead')->permissions)->toHaveCount(8);
+    expect(Role::findByName('Shift lead')->permissions)->toHaveCount(9);
 });
 
 it('blocks Kasir and Dapur from users and access pages', function (string $role) {
@@ -141,4 +141,13 @@ it('allows copy_from only a role within the actor permissions', function () {
 
 it('returns 422 for an unknown role name on access update', function () {
     $this->actingAs(withRole('Owner'))->put('/access', ['roles' => ['Ghost' => ['pos.order']]])->assertSessionHasErrors('roles.Ghost');
+});
+
+it('gives the dashboard sales permission to the Owner and Kasir roles that already exist, and keeps their other edits', function () {
+    Role::findByName('Kasir')->revokePermissionTo(['reports.dashboard', 'pos.discount']);
+    (require database_path('migrations/2026_12_17_000012_grant_reports_dashboard.php'))->up();
+
+    expect(Role::findByName('Kasir')->hasPermissionTo('reports.dashboard'))->toBeTrue()
+        ->and(Role::findByName('Kasir')->hasPermissionTo('pos.discount'))->toBeFalse()
+        ->and(Role::findByName('Dapur')->hasPermissionTo('reports.dashboard'))->toBeFalse();
 });
