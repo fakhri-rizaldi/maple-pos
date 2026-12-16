@@ -42,7 +42,11 @@ class PosController extends Controller
                 ])->values(),
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
-            'tables' => fn () => Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area']),
+            'tables' => function () {
+                $guests = Bill::where('status', 'open')->whereNotNull('table_id')->pluck('guest_name', 'table_id');
+
+                return Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area'])->map(fn (Table $t) => $t->only('id', 'name', 'area') + ['guest' => $guests[$t->id] ?? null]);
+            },
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),
             'incoming' => fn () => Order::where('status', 'waiting')->where('source', 'qr')->oldest()
