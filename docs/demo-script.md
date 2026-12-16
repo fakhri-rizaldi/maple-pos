@@ -31,7 +31,7 @@ Catatan: pembayaran hanya **Cash** (QRIS/Debit ditunda ke fase berikutnya). Jang
   - Laptop = kasir (tab 1 login `tazrin`, tab 2 login `hendra` di jendela incognito).
   - HP = pesan lewat QR meja. Buka `Tables` (login hendra) dan cetak/tampilkan QR salah satu meja, atau siapkan URL `/t/{token}`.
   - Tab/TV kedua: `/kitchen` (login `budi`) dan `/queue` (URL dengan token, salin dari nav `Order TV Display`).
-- [ ] Tes cetak struk satu kali (printer atau dialog print browser).
+- [ ] Tes cetak struk satu kali (printer atau dialog print browser). Cetak langsung ke printer thermal: [`printer.md`](printer.md).
 - [ ] Pastikan shift kasir hari ini belum terbuka (supaya bisa demo "Start shift") dan stok Cheese Burger cukup.
 - [ ] Siapkan docker lokal sebagai cadangan (lihat bagian 3).
 

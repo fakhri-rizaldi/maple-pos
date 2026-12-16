@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { formatRupiah, lineDiscount, parseDiscount, quote } from '@/lib/money';
+import { printAfterPayment } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, Rates } from '@/types/pos';
 
@@ -59,7 +60,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                 bill_discount: billD,
                 received,
             },
-            { preserveScroll: true, onSuccess: (page) => { onClose(); const t = page.flash.paid_takeaway as PaidTakeaway | undefined; if (t) onPaidTakeaway(t); }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setPaying(false) },
+            { preserveScroll: true, onSuccess: (page) => { onClose(); const t = page.flash.paid_takeaway as PaidTakeaway | undefined; if (t) { onPaidTakeaway(t); void printAfterPayment(t.payment_id); } }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setPaying(false) },
         );
     };
 

@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah, quote } from '@/lib/money';
+import { printAfterPayment } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
 
@@ -86,6 +87,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             onSuccess: (page) => {
                 const p = page.flash.split_paid as { payment_id: number; guest: number; total: number; closed: boolean; closed_at: string | null } | undefined;
                 if (!p) return;
+                void printAfterPayment(p.payment_id);
                 setPaid((x) => ({ ...x, [p.guest]: { payment_id: p.payment_id, total: p.total } }));
                 setAssign((x) => Object.fromEntries(Object.entries(x).map(([id, gs]) => [id, Array.from(gs).filter((y) => y !== p.guest)]))); // those units left the line
                 setReceivedText('');

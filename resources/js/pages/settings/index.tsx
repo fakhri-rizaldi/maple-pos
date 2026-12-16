@@ -1,7 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { CheckIcon, UploadIcon } from '@/components/icons';
+import { CheckIcon, PrinterIcon, UploadIcon } from '@/components/icons';
 import { Logo } from '@/components/maple/logo';
 import { ReceiptPaper, type ReceiptData, type ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
+import { PrinterOptions, testPrint } from '@/components/settings/printer-options';
 import { NotificationsPanel, type NotificationSettings } from '@/components/notifications/settings-panel';
 
 type S = {
@@ -142,6 +143,15 @@ export default function Settings({ settings, can, outlet, notifications }: { set
     const queueUrl = `${window.location.origin}/queue?token=${queue_display_token}`;
 
     const paperWidth = Number(form.data.paper_width ?? 80);
+    const [testing, setTesting] = useState(false);
+    const sample = {
+        outlet,
+        paperWidth,
+        footer: String(form.data.receipt_footer ?? ''),
+        receipt: SAMPLE,
+        taxLabel: settings.tax_rate === undefined ? 'Tax' : `Tax ${settings.tax_rate}%`,
+        method: 'QRIS',
+    };
 
     return (
         <>
@@ -186,6 +196,19 @@ export default function Settings({ settings, can, outlet, notifications }: { set
                                 {/* 31rem: the design's text column beside its Test print + Save buttons. */}
                                 <p className="max-w-[31rem] text-caption text-muted-foreground">{section?.sub}</p>
                             </div>
+                            {active === 'printer' && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    loading={testing}
+                                    onClick={() => {
+                                        setTesting(true);
+                                        void testPrint(sample).finally(() => setTesting(false));
+                                    }}
+                                >
+                                    <PrinterIcon /> Test print
+                                </Button>
+                            )}
                             {active !== 'appearance' && (
                                 <Button type="submit" disabled={form.processing}>
                                     <CheckIcon /> Save changes
@@ -294,34 +317,21 @@ export default function Settings({ settings, can, outlet, notifications }: { set
                         {active === 'printer' && (
                             <div className="flex flex-1 flex-col gap-6 md:flex-row">
                                 <div className="flex min-w-0 flex-1 flex-col gap-5">
-                                    <Group title="Printer">
-                                        <div aria-hidden className="h-[60px]" /> {/* Printer status: not built */}
-                                        <div className="flex gap-3">
-                                            <div aria-hidden className="w-[257px] shrink-0" /> {/* Connection: not built */}
-                                            <div className="flex w-[155px] flex-col gap-1.5">
-                                                <span className="text-body-strong">Paper width</span>
-                                                <Tabs label="Paper width" value={String(paperWidth)} onValueChange={(v) => form.setData('paper_width', Number(v))} items={[{ value: '58', label: '58 mm' }, { value: '80', label: '80 mm' }]} />
-                                            </div>
+                                    <PrinterOptions>
+                                        <div className="flex w-[155px] flex-col gap-1.5">
+                                            <span className="text-body-strong">Paper width</span>
+                                            <Tabs label="Paper width" value={String(paperWidth)} onValueChange={(v) => form.setData('paper_width', Number(v))} items={[{ value: '58', label: '58 mm' }, { value: '80', label: '80 mm' }]} />
                                         </div>
-                                    </Group>
-                                    <section aria-hidden className="border-t border-border pt-4">
-                                        <div className="h-[161px]" /> {/* Printing toggles: not built */}
-                                    </section>
+                                    </PrinterOptions>
                                     <Group title="Receipt content">
-                                        <div aria-hidden className="h-[105px]" /> {/* Receipt content checks: not built */}
                                         {text('receipt_footer', 'Footer text')}
                                     </Group>
                                 </div>
                                 <div className="flex w-full flex-col items-center gap-2.5 rounded-lg bg-secondary p-5 md:w-[360px] md:shrink-0">
                                     <span className="text-caption text-muted-foreground">Preview · {paperWidth} mm</span>
-                                    <ReceiptPaper
-                                        outlet={outlet}
-                                        paperWidth={paperWidth}
-                                        footer={String(form.data.receipt_footer ?? '')}
-                                        receipt={SAMPLE}
-                                        taxLabel={settings.tax_rate === undefined ? 'Tax' : `Tax ${settings.tax_rate}%`}
-                                        method="QRIS"
-                                    />
+                                    <div data-print-area>
+                                        <ReceiptPaper {...sample} />
+                                    </div>
                                     <span className="text-caption text-muted-foreground">Printed in black on thermal paper.</span>
                                 </div>
                             </div>

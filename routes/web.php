@@ -21,6 +21,7 @@ use App\Http\Controllers\ParameterController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\QueueController;
+use App\Http\Controllers\QzController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\SettingController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\WasteController;
 use App\Http\Middleware\EnsurePinIsOwn;
 use App\Http\Middleware\EnsureUserCanSignIn;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Middleware\PermissionMiddleware;
 
 Route::redirect('/', '/login')->name('home');
 
@@ -85,6 +87,12 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::post('notifications/{id}/read', [NotificationController::class, 'read'])->name('notifications.read');
+
+    // Cashiers print with it; the Settings page tests with it.
+    Route::middleware(PermissionMiddleware::using('pos.order|settings.printer'))->group(function () {
+        Route::get('qz/certificate', [QzController::class, 'certificate'])->name('qz.certificate');
+        Route::post('qz/sign', [QzController::class, 'sign'])->name('qz.sign');
+    });
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
