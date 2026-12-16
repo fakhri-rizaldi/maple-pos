@@ -7,6 +7,8 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Customers;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,7 +16,7 @@ use Inertia\Response;
 /** Printable receipt of one payment; every figure is the stored payment, never recomputed. */
 class ReceiptController extends Controller
 {
-    public function __invoke(Payment $payment): Response
+    public function __invoke(Request $request, Payment $payment): Response|JsonResponse
     {
         $bill = $payment->bill->load('diningTable', 'orders');
         $equal = $bill->split_mode === 'equal';
@@ -22,7 +24,7 @@ class ReceiptController extends Controller
         $label = $payment->guest_no ? " · Guest {$payment->guest_no}/{$bill->split_parts}" : '';
         $logo = Setting::get('logo_path');
 
-        return Inertia::render('receipts/show', [
+        $props = [
             'outlet' => [
                 'name' => Setting::get('outlet_name'),
                 'address' => Setting::get('outlet_address'),
@@ -55,6 +57,9 @@ class ReceiptController extends Controller
             // Same rule as PaymentService::cancelTakeaway; the server checks again on submit.
             'can_cancel' => $bill->type === 'takeaway' && $payment->refunded_at === null && $bill->status === 'paid'
                 && $bill->orders->whereNotIn('status', ['rejected', 'voided'])->every(fn ($o) => $o->status === 'pending'),
-        ]);
+        ];
+
+        // JSON: the POS prints straight after a payment without opening this page (lib/printer.ts).
+        return $request->wantsJson() ? response()->json($props) : Inertia::render('receipts/show', $props);
     }
 }

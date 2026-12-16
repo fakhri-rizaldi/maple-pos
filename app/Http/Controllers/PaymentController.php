@@ -34,7 +34,7 @@ class PaymentController extends Controller
         $change = $p->change > 0 ? ' · change Rp '.number_format($p->change, 0, ',', '.') : '';
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Paid Rp '.number_format($p->total, 0, ',', '.').$change]);
 
-        return redirect()->route('payments.receipt', [$p, 'print' => 1]); // the receipt page prints itself
+        return redirect()->route('payments.receipt', [$p, 'print' => 'auto']); // the receipt page prints itself, unless this device turned that off
     }
 
     /** One equal share of a dine-in bill; the dialog stays open between guests. */

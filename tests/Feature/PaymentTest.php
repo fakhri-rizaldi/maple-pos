@@ -267,5 +267,5 @@ it('keeps a paid takeaway on the POS with the pickup details, and sends dine-in 
     expect(session('inertia.flash_data.paid_takeaway'))->toBe(['payment_id' => $p->id, 'pickup' => 'T-001', 'name' => 'Dimas', 'items' => 5, 'total' => $p->total, 'change' => 200000 - $p->total, 'method' => 'Cash']);
 
     $p2 = payPost(designOrder('dine_in'))->assertRedirect();
-    expect($p2->headers->get('Location'))->toContain('/receipt?print=1');
+    expect($p2->headers->get('Location'))->toContain('/receipt?print=auto');
 });

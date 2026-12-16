@@ -1,13 +1,14 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { PrinterIcon } from '@/components/icons';
 import { Undo2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReceiptPaper, type ReceiptData, type ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { PinInput } from '@/components/maple/pin-input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { formatRupiah } from '@/lib/money';
+import { printerPrefs, printReceipt } from '@/lib/printer';
 
 type Receipt = ReceiptData & { id: number };
 type Props = {
@@ -18,14 +19,24 @@ type Props = {
     can_cancel: boolean;
 };
 
-/** Thermal receipt (58/80 mm from settings). Opened right after payment with ?print=1, which prints it once. */
-export default function ReceiptShow({ outlet, paper_width, footer, receipt: r, can_cancel }: Props) {
+/** Thermal receipt (58/80 mm from settings). ?print=1 prints it once; ?print=auto (right after a payment) follows this device's printing options. */
+export default function ReceiptShow(props: Props) {
+    const { outlet, paper_width, footer, receipt: r, can_cancel } = props;
+    const [printing, setPrinting] = useState(false);
+    const printed = useRef(false);
     const [cancelling, setCancelling] = useState(false);
+    const print = (options?: Parameters<typeof printReceipt>[1]) => {
+        setPrinting(true);
+        void printReceipt(props, options).finally(() => setPrinting(false));
+    };
     useEffect(() => {
-        if (!new URLSearchParams(window.location.search).has('print')) return;
+        const mode = new URLSearchParams(window.location.search).get('print');
+        if (!mode || printed.current) return;
+        printed.current = true;
         // Drop ?print=1 from the URL and Inertia's page so Back or a reload does not print again.
         router.replace({ url: window.location.pathname, preserveScroll: true, preserveState: true });
-        window.print();
+        const { autoPrint, drawer } = printerPrefs();
+        print(mode === 'auto' ? { paper: autoPrint, drawer } : undefined);
     }, []);
 
     return (
@@ -36,7 +47,7 @@ export default function ReceiptShow({ outlet, paper_width, footer, receipt: r, c
                 <Button variant="outline" asChild>
                     <Link href="/pos">Back to POS</Link>
                 </Button>
-                <Button className="ml-auto" onClick={() => window.print()}>
+                <Button className="ml-auto" loading={printing} onClick={() => print()}>
                     <PrinterIcon /> Print
                 </Button>
                 {can_cancel && (

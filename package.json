@@ -40,6 +40,7 @@
         "lucide-react": "^0.475.0",
         "pusher-js": "^8.6.0",
         "qrcode": "^1.5.4",
+        "qz-tray": "^2.3.0",
         "react": "^19.2.0",
         "react-dom": "^19.2.0",
         "recharts": "^3.11.3",
