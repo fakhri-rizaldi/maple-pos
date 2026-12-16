@@ -177,6 +177,7 @@ Sejak Fase 3b ada tugas terjadwal. Tanpa service ini aplikasi tetap jalan, tetap
 | `notifications:run summary` (tiap 5 menit) | ringkasan penjualan harian di lonceng Owner |
 | `attendance:auto-close` (tiap jam) | clock-out yang lupa baru ditutup saat ada yang clock in / membuka laporan (tidak ada yang terblokir, tapi telat) |
 | `notifications:prune` (03:30) | notifikasi lama menumpuk di database |
+| `insights:weekly` (dicek tiap 5 menit, jalan Senin 05:00 kecuali diubah; dikerjakan `maple-queue`) | prediksi dan kartu Insights tidak diperbarui |
 
 Notifikasi yang dipicu aksi (refund, void, selisih kas, stok menipis, dst.) tetap jalan tanpa scheduler.
 
@@ -191,7 +192,7 @@ Cara menambahkan — service sendiri dari **image yang sama** seperti `maple-que
 
 Cara memastikan jalan:
 - *maple-scheduler → Logs*: tiap menit muncul baris `Running [...] notifications:run order-late ... DONE` (sekali per 5 menit untuk tugas lain). Log kosong = tidak jalan.
-- Terminal service itu: `su-exec www-data php artisan schedule:list` menampilkan keenam tugas beserta "Next Due"; `ps` menunjukkan proses `php artisan schedule:work`.
+- Terminal service itu: `su-exec www-data php artisan schedule:list` menampilkan ketujuh tugas beserta "Next Due"; `ps` menunjukkan proses `php artisan schedule:work`.
 - Kalau service terus restart, lihat log: biasanya `.env`/variabel database tidak sama dengan `maple-web`.
 
 ## 7. Urutan deploy & update

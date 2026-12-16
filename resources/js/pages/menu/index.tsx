@@ -81,7 +81,7 @@ type Props = { now: string; categories: Category[]; ingredients: Ingredient[]; u
 
 /** Items and Bundles; a user with only one of the two permissions gets that list and no switch. */
 export default function MenuPage({ items, bundles, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null }) {
-    const [view, setView] = useState('items');
+    const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('view') ?? 'items'); // ?view=bundles: the link of an Insights card
     const views = items && bundles && (
         <Tabs label="Menu List" value={view} onValueChange={setView}
             items={[{ value: 'items', label: `Items ${items.filter((i) => !i.archived).length}` }, { value: 'bundles', label: `Bundles ${bundles.length}` }]} />
