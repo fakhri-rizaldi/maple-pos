@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { echoIsConfigured, useEchoPublic } from '@laravel/echo-react';
 import { useEffect, useRef, useState } from 'react';
 import { BellIcon, CalendarDIcon, CheckCircleIcon, ClockIcon } from '@/components/icons';
@@ -14,7 +14,9 @@ const zone = 'Asia/Jakarta';
 
 /** Public 1920×1080 TV board: pickup numbers only. Live over the public 'queue' channel, polling every 10 s without Echo. */
 export default function Queue({ outlet, preparing, ready, just_ready, now: serverNow }: Props) {
-    const { brand, tagline } = outletBrand(outlet.name);
+    const { brand: shared } = usePage().props;
+    const { tagline } = outletBrand(outlet.name);
+    const brand = shared.short_name;
     // The server clock leads: the board's date and time follow the outlet, not the screen.
     const offset = useRef(new Date(serverNow).getTime() - Date.now());
     const [now, setNow] = useState(() => new Date(serverNow).getTime());

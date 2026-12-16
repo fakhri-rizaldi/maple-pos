@@ -15,16 +15,23 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        @php($mark = \App\Models\Setting::get('mark_path'))
+        @if ($mark)
+            {{-- The uploaded Mark logo is the app icon (png or jpg, never svg). --}}
+            <link rel="icon" href="{{ Storage::disk('public')->url($mark) }}">
+            <link rel="apple-touch-icon" href="{{ Storage::disk('public')->url($mark) }}">
+        @else
+            <link rel="icon" href="/favicon.ico" sizes="any">
+            <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+            <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        @endif
 
         @fonts
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ \App\Models\Setting::get('app_name') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

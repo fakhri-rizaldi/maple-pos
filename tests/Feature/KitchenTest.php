@@ -51,7 +51,7 @@ it('lists pending, cooking and ready orders with lines, options and notes for Da
         ->where('orders.1.id', $cooking->id)
         ->where('orders.2.id', $ready->id)
         ->where('late_minutes', 12)
-        ->where('outlet', Setting::get('outlet_name'))
+        ->where('brand.short_name', 'The Maple')
         ->has('now'));
 
     $this->actingAs($this->kasir)->get('/kitchen')->assertForbidden();

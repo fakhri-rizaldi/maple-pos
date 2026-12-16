@@ -6,6 +6,7 @@ use App\Models\OrderLine;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Customers;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,6 +27,7 @@ class ReceiptController extends Controller
                 'name' => Setting::get('outlet_name'),
                 'address' => Setting::get('outlet_address'),
                 'phone' => Setting::get('outlet_phone'),
+                'whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '',
                 'instagram' => Setting::get('outlet_instagram'),
                 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null,
             ],

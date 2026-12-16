@@ -21,14 +21,14 @@ import { useInitials } from '@/hooks/use-initials';
 import { NotificationHost } from '@/components/notifications/popup-host';
 import { chime } from '@/lib/chime';
 import { claim } from '@/lib/notifications';
-import { outletBrand } from '@/lib/outlet';
 import { dashboard } from '@/routes';
 
 const COLUMNS = [['pending', 'Pending', 'warning'], ['cooking', 'Cooking', 'primary'], ['ready', 'Ready', 'success']] as const;
 const reload = () => router.reload({ only: ['orders'] });
 const zone = 'Asia/Jakarta';
 
-export default function Kitchen({ orders, late_minutes, outlet, now: serverNow, waste }: { orders: Ticket[]; late_minutes: number; outlet: string; now: string; waste: WasteForm | null }) {
+export default function Kitchen({ orders, late_minutes, now: serverNow, waste }: { orders: Ticket[]; late_minutes: number; now: string; waste: WasteForm | null }) {
+    const { brand } = usePage().props;
     const { auth: { user }, notifications } = usePage().props;
     const receives = !!notifications?.receives.includes('new_order_to_cook');
     const getInitials = useInitials();
@@ -89,7 +89,7 @@ export default function Kitchen({ orders, late_minutes, outlet, now: serverNow, 
                     <Logo className="size-10" />
                     <div>
                         <h1 className="text-h3">Kitchen Display</h1>
-                        <p className="text-caption text-muted-foreground">{outletBrand(outlet).brand} · Kitchen</p>
+                        <p className="text-caption text-muted-foreground">{brand.short_name} · Kitchen</p>
                     </div>
                     <Tabs label="Order type" value={filter} onValueChange={setFilter}
                         items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />

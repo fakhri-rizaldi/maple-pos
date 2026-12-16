@@ -477,6 +477,7 @@ class FidelitySeeder extends Seeder
             'outlet_address' => $key === 'settings-general' ? 'Jl. Taman Kemang No. 12, Mampang Prapatan, Jakarta Selatan 12730' : 'Jl. Taman Kemang No. 12, Jakarta Selatan'] as $k => $v) {
             Setting::put($k, $v);
         }
+        $key === 'settings-general' && Setting::put('outlet_whatsapp', '6281271802233');
         Setting::put('open_days', [2, 3, 4, 5, 6, 7]); // the design's pills: Monday off
     }
 

@@ -5,9 +5,11 @@ namespace App\Http\Middleware;
 use App\Models\Setting;
 use App\Http\Controllers\NotificationController;
 use App\Services\AttendanceService;
+use App\Services\Customers;
 use App\Services\NotifyEvents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Inertia\Middleware;
 
@@ -43,7 +45,9 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => Setting::get('app_name'),
+            // Public identity only (guests see it too): never a Wi-Fi password or anything from the staff settings.
+            'brand' => fn () => $this->brand(),
             'auth' => [
                 'user' => $request->user() ? [
                     ...$request->user()->only('id', 'name', 'username'),
@@ -64,6 +68,18 @@ class HandleInertiaRequests extends Middleware
             ] : null,
             'nav' => fn () => $request->user() ? $this->nav($request) : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    private function brand(): array
+    {
+        $url = fn (?string $path) => $path ? Storage::disk('public')->url($path) : null;
+        $wa = Setting::get('outlet_whatsapp');
+
+        return [
+            'outlet_name' => Setting::get('outlet_name'), 'short_name' => Setting::get('short_name'),
+            'logo_url' => $url(Setting::get('logo_path')), 'mark_url' => $url(Setting::get('mark_path')),
+            'whatsapp' => Customers::format($wa), 'whatsapp_url' => $wa ? "https://wa.me/$wa" : null,
         ];
     }
 

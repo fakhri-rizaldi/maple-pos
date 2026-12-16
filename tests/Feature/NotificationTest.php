@@ -128,7 +128,7 @@ it('shows a link only to someone allowed to open the page', function () {
     $counter->givePermissionTo('stock.opname_approve'); // receives it...
     $counter->revokePermissionTo('stock.opname_approve');
     $counter->givePermissionTo('stock.opname');          // ...holds only the count permission, which may open the page
-    Role::create(['name' => 'Peek'])->givePermissionTo('reports.orders');
+    Role::create(['name' => 'Peek'])->givePermissionTo(['reports.orders', 'pos.approve_refund']); // may open Orders, and is an approver (refund_done's acting permission)
     $peek = ($this->user)('Peek');
     Notify::event('opname_waiting', PAYLOAD);
     Notify::event('refund_done', ['title' => 'Refund', 'action' => ['label' => 'View', 'url' => '/orders']]);

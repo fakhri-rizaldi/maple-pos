@@ -12,7 +12,7 @@ Create the app from the GitHub repo with build type **Dockerfile**, then add the
 | web | `/entrypoint.sh web` (default) | 8080 | health check `GET /up`; the only role that runs migrations, keep it at **1 replica** |
 | reverb | `/entrypoint.sh reverb` | 8081 | websocket server |
 | queue | `/entrypoint.sh queue` | – | `queue:work --tries=3` |
-| scheduler | `/entrypoint.sh scheduler` | – | `schedule:work`. Reserved: nothing is scheduled in Phase 1, safe to skip creating this service for now |
+| scheduler | `/entrypoint.sh scheduler` | – | `schedule:work`. **Required** since Phase 3b (late-order, staff, supplier and daily-summary notices, attendance auto-close, notification pruning); one replica, no health check, same env as web. See `dokploy.md` section 6b |
 
 Health check: the image has a built-in HEALTHCHECK on `http://127.0.0.1:8080/up`; it only fits `web`. For reverb/queue/scheduler disable the health check in Dokploy (or they show unhealthy).
 

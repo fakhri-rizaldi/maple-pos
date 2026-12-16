@@ -21,7 +21,7 @@ export type ReceiptData = {
     change: number;
     refunded: boolean;
 };
-export type ReceiptOutlet = { name: string; address: string; phone: string; instagram: string; logo_url: string | null };
+export type ReceiptOutlet = { name: string; address: string; phone: string; whatsapp?: string; instagram: string; logo_url: string | null };
 
 const n = (v: number) => v.toLocaleString('id-ID');
 
@@ -39,14 +39,14 @@ const Rule = () => <div aria-hidden className="h-px w-full bg-[repeating-linear-
 
 /** The thermal receipt paper (58/80 mm), shared by the receipt page and the Settings preview. Ink is fixed dark on white in both themes. */
 export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, taxLabel = 'Tax', method = 'Cash' }: { outlet: ReceiptOutlet; paperWidth: number; footer: string; receipt: ReceiptData; taxLabel?: string; method?: string }) {
-    const contact = [outlet.phone, outlet.instagram].filter(Boolean).join(' · ');
+    const contact = [outlet.phone, outlet.whatsapp && `WA ${outlet.whatsapp}`, outlet.instagram].filter(Boolean).join(' · ');
 
     return (
         <article style={{ width: paperWidth * 3.775 }} className="box-border flex flex-col items-center gap-2 bg-white px-[18px] pt-5 pb-6 font-sans text-neutral-950 shadow-e1 print:shadow-none">
             {outlet.logo_url ? <img src={outlet.logo_url} alt="" className="h-[34px] w-auto grayscale" /> : <Logo className="size-[34px] grayscale [&_img]:drop-shadow-none" />}
-            <strong className="text-body-strong uppercase">{outlet.name}</strong>
+            <strong className="text-center text-body-strong uppercase [overflow-wrap:anywhere]">{outlet.name}</strong>
             {outlet.address && <span className="text-center text-caption">{outlet.address}</span>}
-            {contact && <span className="text-center text-caption">{contact}</span>}
+            {contact && <span className="text-center text-caption [overflow-wrap:anywhere]">{contact}</span>}
             <Rule />
             <Cols a="Invoice" b={r.bill_number} />
             {r.orders.length > 0 && <Cols a={r.orders.length > 1 ? 'Orders' : 'Order'} b={r.orders.join(', ')} />}

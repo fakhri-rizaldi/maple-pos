@@ -17,7 +17,6 @@ class KitchenController extends Controller
 
         return Inertia::render('kitchen/index', [
             'late_minutes' => $late,
-            'outlet' => Setting::get('outlet_name'),
             'now' => now()->toIso8601String(), // the server clock leads: tickets and the clock agree with the outlet, not the tablet
             // A closure: the 10 s poll reloads only 'orders', so the dialog data costs nothing there.
             'waste' => fn () => auth()->user()->can('stock.waste') ? WasteController::dialogProps() : null,

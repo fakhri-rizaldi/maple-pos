@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { CheckIcon, EditIcon, LoaderIcon, PlusIcon, PrinterIcon, TrashIcon } from '@/components/icons';
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
@@ -19,9 +19,11 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
+type Wifi = { name: string; has_password: boolean; can_edit: boolean; password?: string };
 type Row = { id: number; name: string; area: string; seats: number; is_active: boolean; has_open_bill: boolean; open_total: number; qr_url: string };
 
-export default function Tables({ tables, area_options, qr_orders_today, qr_share }: { tables: Row[]; area_options: string[]; qr_orders_today: number; qr_share: number }) {
+export default function Tables({ tables, area_options, qr_orders_today, qr_share, wifi }: { tables: Row[]; area_options: string[]; qr_orders_today: number; qr_share: number; wifi: Wifi }) {
+    const canAreas = usePage().props.auth.user.permissions.includes('master.parameters');
     const [area, setArea] = useState('all');
     const [editing, setEditing] = useState<Row | 'new' | null>(null);
     // 'all' prints every table; a Row prints just that table.
@@ -61,15 +63,24 @@ export default function Tables({ tables, area_options, qr_orders_today, qr_share
                 </div>
 
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
-                    <Tabs
-                        label="Area"
-                        value={area}
-                        onValueChange={setArea}
-                        items={[
-                            { value: 'all', label: `All ${tables.length}` },
-                            ...areas.map((a) => ({ value: a, label: `${a} ${tables.filter((t) => t.area === a).length}` })),
-                        ]}
-                    />
+                    <div className="flex items-center gap-3">
+                        <Tabs
+                            label="Area"
+                            value={area}
+                            onValueChange={setArea}
+                            items={[
+                                { value: 'all', label: `All ${tables.length}` },
+                                ...areas.map((a) => ({ value: a, label: `${a} ${tables.filter((t) => t.area === a).length}` })),
+                            ]}
+                        />
+                        {canAreas && (
+                            <Button variant="ghost" size="sm" className="ml-auto" asChild>
+                                <Link href="/parameters?group=table_area">
+                                    <EditIcon /> Manage areas
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                     {shown.length === 0 ? (
                         <EmptyState kind="no-data" title="No tables yet" description="Add your tables to print their QR codes." />
                     ) : (
@@ -110,7 +121,7 @@ export default function Tables({ tables, area_options, qr_orders_today, qr_share
             </div>
 
             {editing && <TableSheet key={editing === 'new' ? 'new' : editing.id} table={editing === 'new' ? null : editing} areas={area_options} onClose={() => setEditing(null)} />}
-            {printing && <PrintDialog tables={tables} only={printing === 'all' ? null : printing} onClose={() => setPrinting(null)} />}
+            {printing && <PrintDialog tables={tables} wifi={wifi} only={printing === 'all' ? null : printing} onClose={() => setPrinting(null)} />}
         </>
     );
 }
@@ -221,15 +232,21 @@ function TableSheet({ table, areas, onClose }: { table: Row | null; areas: strin
 }
 
 /** Choose what to print, preview the first tent, then open the A4 sheet (/tables/print) that the browser prints. */
-function PrintDialog({ tables, only, onClose }: { tables: Row[]; only: Row | null; onClose: () => void }) {
+function PrintDialog({ tables, wifi, only, onClose }: { tables: Row[]; wifi: Wifi; only: Row | null; onClose: () => void }) {
     const [pick, setPick] = useState(only ? String(only.id) : 'all');
     const [inactive, setInactive] = useState(false);
     const [large, setLarge] = useState(true);
+    // Ticked from the start when a network is saved; the fields are only for people who may change it (settings.outlet).
+    const [withWifi, setWithWifi] = useState(wifi.name !== '');
+    const [net, setNet] = useState({ name: wifi.name, password: wifi.password ?? '' });
+    const saveWifi = () => router.put('/settings', { wifi_name: net.name, wifi_password: net.password }, { preserveScroll: true, preserveState: true, only: ['wifi', 'flash', 'errors'] });
+    const wifiErrors = usePage().props.errors as Record<string, string>;
+    const printWifi = withWifi && wifi.name !== '';
 
     const pool = tables.filter((t) => t.is_active || inactive);
     const chosen = pick === 'all' ? pool : pool.filter((t) => String(t.id) === pick);
     const preview = chosen[0];
-    const query = new URLSearchParams({ ...(pick === 'all' ? {} : { table: pick }), ...(inactive ? { inactive: '1' } : {}), ...(large ? {} : { large: '0' }) }).toString();
+    const query = new URLSearchParams({ ...(pick === 'all' ? {} : { table: pick }), ...(inactive ? { inactive: '1' } : {}), ...(large ? {} : { large: '0' }), ...(printWifi ? { wifi: '1' } : {}) }).toString();
 
     return (
         <PosDialog onOpenChange={(o) => !o && onClose()} title="Print QR codes" subtitle="Table tents for the guests to scan" width={760}>
@@ -242,6 +259,17 @@ function PrintDialog({ tables, only, onClose }: { tables: Row[]; only: Row | nul
                             <QrCode value={preview.qr_url} size={150} />
                             <span className="text-body-strong whitespace-nowrap">Scan to see the menu and order</span>
                             <p className="w-[200px] text-center text-caption text-muted-foreground">Your order goes to the kitchen after the cashier accepts it. Pay at the cashier when you are done.</p>
+                            {printWifi && (
+                                <p className="w-[200px] rounded-md border border-neutral-300 px-2 py-1 text-center text-caption [overflow-wrap:anywhere]">
+                                    <b>Wi-Fi</b> {wifi.name}
+                                    {wifi.has_password && (
+                                        <>
+                                            <br />
+                                            <b>Password</b> {wifi.password ?? '••••••••'}
+                                        </>
+                                    )}
+                                </p>
+                            )}
                         </div>
                     )}
                 </div>
@@ -275,6 +303,16 @@ function PrintDialog({ tables, only, onClose }: { tables: Row[]; only: Row | nul
                     </Field>
                     <div className="flex flex-col gap-3">
                         <Checkbox label="Show the table name large" checked={large} onCheckedChange={(v) => setLarge(v === true)} />
+                        <Checkbox label="Add Wi-Fi name and password" checked={withWifi} disabled={!wifi.can_edit && wifi.name === ''} onCheckedChange={(v) => setWithWifi(v === true)} />
+                        {withWifi && wifi.can_edit && (
+                            <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3">
+                                <Input label="Wi-Fi name" value={net.name} maxLength={32} onChange={(e) => setNet({ ...net, name: e.target.value })} error={wifiErrors.wifi_name} />
+                                <Input label="Wi-Fi password" value={net.password} maxLength={63} autoComplete="off" helper="Leave empty for an open network" onChange={(e) => setNet({ ...net, password: e.target.value })} error={wifiErrors.wifi_password} />
+                                <Button type="button" variant="outline" size="sm" className="self-start" onClick={saveWifi}>
+                                    <CheckIcon /> Save Wi-Fi
+                                </Button>
+                            </div>
+                        )}
                         <Checkbox
                             label="Include inactive tables"
                             checked={inactive}

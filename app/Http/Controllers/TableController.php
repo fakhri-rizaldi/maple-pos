@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bill;
 use App\Models\Order;
 use App\Models\ParameterValue;
+use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Audit;
 use App\Services\BusinessDay;
@@ -18,14 +19,18 @@ use Inertia\Response;
 
 class TableController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        // The password only goes to people who may change it (settings.outlet); printing fetches it on the print page.
+        $edit = $request->user()->can('settings.outlet');
+
         $today = Order::whereHas('bill', fn ($q) => $q->where('business_date', BusinessDay::date())->where('type', 'dine_in'))->whereNotIn('status', ['rejected', 'voided']);
         $dineIn = (clone $today)->count();
 
         return Inertia::render('tables/index', [
             'tables' => $this->rows(),
             'area_options' => ParameterValue::options('table_area'),
+            'wifi' => ['name' => Setting::get('wifi_name'), 'has_password' => filled(Setting::get('wifi_password')), 'can_edit' => $edit] + ($edit ? ['password' => Setting::get('wifi_password')] : []),
             'qr_orders_today' => $qr = (clone $today)->where('source', 'qr')->count(),
             'qr_share' => $dineIn ? (int) round($qr * 100 / $dineIn) : 0,
         ]);
@@ -39,6 +44,8 @@ class TableController extends Controller
         return Inertia::render('tables/print', [
             'tables' => $this->rows()->filter(fn ($t) => ($t['is_active'] || $inactive) && (! $only || $t['id'] === $only))->values(),
             'large' => $request->query('large', '1') !== '0',
+            // On the tent only when asked for (the dialog's tick) and a network name is set; an open network has no password.
+            'wifi' => $request->boolean('wifi') && filled(Setting::get('wifi_name')) ? ['name' => Setting::get('wifi_name'), 'password' => Setting::get('wifi_password')] : null,
         ]);
     }
 

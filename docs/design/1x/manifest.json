@@ -2999,45 +2999,17 @@
     844
    ],
    [
-    994,
-    443,
-    403,
-    122
-   ],
-   [
     30,
     131,
     208,
     520
-   ],
-   [
-    574,
-    310,
-    309,
-    66
-   ],
-   [
-    1217,
-    310,
-    180,
-    66
-   ],
-   [
-    852,
-    712,
-    266,
-    64
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (411693)",
    "settings section list (411711)",
-   "Mark logo card (feature not built)",
-   "sidebar nav list (band; later-module items shift the rest) (411573)",
-   "App name field (feature not built)",
-   "Short name field (feature not built)",
-   "WhatsApp field (feature not built)"
+   "sidebar nav list (band; later-module items shift the rest) (411573)"
   ]
  },
  "settings-printer-receipt": {

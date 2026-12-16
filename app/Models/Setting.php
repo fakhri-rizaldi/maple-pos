@@ -9,9 +9,15 @@ use Illuminate\Support\Str;
 class Setting extends Model
 {
     public const DEFAULTS = [
+        'app_name' => 'Maple POS', // browser tab title and the sign-in text
+        'short_name' => 'The Maple', // the sidebar brand, the Kitchen Display and the pickup TV
+        'mark_path' => null,
         'outlet_name' => 'The Maple Board Game Cafe',
         'outlet_address' => '',
         'outlet_phone' => '',
+        'outlet_whatsapp' => '', // stored as 62812…, shown as 0812 …; the outlet's own number, so guests may see it
+        'wifi_name' => '', // printed on the table tents when set; open network = no password
+        'wifi_password' => '', // secret: never in shared props, guest props or the audit log
         'outlet_instagram' => '',
         'logo_path' => null,
         'tax_rate' => 10,

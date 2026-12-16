@@ -13,11 +13,11 @@ type Row = {
 };
 
 // A6 tents, four per A4 sheet (2 x 2). Screen shows the same sheet so the preview matches the print.
-export default function PrintTables({ tables, large }: { tables: Row[]; large: boolean }) {
+export default function PrintTables({ tables, large, wifi }: { tables: Row[]; large: boolean; wifi: { name: string; password: string } | null }) {
     return (
         <>
             <Head title="Print QR codes" />
-            <style>{`@page { size: A4; margin: 0 } @media print { .no-print { display: none !important } body { background: #fff } }`}</style>
+            <style>{`@page { size: A4; margin: 0 } @media print { .no-print, [data-slot=sidebar] { display: none !important } [data-slot=sidebar-inset] { margin: 0 !important; padding: 0 !important; background: #fff !important } body { background: #fff } }`}</style>
             <div className="no-print flex items-center gap-3 p-4">
                 <Button variant="outline" asChild>
                     <Link href="/tables">Back to tables</Link>
@@ -43,11 +43,11 @@ export default function PrintTables({ tables, large }: { tables: Row[]; large: b
                             key={t.id}
                             className="box-border flex h-[148.5mm] w-[105mm] break-inside-avoid flex-col items-center justify-center gap-3 border border-dashed border-neutral-400 p-[8mm] text-center"
                         >
-                            <Logo variant="full" className="[&_img]:h-16" />
+                            <Logo variant="full" className={wifi ? "[&_img]:h-12" : "[&_img]:h-16"} />
                             <h1 className={large ? "text-4xl font-bold" : "text-xl font-semibold"}>
                                 Table {t.name}
                             </h1>
-                            <QrCode value={t.qr_url} size={190} />
+                            <QrCode value={t.qr_url} size={wifi ? 160 : 190} />
                             <p className="text-lg font-semibold">
                                 Scan to see the menu and order
                             </p>
@@ -56,6 +56,18 @@ export default function PrintTables({ tables, large }: { tables: Row[]; large: b
                                 <li>Pick your food and send the order</li>
                                 <li>Pay at the cashier when you are done</li>
                             </ol>
+                            {wifi && (
+                                <div className="w-full break-words rounded-md border border-neutral-400 px-3 py-1.5 text-sm [overflow-wrap:anywhere]">
+                                    <p>
+                                        <span className="font-semibold">Wi-Fi</span> {wifi.name}
+                                    </p>
+                                    {wifi.password && (
+                                        <p>
+                                            <span className="font-semibold">Password</span> {wifi.password}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                         </section>
                     ))}
                 </div>

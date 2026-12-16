@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { Logo } from '@/components/maple/logo';
 import { MapleLeaf } from '@/components/maple/maple-leaf';
@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { store } from '@/routes/login';
 
 export default function Login() {
+    const { name } = usePage().props;
     const form = useForm({ username: '', pin: '', remember: false });
     const { errors } = form;
     const wrongPin = errors.pin?.startsWith('Incorrect PIN');
@@ -58,7 +59,7 @@ export default function Login() {
                         <div className="flex flex-col gap-1.5">
                             <h1 className="text-h1 text-foreground">Welcome back</h1>
                             <p className="text-body text-muted-foreground">
-                                Sign in to Maple POS with your username and 6-digit PIN.
+                                Sign in to {name} with your username and 6-digit PIN.
                             </p>
                         </div>
 
