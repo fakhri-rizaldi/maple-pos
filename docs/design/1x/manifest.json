@@ -6870,5 +6870,374 @@
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
+ },
+ "menu-bundles": {
+  "frame": "Menu List / Bundles",
+  "page": "33 Screens \u00b7 Bundles & Discounts",
+  "node": 433233,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "Bundles tab list",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1099,
+    390,
+    55,
+    20
+   ],
+   [
+    1099,
+    462,
+    106,
+    20
+   ],
+   [
+    1099,
+    534,
+    69,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (433242)",
+   "header bell (433362)",
+   "user avatar photo (no avatar feature) (433368)",
+   "clock/date \"Sat\u2013Sun\" (433456)",
+   "clock/date \"Daily 14:00\u201317:00\" (433481)",
+   "clock/date \"24\u201326 Dec\" (433506)"
+  ]
+ },
+ "menu-edit-bundle": {
+  "frame": "Menu List / Edit bundle",
+  "page": "33 Screens \u00b7 Bundles & Discounts",
+  "node": 433518,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "Edit bundle panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1099,
+    390,
+    55,
+    20
+   ],
+   [
+    1099,
+    462,
+    106,
+    20
+   ],
+   [
+    1099,
+    534,
+    69,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (433527)",
+   "header bell (433647)",
+   "user avatar photo (no avatar feature) (433653)",
+   "clock/date \"Sat\u2013Sun\" (433739)",
+   "clock/date \"Daily 14:00\u201317:00\" (433764)",
+   "clock/date \"24\u201326 Dec\" (433789)"
+  ]
+ },
+ "pos-payment-discount": {
+  "frame": "POS Menu / Payment with discount",
+  "page": "33 Screens \u00b7 Bundles & Discounts",
+  "node": 433955,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/pos",
+  "state": "Payment dialog with bundle/discount applied",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    688,
+    717,
+    70,
+    15
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (433964)",
+   "header bell (434084)",
+   "user avatar photo (no avatar feature) (434090)",
+   "clock/date \"Baked today\" (434258)"
+  ]
+ },
+ "settings-banner": {
+  "frame": "Settings / Dashboard banner",
+  "page": "31 Screens \u00b7 Settings",
+  "node": 411886,
+  "viewport": [
+   1440,
+   1100
+  ],
+  "route": "/settings",
+  "state": "Dashboard banner section, slide list",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1090,
+    646,
+    122,
+    20
+   ],
+   [
+    1090,
+    710,
+    57,
+    20
+   ],
+   [
+    1090,
+    838,
+    45,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (411895)",
+   "header bell (412015)",
+   "user avatar photo (no avatar feature) (412021)",
+   "clock/date \"Sat\u2013Sun, 12\u201313 Dec\" (412155)",
+   "clock/date \"7\u201313 Dec\" (412178)",
+   "clock/date \"24 Dec\" (412224)"
+  ]
+ },
+ "settings-banner-edit-slide": {
+  "frame": "Settings / Edit slide",
+  "page": "31 Screens \u00b7 Settings",
+  "node": 412236,
+  "viewport": [
+   1440,
+   1100
+  ],
+  "route": "/settings",
+  "state": "Edit slide side panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1090,
+    646,
+    122,
+    20
+   ],
+   [
+    1090,
+    710,
+    57,
+    20
+   ],
+   [
+    1090,
+    838,
+    45,
+    20
+   ],
+   [
+    961,
+    570,
+    200,
+    20
+   ],
+   [
+    1199,
+    570,
+    200,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (412245)",
+   "header bell (412365)",
+   "user avatar photo (no avatar feature) (412371)",
+   "clock/date \"Sat\u2013Sun, 12\u201313 Dec\" (412505)",
+   "clock/date \"7\u201313 Dec\" (412528)",
+   "clock/date \"24 Dec\" (412574)",
+   "clock/date \"Sat, 12 Dec 2026\" (412658)",
+   "clock/date \"Sun, 13 Dec 2026\" (412667)"
+  ]
+ },
+ "insights": {
+  "frame": "Insights & Forecast / Overview",
+  "page": "20 Screens \u00b7 Insights & Forecast",
+  "node": 430920,
+  "viewport": [
+   1440,
+   1350
+  ],
+  "route": "/insights",
+  "state": "overview",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    620,
+    20
+   ],
+   [
+    294,
+    197,
+    1039,
+    22
+   ],
+   [
+    1093,
+    962,
+    139,
+    20
+   ],
+   [
+    1093,
+    1033,
+    138,
+    20
+   ],
+   [
+    1093,
+    1104,
+    136,
+    20
+   ],
+   [
+    1093,
+    1175,
+    135,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (430929)",
+   "header bell (431055)",
+   "user avatar photo (no avatar feature) (431061)",
+   "clock/date \"Dibuat Senin, 7 Des 2026\" (431071)",
+   "clock/date \"Ringkasan minggu ini \u00b7 7\" (431080)",
+   "clock/date \"Jum 11 \u00b7 18:00\u201322:00\" (431378)",
+   "clock/date \"Sab 12 \u00b7 14:00\u201322:00\" (431385)",
+   "clock/date \"Min 13 \u00b7 12:00\u201320:00\" (431392)",
+   "clock/date \"Sen 14 \u00b7 10:00\u201318:00\" (431399)"
+  ]
  }
 }
