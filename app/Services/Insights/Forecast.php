@@ -108,7 +108,7 @@ class Forecast
         foreach ($days as $date => $d) {
             $d['week'] <= 2 * $window && $sum[$d['week'] <= $window ? 0 : 1] += $series[$date] ?? 0;
         }
-        $age = $since ? intdiv((int) CarbonImmutable::parse($since)->diffInDays($this->today), 7) : $this->weeks;
+        $age = min($this->weeks, $since ? intdiv((int) CarbonImmutable::parse($since)->diffInDays($this->today), 7) : $this->weeks); // an item can be older than the first sale
         $trend = $average || $age < 2 * $window ? 1.0 : self::trend($sum[0], $sum[1], $this->p->get('forecast.trend_min'), $this->p->get('forecast.trend_max'));
 
         // Errors of the forecasts really made back then. Until there are enough of them: how far the days of the history lie from their own baseline.
