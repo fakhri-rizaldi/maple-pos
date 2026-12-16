@@ -102,12 +102,12 @@ function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; no
                 <div className="flex items-center gap-2">
                     <span className="size-2.5 rounded-full bg-neutral-400" />
                     <div className="flex flex-col">
-                        <span className="text-body-strong text-foreground">Not clocked in</span>
-                        <span className="text-caption text-muted-foreground">Clock in to start taking orders</span>
+                        <span className="text-body-strong text-foreground">No shift open</span>
+                        <span className="text-caption text-muted-foreground">Start a shift to take orders</span>
                     </div>
                 </div>
                 <Button onClick={onOpen}>
-                    <ClockIcon /> Clock In
+                    <ClockIcon /> Start shift
                 </Button>
             </div>
         );

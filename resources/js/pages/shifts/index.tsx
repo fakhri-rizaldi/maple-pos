@@ -47,7 +47,7 @@ export default function ShiftLogs({ shifts, filters, summary }: { shifts: { data
                 <div className="flex items-center gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <h1 className="text-h1 text-foreground">Shift Logs</h1>
-                        <p className="text-body text-muted-foreground">Clock in, close shift and cash drawer counts</p>
+                        <p className="text-body text-muted-foreground">Start shift, close shift and cash drawer counts</p>
                     </div>
                     <Select value={filters.date} onValueChange={(date) => go({ date })}>
                         <SelectTrigger className="w-auto" aria-label="Date range">

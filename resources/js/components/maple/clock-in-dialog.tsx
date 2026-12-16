@@ -106,7 +106,7 @@ export function ClockInDialog({ onClose }: { onClose: () => void }) {
                         onClick={submit}
                         disabled={sending || cash === null}
                     >
-                        <ClockIcon /> Clock In
+                        <ClockIcon /> Start shift
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -8,7 +8,7 @@ it('pays a takeaway and follows its pickup number on the TV until it is picked u
     actingAsDemo('tazrin');
 
     $page = visit('/dashboard')->resize(1024, 768)
-        ->click('Clock In')->click('Rp 500.000')->click('[role=dialog] button:has-text("Clock In")')->assertSee('Shift active');
+        ->click('button:has-text("Start shift")')->click('Rp 500.000')->click('[role=dialog] button:has-text("Start shift")')->assertSee('Shift active');
 
     $page->navigate('/pos')
         ->click('button:has-text("Takeaway")')

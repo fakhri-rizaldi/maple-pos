@@ -126,6 +126,12 @@
     505,
     760,
     310
+   ],
+   [
+    1100,
+    105,
+    322,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -137,7 +143,8 @@
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
-   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)"
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
+   "cash shift status and button (user-approved revision 2026-12-16: \"Start shift\" instead of \"Clock In\", which is the attendance button)"
   ]
  },
  "dashboard-shift-active": {

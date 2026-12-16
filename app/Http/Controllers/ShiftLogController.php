@@ -16,7 +16,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Read-only log of cash shifts (Clock In / Close Shift stay on ShiftController and the dashboard). The Owner sees every shift,
+ * Read-only log of cash shifts (Start shift / Close Shift stay on ShiftController and the dashboard). The Owner sees every shift,
  * anyone else with pos.shift (route middleware) only the shifts they opened. Expected cash of an open shift is ShiftService's own figure.
  */
 class ShiftLogController extends Controller
