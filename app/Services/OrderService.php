@@ -75,6 +75,7 @@ class OrderService
                     self::deduct($order);
                 }
                 OrderUpdated::send($order);
+                self::announce($order, $cashierDineIn ? 'cook' : 'qr');
 
                 return $order;
             });
@@ -111,6 +112,7 @@ class OrderService
             // No stock check: an accept may push stock negative (race for the last portion); the kitchen is never blocked.
             self::deduct($order);
             OrderUpdated::send($order);
+            self::announce($order, 'cook');
 
             return $order;
         });
@@ -148,6 +150,7 @@ class OrderService
             $stamp = ['cooking' => 'cooking_at', 'ready' => 'ready_at'][$to] ?? 'done_at';
             $order->forceFill(['status' => $to, $stamp => now()])->save();
             OrderUpdated::send($order);
+            $to === 'ready' && self::announce($order, 'ready');
 
             return $order;
         });
@@ -238,7 +241,37 @@ class OrderService
             $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
             self::deduct($order);
             OrderUpdated::send($order);
+            self::announce($order, 'cook');
         }
+    }
+
+    /** Sound/popup notices that already existed as page logic, now routed through the matrix: a QR order waits, the kitchen has a new order, an order is Ready. */
+    private static function announce(Order $order, string $what): void
+    {
+        // Building the text reads relations; whatever goes wrong there must never undo the order itself.
+        try {
+            self::announceUnsafe($order, $what);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private static function announceUnsafe(Order $order, string $what): void
+    {
+        $order->loadMissing('bill.diningTable', 'lines');
+        $bill = $order->bill;
+        $where = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway'.($bill->pickup_number ? " {$bill->pickup_number}" : '');
+        $items = $order->lines->whereNull('voided_at')->sum('qty');
+        $subject = ['subject' => "order:{$order->id}"];
+        match ($what) {
+            'qr' => Notify::event('qr_order_waiting', [...$subject, 'title' => "New QR order · $where", 'detail' => "{$bill->guest_name} · $items items · just now",
+                'popup_actions' => [['label' => 'View', 'url' => '/pos?panel=incoming', 'variant' => 'ghost', 'can' => 'pos.order'], ['label' => 'Accept', 'url' => "/orders/{$order->id}/accept", 'method' => 'post', 'can' => 'pos.accept_qr']]],
+                "order:{$order->id}:qr"),
+            'ready' => Notify::event('order_ready', [...$subject, 'title' => ($bill->type === 'dine_in' ? 'Ready to serve' : 'Ready for pick up')." · {$order->number}", 'detail' => "$where · {$bill->guest_name}",
+                'popup_actions' => [['label' => $bill->type === 'dine_in' ? 'Mark served' : 'Mark picked up', 'url' => "/orders/{$order->id}/status", 'method' => 'post', 'data' => ['to' => $bill->type === 'dine_in' ? 'served' : 'picked_up'], 'can' => 'pos.mark_served']]],
+                "order:{$order->id}:ready"),
+            'cook' => Notify::event('new_order_to_cook', [...$subject, 'title' => "New order · {$order->number} · $where", 'detail' => "$items items"], "order:{$order->id}:cook"),
+        };
     }
 
     /** Hold the ingredient rows (id order) through the check so two sales cannot both take the last portion. */

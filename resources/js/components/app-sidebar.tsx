@@ -5,6 +5,7 @@ import { XIcon } from '@/components/icons';
 import { NavClock } from '@/components/nav-clock';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { NotificationBell } from '@/components/notifications/bell';
 import {
     Sidebar,
     SidebarContent,
@@ -70,7 +71,11 @@ export function SidebarInner({ nav, sheet = false }: { nav: ServerNavItem[]; she
 
             <SidebarFooter className="border-t border-sidebar-border px-3 py-4 group-data-[collapsible=icon]:items-center">
                 <NavClock />
-                <NavUser />
+                {/* the bell sits next to the user; icon-only, it stacks above the avatar. Phones have it in the header instead. */}
+                <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
+                    <div className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none"><NavUser bare={!sheet && !isMobile} /></div>
+                    {!sheet && !isMobile && <NotificationBell className="size-9" />}
+                </div>
             </SidebarFooter>
         </>
     );

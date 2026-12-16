@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Models\Setting;
+use App\Http\Controllers\NotificationController;
 use App\Services\AttendanceService;
+use App\Services\NotifyEvents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
@@ -54,6 +56,12 @@ class HandleInertiaRequests extends Middleware
             'appearance' => fn () => View::shared('appearance', 'light'),
             // The signed-in user's own clock state for the sidebar row: one query.
             'attendance' => fn () => $request->user() ? AttendanceService::own($request->user()) : null,
+            // Bell counts (one aggregate query, only when a page asks) and the popup/sound events this user receives.
+            'notifications' => fn () => $request->user() ? [
+                ...NotificationController::counts($request),
+                'now' => now()->toIso8601String(),
+                'receives' => collect(NotifyEvents::EVENTS)->filter(fn ($e, $k) => $e['how'] !== 'Bell' && NotifyEvents::receives($request->user(), $k))->keys()->values()->all(),
+            ] : null,
             'nav' => fn () => $request->user() ? $this->nav($request) : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

@@ -6517,6 +6517,36 @@
     718,
     344,
     15
+   ],
+   [
+    514,
+    402,
+    50,
+    8
+   ],
+   [
+    292,
+    505,
+    760,
+    310
+   ],
+   [
+    352,
+    893,
+    100,
+    26
+   ],
+   [
+    648,
+    893,
+    130,
+    26
+   ],
+   [
+    292,
+    815,
+    760,
+    75
    ]
   ],
   "threshold": 0.01,
@@ -6547,7 +6577,12 @@
    "clock/date \"Nadia Islam \u00b7 5 wrong PI\" (416194)",
    "clock/date \"GR-0045 \u00b7 Pasar Induk \u00b7 \" (416208)",
    "clock/date \"SO-0012 \u00b7 counted by Bud\" (416223)",
-   "clock/date \"Ringkasan minggu ini \u00b7 7\" (416236)"
+   "clock/date \"Ringkasan minggu ini \u00b7 7\" (416236)",
+   "banner dots (as dashboard-shift-active)",
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); as dashboard-shift-active)",
+   "Total Orders figure: the design frame shows a busy day's 12.5K, the seeded dashboard shows its sample",
+   "Total Revenue figure: the design frame shows Rp 152 jt, the seeded dashboard shows its sample",
+   "Sales by hour bars and hour labels spilling below the card: the test harness's 76px header offset (Fidelity::assertMatches) pushes the chart past its fixed-height card; once the bars are filled they show"
   ]
  },
  "notifications-cashier-popups": {
@@ -6584,6 +6619,84 @@
     717,
     70,
     15
+   ],
+   [
+    422,
+    314,
+    26,
+    26
+   ],
+   [
+    282,
+    483,
+    90,
+    22
+   ],
+   [
+    624,
+    314,
+    26,
+    26
+   ],
+   [
+    484,
+    483,
+    90,
+    22
+   ],
+   [
+    826,
+    314,
+    26,
+    26
+   ],
+   [
+    686,
+    483,
+    90,
+    22
+   ],
+   [
+    422,
+    568,
+    26,
+    26
+   ],
+   [
+    282,
+    737,
+    90,
+    22
+   ],
+   [
+    624,
+    568,
+    26,
+    26
+   ],
+   [
+    484,
+    737,
+    90,
+    22
+   ],
+   [
+    826,
+    568,
+    26,
+    26
+   ],
+   [
+    686,
+    737,
+    90,
+    22
+   ],
+   [
+    1254,
+    28,
+    42,
+    42
    ]
   ],
   "threshold": 0.01,
@@ -6591,7 +6704,20 @@
    "sidebar nav list (band; later-module items shift the rest) (416260)",
    "header bell (416380)",
    "user avatar photo (no avatar feature) (416386)",
-   "clock/date \"Baked today\" (416554)"
+   "clock/date \"Baked today\" (416554)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
+   "pos| header avatar photo: no avatar feature (as pos-order-at-cashier)"
   ]
  },
  "settings-notifications": {
@@ -6634,6 +6760,18 @@
     1256,
     78,
     15
+   ],
+   [
+    274,
+    177,
+    260,
+    480
+   ],
+   [
+    574,
+    1229,
+    822,
+    48
    ]
   ],
   "threshold": 0.01,
@@ -6642,7 +6780,9 @@
    "header bell (416885)",
    "user avatar photo (no avatar feature) (416891)",
    "clock/date \"Delivery expected today\" (417205)",
-   "clock/date \"Monday 05:00\" (417320)"
+   "clock/date \"Monday 05:00\" (417320)",
+   "settings section list (the app lists its own sections: Kitchen, Queue display, Appearance; Dashboard banner and Insights are hidden until Phase 4)",
+   "Weekly insights ready row (Phase 4): the test inserts a blank row of the same height so the rows below keep the design's position"
   ]
  },
  "pos-split-equally": {

@@ -78,6 +78,14 @@ class FidelitySeeder extends Seeder
             'kitchen-new-order' => self::kitchen(false),
             'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
             'settings-general', 'settings-printer-receipt' => self::settings($key),
+            // The design's Admin is the Owner here: the matrix has the three role columns of the design and the Owner fixed on Bell rows.
+            'settings-notifications' => User::firstWhere('username', 'tazrin.nahar')->syncRoles('Owner'),
+            'notifications-owner-bell' => (function () {
+                self::dashboard(true);
+                self::bell();
+            })(),
+            // The popups come from real Notify events fired by the test; the design's cashier (Kasir) is ticked for all three.
+            'notifications-cashier-popups' => self::pos(),
             'orders-all', 'orders-detail' => self::orders(false),
             // The void dialog of the design opens on #MK10266 while it is still cooking.
             'orders-void' => self::orders(true),
@@ -437,6 +445,30 @@ class FidelitySeeder extends Seeder
     }
 
     /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
+    /** The design's six bell items for the signed-in Admin on Thursday 10 Dec: four unread, three needing action, two groups. "Weekly insights" belongs to Phase 4, so its row is raw data only. */
+    private static function bell(): void
+    {
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $user->givePermissionTo('settings.notifications'); // the panel's "Notification settings" link
+        $at = fn (string $when) => CarbonImmutable::parse("2026-12-$when", 'Asia/Jakarta');
+        // event, tone, icon, title, detail, action label, created, unread, needs action
+        $rows = [
+            ['cash_difference', 'warning', 'alert', 'Cash short at close shift', 'Tazrin Nahar · −Rp 12.000', 'Open shift', $at('10 14:05'), true, false],
+            ['menu_sold_out', 'danger', 'x', 'Mozzarella ran out', 'Margherita Pizza is sold out', 'Goods Receipt', $at('10 12:40'), true, true],
+            ['account_locked', 'warning', 'lock', 'Account locked', 'Nadia Islam · 5 wrong PINs', 'Reset PIN', $at('10 11:40'), true, true],
+            ['purchase_price_up', 'warning', 'arrow-up', 'Ground beef price +12%', 'GR-0045 · Pasar Induk', 'View', $at('10 10:15'), true, false],
+            ['opname_waiting', 'info', 'database', 'Stock opname waiting for approval', 'SO-0012 · counted by Budi', 'Review', $at('09 21:30'), false, true],
+            ['weekly_insights', 'info', 'chart-sq', 'Weekly insights are ready', 'Ringkasan minggu ini · 7–13 Des', 'Open', $at('08 05:00'), false, false],
+        ];
+        foreach ($rows as [$event, $tone, $icon, $title, $detail, $label, $created, $unread, $needs]) {
+            DB::table('notifications')->insert([
+                'id' => (string) Str::uuid(), 'type' => 'event', 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id,
+                'data' => json_encode(['title' => $title, 'detail' => $detail, 'tone' => $tone, 'icon' => $icon, 'action' => ['label' => $label, 'url' => '/dashboard'], 'popup_actions' => [], 'sound' => false, 'popup' => false]),
+                'read_at' => $unread ? null : $created, 'event' => $event, 'subject' => null, 'dedupe_key' => null, 'in_bell' => true, 'needs_action' => $needs, 'created_at' => $created, 'updated_at' => $created,
+            ]);
+        }
+    }
+
     private static function settings(string $key): void
     {
         Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());

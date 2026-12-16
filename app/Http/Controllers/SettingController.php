@@ -23,13 +23,15 @@ class SettingController extends Controller
     {
         $outlet = $request->user()->can('settings.outlet');
         $printer = $request->user()->can('settings.printer');
+        $notifications = $request->user()->can('settings.notifications');
         $keys = [...($outlet ? self::OUTLET : []), ...($printer ? self::PRINTER : [])];
         $logo = Setting::get('logo_path');
 
         return Inertia::render('settings/index', [
             'settings' => collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all()
                 + ($outlet ? ['logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'queue_display_token' => Setting::get('queue_display_token')] : []),
-            'can' => ['outlet' => $outlet, 'printer' => $printer],
+            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications],
+            'notifications' => $notifications ? NotificationSettingController::props() : null,
             // Outlet identity is on every receipt, so the preview shows it to printer-only users too.
             'outlet' => ['name' => Setting::get('outlet_name'), 'address' => Setting::get('outlet_address'), 'phone' => Setting::get('outlet_phone'), 'instagram' => Setting::get('outlet_instagram'),
                 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null],

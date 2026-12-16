@@ -12,6 +12,8 @@ use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuItemController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\NotificationSettingController;
 use App\Http\Controllers\OpnameController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderHistoryController;
@@ -77,6 +79,11 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::post('shifts', [ShiftController::class, 'store'])->name('shifts.store');
         Route::post('shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
     });
+
+    // The bell: each user reads and marks only their own items.
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::post('notifications/{id}/read', [NotificationController::class, 'read'])->name('notifications.read');
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
@@ -190,6 +197,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).
     Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
     Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+    Route::put('settings/notifications', [NotificationSettingController::class, 'update'])->middleware('can:settings.notifications')->name('settings.notifications');
     Route::post('settings/appearance', [SettingController::class, 'appearance'])->name('settings.appearance');
     Route::post('settings/queue-token', [SettingController::class, 'regenerateToken'])->middleware('can:settings.outlet')->name('settings.queue-token');
 

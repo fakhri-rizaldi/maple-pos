@@ -10,3 +10,5 @@ Artisan::command('inspire', function () {
 
 // Closes forgotten clock-outs once their business day is over (also done lazily on every clock-in and read, so a stopped scheduler blocks nobody).
 Schedule::command('attendance:auto-close')->hourly();
+
+Schedule::command('notifications:prune')->dailyAt('03:30');

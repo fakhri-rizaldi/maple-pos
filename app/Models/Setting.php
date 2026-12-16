@@ -27,6 +27,9 @@ class Setting extends Model
         'attendance_late_minutes' => 5, // Late = more than this many minutes after the scheduled start
         'customer_regular_visits' => 8, // Regular = this many visits...
         'customer_regular_days' => 90, // ...within this many days (no settings screen yet: Setting::put)
+        'notify_cash_difference' => 20000, // Rp; a closing shift off by more tells the Owner
+        'notify_price_increase' => 10, // %; a purchase this much dearer than the last tells the Owner
+        'notify_voids_per_shift' => 3, // more voids by one cashier in one shift tells the Owner
         'receipt_footer' => 'Thank you for playing with us! · See you next game.',
     ];
 

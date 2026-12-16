@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
+import { NotificationsPanel, type NotificationSettings } from '@/components/notifications/settings-panel';
 
 type S = {
     outlet_name?: string;
@@ -41,6 +42,7 @@ const SECTIONS = [
     { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },
     { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', sub: 'When an order counts as late on the Kitchen Display.', outlet: true },
     { id: 'queue', title: 'Queue display', hint: 'TV link', sub: 'The link the pickup TV opens.', outlet: true },
+    { id: 'notifications', title: 'Notifications', hint: 'Bell alerts per role', sub: '', outlet: 'notifications' },
     { id: 'appearance', title: 'Appearance', hint: 'Light or dark', sub: 'Stored on this device only.', outlet: null },
 ];
 
@@ -64,10 +66,11 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     );
 }
 
-export default function Settings({ settings, can, outlet }: { settings: S; can: { outlet: boolean; printer: boolean }; outlet: ReceiptOutlet }) {
+export default function Settings({ settings, can, outlet, notifications }: { settings: S; can: { outlet: boolean; printer: boolean; notifications: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null }) {
     const { appearance, updateAppearance } = useAppearance();
-    const sections = SECTIONS.filter((s) => (s.outlet === null || (s.outlet ? can.outlet : can.printer)));
-    const [active, setActive] = useState(sections[0].id);
+    const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet ? can.outlet : can.printer));
+    // ?section=notifications deep-links a section (the bell's "Notification settings").
+    const [active, setActive] = useState(() => sections.find((s) => s.id === new URLSearchParams(window.location.search).get('section'))?.id ?? sections[0].id);
     const { logo_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
     const form = useForm<Record<string, string | number | number[] | File | null>>({ ...values, logo: null, _method: 'put' } as Record<string, string | number | number[] | File | null>);
@@ -124,7 +127,7 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                             </button>
                         ))}
                     </nav>
-                    <form
+                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : <form
                         onSubmit={(e) => {
                             e.preventDefault();
                             form.post('/settings', {
@@ -314,7 +317,7 @@ export default function Settings({ settings, can, outlet }: { settings: S; can: 
                                 </Button>
                             </div>
                         )}
-                    </form>
+                    </form>}
                 </div>
             </div>
         </>
