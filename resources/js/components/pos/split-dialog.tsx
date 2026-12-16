@@ -5,6 +5,7 @@ import { ArrowRightIcon, BanknoteIcon, CheckCircleIcon, CheckIcon, ChevronLeftIc
 import { IconButton } from '@/components/maple/icon-button';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
+import { SoonTile } from '@/components/pos/soon-method';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,19 +17,20 @@ import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
 
 type Part = { payment_id: number; total: number };
+/** One unit of a line; `i` counts the units of that line. */
+type Unit = { line: OrderCardLine; i: number };
 type View = 'split' | 'done' | { pay: number };
 
 /**
- * Split a dine-in bill between guests, cash only. By item: every line goes whole to one guest. Equally: total ÷ guests, the last guest takes the
+ * Split a dine-in bill between guests, cash only. By item: every unit of a line goes to one guest. Equally: total ÷ guests, the last guest takes the
  * remainder. Each guest pays in turn (a normal payment each) and the dialog stays open; the server fixes the mode and number of guests with the first
  * payment, rejects discounts from then on, and never takes more than the balance. `bill` is the live bill, or the last copy of it once it has closed.
  */
 export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; rates: Rates; photos: Record<number, string | null>; onClose: () => void }) {
     const [mode, setMode] = useState<'item' | 'equal'>(bill.split?.mode === 'equal' ? 'equal' : 'item');
     const [parts, setParts] = useState(bill.split?.parts ?? 2);
-    const [assign, setAssign] = useState<Record<number, number>>({});
+    const [assign, setAssign] = useState<Record<number, (number | undefined)[]>>({}); // line id → the guest of each unpaid unit
     const [paid, setPaid] = useState<Record<number, Part>>(Object.fromEntries((bill.split?.paid ?? []).map((p) => [p.guest, p])));
-    const [doneLines, setDoneLines] = useState<Record<number, number>>({});
     const [view, setView] = useState<View>('split');
     const [closedAt, setClosedAt] = useState<string | null>(null);
     const [paying, setPaying] = useState(false);
@@ -39,45 +41,52 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     const lines = bill.orders.flatMap((o) => o.lines);
     const guestOfPayment = Object.fromEntries(Object.entries(paid).map(([g, p]) => [p.payment_id, Number(g)]));
-    const isPaid = (l: OrderCardLine) => l.payment_id !== null || doneLines[l.id] !== undefined;
-    const guestOf = (l: OrderCardLine) => (l.payment_id !== null ? guestOfPayment[l.payment_id] : (doneLines[l.id] ?? assign[l.id]));
-    const unpaid = lines.filter((l) => !isPaid(l));
-    const caption = (l: OrderCardLine) => {
-        if (l.qty > 1) return `${l.qty} × ${formatRupiah(l.unit_price)}`;
-        const same = lines.filter((x) => x.name === l.name && x.unit_price === l.unit_price && x.qty === 1);
-        return `${same.indexOf(l) + 1} of ${same.length} · ${formatRupiah(l.unit_price)}`;
+    const isPaid = (u: Unit) => u.line.payment_id !== null;
+    const guestOf = (u: Unit) => (u.line.payment_id !== null ? guestOfPayment[u.line.payment_id] : assign[u.line.id]?.[u.i]);
+    // Units of the same item stay together and paid ones come first: paying part of a line moves those units to a new line at the end of the order.
+    const same = (a: OrderCardLine, b: OrderCardLine) => a.name === b.name && a.unit_price === b.unit_price;
+    const units: Unit[] = lines.filter((l, i) => lines.findIndex((x) => same(x, l)) === i)
+        .flatMap((first) => lines.filter((l) => same(l, first)).sort((a, b) => Number(b.payment_id !== null) - Number(a.payment_id !== null)))
+        .flatMap((line) => Array.from({ length: line.qty }, (_, i) => ({ line, i })));
+    const unpaid = units.filter((u) => !isPaid(u));
+    const nth = (u: Unit) => {
+        const all = units.filter((x) => same(x.line, u.line));
+        return `${all.indexOf(u) + 1} of ${all.length}`;
     };
-    const quoteOf = (ls: OrderCardLine[]) => quote(ls.map((l) => ({ amount: l.qty * l.unit_price, discount: 0 })), null, rates);
-    const itemsOf = (ls: OrderCardLine[]) => ls.reduce((n, l) => n + l.qty, 0);
+    const quoteOf = (us: Unit[]) => quote(us.map((u) => ({ amount: u.line.unit_price, discount: 0 })), null, rates);
     const guests = Array.from({ length: parts }, (_, i) => i + 1);
 
     const equalTotal = bill.split?.total ?? quoteOf(unpaid).total;
     const share = (g: number) => (g === parts ? equalTotal - Math.floor(equalTotal / parts) * (parts - 1) : Math.floor(equalTotal / parts));
-    const owed = (g: number) => (mode === 'equal' ? share(g) : quoteOf(unpaid.filter((l) => assign[l.id] === g)).total);
+    const owed = (g: number) => (mode === 'equal' ? share(g) : quoteOf(unpaid.filter((u) => guestOf(u) === g)).total);
     const amountOf = (g: number) => paid[g]?.total ?? owed(g);
-    const next = guests.find((g) => !paid[g] && (mode === 'equal' || unpaid.some((l) => assign[l.id] === g)));
-    const unassigned = unpaid.filter((l) => !assign[l.id] || assign[l.id] > parts).length;
-    const billTotal = mode === 'equal' ? equalTotal : guests.reduce((n, g) => n + amountOf(g), 0);
+    const next = guests.find((g) => !paid[g] && (mode === 'equal' || unpaid.some((u) => guestOf(u) === g)));
+    const unassigned = unpaid.filter((u) => !guestOf(u)).length;
+    const taken = Object.values(paid).reduce((n, p) => n + p.total, 0);
+    const billTotal = mode === 'equal' ? equalTotal : unassigned > 0 ? taken + quoteOf(unpaid).total : guests.reduce((n, g) => n + amountOf(g), 0);
 
-    const changeParts = (n: number) => { setParts(n); setAssign(Object.fromEntries(Object.entries(assign).filter(([, g]) => g <= n))); };
+    const changeParts = (n: number) => { setParts(n); setAssign(Object.fromEntries(Object.entries(assign).map(([id, gs]) => [id, Array.from(gs, (g) => (g && g <= n ? g : undefined))]))); };
+    const assignTo = (u: Unit, g: number) => setAssign({ ...assign, [u.line.id]: Array.from({ length: u.line.qty }, (_, i) => (i === u.i ? g : assign[u.line.id]?.[i])) });
     const received = Number(receivedText || 0);
     const touch = () => (key.current = null);
 
-    const confirm = (g: number, lineIds: number[], due: number) => {
+    const confirm = (g: number, mine: Unit[], due: number) => {
         if (received < due) return setErrors(['Cash received is less than the total']);
         key.current ??= uuid();
         setPaying(true);
         setErrors([]);
+        const counts: Record<number, number> = {};
+        mine.forEach((u) => (counts[u.line.id] = (counts[u.line.id] ?? 0) + 1));
         const body = mode === 'equal'
             ? { idempotency_key: key.current, parts, received }
-            : { idempotency_key: key.current, line_ids: lineIds, line_discounts: [], bill_discount: null, received, split: { guest: g, parts } };
+            : { idempotency_key: key.current, line_ids: Object.keys(counts).map(Number), line_discounts: [], bill_discount: null, received, split: { guest: g, parts, units: counts } };
         router.post(mode === 'equal' ? `/bills/${bill.id}/shares` : `/bills/${bill.id}/payments`, body, {
             preserveScroll: true, preserveState: true,
             onSuccess: (page) => {
                 const p = page.flash.split_paid as { payment_id: number; guest: number; total: number; closed: boolean; closed_at: string | null } | undefined;
                 if (!p) return;
                 setPaid((x) => ({ ...x, [p.guest]: { payment_id: p.payment_id, total: p.total } }));
-                setDoneLines((x) => ({ ...x, ...Object.fromEntries(lineIds.map((id) => [id, p.guest])) }));
+                setAssign((x) => Object.fromEntries(Object.entries(x).map(([id, gs]) => [id, Array.from(gs).filter((y) => y !== p.guest)]))); // those units left the line
                 setReceivedText('');
                 key.current = null;
                 setClosedAt(p.closed_at);
@@ -123,7 +132,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     if (typeof view === 'object') {
         const g = view.pay;
-        const mine = mode === 'equal' ? [] : unpaid.filter((l) => assign[l.id] === g);
+        const mine = mode === 'equal' ? [] : unpaid.filter((u) => guestOf(u) === g);
         const q = mode === 'equal' ? null : quoteOf(mine);
         const due = owed(g);
         const quick = [...new Set([Math.ceil(due / 10000) * 10000, Math.ceil(due / 50000) * 50000, Math.ceil(due / 50000) * 50000 + 50000])].filter((n) => n !== due);
@@ -137,7 +146,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                         <hr className="border-border" />
                         {q ? (
                             <>
-                                {mine.map((l) => <Row key={l.id} label={`${l.name}${l.qty === 1 ? ` (${caption(l).split(' · ')[0]})` : ''}`} amount={l.qty * l.unit_price} />)}
+                                {mine.map((u) => <Row key={`${u.line.id}-${u.i}`} label={`${u.line.name} (${nth(u)})`} amount={u.line.unit_price} />)}
                                 {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} />}
                                 <Row label={`Tax ${rates.tax}%`} amount={q.tax} />
                                 {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed />}
@@ -149,14 +158,14 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
                         <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
-                            <div aria-hidden /> {/* QRIS: switched off */}
+                            <SoonTile label="QRIS" />
                             <button role="radio" aria-checked className="relative flex flex-col items-start gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>
                                 <span className="text-body-strong">Cash</span>
                                 <span className="text-caption text-muted-foreground">Count change</span>
                                 <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>
                             </button>
-                            <div aria-hidden /> {/* Debit: switched off */}
+                            <SoonTile label="Debit" />
                         </div>
                         <Input size="lg" label="Amount received" inputMode="numeric" value={receivedText ? formatRupiah(received) : ''} placeholder="Rp 0"
                             error={receivedText !== '' && received < due ? 'Less than the total' : undefined}
@@ -175,7 +184,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                 {errors.length > 0 && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body-sm text-destructive">{errors.map((e) => <p key={e}>{e}</p>)}</div>}
                 <div className="flex justify-end gap-2.5">
                     <Button variant="secondary" onClick={() => { setView('split'); setErrors([]); }}><ChevronLeftIcon /> Back to split</Button>
-                    <Button disabled={paying || received < due} loading={paying} onClick={() => confirm(g, mine.map((l) => l.id), due)}><CheckIcon /> Confirm · Guest {g} paid</Button>
+                    <Button disabled={paying || received < due} loading={paying} onClick={() => confirm(g, mine, due)}><CheckIcon /> Confirm · Guest {g} paid</Button>
                 </div>
             </PosDialog>
         );
@@ -183,12 +192,12 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     const openPay = (g: number) => { touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
     const action = (g: number) => paid[g]
-        ? <Badge tone="success" size="sm">Paid · Cash</Badge>
+        ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · Cash</Badge>
         : <Button size="sm" variant={g === next ? 'primary' : 'outline'} disabled={g !== next && mode === 'equal'} aria-label={`Pay Guest ${g}`} onClick={() => openPay(g)}>Pay</Button>;
 
     const stepper = (
         <div className="flex items-center gap-3">
-            <span className="text-body-strong">Guests</span>
+            <span className="text-body-strong">{mode === 'equal' ? 'Parts' : 'Guests'}</span>
             <QuantityStepper size="md" value={parts} min={2} max={10} itemLabel="guest" disabled={locked} onChange={changeParts} />
         </div>
     );
@@ -198,22 +207,21 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     );
     const footer = (
         <div className="flex items-center justify-end gap-2.5">
-            {mode === 'item' && <p className="mr-auto text-caption text-muted-foreground">Each guest&apos;s total is rounded separately.</p>}
+            {mode === 'item' && rates.rounding > 1 && <p className="mr-auto text-caption text-muted-foreground">Each guest&apos;s total is rounded separately.</p>}
             <Button variant="secondary" onClick={onClose}>Close</Button>
             {next !== undefined && (
-                <Button disabled={mode === 'item' && unassigned > 0} onClick={() => openPay(next)}>Pay Guest {next} · {formatRupiah(owed(next))} <ArrowRightIcon /></Button>
+                <Button disabled={mode === 'item' && unassigned > 0} onClick={() => openPay(next)}>{mode === 'equal' && next === parts ? 'Pay remaining' : `Pay Guest ${next} ·`} {formatRupiah(owed(next))} <ArrowRightIcon /></Button>
             )}
         </div>
     );
 
     if (mode === 'equal') {
-        const sum = Object.values(paid).reduce((n, p) => n + p.total, 0);
         return (
             <PosDialog onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
                 <div className="flex items-center gap-4">{tabs}<span className="flex-1" />{stepper}</div>
                 {guests.map((g) => (
                     <div key={g} className="flex items-center gap-3.5 rounded-[20px] border bg-card p-4">
-                        <GuestDot n={g} size={42} />
+                        <GuestDot n={g} size={42} soft />
                         <div className="flex-1">
                             <p className="text-body-strong">Guest {g}</p>
                             <p className="text-caption text-muted-foreground">{paid[g] ? 'Paid with Cash' : 'Not paid yet'}</p>
@@ -222,9 +230,9 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                         {action(g)}
                     </div>
                 ))}
-                <div className="flex flex-col gap-2">
-                    <div className="flex justify-between text-body-sm"><span className="text-body-strong">Paid {Object.keys(paid).length} of {parts}</span><span className="text-muted-foreground tabular-nums">{formatRupiah(sum)} / {formatRupiah(equalTotal)}</span></div>
-                    <div role="progressbar" aria-label="Paid" aria-valuemin={0} aria-valuemax={equalTotal} aria-valuenow={sum} className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-success" style={{ width: `${equalTotal ? (sum / equalTotal) * 100 : 0}%` }} /></div>
+                <div className="flex w-[240px] flex-col gap-2">
+                    <div className="flex justify-between text-body-sm"><span className="text-subtle-foreground">Paid {Object.keys(paid).length} of {parts}</span><span className="font-semibold tabular-nums">{formatRupiah(taken)} / {formatRupiah(equalTotal)}</span></div>
+                    <div role="progressbar" aria-label="Paid" aria-valuemin={0} aria-valuemax={equalTotal} aria-valuenow={taken} className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-success" style={{ width: `${equalTotal ? (taken / equalTotal) * 100 : 0}%` }} /></div>
                 </div>
                 {footer}
             </PosDialog>
@@ -236,20 +244,20 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             <div className="flex items-center gap-4">{tabs}<span className="flex-1" />{stepper}</div>
             <div className="flex items-start gap-5">
                 <div className="flex min-w-0 flex-1 flex-col rounded-[20px] border bg-card px-4 py-1">
-                    <div className="flex items-center gap-3 py-2.5 text-overline font-medium tracking-[0.06em] text-muted-foreground uppercase"><span className="flex-1">Item</span><span>Assign to guest</span></div>
-                    {lines.map((l) => (
-                        <div key={l.id} className="flex items-center gap-3 border-t py-2.5">
-                            {photos[l.menu_item_id] ? <img src={photos[l.menu_item_id]!} alt="" className="size-10 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="size-10 shrink-0 rounded-xl bg-secondary" />}
+                    <div className="flex items-center gap-3 py-2.5 text-overline font-medium text-muted-foreground"><span className="flex-1">Item</span><span>Assign to guest</span></div>
+                    {units.map((u) => (
+                        <div key={`${u.line.id}-${u.i}`} className="flex items-center gap-3 border-t py-2.5">
+                            {photos[u.line.menu_item_id] ? <img src={photos[u.line.menu_item_id]!} alt="" className="size-10 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="size-10 shrink-0 rounded-xl bg-secondary" />}
                             <div className="min-w-0 flex-1">
-                                <p className="text-body-strong">{l.name}</p>
-                                <p className="text-caption text-muted-foreground">{caption(l)}</p>
+                                <p className="text-body-strong">{u.line.name}</p>
+                                <p className="text-caption text-muted-foreground">{nth(u)} · {formatRupiah(u.line.unit_price)}</p>
                             </div>
                             <div className="flex gap-1.5">
                                 {guests.map((g) => (
-                                    <button key={g} type="button" aria-pressed={guestOf(l) === g} aria-label={`Assign ${l.name} (${caption(l).split(' · ')[0]}) to Guest ${g}`} disabled={isPaid(l)}
-                                        onClick={() => setAssign({ ...assign, [l.id]: g })}
+                                    <button key={g} type="button" aria-pressed={guestOf(u) === g} aria-label={`Assign ${u.line.name} (${nth(u)}) to Guest ${g}`} disabled={isPaid(u)}
+                                        onClick={() => assignTo(u, g)}
                                         className={cn('grid size-8 place-items-center rounded-full text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default',
-                                            guestOf(l) === g ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground')}>{g}</button>
+                                            guestOf(u) === g ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground')}>{g}</button>
                                 ))}
                             </div>
                         </div>
@@ -257,9 +265,8 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                 </div>
                 <div className="flex w-[300px] shrink-0 flex-col gap-3">
                     {guests.map((g) => {
-                        const mine = unpaid.filter((l) => assign[l.id] === g);
+                        const n = units.filter((u) => guestOf(u) === g).length;
                         const cur = g === next;
-                        const n = paid[g] ? itemsOf(lines.filter((l) => guestOf(l) === g)) : itemsOf(mine);
                         return (
                             <div key={g} className={cn('flex flex-col gap-2.5 rounded-[20px] p-4', cur ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                                 <div className="flex items-center gap-2.5">
@@ -271,7 +278,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <Money amount={amountOf(g)} className="text-h4" />
-                                    {paid[g] || mine.length > 0 ? action(g) : <span className="text-caption text-muted-foreground">No items</span>}
+                                    {paid[g] || n > 0 ? action(g) : <span className="text-caption text-muted-foreground">No items</span>}
                                 </div>
                             </div>
                         );
@@ -279,7 +286,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                 </div>
             </div>
             {unassigned === 0
-                ? <Notice tone="success">All {itemsOf(lines)} items are assigned · {guests.filter((g) => amountOf(g) > 0).map((g) => formatRupiah(amountOf(g))).join(' + ')} = {formatRupiah(billTotal)}</Notice>
+                ? <Notice tone="success">All {units.length} items are assigned · {guests.filter((g) => amountOf(g) > 0).map((g) => formatRupiah(amountOf(g))).join(' + ')} = {formatRupiah(billTotal)}</Notice>
                 : <Notice tone="warning">{unassigned} {unassigned === 1 ? 'item is' : 'items are'} not assigned to a guest yet</Notice>}
             {errors.length > 0 && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body-sm text-destructive">{errors.map((e) => <p key={e}>{e}</p>)}</div>}
             {footer}
@@ -287,8 +294,8 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     );
 }
 
-function GuestDot({ n, size = 32 }: { n: number; size?: number }) {
-    return <span aria-hidden style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{n}</span>;
+function GuestDot({ n, size = 32, soft }: { n: number; size?: number; soft?: boolean }) {
+    return <span aria-hidden style={{ width: size, height: size }} className={cn('grid shrink-0 place-items-center rounded-full font-semibold', soft ? 'bg-accent text-[15px] text-link' : 'bg-primary text-xs text-primary-foreground')}>{n}</span>;
 }
 
 function Notice({ tone, children }: { tone: 'success' | 'warning'; children: ReactNode }) {

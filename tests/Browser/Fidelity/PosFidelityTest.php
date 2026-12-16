@@ -121,3 +121,12 @@ it('matches the design: all shares paid and the bill closed', function () {
     splitPayGuest($page, 3, '100000')->click('button:has-text("Confirm")')->assertSee('bill is paid')->hover('h2:has-text("bill is paid")');
     Fidelity::assertMatches($page, 'pos-split-all-paid');
 });
+
+it('matches the design: split bill equally, two of three paid', function () {
+    $page = splitOpen('pos-split-equally', assign: false)->click('internal:role=dialog >> text="Split equally"');
+    foreach ([1, 2] as $guest) {
+        splitPayGuest($page, $guest, '100000')->click('button:has-text("Confirm")')->assertSee("Paid $guest of 3");
+    }
+    $page->assertSee('Pay remaining')->hover('h2:has-text("Split bill")');
+    Fidelity::assertMatches($page, 'pos-split-equally');
+});

@@ -8,6 +8,7 @@ OUT = f'{ROOT}/docs/design/1x'
 FILE = os.path.expanduser('~/Project/maple-design-system-work/Maple Design System.figcraft')
 # key -> (page, frame name, route, state); frame = inner 1440x960 app screen (no title strip)
 K = {
+ 'pos-split-equally': ('13 Screens · POS Menu', 'POS Menu / Split bill · equally', '/pos', 'Split bill dialog, equally, two of three paid'),
  'orders-all': ('16 Screens · Order History', 'Order History / All orders', '/orders', 'list, Today, all statuses'),
  'orders-detail': ('16 Screens · Order History', 'Order History / Order detail', '/orders', 'order detail side panel open'),
  'orders-void': ('16 Screens · Order History', 'Order History / Void items', '/orders', 'Void items dialog'),

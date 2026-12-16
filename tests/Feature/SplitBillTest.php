@@ -13,6 +13,7 @@ use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -267,4 +268,51 @@ it('shows an order of an equally split bill with its own figures, not the last s
     $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p
         ->where('orders.data.0.status', 'completed')->where('orders.data.0.detail.money.total', 162800)->where('orders.data.0.detail.money.subtotal', 148000)
         ->where('orders.data.0.total', 162800));
+});
+
+/** Two burgers on ONE line, as a cashier really enters them, plus a cupcake: 98.000, Rp 107.800 with tax. */
+function qtyOrder(): Order
+{
+    return OrderService::place([
+        'type' => 'dine_in', 'table_id' => Table::create(['name' => 'T'.Str::random(4), 'area' => 'Main', 'seats' => 4])->id, 'guest_name' => 'Tazrin',
+        'lines' => [['menu_item_id' => test()->burger->id, 'qty' => 2, 'choice_ids' => []], ['menu_item_id' => test()->cupcake->id, 'qty' => 1, 'choice_ids' => []]],
+    ], test()->kasir, (string) Str::uuid());
+}
+
+it('splits the units of one line between guests; quantities and money add up to the original bill', function () {
+    $o = qtyOrder();
+    [$burgers, $cake] = $o->lines;
+    $stock = DB::table('stock_movements')->count();
+    $units = fn (int $guest, array $u, array $over = []) => guestPay($o, $guest, array_keys($u), 2, $over + ['split' => ['guest' => $guest, 'parts' => 2, 'units' => $u]]);
+
+    $key = (string) Str::uuid();
+    $units(1, [$burgers->id => 1], ['idempotency_key' => $key])->assertRedirect()->assertInertiaFlash('split_paid.closed', false);
+    $units(1, [$burgers->id => 1], ['idempotency_key' => $key])->assertRedirect(); // a retry does not take a second burger
+
+    $lines = $o->lines()->get();
+    expect($lines)->toHaveCount(3)
+        ->and($burgers->fresh())->qty->toBe(1)->payment_id->toBeNull()
+        ->and($lines->last()->only('name', 'qty', 'unit_price', 'payment_id'))->toBe(['name' => 'Cheese Burger', 'qty' => 1, 'unit_price' => 35000, 'payment_id' => Payment::sole()->id]);
+
+    $units(2, [$burgers->id => 1, $cake->id => 1])->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
+
+    expect(Payment::orderBy('id')->pluck('total')->all())->toBe([38500, 69300]) // 107.800 together
+        ->and((int) OrderLine::sum(DB::raw('qty * unit_price')))->toBe(98000)
+        ->and((int) OrderLine::where('name', 'Cheese Burger')->sum('qty'))->toBe(2)
+        ->and(OrderLine::whereNull('payment_id')->count())->toBe(0)
+        ->and($o->bill->fresh()->status)->toBe('paid')
+        ->and(DB::table('stock_movements')->count())->toBe($stock);
+});
+
+it('refuses more units than the line has left, units of a line not being paid, and leaves the line whole', function () {
+    $o = qtyOrder();
+    [$burgers, $cake] = $o->lines;
+    $try = fn (array $ids, array $units, array $over = []) => guestPay($o, 1, $ids, 2, $over + ['split' => ['guest' => 1, 'parts' => 2, 'units' => $units]]);
+
+    $try([$burgers->id], [$burgers->id => 3])->assertStatus(422)->assertJsonValidationErrors(['lines' => 'Only 2 × Cheese Burger left to pay']);
+    $try([$burgers->id], [$burgers->id => 0])->assertStatus(422);
+    $try([$burgers->id], [$cake->id => 1])->assertStatus(422)->assertJsonValidationErrors('lines');
+    $try([$burgers->id], [$burgers->id => 1], ['received' => 1000])->assertStatus(422)->assertJsonValidationErrors('received'); // rolls the split line back
+
+    expect(OrderLine::count())->toBe(2)->and($burgers->fresh()->qty)->toBe(2)->and(Payment::count())->toBe(0)->and($o->bill->fresh()->split_mode)->toBeNull();
 });
