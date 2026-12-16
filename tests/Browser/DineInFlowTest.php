@@ -123,3 +123,17 @@ it('makes the cashier start a shift on the POS before an order can go to the kit
     expect(ShiftService::current()->opening_cash)->toBe(500_000);
     $page->click('button:has-text("Add") >> nth=0')->assertSee('Send to kitchen');
 });
+
+it('shows QRIS and Debit as disabled methods next to Cash, with and without discounts', function (bool $discount) {
+    $this->seed(DemoSeeder::class);
+    $discount || Role::findByName('Kasir')->revokePermissionTo('pos.discount');
+    ShiftService::open($tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2, 'choice_ids' => []], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1, 'choice_ids' => []]]], $tazrin, (string) Str::uuid());
+
+    $page = visit('/pos')->resize(1024, 768)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->assertSee('Payment method');
+    $radios = "[...document.querySelectorAll('[role=dialog] [role=radio]')]";
+    $page->assertScript("$radios.map((r) => r.textContent.trim().match(/QRIS|Cash|Debit/)[0] + (r.disabled ? ' off' : ' on')).join() === 'QRIS off,Cash on,Debit off'")
+        // The pay button stays reachable without scrolling on a landscape tablet.
+        ->assertScript("(() => { const d = document.querySelector('[role=dialog]'); return d.scrollHeight <= d.clientHeight + 1; })()");
+    $page->screenshot(false, 'payment-methods-'.($discount ? 'discount' : 'recap'));
+})->with(['with discounts' => true, 'without' => false]);
