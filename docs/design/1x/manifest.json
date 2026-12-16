@@ -11,15 +11,15 @@
   "state": "guest, empty form",
   "masks": [
    [
-    1193,
-    563,
-    72,
-    16
+    530,
+    383,
+    380,
+    20
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "forgot PIN link (no such feature)"
+   "app-name sentence: the app adds the outlet name from Settings to the mock-up's line"
   ]
  },
  "login-desktop-error": {
@@ -34,15 +34,15 @@
   "state": "submit a wrong PIN",
   "masks": [
    [
-    1193,
-    627,
-    72,
-    17
+    530,
+    330,
+    380,
+    20
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "forgot PIN link (no such feature)"
+   "app-name sentence: the app adds the outlet name from Settings to the mock-up's line"
   ]
  },
  "login-tablet-default": {
@@ -57,15 +57,15 @@
   "state": "guest, empty form, 1024x768 viewport",
   "masks": [
    [
-    641,
-    531,
-    72,
-    16
+    322,
+    287,
+    380,
+    20
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "forgot PIN link (no such feature)"
+   "app-name sentence: the app adds the outlet name from Settings to the mock-up's line"
   ]
  },
  "dashboard-before-clock-in": {
@@ -6987,7 +6987,6 @@
    "clock/date \"24\u201326 Dec\" (433789)"
   ]
  },
-
  "settings-banner": {
   "frame": "Settings / Dashboard banner",
   "page": "31 Screens \u00b7 Settings",
