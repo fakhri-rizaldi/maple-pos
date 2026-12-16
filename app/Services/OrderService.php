@@ -53,8 +53,9 @@ class OrderService
                 $needs = self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines));
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
 
-                // Lock order everywhere: table → ingredients (id order), so this never deadlocks with accept/void.
+                // Lock order everywhere: table → open shift → ingredients (id order), so this never deadlocks with accept/void.
                 $bill = $data['type'] === 'dine_in' ? self::openBillFor($data) : self::newBill($data);
+                $by && ShiftService::assertOpen(); // a guest's QR order may wait; accepting it needs the shift
                 // Stock leaves now for a cashier dine-in, so it holds the rows; others only check.
                 $cashierDineIn ? self::holdStock($needs) : Availability::assertCovers($needs);
                 $order = Order::forceCreate([
@@ -105,6 +106,7 @@ class OrderService
                 return $order;
             }
             $bill->split_mode && throw ValidationException::withMessages(['order' => self::SPLIT_REFUSAL]);
+            ShiftService::assertOpen();
             $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
             // No stock check: an accept may push stock negative (race for the last portion); the kitchen is never blocked.
             self::deduct($order);

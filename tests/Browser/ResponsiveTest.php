@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\MenuItem;
@@ -15,6 +16,7 @@ const NO_SIDEWAYS_SCROLL = 'document.documentElement.scrollWidth <= window.inner
 
 beforeEach(function () {
     $this->seed(DemoSeeder::class);
+    openShift(User::firstWhere('username', 'tazrin'));
     alwaysOpen();
 });
 

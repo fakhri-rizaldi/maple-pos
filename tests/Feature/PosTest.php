@@ -7,7 +7,6 @@ use App\Models\Table;
 use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PaymentService;
-use App\Services\ShiftService;
 use App\Models\MenuCategory;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
@@ -26,6 +25,7 @@ beforeEach(function () {
     $this->bun = stocked('Bun', 10);
     $this->burger = dish('Cheese Burger', [$this->bun->id => 1]);
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    openShift($this->kasir);
 });
 
 function posLines(int $qty = 1): array
@@ -203,7 +203,6 @@ it('authorises private channels by permission', function () {
 });
 
 it('lists today\'s paid takeaways in the kitchen with their payment, for the receipt and cancel', function () {
-    ShiftService::open($this->kasir, 0, (string) Str::uuid());
     $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Sari', 'lines' => posLines()], $this->kasir, (string) Str::uuid());
     $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
     OrderService::place(['type' => 'takeaway', 'guest_name' => 'Unpaid', 'lines' => posLines()], $this->kasir, (string) Str::uuid());
@@ -216,4 +215,41 @@ it('lists today\'s paid takeaways in the kitchen with their payment, for the rec
     OrderService::advance($order, 'ready', $this->kasir);
     OrderService::advance($order, 'picked_up', $this->kasir);
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($page) => $page->has('takeaways', 0));
+});
+
+it('takes no staff order without an open shift: nothing reaches the kitchen, no stock moves', function () {
+    closeShift();
+
+    foreach (['dine_in', 'takeaway'] as $type) {
+        $this->actingAs($this->kasir)->post('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => $type, 'table_id' => $type === 'dine_in' ? $this->table->id : null, 'guest_name' => 'Budi', 'lines' => posLines()])
+            ->assertSessionHasErrors(['shift' => 'Open a shift first']);
+    }
+    // The Owner is no exception.
+    $this->actingAs($this->owner)->post('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi', 'lines' => posLines()])->assertSessionHasErrors('shift');
+
+    expect(Order::count())->toBe(0)->and(App\Models\Bill::count())->toBe(0)->and((float) $this->bun->fresh()->stock_qty)->toBe(10.0);
+    $this->get('/pos')->assertInertia(fn ($p) => $p->where('shift_open', false));
+});
+
+it('keeps a QR order waiting until a shift is open, then accepts it', function () {
+    closeShift();
+    $order = qrOrder(); // guests can still send it
+
+    $this->actingAs($this->kasir)->post("/orders/{$order->id}/accept")->assertSessionHasErrors('shift');
+    expect($order->fresh()->status)->toBe('waiting')->and(StockMovement::count())->toBe(0);
+
+    openShift($this->kasir);
+    $this->post("/orders/{$order->id}/accept")->assertSessionHasNoErrors();
+    expect($order->fresh()->status)->toBe('pending');
+    $this->get('/pos')->assertInertia(fn ($p) => $p->where('shift_open', true));
+});
+
+it('still lets the kitchen finish and the cashier reject after the shift closed', function () {
+    $cooking = cashierOrder();
+    $waiting = qrOrder();
+    closeShift();
+
+    $this->actingAs($this->dapur)->post("/orders/{$cooking->id}/status", ['to' => 'cooking'])->assertSessionHasNoErrors();
+    $this->actingAs($this->kasir)->post("/orders/{$waiting->id}/reject", ['reason' => 'Closed'])->assertSessionHasNoErrors();
+    expect($cooking->fresh()->status)->toBe('cooking')->and($waiting->fresh()->status)->toBe('rejected');
 });
