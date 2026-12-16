@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, TrashIcon } from '@/components/icons';
+import { MenuPhoto } from '@/components/maple/menu-photo';
 import { EmptyState } from '@/components/maple/empty-state';
 import { ExportButton } from '@/components/maple/export-button';
 import { Bar, BarChart, XAxis } from 'recharts';
@@ -379,7 +380,7 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                                             <td className="px-1 text-body text-link">{i + 1}</td>
                                             <td className="pl-3">
                                                 <div className="flex items-center gap-3">
-                                                    {it.photo_url ? <img src={it.photo_url} alt="" className="size-8 rounded-lg object-cover" /> : <span aria-hidden className="size-8 rounded-lg bg-secondary" />}
+                                                    <MenuPhoto src={it.photo_url} iconSize={16} className="size-8 rounded-lg" />
                                                     <span className="truncate text-[14px] leading-5">{it.name}</span>
                                                 </div>
                                             </td>

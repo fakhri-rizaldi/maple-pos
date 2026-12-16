@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { BillSheet } from '@/components/guest/bill-sheet';
 import { ItemSheet, unit } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
+import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Button } from '@/components/ui/button';
@@ -79,7 +80,7 @@ export default function Menu({ categories, closed }: { categories: Category[]; c
                         <div className="grid grid-cols-2 gap-3">
                             {c.items.map((i) => (
                                 <div key={i.id} className={cn('flex flex-col overflow-hidden rounded-xl bg-card shadow-e1', i.sold_out && 'opacity-50 grayscale')}>
-                                    {i.photo_url ? <img src={i.photo_url} alt="" className="aspect-[4/3] w-full object-cover" /> : <div className="aspect-[4/3] w-full bg-secondary" />}
+                                    <MenuPhoto src={i.photo_url} category={c.name} iconSize={44} className="aspect-[4/3] w-full" />
                                     <div className="flex flex-1 flex-col gap-1 p-3">
                                         <p className="text-body-strong">{i.name}</p>
                                         {i.description && <p className="line-clamp-2 text-body-sm text-muted-foreground">{i.description}</p>}

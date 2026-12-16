@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowRightIcon, BanknoteIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, PrinterIcon } from '@/components/icons';
 import { IconButton } from '@/components/maple/icon-button';
+import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { SoonTile } from '@/components/pos/soon-method';
@@ -26,7 +27,7 @@ type View = 'split' | 'done' | { pay: number };
  * remainder. Each guest pays in turn (a normal payment each) and the dialog stays open; the server fixes the mode and number of guests with the first
  * payment, rejects discounts from then on, and never takes more than the balance. `bill` is the live bill, or the last copy of it once it has closed.
  */
-export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; rates: Rates; photos: Record<number, string | null>; onClose: () => void }) {
+export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; rates: Rates; photos: Record<number, { src: string | null; category: string }>; onClose: () => void }) {
     const [mode, setMode] = useState<'item' | 'equal'>(bill.split?.mode === 'equal' ? 'equal' : 'item');
     const [parts, setParts] = useState(bill.split?.parts ?? 2);
     const [assign, setAssign] = useState<Record<number, (number | undefined)[]>>({}); // line id → the guest of each unpaid unit
@@ -247,7 +248,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                     <div className="flex items-center gap-3 py-2.5 text-overline font-medium text-muted-foreground"><span className="flex-1">Item</span><span>Assign to guest</span></div>
                     {units.map((u) => (
                         <div key={`${u.line.id}-${u.i}`} className="flex items-center gap-3 border-t py-2.5">
-                            {photos[u.line.menu_item_id] ? <img src={photos[u.line.menu_item_id]!} alt="" className="size-10 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="size-10 shrink-0 rounded-xl bg-secondary" />}
+                            <MenuPhoto {...photos[u.line.menu_item_id]} className="size-10 rounded-xl" />
                             <div className="min-w-0 flex-1">
                                 <p className="text-body-strong">{u.line.name}</p>
                                 <p className="text-caption text-muted-foreground">{nth(u)} · {formatRupiah(u.line.unit_price)}</p>
