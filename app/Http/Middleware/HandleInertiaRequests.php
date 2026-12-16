@@ -79,6 +79,7 @@ class HandleInertiaRequests extends Middleware
             ]],
             ['Reports', 'reports', [
                 ['Sales Report', null, 'reports.sales', 'reports.sales'],
+                ['Attendance', null, 'reports.attendance', 'staff.attendance'],
             ]],
             ['Master Data', 'data', [
                 ['Master Ingredients', null, 'ingredients.index', 'master.ingredients'],

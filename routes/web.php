@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\CustomerController;
@@ -90,6 +91,9 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::get('stock-history/export', [StockHistoryController::class, 'export'])->middleware('can:stock.history', 'can:reports.export')->name('stock.history.export');
     Route::get('orders', OrderHistoryController::class)->middleware('can:reports.orders')->name('orders.index');
     Route::get('reports/sales', SalesReportController::class)->middleware('can:reports.sales')->name('reports.sales');
+    Route::get('reports/attendance/export', [AttendanceReportController::class, 'export'])->middleware('can:staff.attendance', 'can:reports.export')->name('reports.attendance.export');
+    Route::get('reports/attendance', [AttendanceReportController::class, 'index'])->middleware('can:staff.attendance')->name('reports.attendance');
+    Route::post('reports/attendance/day', [AttendanceReportController::class, 'changeDay'])->middleware('can:staff.shifts')->name('reports.attendance.day');
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
         Route::post('/', 'store')->middleware('can:pos.order')->name('store');
         Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');

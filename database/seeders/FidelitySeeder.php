@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Attendance;
+use App\Models\AttendanceDayChange;
 use App\Models\Bill;
 use App\Models\Customer;
 use App\Models\GoodsReceipt;
@@ -82,6 +84,7 @@ class FidelitySeeder extends Seeder
             'shifts-all' => self::shifts(),
             'customers-all', 'customers-detail', 'customers-remove-data' => self::customers(),
             'sales-report', 'sales-custom-range' => self::sales(),
+            'attendance-overview', 'attendance-current-week', 'attendance-staff-detail', 'attendance-change-shift' => self::attendance($key),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
@@ -311,6 +314,61 @@ class FidelitySeeder extends Seeder
     }
 
     /** The design header reads "Admin": the sample user is an Admin with every permission. */
+    /**
+     * Attendance at 14:40 on Thursday 10 Dec 2026, the design's five staff signed in as Tazrin (Kasir, who also holds the attendance permissions, so her row is the highlighted one).
+     * Week 1 (1-7 Dec) is whole: every worked day is exactly 8h, except Tazrin's in the staff-detail state, which uses the design's log times. Week 2 stops at today.
+     * The design's own sums do not add up (208h for five people at 48/48/32/48/48 and a month to date below one week's hours), so these figures are the real ones.
+     */
+    private static function attendance(string $key): void
+    {
+        $now = CarbonImmutable::parse('2026-12-10 14:40', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+
+        $fixture = User::firstWhere('username', 'tazrin.nahar');
+        $fixture->syncRoles([]);
+        $fixture->delete();
+        User::firstWhere('username', 'tazrin')->update(['username' => 'tazrin.nahar']);
+        User::firstWhere('username', 'tazrin.nahar')->givePermissionTo('staff.attendance', 'staff.shifts', 'reports.export', 'master.users');
+        User::where('username', 'hendra')->update(['is_active' => false]); // the design lists five staff
+
+        $plan = ['tazrin.nahar' => ['08:00', '16:00'], 'rafi' => ['16:00', '23:00'], 'nadia' => ['12:00', '20:00'], 'budi' => ['08:00', '16:00'], 'sari' => ['14:00', '22:00']];
+        $log = ['01' => ['07:57', '16:01'], '02' => ['07:59', '16:04'], '03' => ['08:09', '16:10'], '04' => ['07:56', '16:02'], '06' => ['07:58', '16:40'], '07' => ['07:55', '16:00']]; // the staff sheet's rows
+        // user => [day => in time | [in, out] | null for still clocked in | 'off' | 'leave']; a plain time is a full 8h day.
+        $days = [
+            'tazrin.nahar' => ['01' => '08:00', '02' => '08:00', '03' => '08:09', '04' => '08:00', '05' => 'off', '06' => '08:00', '07' => '08:00', '08' => '08:08', '09' => '08:00', '10' => null],
+            'rafi' => ['01' => '16:00', '02' => '16:00', '03' => '16:00', '04' => 'off', '05' => '16:00', '06' => '16:00', '07' => '16:00', '08' => '16:00', '09' => 'off', '10' => ['13:50', '14:30']],
+            'nadia' => ['01' => '12:00', '02' => 'off', '03' => '12:00', '04' => '12:00', '05' => '12:00', '06' => 'leave', '07' => 'leave', '08' => '12:00', '09' => '12:00'],
+            'budi' => ['01' => '08:00', '02' => '08:00', '03' => '08:00', '04' => '08:00', '05' => 'off', '06' => '08:00', '07' => '08:07', '08' => '08:00', '09' => '08:00', '10' => null],
+            'sari' => ['01' => 'off', '02' => '14:00', '03' => '14:00', '04' => '14:00', '05' => '14:00', '06' => '14:00', '07' => '14:00', '08' => 'off', '09' => '14:00', '10' => ['14:12', null]],
+        ];
+        $at = fn (string $d, string $t) => CarbonImmutable::parse("2026-12-$d $t", 'Asia/Jakarta');
+        foreach ($plan as $username => [$start, $end]) {
+            $u = User::firstWhere('username', $username);
+            $u->schedules()->create(['effective_from' => '2026-01-01', 'start' => $start, 'end' => $end, 'days_off' => []]);
+            foreach ($days[$username] as $d => $v) {
+                if ($v === 'off' || $v === 'leave') {
+                    AttendanceDayChange::create(['user_id' => $u->id, 'date' => "2026-12-$d", 'kind' => $v]);
+
+                    continue;
+                }
+                $in = is_array($v) ? $v[0] : ($v ?? $start);
+                $out = is_array($v) ? $v[1] : ($v === null ? null : $at($d, $in)->addHours(8)->format('Y-m-d H:i'));
+                if ($key === 'attendance-staff-detail' && $username === 'tazrin.nahar' && isset($log[$d])) {
+                    [$in, $out] = [$log[$d][0], "2026-12-$d {$log[$d][1]}"];
+                }
+                Attendance::forceCreate(['user_id' => $u->id, 'business_date' => "2026-12-$d", 'clock_in_at' => $at($d, $in), 'clock_out_at' => $out ? CarbonImmutable::parse(str_contains($out, '-') ? $out : "2026-12-$d $out", 'Asia/Jakarta') : null,
+                    'scheduled_start' => $start, 'scheduled_end' => $end, 'kind' => 'regular']);
+            }
+        }
+        // The week before (24-26 Nov): three late days of Tazrin, so week 1 shows one late day fewer.
+        $t = User::firstWhere('username', 'tazrin.nahar');
+        foreach (['24', '25', '26'] as $d) {
+            Attendance::forceCreate(['user_id' => $t->id, 'business_date' => "2026-11-$d", 'clock_in_at' => CarbonImmutable::parse("2026-11-$d 08:20", 'Asia/Jakarta'), 'clock_out_at' => CarbonImmutable::parse("2026-11-$d 16:20", 'Asia/Jakarta'),
+                'scheduled_start' => '08:00', 'scheduled_end' => '16:00', 'kind' => 'regular']);
+        }
+    }
+
     private static function admin(): void
     {
         Role::findOrCreate('Admin', 'web')->syncPermissions(Permission::all());
