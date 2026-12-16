@@ -267,3 +267,15 @@ it('still lets the kitchen finish and the cashier reject after the shift closed'
     $this->actingAs($this->kasir)->post("/orders/{$waiting->id}/reject", ['reason' => 'Closed'])->assertSessionHasNoErrors();
     expect($cooking->fresh()->status)->toBe('cooking')->and($waiting->fresh()->status)->toBe('rejected');
 });
+
+it('tells the POS whose open bill a table has', function () {
+    $free = Table::create(['name' => 'T5', 'area' => 'Main hall', 'seats' => 2]);
+    cashierOrder(); // Budi at T4
+
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
+        ->where('tables.0', ['id' => $this->table->id, 'name' => 'T4', 'area' => 'Main hall', 'guest' => 'Budi'])
+        ->where('tables.1.id', $free->id)->where('tables.1.guest', null));
+
+    App\Models\Bill::query()->update(['status' => 'paid']);
+    $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', null));
+});
