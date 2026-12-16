@@ -62,7 +62,7 @@ export default function Login() {
                                 {wrongPin ? "Incorrect PIN" : errors.pin}
                             </AlertTitle>
                             {wrongPin && (
-                                <AlertDescription className="text-body-sm text-foreground">
+                                <AlertDescription className="text-body-sm text-foreground!">
                                     Check your PIN and try again. The account
                                     locks after 5 failed attempts.
                                 </AlertDescription>

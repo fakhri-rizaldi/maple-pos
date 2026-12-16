@@ -3,7 +3,7 @@ import { Logo } from "@/components/maple/logo";
 
 /** PIN cells share the card width (the default 48px cells stay for every other PinInput). */
 export const stretchedPinCells =
-    "[&_input]:min-w-0 [&_input]:flex-1 [&_input]:rounded-xl [&_input]:text-[30px]";
+    "[&_input]:min-w-0 [&_input]:flex-1 [&_input]:text-[30px]";
 
 /** Signed-out page frame (login, choose PIN): flat-lay art behind a centred card with the logo. The art is decorative; only the file for the viewport loads. */
 export function AuthFrame({ children }: { children: ReactNode }) {
