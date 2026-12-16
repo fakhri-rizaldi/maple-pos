@@ -26,7 +26,8 @@ class PaymentService
      * @param  list<int>  $lineIds
      * @param  array<int, array{type: ?string, value: int}>  $lineDiscounts  keyed by line id
      * @param  array{type: ?string, value: int}|null  $billDiscount  applies to the lines in this payment only
-     * @param  array{guest: int, parts: int}|null  $split  pay these lines as one guest of a split dine-in bill (no discounts: the bill total is fixed once guests pay separately).
+     * @param  array{guest: int, parts: int, units?: array<int, int>}|null  $split  pay these lines as one guest of a split dine-in bill (no discounts: the bill total is fixed once guests pay separately).
+     *                                                     `units` (line id → quantity) pays part of a line: those units move to a line of their own.
      *                                                     Each guest's tax and rounding are computed separately, so the guests' totals can exceed a single payment of the whole bill by up to N×(rounding−1) rupiah.
      *
      * @throws AuthorizationException
@@ -63,6 +64,7 @@ class PaymentService
             }
             $shift = Shift::whereNull('closed_at')->lockForUpdate()->first()
                 ?? throw ValidationException::withMessages(['shift' => 'Open a shift first']);
+            $paying = self::takeUnits($paying, $split['units'] ?? []);
 
             try {
                 $quoteLines = $paying->map(function (OrderLine $l) use ($lineDiscounts) {
@@ -190,6 +192,36 @@ class PaymentService
             Audit::log('payment.received', $payment, ['bill' => $bill->number, 'total' => $share, 'share' => "$no/$parts"]);
 
             return $payment;
+        });
+    }
+
+    /**
+     * Where a guest pays only some units of a line, move those units to a copy of the line and pay the copy; quantities and amounts add up to the original.
+     * Stock was taken when the order was accepted, so nothing moves here. Caller holds the bill, order and line locks.
+     *
+     * @param  \Illuminate\Support\Collection<int, OrderLine>  $paying
+     * @param  array<int, int>  $units
+     * @return \Illuminate\Support\Collection<int, OrderLine>
+     */
+    private static function takeUnits($paying, array $units)
+    {
+        if (array_diff(array_keys($units), $paying->modelKeys()) !== []) {
+            throw ValidationException::withMessages(['lines' => 'Pick unpaid lines of this bill']);
+        }
+
+        return $paying->map(function (OrderLine $l) use ($units) {
+            $n = $units[$l->id] ?? $l->qty;
+            if ($n < 1 || $n > $l->qty) {
+                throw ValidationException::withMessages(['lines' => "Only {$l->qty} × {$l->name} left to pay"]);
+            }
+            if ($n === $l->qty) {
+                return $l;
+            }
+            $part = $l->replicate()->forceFill(['qty' => $n]);
+            $part->save();
+            $l->forceFill(['qty' => $l->qty - $n])->save();
+
+            return $part;
         });
     }
 
