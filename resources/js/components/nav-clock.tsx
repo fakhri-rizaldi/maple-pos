@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useSidebar } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-/** Attendance clock of the signed-in user, above the account row: Clock in, or "On shift since 08:02" + Clock out (confirmed). Icon-only sidebars get one icon button. */
+/** Attendance clock of the signed-in user, above the account row: Clock in, or "Since 08:02" + Clock out (confirmed; the longer text does not fit the row). Icon-only sidebars get one icon button. */
 export function NavClock() {
     const { attendance } = usePage().props;
     const { isMobile, state } = useSidebar();
@@ -36,7 +36,7 @@ export function NavClock() {
             ) : (
                 <div className="flex items-center gap-2 rounded-xl bg-secondary p-2" data-test="nav-clock">
                     <ClockIcon className="ml-1 size-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground">{attendance.open ? `On shift since ${attendance.since}` : 'Not clocked in'}</span>
+                    <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground">{attendance.open ? `Since ${attendance.since}` : 'Not clocked in'}</span>
                     <Button type="button" size="sm" variant={attendance.open ? 'secondary' : 'primary'} disabled={sending} onClick={act}>
                         {label}
                     </Button>

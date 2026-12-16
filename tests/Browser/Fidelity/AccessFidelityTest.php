@@ -18,7 +18,11 @@ function staffPage(string $key, string $route, string $heading)
 /** The design's one unsaved change: Kasir gets "Approve void". */
 function accessPage(string $key)
 {
-    return staffPage($key, '/access', 'User Access')->check('[aria-label="Kasir: Approve void"]')->hover('h1:has-text("User Access")');
+    $page = staffPage($key, '/access', 'User Access')->assertSee('See sales on the dashboard')->check('[aria-label="Kasir: Approve void"]')->hover('h1:has-text("User Access")');
+    // "See sales on the dashboard" (user-approved addition, 2026-12-16) is not in the design: without its row everything below lines up again.
+    $page->script("[...document.querySelectorAll('tbody tr')].find((r) => r.textContent.includes('See sales on the dashboard')).style.display = 'none'");
+
+    return $page;
 }
 
 it('matches the design: all users', function () {

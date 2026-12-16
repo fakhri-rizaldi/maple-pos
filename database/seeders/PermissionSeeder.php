@@ -30,6 +30,7 @@ class PermissionSeeder extends Seeder
             'reports.sales' => ['View Sales Report', 'Revenue, payment methods, top items'],
             'reports.insights' => ['View Insights & Forecast', 'Forecast, busy hours, staffing'],
             'reports.insights_refresh' => ['Refresh insights', 'Run the weekly job now'],
+            'reports.dashboard' => ['See sales on the dashboard', "Today's revenue and charts, without the Sales Report"],
             'reports.export' => ['Export reports', 'Order History, Sales, Stock History to file'],
         ],
         'Staff' => [
@@ -64,7 +65,7 @@ class PermissionSeeder extends Seeder
 
     private const DESCRIPTIONS = ['Owner' => 'Full access, cannot be changed', 'Kasir' => 'Cashier, also serves tables', 'Dapur' => 'Kitchen Display, deliveries, waste and stock counts'];
 
-    private const KASIR = ['pos.order', 'pos.accept_qr', 'pos.mark_served', 'pos.void_before_kitchen', 'pos.discount', 'pos.shift', 'reports.orders', 'settings.printer'];
+    private const KASIR = ['pos.order', 'pos.accept_qr', 'pos.mark_served', 'pos.void_before_kitchen', 'pos.discount', 'pos.shift', 'reports.orders', 'reports.dashboard', 'settings.printer'];
 
     private const DAPUR = ['kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname'];
 
