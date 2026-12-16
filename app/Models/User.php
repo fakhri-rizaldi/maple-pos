@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Audit;
+use App\Services\Notify;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -73,6 +74,8 @@ class User extends Authenticatable
             $user->isDirty('pin') && $user->pin_changed_at = now();
             $user->isDirty('is_active') && $user->deactivated_at = $user->is_active ? null : now();
         });
+        // Unlocked by a PIN reset, the maple:unlock command or anything else: the "Account locked" item stops asking for action.
+        static::updated(fn (self $user) => $user->wasChanged('locked_at') && $user->locked_at === null && Notify::done("locked:{$user->id}"));
     }
 
     /** @return HasMany<UserSchedule, $this> */
@@ -160,6 +163,8 @@ class User extends Authenticatable
                 if ($user->failed_pin_attempts >= self::MAX_PIN_ATTEMPTS) {
                     $user->forceFill(['locked_at' => now()])->save();
                     Audit::log('auth.locked', $user);
+                    Notify::safely(fn () => Notify::event('account_locked', ['title' => "Account locked · {$user->name}", 'detail' => self::MAX_PIN_ATTEMPTS.' wrong PINs',
+                        'subject' => "locked:{$user->id}", 'action' => ['label' => 'Reset PIN', 'url' => "/users?edit={$user->id}"]], "locked:{$user->id}:{$user->locked_at->timestamp}"));
 
                     return 'locked';
                 }

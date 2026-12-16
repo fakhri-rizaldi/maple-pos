@@ -91,6 +91,10 @@ class ShiftService
             }
             $s->forceFill(['closed_by' => $by->id, 'counted_cash' => $counted, 'expected_cash' => $expected, 'difference' => $difference, 'close_note' => $note ?: null])->save();
             Audit::log('shift.closed', $s, ['expected_cash' => $expected, 'counted_cash' => $counted, 'difference' => $difference, 'note' => $note ?: null]);
+            // Short or over, the size counts: a limit of 0 tells about every difference.
+            abs($difference) > NotifyEvents::limit('notify_cash_difference') && Notify::safely(fn () => Notify::event('cash_difference', [
+                'title' => 'Cash difference at close shift', 'detail' => ($difference < 0 ? 'Short Rp ' : 'Over Rp ').number_format(abs($difference), 0, ',', '.').' · closed by '.$by->name.($note ? " · $note" : ''),
+                'subject' => "cash:{$s->id}", 'action' => ['label' => 'View shifts', 'url' => '/shifts']], "cash:{$s->id}"));
 
             return $s;
         });

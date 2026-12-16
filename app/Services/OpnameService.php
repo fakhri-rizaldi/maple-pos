@@ -72,6 +72,8 @@ class OpnameService
                 }
                 $o->forceFill(['status' => 'submitted', 'submitted_at' => now()])->save();
                 Audit::log('opname.submitted', $o, ['number' => $o->number]);
+                Notify::safely(fn () => Notify::event('opname_waiting', ['title' => "Stock opname waiting · {$o->number}", 'detail' => "{$o->title} · {$own->count()} items counted by ".($o->user?->name ?? 'staff'),
+                    'subject' => "opname:{$o->id}", 'action' => ['label' => 'Review', 'url' => "/stock-opname/{$o->id}"]], "opname:{$o->id}:{$o->submitted_at->timestamp}"));
             }
         });
     }
@@ -83,6 +85,7 @@ class OpnameService
             $o = self::lock($opname, ['submitted']);
             $o->forceFill(['status' => 'counting', 'submitted_at' => null])->save();
             Audit::log('opname.rejected', $o, ['number' => $o->number]);
+            Notify::done("opname:{$o->id}");
         });
     }
 
@@ -92,6 +95,7 @@ class OpnameService
             $o = self::lock($opname, Opname::OPEN);
             $o->forceFill(['status' => 'cancelled'])->save();
             Audit::log('opname.cancelled', $o, ['number' => $o->number]);
+            Notify::done("opname:{$o->id}");
         });
     }
 
@@ -139,6 +143,7 @@ class OpnameService
             }
             $o->forceFill(['status' => 'posted', 'posted_at' => now(), 'approved_by' => $approver->id])->save();
             Audit::log('opname.posted', $o, ['number' => $o->number, 'lines' => $lines->count()]);
+            Notify::done("opname:{$o->id}");
 
             return true;
         });

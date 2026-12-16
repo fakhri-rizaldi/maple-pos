@@ -330,6 +330,8 @@ class PaymentService
             $p->forceFill(['refunded_at' => now(), 'refunded_by' => $by->id, 'refund_approved_by' => $approver->id, 'refund_reason' => $reason, 'refund_shift_id' => $shift->id])->save();
             $bill->forceFill(['status' => 'cancelled'])->save();
             Audit::log('payment.refunded', $p, ['bill' => $bill->number, 'total' => $p->total, 'reason' => $reason, 'approved_by' => $approver->id]);
+            Notify::safely(fn () => Notify::event('refund_done', ['title' => "Refund · {$bill->number}", 'detail' => 'Rp '.number_format($p->total, 0, ',', '.')." · $reason · by {$by->name}",
+                'subject' => "refund:{$p->id}", 'action' => ['label' => 'View orders', 'url' => '/orders']], "refund:{$p->id}"));
         });
     }
 

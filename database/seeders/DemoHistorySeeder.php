@@ -63,6 +63,7 @@ class DemoHistorySeeder extends Seeder
         $today = BusinessDay::date();
         // The clock is faked per simulated moment; no broadcasts, so the kitchen screens and queue TV stay quiet.
         Event::fake([OrderUpdated::class]);
+        $keep = DB::table('notifications')->pluck('id'); // the real services tell the bell about voids, stock and cash of this fake history: it must not
         try {
             for ($d = $days; $d >= 1; $d--) {
                 $this->day($today->subDays($d)->toDateString(), $d, $cashiers, $owner, $items, $tables);
@@ -70,6 +71,7 @@ class DemoHistorySeeder extends Seeder
         } finally {
             Carbon::setTestNow();
             Auth::logout();
+            DB::table('notifications')->whereNotIn('id', $keep)->delete();
         }
     }
 

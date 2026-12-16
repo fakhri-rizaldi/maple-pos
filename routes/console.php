@@ -12,3 +12,10 @@ Artisan::command('inspire', function () {
 Schedule::command('attendance:auto-close')->hourly();
 
 Schedule::command('notifications:prune')->dailyAt('03:30');
+
+// Notices nobody's request causes. Every job is idempotent (dedupe keys) and only looks a short way back, so a missed run is harmless.
+// Times are Asia/Jakarta; jobs that depend on opening hours or the business day check the moment themselves, so a changed setting needs no new schedule.
+Schedule::command('notifications:run order-late')->everyMinute()->timezone('Asia/Jakarta')->withoutOverlapping();
+Schedule::command('notifications:run staff')->everyFiveMinutes()->timezone('Asia/Jakarta')->withoutOverlapping();
+Schedule::command('notifications:run suppliers')->everyFiveMinutes()->timezone('Asia/Jakarta')->withoutOverlapping();
+Schedule::command('notifications:run summary')->everyFiveMinutes()->timezone('Asia/Jakarta')->withoutOverlapping();

@@ -63,15 +63,32 @@ class AttendanceService
         $working = isset($sched['start']);
         try {
             // Nested transaction = savepoint, so a lost race does not poison an outer transaction (cash shift open).
-            return DB::transaction(fn () => Attendance::forceCreate([
+            $record = DB::transaction(fn () => Attendance::forceCreate([
                 'user_id' => $user->id, 'business_date' => $date->toDateString(), 'clock_in_at' => $now,
                 'scheduled_start' => $working ? $sched['start'] : null, 'scheduled_end' => $working ? $sched['end'] : null,
                 'kind' => $working ? 'regular' : 'extra',
             ]));
-            // Task 5 hook: a "staff late" event can fire here, from dayStatus($user, $date)['late_minutes'].
+            // A scheduled person arriving past the threshold; Extra days (no schedule) are never late.
+            $working && Notify::safely(function () use ($user, $date, $sched, $now) {
+                $mins = intdiv($now->getTimestamp() - self::startDt($date, $sched['start'])->getTimestamp(), 60);
+                $mins > (int) Setting::get('attendance_late_minutes') && self::announce($user, $date, 'is late', "Clocked in $mins min after the {$sched['start']} start");
+            });
+
+            return $record;
         } catch (UniqueConstraintViolationException $e) {
             return self::openFor($user) ?? throw $e;
         }
+    }
+
+    /**
+     * The one notice a person can cause per business day: late (clock-in, or still not in after the threshold) or absent. Whichever
+     * comes first is the one told; the dedupe key makes it once per person and day in total.
+     */
+    public static function announce(User $user, CarbonImmutable $date, string $what, string $detail): void
+    {
+        $week = intdiv($date->day - 1, 7) + 1;
+        Notify::event('staff_late_absent', ['title' => "{$user->name} $what", 'detail' => $detail, 'subject' => "staff:{$user->id}:{$date->toDateString()}",
+            'action' => ['label' => 'View attendance', 'url' => "/reports/attendance?month={$date->format('Y-m')}&week=$week&open={$user->id}"]], "staff:{$user->id}:{$date->toDateString()}");
     }
 
     /** Closes the user's open record; null when none is open (a double tap is harmless). */
@@ -285,7 +302,7 @@ class AttendanceService
         ];
     }
 
-    /** Active users who were scheduled to work a finished business day and never clocked in (for the Task 5 absent event). */
+    /** Active users who were scheduled to work a finished business day and never clocked in. */
     public static function absentOn(CarbonImmutable $date, ?CarbonInterface $at = null): Collection
     {
         $users = User::where('is_active', true)->get();

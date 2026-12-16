@@ -2,15 +2,30 @@
 
 namespace App\Models;
 
+use App\Services\Notify;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 
 class MenuItem extends Model
 {
     protected $fillable = ['menu_category_id', 'name', 'description', 'price', 'is_available', 'show_in_qr', 'allow_notes', 'archived_at'];
 
     protected $casts = ['archived_at' => 'datetime', 'price' => 'int', 'is_available' => 'boolean', 'show_in_qr' => 'boolean', 'allow_notes' => 'boolean'];
+
+    protected static function booted(): void
+    {
+        // The other way an item becomes unavailable: someone switches it off. Switching it on closes the "sold out" item again (whatever caused it).
+        static::updated(function (self $item) {
+            if (! $item->wasChanged('is_available') || $item->archived_at) {
+                return;
+            }
+            $item->is_available
+                ? Notify::done("soldout:{$item->id}")
+                : Notify::safely(fn () => Notify::event('menu_sold_out', ['title' => "{$item->name} is sold out", 'detail' => 'Switched off'.(Auth::user() ? ' by '.Auth::user()->name : ''), 'subject' => "soldout:{$item->id}"], "soldout:{$item->id}:off:".now()->timestamp));
+        });
+    }
 
     /** True once an order line points at it: such an item can only be archived, never deleted. */
     public function isReferenced(): bool

@@ -43,6 +43,19 @@ class Notify
         });
     }
 
+    /**
+     * Run the code that builds and fires a notice so that nothing in it can break the action it belongs to. Inside a business
+     * transaction it runs in a savepoint, so a failed query here cannot poison the transaction (Postgres would refuse everything after it).
+     */
+    public static function safely(\Closure $fire): void
+    {
+        try {
+            DB::transaction($fire);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     /** The action of this subject was taken (opname approved, PIN reset, goods received): drop it from everyone's "Needs action". */
     public static function done(string $subject): void
     {

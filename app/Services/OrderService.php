@@ -191,6 +191,7 @@ class OrderService
                 throw ValidationException::withMessages(['lines' => 'The bill is split equally and already partly paid: lines can no longer be voided']);
             }
             self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver);
+            Notify::safely(fn () => self::checkVoids($by));
         });
     }
 
@@ -219,6 +220,7 @@ class OrderService
         OrderLine::whereKey($lines->modelKeys())->update([
             'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $approver?->id,
         ]);
+        $beforeKitchen || Notify::safely(fn () => self::announceVoid($order, $lines, $reason, $by));
         if (! $order->lines()->whereNull('voided_at')->exists()) {
             $order->forceFill(['status' => 'voided'])->save();
         }
@@ -245,15 +247,35 @@ class OrderService
         }
     }
 
+    /** Lines voided once the kitchen had them: stop cooking, it is logged as waste. One notice per void action. */
+    private static function announceVoid(Order $order, Collection $lines, string $reason, User $by): void
+    {
+        $what = $lines->map(fn (OrderLine $l) => "{$l->qty} × {$l->name}")->implode(', ');
+        Notify::event('item_voided_after_cooking', ['title' => "Item voided · {$order->number}", 'detail' => "$what · $reason", 'subject' => "order:{$order->id}"], 'void:'.$lines->min('id'));
+    }
+
+    /**
+     * More voids by one cashier in the open shift than the limit tells the Owner, once per cashier and shift. Counts voided lines of unpaid
+     * orders by that cashier since the shift opened (the cancelled paid lines of a refund are not voids by choice). A limit of 0 tells on the first one.
+     */
+    private static function checkVoids(User $by): void
+    {
+        $shift = ShiftService::current();
+        if (! $shift) {
+            return;
+        }
+        $n = OrderLine::where('voided_by', $by->id)->whereNull('payment_id')->where('voided_at', '>=', $shift->opened_at)->count();
+        $limit = NotifyEvents::limit('notify_voids_per_shift');
+        $n > $limit && Notify::event('many_voids', ['title' => "Many voids · {$by->name}", 'detail' => "$n voided items in this shift (limit $limit)",
+            'subject' => "voids:{$shift->id}:{$by->id}", 'action' => ['label' => 'View orders', 'url' => '/orders']], "voids:{$shift->id}:{$by->id}");
+    }
+
     /** Sound/popup notices that already existed as page logic, now routed through the matrix: a QR order waits, the kitchen has a new order, an order is Ready. */
     private static function announce(Order $order, string $what): void
     {
         // Building the text reads relations; whatever goes wrong there must never undo the order itself.
-        try {
-            self::announceUnsafe($order, $what);
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        // safely() runs it in a savepoint: a failed query here would otherwise abort the whole Postgres transaction of the order.
+        Notify::safely(fn () => self::announceUnsafe($order, $what));
     }
 
     private static function announceUnsafe(Order $order, string $what): void

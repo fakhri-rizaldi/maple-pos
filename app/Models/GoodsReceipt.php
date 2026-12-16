@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Notify;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,12 @@ class GoodsReceipt extends Model
     protected $casts = ['received_on' => 'date', 'posted_at' => 'datetime', 'due_on' => 'date', 'paid_at' => 'datetime'];
 
     protected $attributes = ['status' => 'draft', 'total' => 0, 'discount' => 0];
+
+    protected static function booted(): void
+    {
+        // Paid (from the Suppliers page or anywhere else): the "Supplier payment due" item stops asking for action.
+        static::updated(fn (self $gr) => $gr->wasChanged('paid_at') && $gr->paid_at !== null && Notify::done("payable:{$gr->id}"));
+    }
 
     public function lines(): HasMany
     {
