@@ -59,7 +59,7 @@ class FidelitySeeder extends Seeder
             // Table 2's order is still cooking; the test marks it Ready while the page is open.
             'pos-ready-toast' => self::pos(cooking: '#MK10264'),
             'pos-payment-cash' => self::pos(pay: 'cash'),
-            'pos-split-by-item', 'pos-split-pay-share', 'pos-split-all-paid' => self::pos(split: true), // Table 4 as five single-unit lines, so each unit goes to its own guest
+            'pos-split-by-item', 'pos-split-equally', 'pos-split-pay-share', 'pos-split-all-paid' => self::pos(split: true),
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17)), // T-018 as in the design
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
@@ -737,7 +737,7 @@ class FidelitySeeder extends Seeder
             $order($t4, '#MK10260', 'pending', 'qr', '13:05', [[2, 'Cheese Burger', 35000, null], [2, 'Iced Orange', 25000, null]]);
             $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Strawberry Cupcake', 28000, null]]);
         } elseif ($split) {
-            $order($t4, '#MK10260', 'served', 'qr', '13:05', [[1, 'Cheese Burger', 35000, null], [1, 'Cheese Burger', 35000, null], [1, 'Iced Orange', 25000, null], [1, 'Iced Orange', 25000, null], [1, 'Strawberry Cupcake', 28000, null]]);
+            $order($t4, '#MK10260', 'served', 'qr', '13:05', [[2, 'Cheese Burger', 35000, null], [2, 'Iced Orange', 25000, null], [1, 'Strawberry Cupcake', 28000, null]]);
         } else {
             $order($t4, '#MK10260', 'served', 'qr', '13:05', $sample);
             $order($t4, '#MK10261', 'pending', 'qr', '13:30', [[1, 'Margherita Pizza', 55000, null], [1, 'Chicken Biryani', 45000, null], [1, 'Creamy Alfredo Pasta', 48000, null]]);

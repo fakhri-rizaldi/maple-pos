@@ -19,7 +19,7 @@ const HINT = 'Type 10% or an amount like 7.000. Max 100% or the price; nothing g
 export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void; onSplit: () => void }) {
     const canDiscount = usePage().props.auth.user.permissions.includes('pos.discount');
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
-    const canSplit = bill.type === 'dine_in' && lines.length > 1;
+    const canSplit = bill.type === 'dine_in' && lines.reduce((n, l) => n + l.qty, 0) > 1;
     const [lineText, setLineText] = useState<Record<number, string>>({});
     const [billText, setBillText] = useState('');
     const [receivedText, setReceivedText] = useState('');
