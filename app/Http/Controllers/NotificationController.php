@@ -30,16 +30,18 @@ class NotificationController extends Controller
 
     /**
      * No `after`: the bell list (newest 50, bell items only).
-     * With `after` (ISO time): everything created since, bell or not, for popups and sounds when the websocket is down.
+     * With `after` (ISO time): everything created since (at most FRESH_SECONDS back), bell or not, for popups and sounds. `now` is the server clock: the client's next cursor.
      */
     public function index(Request $request): JsonResponse
     {
         $after = $request->validate(['after' => ['nullable', 'date']])['after'] ?? null;
+        $now = Carbon::now();
+        // Only fresh items may chime or pop up: a device that slept for hours asks "after" long ago and still gets just the last minutes (the rest sits in the bell count).
         $rows = $after
-            ? $this->mine($request)->where('created_at', '>=', Carbon::parse($after))->orderBy('created_at')->limit(20)->get()
+            ? $this->mine($request)->where('created_at', '>=', Carbon::parse($after)->max($now->copy()->subSeconds(Notify::FRESH_SECONDS)))->orderBy('created_at')->limit(20)->get()
             : $this->mine($request)->where('in_bell', true)->orderByDesc('created_at')->limit(50)->get();
 
-        return response()->json(['items' => $rows->map(fn ($r) => Notify::present($r))->values(), ...self::counts($request), 'now' => Carbon::now()->toIso8601String()]);
+        return response()->json(['items' => $rows->map(fn ($r) => Notify::present($r))->values(), ...self::counts($request), 'now' => $now->toIso8601String()]);
     }
 
     public function read(Request $request, string $id): JsonResponse

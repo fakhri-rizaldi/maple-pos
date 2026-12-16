@@ -42,6 +42,7 @@ export const dismissPopup = (id: string) => popups.set(popups.get().filter((p) =
 
 const bell = make<BellCounts>({ unread: 0, needs_action: 0 });
 export const useBellCounts = bell.use;
+export const getBellCounts = bell.get;
 export const setBellCounts = (c: BellCounts) => {
     const cur = bell.get();
     if (cur.unread !== c.unread || cur.needs_action !== c.needs_action) bell.set({ unread: c.unread, needs_action: c.needs_action });
@@ -57,6 +58,27 @@ export const claim = (event: string, subject: string | null | undefined, id = ''
 
     return true;
 };
+
+/**
+ * Where this tab's poll stands: the SERVER's time of the last answer and the ids already announced. It lives here, not in a component,
+ * so navigating (a remount) neither skips items nor announces one twice; sessionStorage carries it over a full page load.
+ * The device clock is never read.
+ */
+type Track = { user: number; cursor: string; seen: string[] };
+const TRACK_KEY = 'maple:notifications-poll';
+let track: Track | null = null;
+export function pollTrack(user: number, serverNow?: string): Track {
+    try { track ??= JSON.parse(sessionStorage.getItem(TRACK_KEY) ?? 'null'); } catch { track = null; }
+    if (!track || track.user !== user) track = { user, cursor: serverNow ?? '1970-01-01T00:00:00Z', seen: [] };
+
+    return track;
+}
+/** Take the server's `now` as the next cursor, a few seconds back: an item committed while the last answer was built still shows up; the seen ids drop repeats. */
+export function advanceTrack(t: Track, serverNow: string, ids: string[]): void {
+    t.cursor = new Date(Date.parse(serverNow) - 5000).toISOString();
+    t.seen = [...t.seen, ...ids].slice(-200);
+    try { sessionStorage.setItem(TRACK_KEY, JSON.stringify(t)); } catch { /* private mode: memory only */ }
+}
 
 /** Show the popup and/or play the sound of an item, once per event instance. */
 export function announce(item: Pick<NotificationItem, 'id' | 'event' | 'subject' | 'sound' | 'popup'> & Partial<NotificationItem>): void {

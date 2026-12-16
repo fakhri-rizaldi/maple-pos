@@ -173,6 +173,44 @@ it('lists, counts and marks only the signed-in user\'s own items', function () {
     $this->getJson('/notifications')->assertUnauthorized();
 });
 
+it('never replays old items to a device that wakes up: only fresh ones come back for sound and popups, the rest stays in the count', function () {
+    foreach ([['old', Carbon::now()->subHours(2)], ['fresh', Carbon::now()->subSeconds(20)]] as [$k, $at]) {
+        Notify::event('menu_sold_out', ['title' => "Sold out $k"], $k);
+        DB::table('notifications')->where('dedupe_key', "menu_sold_out:$k")->update(['created_at' => $at]);
+    }
+    $long = urlencode(Carbon::now()->subHours(3)->toIso8601String());
+
+    $r = $this->actingAs($this->kasir)->getJson("/notifications?after=$long")->assertOk();
+    expect(collect($r->json('items'))->pluck('title')->all())->toBe(['Sold out fresh']);
+    $r->assertJsonPath('unread', 2)->assertJsonStructure(['now']); // the server's clock is the next cursor; the old item is still counted (Kasir has it in the bell)
+    // Asking from a later cursor never returns older things either.
+    $this->getJson('/notifications?after='.urlencode(Carbon::now()->subSeconds(5)->toIso8601String()))->assertJsonCount(0, 'items');
+});
+
+it('keeps delivering to the others when a broadcast fails for one person, in events and in done()', function () {
+    Exceptions::fake();
+    $seen = [];
+    Event::listen(NotificationPushed::class, function ($e) use (&$seen) {
+        $seen[] = $e->userId;
+        if ($e->userId === $this->kasir->id) {
+            throw new RuntimeException('socket down');
+        }
+    });
+    $second = ($this->user)('Kasir');
+    foreach ([$this->kasir, $this->dapur, $second] as $u) {
+        $u->givePermissionTo('stock.receive'); // may open the link, so the item is "needs action" for them
+    }
+    Notify::event('menu_sold_out', ['title' => 'Sold out', 'subject' => 's:1', 'action' => ['label' => 'Go', 'url' => '/stock/receive']]);
+
+    expect(($this->rows)())->toHaveCount(4) // every row is saved
+        ->and(collect($seen)->unique()->sort()->values()->all())->toBe(collect([$this->owner->id, $this->kasir->id, $this->dapur->id, $second->id])->sort()->values()->all());
+
+    $seen = [];
+    Notify::done('s:1');
+    expect(collect($seen)->unique()->count())->toBe(4);
+    Exceptions::assertReported(RuntimeException::class);
+});
+
 it('ignores items older than 30 days when reading, and prunes them', function () {
     Notify::event('opname_waiting', PAYLOAD);
     DB::table('notifications')->update(['created_at' => Carbon::now()->subDays(31)]);

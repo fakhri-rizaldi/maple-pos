@@ -61,3 +61,55 @@ it('shows a popup only to a ticked role', function () {
     $page->script("new Promise((r) => setTimeout(r, 800))");
     $page->assertDontSee('Margherita Pizza is sold out')->assertMissing('[data-test=popup]');
 });
+
+it('announces each fresh item once, across page changes, and loses none between visits', function () {
+    $this->actingAs($this->owner);
+    $poll = fn ($page) => $page->script("window.dispatchEvent(new Event('notifications:poll'))");
+    $popups = fn ($page) => (int) $page->script("document.querySelectorAll('[data-test=popup]').length");
+    $go = fn ($page, $href) => $page->script("document.querySelector('a[href$=\"$href\"]').click()");
+
+    $page = visit('/dashboard')->resize(1440, 960)->assertSee('Dashboard');
+    Notify::event('menu_sold_out', ['title' => 'Sold out A'], 'a');
+    $poll($page);
+    $page->assertSee('Sold out A');
+    $page->click('[data-test=popup] button:has-text("OK")')->assertMissing('[data-test=popup]');
+
+    // Navigate (the host remounts or stays), something happens in between, nothing is lost and A does not come back.
+    $go($page, '/settings');
+    $page->assertSee('Outlet');
+    Notify::event('menu_sold_out', ['title' => 'Sold out B'], 'b');
+    $poll($page);
+    $page->assertSee('Sold out B');
+    $poll($page);
+    $page->script('new Promise((r) => setTimeout(r, 500))');
+    expect($popups($page))->toBe(1);
+    $page->assertDontSee('Sold out A')->assertNoJavaScriptErrors();
+
+    // A full page load keeps the position too (sessionStorage): C, created in between, shows once; B does not replay.
+    $page->click('[data-test=popup] button:has-text("OK")');
+    Notify::event('menu_sold_out', ['title' => 'Sold out C'], 'c');
+    $page->navigate('/dashboard');
+    $poll($page);
+    $page->assertSee('Sold out C')->assertDontSee('Sold out B');
+});
+
+it('does not chime or pop up for items from before the device slept', function () {
+    Notify::event('menu_sold_out', ['title' => 'Sold out long ago'], 'old');
+    DB::table('notifications')->update(['created_at' => now()->subHours(2)]);
+    $this->actingAs($this->owner);
+
+    $page = visit('/dashboard')->resize(1440, 960)->assertSee('Dashboard');
+    $page->script("window.dispatchEvent(new Event('notifications:poll'))");
+    $page->script('new Promise((r) => setTimeout(r, 600))');
+    $page->assertMissing('[data-test=popup]')->assertSeeIn('[data-test=bell-count]', '1');
+});
+
+it('refreshes an open bell list when an action is done elsewhere', function () {
+    Notify::event('opname_waiting', ['title' => 'Opname waiting', 'subject' => 'opname:7', 'action' => ['label' => 'Review', 'url' => '/stock-opname/7']], 'o7');
+    $this->actingAs($this->owner);
+
+    $page = visit('/dashboard')->resize(1440, 960)->click('[data-test=bell]')->click('button[role=tab]:has-text("Needs action 1")')->assertSee('Opname waiting');
+    Notify::done('opname:7');
+    $page->script("window.dispatchEvent(new Event('notifications:poll'))");
+    $page->assertSee('Nothing needs action.')->assertSee('Needs action 0');
+});

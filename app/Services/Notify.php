@@ -26,6 +26,9 @@ class Notify
 {
     public const KEEP_DAYS = 30;
 
+    /** Sound and popups are only for items this young (seconds); anything older reaches the bell count silently. Twice the slow poll, so a missed tick is not lost. */
+    public const FRESH_SECONDS = 120;
+
     /** Recipients = active users whose role is ticked + active users holding the acting permission + the Owner for Bell events, once each. Never throws. */
     public static function event(string $key, array $payload, ?string $dedupeKey = null): void
     {
@@ -48,7 +51,7 @@ class Notify
                 $q = DB::table('notifications')->where('subject', $subject)->where('needs_action', true);
                 $users = (clone $q)->pluck('notifiable_id')->unique();
                 $q->update(['needs_action' => false]);
-                $users->each(fn ($id) => event(new NotificationPushed((int) $id)));
+                $users->each(fn ($id) => self::push((int) $id));
             } catch (Throwable $e) {
                 report($e);
             }
@@ -92,7 +95,17 @@ class Notify
         // The unique index drops a repeat per person; only the rows that really went in are announced.
         DB::table('notifications')->insertOrIgnore($rows->all());
         DB::table('notifications')->whereIn('id', $rows->pluck('id'))->get()
-            ->each(fn ($row) => event(new NotificationPushed((int) $row->notifiable_id, self::present($row))));
+            ->each(fn ($row) => self::push((int) $row->notifiable_id, self::present($row)));
+    }
+
+    /** The row is saved already; a broadcast that fails for one person (the poll still delivers) must not skip the next. */
+    private static function push(int $userId, ?array $item = null): void
+    {
+        try {
+            event(new NotificationPushed($userId, $item));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /** Only an internal path is a link; the label is plain text. */
