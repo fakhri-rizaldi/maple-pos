@@ -69,7 +69,7 @@ export function OrderSummary({ cart, onChange, tables, rates, onPay }: { cart: C
     );
 
     return (
-        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 lg:sticky lg:top-[19px] lg:h-[calc(100dvh-111px)] lg:w-[380px]" aria-label="Order summary">
+        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[380px]" aria-label="Order summary">
             <div className="flex items-center justify-between">
                 <div>
                     <h2 className="text-h4">Order Summary</h2>

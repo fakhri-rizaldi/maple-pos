@@ -30,8 +30,8 @@ class Fidelity
         $page->resize($w, $h)->waitForEvent('networkidle');
         $blur = ($manifest['keep_focus'] ?? false) ? '' : 'document.activeElement?.blur();'; // references show no focus ring unless the set focuses a control itself
         $page->script("(async () => { await document.fonts.ready; $blur return true })()");
-        // The desktop app shell dropped its 76px header row (user-approved revision, 2026-12-16): shift the reference's content column up to match.
-        $shift = $page->script("(() => { const m = document.querySelector('[data-slot=sidebar-inset]'); if (!m || innerWidth < 768) return null; const r = m.getBoundingClientRect(); return { x0: Math.round(r.left), y0: Math.round(r.top + parseFloat(getComputedStyle(m).paddingTop)), dy: 76 }; })()");
+        // User-approved shell revision (2026-12-16): the app dropped the references' 76px desktop header and shows the user at the sidebar bottom. Undo both here, so the rest stays comparable; ShellFidelityTest covers the real shell.
+        $page->script("(() => { const m = document.querySelector('[data-slot=sidebar-inset]'); if (!m || innerWidth < 768) return; document.documentElement.style.setProperty('--shell-header', '76px'); m.style.paddingTop = parseFloat(getComputedStyle(m).paddingTop) + 76 + 'px'; document.querySelectorAll('[data-sidebar=footer]').forEach((f) => f.style.visibility = 'hidden'); })()");
         $page->screenshot(false, "fidelity-$key");
         $actual = Screenshot::path("fidelity-$key");
 
@@ -39,7 +39,7 @@ class Fidelity
         $masks = tempnam(sys_get_temp_dir(), 'masks');
         file_put_contents($masks, json_encode($manifest['masks']));
         $diff = "$root/tests/Browser/Fidelity/diffs/$key.png";
-        exec(sprintf('node %s %s %s %s %s %s 2>&1', ...array_map('escapeshellarg', ["$root/scripts/visual-diff.mjs", self::reference($root, $key, $manifest['reference'] ?? null), $actual, $masks, $diff, json_encode($shift)])), $out, $code);
+        exec(sprintf('node %s %s %s %s %s 2>&1', ...array_map('escapeshellarg', ["$root/scripts/visual-diff.mjs", self::reference($root, $key, $manifest['reference'] ?? null), $actual, $masks, $diff])), $out, $code);
         unlink($masks);
 
         expect($code)->toBe(0, implode("\n", $out));
