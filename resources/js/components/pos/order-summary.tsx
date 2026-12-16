@@ -30,9 +30,12 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
         key.current = null;
     }, [cart, type, tableId, name, phone]);
 
+    // A table with an open bill keeps that bill's guest: the order joins the bill, so there is no new name to type.
+    const seated = type === 'dine_in' ? (tables.find((t) => String(t.id) === tableId)?.guest ?? null) : null;
+    const guest = seated ?? name.trim();
     const q = quote(cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0 })), null, rates);
     const phoneBad = phone !== '' && !PHONE.test(phone);
-    const canSend = shiftOpen && !sending && cart.length > 0 && name.trim() !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
+    const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
     const clear = () => {
         onChange([]);
@@ -53,7 +56,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
                 idempotency_key: key.current,
                 type,
                 table_id: type === 'dine_in' ? Number(tableId) : null,
-                guest_name: name.trim(),
+                guest_name: guest,
                 guest_phone: type === 'takeaway' && phone ? phone : null,
                 lines: cart.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, choice_ids: l.choiceIds, note: l.item.allow_notes && l.note.trim() ? l.note.trim() : null })),
             },
@@ -108,7 +111,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Input size="sm" label="Guest name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                        <Input size="sm" label="Guest name" value={seated ?? name} readOnly={seated !== null} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                        {seated !== null && <p role="status" className="col-span-2 text-caption text-muted-foreground">Open bill · this order is added to {seated}&apos;s bill</p>}
                     </>
                 )}
             </div>
