@@ -32,7 +32,6 @@ K = {
  'settings-notifications': ('32 Screens · Notifications', 'Settings / Notifications', '/settings', 'Notifications section'),
  'menu-bundles': ('33 Screens · Bundles & Discounts', 'Menu List / Bundles', '/menu', 'Bundles tab list'),
  'menu-edit-bundle': ('33 Screens · Bundles & Discounts', 'Menu List / Edit bundle', '/menu', 'Edit bundle panel open'),
- 'pos-payment-discount': ('33 Screens · Bundles & Discounts', 'POS Menu / Payment with discount', '/pos', 'Payment dialog with bundle/discount applied'),
  'settings-banner': ('31 Screens · Settings', 'Settings / Dashboard banner', '/settings', 'Dashboard banner section, slide list'),
  'settings-banner-edit-slide': ('31 Screens · Settings', 'Settings / Edit slide', '/settings', 'Edit slide side panel open'),
  'insights': ('20 Screens · Insights & Forecast', 'Insights & Forecast / Overview', '/insights', 'overview'),

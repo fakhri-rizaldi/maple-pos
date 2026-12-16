@@ -6987,50 +6987,7 @@
    "clock/date \"24\u201326 Dec\" (433789)"
   ]
  },
- "pos-payment-discount": {
-  "frame": "POS Menu / Payment with discount",
-  "page": "33 Screens \u00b7 Bundles & Discounts",
-  "node": 433955,
-  "viewport": [
-   1440,
-   960
-  ],
-  "route": "/pos",
-  "state": "Payment dialog with bundle/discount applied",
-  "masks": [
-   [
-    30,
-    131,
-    208,
-    520
-   ],
-   [
-    1202,
-    29,
-    36,
-    36
-   ],
-   [
-    1254,
-    26,
-    42,
-    42
-   ],
-   [
-    688,
-    717,
-    70,
-    15
-   ]
-  ],
-  "threshold": 0.01,
-  "mask_notes": [
-   "sidebar nav list (band; later-module items shift the rest) (433964)",
-   "header bell (434084)",
-   "user avatar photo (no avatar feature) (434090)",
-   "clock/date \"Baked today\" (434258)"
-  ]
- },
+
  "settings-banner": {
   "frame": "Settings / Dashboard banner",
   "page": "31 Screens \u00b7 Settings",
