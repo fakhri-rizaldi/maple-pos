@@ -278,3 +278,13 @@ it('shows role descriptions and saves one with a new role', function () {
     expect(Role::findByName('Plain')->description)->toBeNull();
     $this->post('/access/roles', ['name' => 'Long', 'description' => str_repeat('x', 121)])->assertSessionHasErrors('description');
 });
+
+it('refuses a partial schedule payload instead of clearing the rest', function (array $partial, string $missing) {
+    schedule($this->staff, '2026-12-01', '08:00', '16:00', [1]);
+
+    $this->put("/users/{$this->staff->id}", editPayload($this->staff, $partial))->assertSessionHasErrors($missing);
+    expect($this->staff->schedules()->count())->toBe(1);
+})->with([
+    'date only' => [['effective_from' => '2026-12-14'], 'shift'],
+    'no days off' => [['effective_from' => '2026-12-14', 'shift' => '08:00–16:00'], 'days_off'],
+]);

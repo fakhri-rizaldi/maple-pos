@@ -101,8 +101,9 @@ class UserController extends Controller
             'phone' => $this->phoneRule(),
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_photo' => ['sometimes', 'boolean'],
-            'shift' => ['nullable', 'string', 'max:20', ParameterValue::rule('shift_template', $current?->start ? "{$current->start}–{$current->end}" : null)],
-            'days_off' => ['sometimes', 'nullable', 'array', 'max:7'],
+            // All three travel together: a partial payload must not clear the shift or the days off.
+            'shift' => [Rule::when($schedule, 'present'), 'nullable', 'string', 'max:20', ParameterValue::rule('shift_template', $current?->start ? "{$current->start}–{$current->end}" : null)],
+            'days_off' => [Rule::when($schedule, 'present'), 'nullable', 'array', 'max:7'],
             'days_off.*' => ['integer', 'between:1,7', 'distinct'],
             'effective_from' => [Rule::requiredIf($schedule), 'date_format:Y-m-d', 'after_or_equal:'.BusinessDay::date()->toDateString()],
         ]);

@@ -90,3 +90,11 @@ it('does not apply to a user who has not been flagged', function () {
     $this->actingAs($this->owner)->get('/users')->assertOk();
     $this->get('/choose-pin')->assertRedirect('/dashboard');
 });
+
+it('never keeps a PIN in the session after a failed validation', function () {
+    $this->post('/login', ['username' => $this->owner->username, 'pin' => '999999'])->assertSessionHasErrors();
+    expect(session()->getOldInput())->not->toHaveKey('pin');
+
+    $this->actingAs($this->owner)->post('/choose-pin', ['pin' => '111111', 'pin_confirmation' => '222222'])->assertSessionHasErrors('pin');
+    expect(session()->getOldInput())->not->toHaveKeys(['pin', 'pin_confirmation']);
+});
