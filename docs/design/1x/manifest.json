@@ -6526,6 +6526,12 @@
     815,
     760,
     75
+   ],
+   [
+    596,
+    177,
+    414,
+    253
    ]
   ],
   "threshold": 0.01,
@@ -6561,7 +6567,8 @@
    "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); as dashboard-shift-active)",
    "Total Orders figure: the design frame shows a busy day's 12.5K, the seeded dashboard shows its sample",
    "Total Revenue figure: the design frame shows Rp 152 jt, the seeded dashboard shows its sample",
-   "Sales by hour bars and hour labels spilling below the card: the test harness's 76px header offset (Fidelity::assertMatches) pushes the chart past its fixed-height card; once the bars are filled they show"
+   "Sales by hour bars and hour labels spilling below the card: the test harness's 76px header offset (Fidelity::assertMatches) pushes the chart past its fixed-height card; once the bars are filled they show",
+   "banner art left of the bell panel (owner's revision 2026-12-17), as dashboard-shift-active"
   ]
  },
  "notifications-cashier-popups": {

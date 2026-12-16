@@ -70,8 +70,8 @@ function Kpi({ label, value, pct, helper }: { label: string; value: string; pct?
 function Card({ title, aside, className, children }: { title: string; aside?: React.ReactNode; className?: string; children: React.ReactNode }) {
     return (
         <section aria-label={title} className={cn('flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1', className)}>
-            <div className="flex items-center gap-3">
-                <h2 className="flex-1 text-h4 text-foreground">{title}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+                <h2 className="min-w-max flex-1 text-h4 text-foreground">{title}</h2>
                 {aside}
             </div>
             {children}
@@ -332,8 +332,8 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
         <>
             <Head title="Sales Report" />
             <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
-                <div className="flex items-center gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex min-w-0 flex-1 basis-full flex-col gap-1 md:basis-0">
                         <h1 className="text-h1 text-foreground">Sales Report</h1>
                         <p className="text-body text-muted-foreground">
                             {span(range.from, range.to)} · compared with {span(previous.from, previous.to)}
@@ -353,13 +353,13 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
 
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
                     <Kpi label="Gross sales" value={jt(kpis.gross.value)} pct={kpis.gross.change_pct} helper="Before discounts and refunds" />
-                    <Kpi label="Net sales" value={jt(kpis.net.value)} pct={kpis.net.change_pct} helper="After discounts and refunds, " />
+                    <Kpi label="Net sales" value={jt(kpis.net.value)} pct={kpis.net.change_pct} helper="After discounts and refunds" />
                     <Kpi label="Orders" value={kpis.orders.value.toLocaleString('id-ID')} pct={kpis.orders.change_pct} helper={`Dine in ${kpis.dine_in} · Takeaway ${kpis.takeaway}`} />
                     <Kpi label="Average order" value={formatRupiah(kpis.average.value)} pct={kpis.average.change_pct} helper="Net sales ÷ orders" />
                     <Kpi label="Refunds" value={formatRupiah(kpis.refunds.value)} helper={`${kpis.refunds.count} refunded ${kpis.refunds.count === 1 ? 'payment' : 'payments'}`} />
                 </div>
 
-                <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[1fr_360px]">
                     <Card
                         title={range.days === 1 ? 'Net sales per hour' : 'Net sales per day'}
                         aside={
@@ -369,7 +369,7 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                                     <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-maple-200" />{shortSpan(previous.from, previous.to)}</span>
                                 </span>
                                 {/* Day / Week / Month switching is not built: the control keeps its slot so the header keeps the design's layout. */}
-                                <div className="w-[196px]">
+                                <div className="w-[196px] max-sm:hidden">
                                     <Tabs variant="segmented" value="x" items={[{ value: 'x', label: range.days === 1 ? 'Hour' : 'Day' }]} />
                                 </div>
                             </>
