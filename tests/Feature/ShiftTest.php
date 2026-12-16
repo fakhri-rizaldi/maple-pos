@@ -152,3 +152,14 @@ it('hides the shift from users without pos.shift', function () {
     ShiftService::open($this->kasir, 1000, (string) Str::uuid());
     $this->actingAs($this->dapur)->get('/dashboard')->assertOk()->assertInertia(fn ($p) => $p->where('shift', null));
 });
+
+it('opens the till even when clocking in fails, reports the error, and does not call it "already open"', function () {
+    \Illuminate\Support\Facades\Exceptions::fake();
+    \App\Models\Attendance::creating(fn () => throw new RuntimeException('clock-in broke'));
+
+    $shift = ShiftService::open($this->kasir, 100000, (string) Str::uuid());
+
+    expect($shift->exists)->toBeTrue()->and(Shift::whereNull('closed_at')->count())->toBe(1)->and(\App\Models\Attendance::count())->toBe(0);
+    \Illuminate\Support\Facades\Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'clock-in broke');
+    expect(fn () => ShiftService::open($this->dapur, 0, (string) Str::uuid()))->toThrow(ValidationException::class, 'A shift is already open');
+});

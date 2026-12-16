@@ -131,6 +131,9 @@ class ScheduledNotices
             if ($now < $close || $now->diffInHours($close, true) >= self::SUMMARY_LOOKBACK_HOURS) {
                 continue;
             }
+            if (DB::table('notifications')->where('dedupe_key', "daily_summary:daily:{$day->toDateString()}")->exists()) {
+                continue; // already sent: no need to add the day up again every five minutes
+            }
             $f = SalesFigures::figures(SalesFigures::window($day, $day));
             $isOpenDay = in_array($day->dayOfWeekIso, Setting::get('open_days'));
             if (! $isOpenDay && $f['orders'] === 0) {

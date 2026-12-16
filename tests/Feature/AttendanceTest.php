@@ -475,3 +475,109 @@ it('closes from the fixed clock-in, not a stale read', function () {
 it('relies on Asia/Jakarta as the app timezone because attendance columns are plain timestamps', function () {
     expect(config('app.timezone'))->toBe('Asia/Jakarta');
 });
+
+// Rulings M and N: the Owner's one-day change after the person already clocked in
+it('lets a one-day "Different hours" set after clock-in count for that day, audited', function () {
+    $u = work($this->kasir, '08:00', '16:00');
+    travel('2026-12-14 08:30');
+    Att::clockIn($u);
+    travel('2026-12-14 17:30');
+    Att::clockOut($u);
+    expect(status($u, '2026-12-14'))->toMatchArray(['status' => 'late', 'late_minutes' => 30, 'overtime_minutes' => 60]);
+
+    Att::changeDay($u, jkt('2026-12-14'), 'hours', '08:30', '17:30', 'agreed');
+
+    expect(status($u, '2026-12-14'))->toMatchArray(['status' => 'on_time', 'late_minutes' => 0, 'scheduled' => ['start' => '08:30', 'end' => '17:30'], 'scheduled_minutes' => 540, 'overtime_minutes' => 0]);
+    $log = AuditLog::where('action', 'attendance.rescheduled')->sole();
+    expect($log->data['old']['scheduled_start'])->toBe('08:00')->and($log->data['new']['scheduled_start'])->toBe('08:30');
+
+    Att::changeDay($u, jkt('2026-12-14'), 'usual'); // undoing puts the usual shift back on the record
+    expect(status($u, '2026-12-14'))->toMatchArray(['status' => 'late', 'scheduled' => ['start' => '08:00', 'end' => '16:00']]);
+});
+
+it('turns an Extra record into a regular one when a day off becomes a working day, and the other way round', function () {
+    $u = work($this->kasir, '08:00', '16:00', [1]); // Monday off
+    travel('2026-12-14 09:00');
+    $rec = Att::clockIn($u);
+    expect($rec->kind)->toBe('extra');
+
+    Att::changeDay($u, jkt('2026-12-14'), 'hours', '09:00', '13:00');
+    expect($rec->fresh())->kind->toBe('regular')->scheduled_start->toBe('09:00')->scheduled_end->toBe('13:00');
+
+    Att::changeDay($u, jkt('2026-12-14'), 'usual'); // the usual Monday is a day off again
+    expect($rec->fresh())->kind->toBe('extra')->scheduled_start->toBeNull();
+});
+
+it('updates both records of a swap, and the partner of a swap that is replaced', function () {
+    $a = work($this->kasir, '08:00', '16:00');
+    $b = work(User::factory()->create(), '16:00', '23:00');
+    $c = work(User::factory()->create(), '12:00', '20:00');
+    travel('2026-12-15 08:00');
+    $ra = Att::clockIn($a);
+    travel('2026-12-15 16:00');
+    $rb = Att::clockIn($b);
+
+    Att::changeDay($a, jkt('2026-12-15'), 'swap', with: $b);
+    expect($ra->fresh()->scheduled_start)->toBe('16:00')->and($rb->fresh()->scheduled_start)->toBe('08:00');
+
+    Att::changeDay($a, jkt('2026-12-15'), 'swap', with: $c); // b is released: back to the usual 16:00
+    expect($rb->fresh()->scheduled_start)->toBe('16:00')->and($ra->fresh()->scheduled_start)->toBe('12:00');
+});
+
+it('leaves existing records alone for a day off or leave', function () {
+    $u = work($this->kasir, '08:00', '16:00');
+    travel('2026-12-14 08:00');
+    $rec = Att::clockIn($u);
+
+    Att::changeDay($u, jkt('2026-12-14'), 'leave');
+    Att::changeDay($u, jkt('2026-12-14'), 'off');
+
+    expect($rec->fresh())->kind->toBe('regular')->scheduled_start->toBe('08:00');
+    expect(AuditLog::where('action', 'attendance.rescheduled')->count())->toBe(0);
+});
+
+it('lets the Owner add a missing record, same rules and audit as a fix, with that day\'s schedule and no late notice', function () {
+    $u = work($this->kasir, '08:00', '16:00');
+    travel('2026-12-14 18:00');
+    $body = ['user_id' => $u->id, 'clock_in_at' => '2026-12-14 08:40', 'clock_out_at' => '2026-12-14 16:00'];
+
+    $this->actingAs($this->kasir)->post('/attendances', $body)->assertForbidden();
+    $this->actingAs($this->owner)->post('/attendances', $body)->assertRedirect()->assertSessionHasNoErrors();
+
+    $rec = Attendance::where('user_id', $u->id)->sole();
+    expect($rec)->business_date->format('Y-m-d')->toBe('2026-12-14');
+    expect($rec->kind)->toBe('regular')->and($rec->scheduled_start)->toBe('08:00')->and($rec->clock_in_at->format('H:i'))->toBe('08:40');
+    expect(status($u, '2026-12-14'))->toMatchArray(['status' => 'late', 'late_minutes' => 40, 'worked_minutes' => 440]);
+    expect(DB::table('notifications')->where('event', 'staff_late_absent')->count())->toBe(0);
+    $log = AuditLog::where('action', 'attendance.added')->sole();
+    expect($log->data['user_id'])->toBe($u->id)->and($log->data['new']['clock_in_at'])->toContain('08:40');
+
+    // A past day with a one-day change uses that day's hours; a day off makes it Extra.
+    Att::changeDay($u, jkt('2026-12-10'), 'hours', '12:00', '14:00');
+    $this->post('/attendances', ['user_id' => $u->id, 'clock_in_at' => '2026-12-10 12:00', 'clock_out_at' => '2026-12-10 14:00'])->assertRedirect();
+    expect(Attendance::where('business_date', '2026-12-10')->sole())->scheduled_start->toBe('12:00');
+    Att::changeDay($u, jkt('2026-12-11'), 'off');
+    $this->post('/attendances', ['user_id' => $u->id, 'clock_in_at' => '2026-12-11 10:00', 'clock_out_at' => '2026-12-11 11:00'])->assertRedirect();
+    expect(Attendance::where('business_date', '2026-12-11')->sole())->kind->toBe('extra');
+});
+
+it('refuses an added record that runs backwards, into the future, over another record, or for an inactive or unknown person', function () {
+    $u = work($this->kasir, '08:00', '16:00');
+    travel('2026-12-14 08:00');
+    Att::clockIn($u);
+    travel('2026-12-14 12:00');
+    Att::clockOut($u);
+    $this->actingAs($this->owner);
+    $post = fn ($in, $out, $id = null) => $this->post('/attendances', ['user_id' => $id ?? $u->id, 'clock_in_at' => $in, 'clock_out_at' => $out]);
+
+    $post('2026-12-13 09:00', '2026-12-13 08:00')->assertSessionHasErrors('clock_out_at');
+    $post('2026-12-13 09:00', '2026-12-14 12:30')->assertSessionHasErrors('clock_out_at'); // future
+    $post('2026-12-14 12:30', null)->assertSessionHasErrors('clock_in_at'); // future
+    $post('2026-12-14 10:00', '2026-12-14 11:00')->assertSessionHasErrors('clock_in_at'); // inside the 08:00-12:00 record
+    $post('2026-12-14 11:00', null)->assertSessionHasErrors('clock_in_at'); // an open one would run over it
+    $post('2026-12-14 12:00', null);
+    expect(Attendance::where('user_id', $u->id)->count())->toBe(2); // an open record is allowed (it is closed when its day is over)
+    $inactive = User::factory()->create(['is_active' => false]);
+    $post('2026-12-13 09:00', '2026-12-13 10:00', $inactive->id)->assertSessionHasErrors('user_id');
+    $post('2026-12-13 09:00', '2026-12-13 10:00', 99999)->assertSessionHasErrors('user_id');
+});

@@ -51,15 +51,44 @@ class Setting extends Model
 
     protected $casts = ['value' => 'json'];
 
+    /** Seconds a request's (or worker's) copy of the settings may live: long-running workers see another process's change within this. */
+    private const MEMO_SECONDS = 5;
+
+    /**
+     * All settings. Memoised on the app instance (a fresh one per request and per test), so with CACHE_STORE=database a request reads
+     * the cache once, not once per call. `put` and a queue job's start refresh it; the short life covers workers and other processes.
+     */
+    private static function loaded(): array
+    {
+        $memo = app()->make('setting.memo');
+        if (! isset($memo['data']) || now()->getTimestamp() - $memo['at'] >= self::MEMO_SECONDS) {
+            $memo['data'] = Cache::rememberForever('settings', fn () => static::pluck('value', 'key')->all());
+            $memo['at'] = now()->getTimestamp();
+        }
+
+        return $memo['data'];
+    }
+
+    public static function forgetMemo(): void
+    {
+        app()->make('setting.memo')->exchangeArray([]);
+    }
+
+    private static function flush(): void
+    {
+        Cache::forget('settings');
+        static::forgetMemo();
+    }
+
     public static function get(string $key, mixed $default = null): mixed
     {
-        $all = Cache::rememberForever('settings', fn () => static::pluck('value', 'key')->all());
+        $all = static::loaded();
 
         if ($key === 'queue_display_token' && ! isset($all[$key])) {
             // insertOrIgnore: two first requests racing agree on one token.
             static::insertOrIgnore(['key' => $key, 'value' => json_encode(Str::random(32))]);
-            Cache::forget('settings');
-            $all = static::pluck('value', 'key')->all();
+            static::flush();
+            $all = static::loaded();
         }
 
         return array_key_exists($key, $all) ? $all[$key] : ($default ?? static::DEFAULTS[$key] ?? null);
@@ -68,6 +97,6 @@ class Setting extends Model
     public static function put(string $key, mixed $value): void
     {
         static::updateOrCreate(['key' => $key], ['value' => $value]);
-        Cache::forget('settings');
+        static::flush();
     }
 }

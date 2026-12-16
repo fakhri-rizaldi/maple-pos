@@ -118,6 +118,23 @@ Aturannya: **setiap service yang membaca atau menulis unggahan harus memasang vo
 
 Cek (sekali setelah dipasang): upload foto di Menu List, lalu *Redeploy* `maple-web` — foto harus tetap tampil. Dari terminal host: `docker volume ls | grep maple-uploads` harus menampilkan volumenya, dan `docker inspect <container maple-web> --format '{{ json .Mounts }}'` harus memuat tujuan `/var/www/html/storage/app/public`.
 
+**Kalau volume belum terpasang** dan sudah ada unggahan: salin dulu semuanya keluar dari container yang sedang jalan, **sebelum** deploy berikutnya (deploy mengganti container dan unggahan di dalamnya ikut hilang):
+
+```sh
+docker ps --format '{{.Names}}' | grep maple-web           # nama container
+docker cp <container maple-web>:/var/www/html/storage/app/public ./uploads-backup
+ls -R ./uploads-backup | head                               # pastikan fotonya ada
+```
+
+Pasang volume, *Deploy*, lalu kembalikan ke container yang baru (volume kosong tidak menimpa apa pun; `chown` oleh entrypoint sudah berjalan saat start, jadi atur ulang pemiliknya setelah menyalin):
+
+```sh
+docker cp ./uploads-backup/. <container maple-web baru>:/var/www/html/storage/app/public/
+docker exec <container maple-web baru> chown -R www-data:www-data storage/app/public
+```
+
+Cek: foto tampil di Menu List; *Redeploy* sekali lagi dan foto tetap ada. Simpan `uploads-backup` sampai itu terbukti.
+
 Entrypoint menjalankan `chown -R www-data storage` setiap start, jadi izin menulis ke volume yang baru dibuat (milik root) diperbaiki otomatis.
 
 ## 4. Seed pertama (sekali saja)
@@ -240,32 +257,76 @@ Empat masalah ini ditemukan di home server dan semuanya berakhir sebagai "deploy
 #### 2. Container tidak bisa resolve nama (DNS)
 
 - **Gejala:** build gagal di `npm ci` / `composer install` / `apk add` dengan `EAI_AGAIN`, `Temporary failure in name resolution`, `Could not resolve host`; atau container jalan tetapi tidak bisa menjangkau `maple-db` / SMTP. Dari host sendiri internet normal.
-- **Penyebab di server ini:** Docker memakai resolver host lewat `172.17.0.1` (gateway jaringan bawaan Docker), dan firewall host menjatuhkan UDP 53 dari jaringan Docker.
-- **Cek:**
+- **Penyebab di server ini:** Docker memakai resolver host lewat `172.17.0.1` (gateway jaringan bawaan Docker), dan firewall host menjatuhkan UDP 53 dari jaringan Docker. Resolver host (`systemd-resolved`) hanya mendengarkan di `127.0.0.53`, jadi tidak ada yang menjawab di `172.17.0.1`.
+- **Cek:** pertama tahu firewall mana yang aktif, karena perbaikannya berbeda:
   ```sh
   docker run --rm alpine nslookup registry.npmjs.org     # macet / "timed out" = masalah ini
   grep -A2 '"dns"' /etc/docker/daemon.json               # menunjuk 172.17.0.1
-  sudo ufw status | grep -E '53|172\.'                   # belum ada izin dari jaringan Docker
+  sudo ufw status | head -1                              # "Status: active" = ufw dipakai; "inactive" = lihat iptables
+  sudo iptables -S INPUT | head                          # kebijakan DROP / aturan yang ada
   ```
-- **Perbaikan:** izinkan DNS dari jaringan Docker ke host, lalu coba lagi:
+- **Perbaikan yang benar-benar dipakai di server ini** (`systemd-resolved` + iptables, tanpa ufw). Tiga bagian, semuanya di host:
+  1. Biarkan `systemd-resolved` mendengarkan juga di gateway Docker:
+     ```sh
+     sudo mkdir -p /etc/systemd/resolved.conf.d
+     printf '[Resolve]\nDNSStubListenerExtra=172.17.0.1\n' | sudo tee /etc/systemd/resolved.conf.d/docker-dns.conf
+     sudo systemctl restart systemd-resolved
+     ```
+  2. Arahkan Docker ke alamat itu: di `/etc/docker/daemon.json` pastikan ada `"dns": ["172.17.0.1"]` (gabungkan dengan isi yang sudah ada, jangan menimpa), lalu `sudo systemctl restart docker` (baca peringatan di masalah 3 sebelum restart: ini merestart semua project di host).
+  3. Izinkan UDP/TCP 53 dari jaringan Docker lewat iptables, dan buat tetap ada setelah reboot dengan unit systemd kecil, `/etc/systemd/system/docker-dns-allow.service`:
+     ```ini
+     [Unit]
+     Description=Allow DNS from Docker networks to the host resolver
+     After=network-online.target docker.service
+
+     [Service]
+     Type=oneshot
+     RemainAfterExit=yes
+     ExecStart=/bin/sh -c 'iptables -C INPUT -s 172.16.0.0/12 -p udp --dport 53 -j ACCEPT 2>/dev/null || iptables -I INPUT -s 172.16.0.0/12 -p udp --dport 53 -j ACCEPT'
+     ExecStart=/bin/sh -c 'iptables -C INPUT -s 172.16.0.0/12 -p tcp --dport 53 -j ACCEPT 2>/dev/null || iptables -I INPUT -s 172.16.0.0/12 -p tcp --dport 53 -j ACCEPT'
+
+     [Install]
+     WantedBy=multi-user.target
+     ```
+     ```sh
+     sudo systemctl daemon-reload && sudo systemctl enable --now docker-dns-allow.service
+     docker run --rm alpine nslookup registry.npmjs.org     # harus menjawab
+     ```
+- **Varian untuk host yang memakai ufw** (`ufw status` = active): cukup izinkan DNS dari jaringan Docker, tanpa unit di atas (ufw menyimpannya sendiri):
   ```sh
   sudo ufw allow from 172.16.0.0/12 to any port 53 proto udp
   sudo ufw allow from 172.16.0.0/12 to any port 53 proto tcp
-  docker run --rm alpine nslookup registry.npmjs.org     # harus menjawab
   ```
-  (`172.16.0.0/12` mencakup jaringan bawaan Docker `172.17.x`–`172.31.x`; kalau Docker memakai rentang lain, sesuaikan dengan `docker network inspect <jaringan>`.) Container yang sudah terlanjur jalan tidak perlu diubah; *Deploy*/*Redeploy* ulang service yang gagal.
+  Bagian 1 dan 2 tetap perlu kalau resolver host belum mendengarkan di `172.17.0.1`.
+- `172.16.0.0/12` mencakup jaringan bawaan Docker `172.17.x`–`172.31.x`; kalau Docker memakai rentang lain, sesuaikan dengan `docker network inspect <jaringan>`. Container yang sudah terlanjur jalan tidak perlu diubah; *Deploy*/*Redeploy* ulang service yang gagal.
 
 #### 3. Deploy macet di migrasi atau rollback "paused" karena container database berhenti
 
 - **Gejala:** `maple-web` terus di "running migrations" / tidak pernah sehat; log: `SQLSTATE[08006] ... Connection refused` atau `could not translate host name`. Dokploy menampilkan rollback yang berhenti (*paused*) dan tidak maju. Di aplikasi: semua halaman 500.
-- **Cek:** di host `docker ps -a | grep maple-db` — statusnya `Exited`. Lalu
-  `docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' <container maple-db>` — kalau `no`, itulah penyebabnya: container database tidak otomatis hidup lagi setelah server restart atau Docker restart.
-- **Perbaikan:**
+- **Cek dulu jenis databasenya**, karena perintahnya berbeda: Dokploy menjalankan database sebagai *service Swarm* atau sebagai container biasa.
+  ```sh
+  docker service ls | grep maple-db      # ada baris = service Swarm
+  docker ps -a | grep maple-db           # container biasa, atau container (task) milik service di atas
+  docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' <container maple-db>   # "no" = tidak hidup lagi sendiri
+  ```
+  Server ini (15 Des) menjalankan `pg-serverbaldi` sebagai container biasa; **cek ulang** sebelum mengikuti salah satu cara di bawah, jangan mengandalkan catatan ini.
+- **Perbaikan, container biasa** (`docker service ls` tidak menampilkannya):
   ```sh
   docker update --restart unless-stopped <container maple-db>
   docker start <container maple-db>
   ```
-  Setelah database sehat (`docker logs --tail 20 <container maple-db>` menyebut *ready to accept connections*), *Deploy* ulang `maple-web` (dan lanjutkan rollback yang tertahan kalau masih ada). Setiap container service lain (`maple-web`, `reverb`, `queue`, `scheduler`) juga sebaiknya `unless-stopped`: `docker inspect` per container. Cek lagi restart policy-nya setelah database di-*redeploy* dari Dokploy, karena membuat ulang container bisa mengembalikannya.
+- **Perbaikan, service Swarm:**
+  ```sh
+  docker service update --force --restart-condition any <service maple-db>
+  docker service ps <service maple-db>    # task baru harus Running
+  ```
+  **Jangan pernah `docker start` container (task) lama dari service Swarm.** Swarm menjalankan task penggantinya sendiri; dua proses Postgres pada satu volume yang sama bisa **merusak data database secara permanen**.
+- Setelah database sehat (`docker logs --tail 20 <container maple-db>` menyebut *ready to accept connections*), *Deploy* ulang `maple-web` (dan lanjutkan rollback yang tertahan kalau masih ada). Setiap container service lain (`maple-web`, `reverb`, `queue`, `scheduler`) juga sebaiknya `unless-stopped`: `docker inspect` per container. Cek lagi restart policy-nya setelah database di-*redeploy* dari Dokploy, karena membuat ulang container bisa mengembalikannya.
+- **Peringatan `systemctl restart docker`:** perintah ini merestart **semua project di host**, bukan hanya Maple POS. Container yang restart policy-nya `no` tidak ikut hidup lagi dan tetap berhenti. Sebelum merestart Docker, daftar dulu yang akan terdampak dan perbaiki yang `no`:
+  ```sh
+  docker ps -q | xargs -r docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' | grep -E ' (no)?$'
+  ```
+  Setelah restart, `docker ps -a --filter status=exited` untuk melihat apa yang tertinggal berhenti. Lakukan di jam sepi dan beri tahu pemakai project lain.
 
 #### 4. Foto atau logo hilang setelah redeploy
 

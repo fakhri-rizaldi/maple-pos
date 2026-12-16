@@ -73,6 +73,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     // Everyone clocks themselves in and out; only staff.shifts fixes someone's times.
     Route::post('attendance/clock-in', [AttendanceController::class, 'clockIn'])->name('attendance.clock-in');
     Route::post('attendance/clock-out', [AttendanceController::class, 'clockOut'])->name('attendance.clock-out');
+    Route::post('attendances', [AttendanceController::class, 'add'])->middleware('can:staff.shifts')->name('attendances.add');
     Route::put('attendances/{attendance}', [AttendanceController::class, 'fix'])->middleware('can:staff.shifts')->name('attendances.fix');
     Route::middleware('can:pos.shift')->group(function () {
         Route::get('shifts', ShiftLogController::class)->name('shifts.index');

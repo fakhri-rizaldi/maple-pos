@@ -415,6 +415,28 @@ it('tells when a scheduled person clocks in late, or is still missing after the 
     expect(($this->rows)($this->owner, 'staff_late_absent')->map(fn ($r) => ($this->data)($r)['title'])->sort()->values()->all())->toBe(['Gina Ghost was absent', 'Joko Missing is late', 'Joko Missing was absent', 'Nadia Putri is late']);
 });
 
+it('says "late" only for the first clock-in of a business day, not after a break, nor when the cash shift opens after clocking out', function () {
+    $rafi = nWork(tap(User::factory()->create(['name' => 'Rafi Anwar']), fn ($u) => $u->assignRole('Kasir')), '08:00', '16:00');
+    $titles = fn () => ($this->rows)($this->owner, 'staff_late_absent')->map(fn ($r) => ($this->data)($r)['title'])->all();
+
+    nAt('2026-12-14 08:00:00');
+    AttendanceService::clockIn($rafi); // first of the day, on time
+    nAt('2026-12-14 12:00:00');
+    AttendanceService::clockOut($rafi);
+    nAt('2026-12-14 13:00:00');
+    AttendanceService::clockIn($rafi); // back from the break: 5 hours after the start, but not news
+    nAt('2026-12-14 14:00:00');
+    AttendanceService::clockOut($rafi);
+    nAt('2026-12-14 15:00:00');
+    ShiftService::open($rafi, 100000, (string) Str::uuid()); // opening the till clocks in again: still the same day
+    expect($titles())->toBe([]);
+
+    // The first record of another day, late, is still told.
+    nAt('2026-12-15 08:20:00');
+    AttendanceService::clockIn($rafi);
+    expect($titles())->toBe(['Rafi Anwar is late']);
+});
+
 it('never calls someone on leave or off absent, and says nothing before their shift is due', function () {
     $leave = nWork(tap(User::factory()->create(['name' => 'Lia Leave']), fn ($u) => $u->assignRole('Kasir')), '20:00', '23:00');
     AttendanceService::changeDay($leave, CarbonImmutable::parse('2026-12-14', 'Asia/Jakarta'), 'leave', reason: 'Sick');
@@ -508,6 +530,18 @@ it('sends the daily summary at closing time with orders, net sales and the chang
     expect($d['title'])->toBe('Daily sales summary · Mon 14 Dec')->and($d['detail'])->toBe('1 orders · Net Rp 77.000 · +100.0% vs the day before')
         ->and($d['action']['url'])->toBe('/reports/sales?range=custom&from=2026-12-14&to=2026-12-14');
     expect($this->actingAs($this->owner)->get('/reports/sales?range=custom&from=2026-12-14&to=2026-12-14')->viewData('page')['props']['kpis']['net']['value'])->toBe(77000); // the Sales Report says the same
+});
+
+it('does not work out the day\'s sales again once the summary was sent', function () {
+    $this->actingAs($this->kasir);
+    nPaidSale('2026-12-14 12:00:00', 1);
+    ScheduledNotices::run('summary', nAt('2026-12-14 23:00:00'));
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    ScheduledNotices::run('summary', nAt('2026-12-14 23:05:00'));
+
+    expect(collect(DB::getQueryLog())->filter(fn ($q) => preg_match('/from "(payments|orders|bills|order_lines)"/', $q['query']))->count())->toBe(0);
 });
 
 it('does not flood old summaries after the scheduler was down, and skips closed days without sales', function () {
@@ -611,4 +645,10 @@ it('schedules every job in Jakarta time and refuses an unknown one', function ()
         ->and($events->pluck('timezone')->unique()->all())->toBe(['Asia/Jakarta']);
     $this->artisan('notifications:run', ['job' => 'nope'])->assertFailed();
     $this->artisan('notifications:run', ['job' => 'order-late'])->assertSuccessful();
+});
+
+it('lets the lock of a killed scheduled job expire within minutes, not a day', function () {
+    $jobs = collect(app(Illuminate\Console\Scheduling\Schedule::class)->events())->filter(fn ($e) => str_contains($e->command, 'notifications:run'));
+
+    expect($jobs)->toHaveCount(4)->and($jobs->every(fn ($e) => $e->withoutOverlapping && $e->expiresAt <= 10))->toBeTrue();
 });

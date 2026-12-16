@@ -42,7 +42,13 @@ class ShiftService
             return DB::transaction(function () use ($by, $openingCash, $key) {
                 $shift = Shift::forceCreate(['opened_by' => $by->id, 'opened_at' => now(), 'opening_cash' => $openingCash, 'idempotency_key' => $key]);
                 Audit::log('shift.opened', $shift, ['opening_cash' => $openingCash]);
-                AttendanceService::clockIn($by); // opening the till also clocks the opener in (nothing changes when already in)
+                // Opening the till also clocks the opener in (nothing changes when already in). A savepoint, so a failure here neither
+                // aborts the till's transaction nor passes for "a shift is already open"; it is reported and the till still opens.
+                try {
+                    DB::transaction(fn () => AttendanceService::clockIn($by));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
 
                 return $shift;
             });

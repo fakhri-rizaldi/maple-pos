@@ -23,6 +23,7 @@ export function NotificationHost({ placement = 'top' }: { placement?: 'top' | 'k
     const user = props.auth.user;
     const serverNow = props.notifications?.now;
     const busy = useRef(false);
+    const again = useRef<boolean | null>(null); // a push or wake-up that arrived while a poll was running: its answer may not include it
     const live = useRef(false);
 
     useEffect(() => {
@@ -30,7 +31,11 @@ export function NotificationHost({ placement = 'top' }: { placement?: 'top' | 'k
     }, [props.notifications]);
 
     const poll = useCallback(async (changed = false) => {
-        if (busy.current || !user) return;
+        if (!user) return;
+        if (busy.current) {
+            again.current = (again.current ?? false) || changed;
+            return;
+        }
         busy.current = true;
         try {
             const t = pollTrack(user.id, serverNow);
@@ -48,6 +53,11 @@ export function NotificationHost({ placement = 'top' }: { placement?: 'top' | 'k
             // Offline for a moment: the next tick tries again.
         } finally {
             busy.current = false;
+            if (again.current !== null) {
+                const c = again.current;
+                again.current = null;
+                void poll(c);
+            }
         }
     }, [user, serverNow]);
 
@@ -101,6 +111,17 @@ function PopupStack({ placement }: { placement: 'top' | 'kitchen' }) {
     );
 }
 
+/**
+ * A "View" link. A panel of the page the user is on (the POS's Incoming) is opened in place: a visit would remount the page and empty the
+ * cashier's cart and open dialogs, and a second View to the same address would do nothing. Other pages are visited.
+ */
+function openPage(url: string) {
+    const to = new URL(url, window.location.origin);
+    const panel = to.searchParams.get('panel');
+    if (panel && to.pathname === window.location.pathname) return void window.dispatchEvent(new CustomEvent('panel:open', { detail: panel }));
+    router.visit(url, { preserveScroll: true });
+}
+
 /** Design p.32 popup: tone border, icon tile, title and detail, a "sound" tag when it chimed, actions on the right. */
 function Popup({ item, ms }: { item: NotificationItem; ms: number }) {
     useEffect(() => {
@@ -117,7 +138,7 @@ function Popup({ item, ms }: { item: NotificationItem; ms: number }) {
         const failed = (errors: Record<string, string>) => toast.error(Object.values(errors)[0] || 'That could not be done. It may already be handled.');
         a.method === 'post'
             ? router.post(a.url, a.data as Record<string, string>, { preserveScroll: true, preserveState: true, onError: failed, onNetworkError: () => { toast.error('No connection. Try again.'); } })
-            : router.visit(a.url, { preserveScroll: true });
+            : openPage(a.url);
     };
 
     return (

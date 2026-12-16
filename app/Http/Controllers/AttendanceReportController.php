@@ -282,7 +282,7 @@ class AttendanceReportController extends Controller
 
                 return [
                     ...$this->chip($d), 'label' => $date->format('D, j M'), 'in' => $fmt($d['in']), 'out' => $fmt($d['out']), 'minutes' => $d['worked_minutes'],
-                    'note' => $this->note($d, $partner), 'editable' => $u->is_active,
+                    'note' => $this->note($d, $partner), 'editable' => $u->is_active, 'addable' => $u->is_active && $d['date'] <= $c['today']->toDateString(),
                     'records' => collect($d['records'])->map(fn ($r) => ['id' => $r['id'], 'in' => $r['in']->setTimezone(self::TZ)->format('Y-m-d\TH:i'), 'out' => $r['out']?->setTimezone(self::TZ)->format('Y-m-d\TH:i'), 'auto_closed' => $r['auto_closed']])->all(),
                 ];
             })->values(),

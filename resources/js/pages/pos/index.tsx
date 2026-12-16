@@ -57,6 +57,16 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
         const p = new URLSearchParams(url.split('?')[1]).get('panel');
         if (p === 'incoming' || p === 'bills' || p === 'ready') setPanel(p);
     }, [url]);
+    // The same, when the popup is used on this page: no visit, so nothing on the screen is lost.
+    useEffect(() => {
+        const open = (e: Event) => {
+            const p = (e as CustomEvent<string>).detail;
+            if (p === 'incoming' || p === 'bills' || p === 'ready') setPanel(p);
+        };
+        window.addEventListener('panel:open', open);
+
+        return () => window.removeEventListener('panel:open', open);
+    }, []);
     usePoll(5000, { only: LIVE }); // safety net for a dropped websocket; Echo events reload the same props at once
 
     // A toast and a chime when an order turns Ready; the first render only learns which orders already are.

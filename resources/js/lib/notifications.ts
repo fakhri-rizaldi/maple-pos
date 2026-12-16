@@ -48,10 +48,15 @@ export const setBellCounts = (c: BellCounts) => {
     if (cur.unread !== c.unread || cur.needs_action !== c.needs_action) bell.set({ unread: c.unread, needs_action: c.needs_action });
 };
 
-/** Events already shown on this device ("event:subject"), so the page that saw the order change and the server's copy never both pop up. */
+/**
+ * Events already shown on this device, so the page that saw the order change and the server's copy never both pop up. Only the events a
+ * page announces itself are claimed by subject ("event:order:5"); every other one by its own id, so a second void on the same order, or an
+ * item that sells out again after a restock, still shows.
+ */
 const shown = new Set<string>();
+const BY_SUBJECT = ['qr_order_waiting', 'order_ready', 'new_order_to_cook'];
 export const claim = (event: string, subject: string | null | undefined, id = ''): boolean => {
-    const key = `${event}:${subject ?? id}`;
+    const key = `${event}:${BY_SUBJECT.includes(event) ? (subject ?? id) : id}`;
     if (shown.has(key)) return false;
     shown.add(key);
     if (shown.size > 500) shown.delete(shown.values().next().value as string);

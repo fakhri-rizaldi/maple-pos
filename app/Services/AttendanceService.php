@@ -61,6 +61,7 @@ class AttendanceService
         $user->loadMissing('schedules');
         [$date, $sched] = self::landingDay($user, $now);
         $working = isset($sched['start']);
+        $first = ! Attendance::where('user_id', $user->id)->where('business_date', $date->toDateString())->exists(); // later records are breaks, not arrivals
         try {
             // Nested transaction = savepoint, so a lost race does not poison an outer transaction (cash shift open).
             $record = DB::transaction(fn () => Attendance::forceCreate([
@@ -68,8 +69,8 @@ class AttendanceService
                 'scheduled_start' => $working ? $sched['start'] : null, 'scheduled_end' => $working ? $sched['end'] : null,
                 'kind' => $working ? 'regular' : 'extra',
             ]));
-            // A scheduled person arriving past the threshold; Extra days (no schedule) are never late.
-            $working && Notify::safely(function () use ($user, $date, $sched, $now) {
+            // The first record of the day for a scheduled person arriving past the threshold; Extra days (no schedule) are never late.
+            $working && $first && Notify::safely(function () use ($user, $date, $sched, $now) {
                 $mins = intdiv($now->getTimestamp() - self::startDt($date, $sched['start'])->getTimestamp(), 60);
                 $mins > (int) Setting::get('attendance_late_minutes') && self::announce($user, $date, 'is late', "Clocked in $mins min after the {$sched['start']} start");
             });
@@ -340,11 +341,14 @@ class AttendanceService
         $reason = trim((string) $reason) ?: null;
 
         DB::transaction(function () use ($user, $date, $d, $kind, $start, $end, $reason, $with) {
+            $touched = [$user->id, $with?->id]; // whose records of the day follow the new hours (a released swap partner too)
             $users = collect([$user, $with])->filter()->each->loadMissing('schedules');
             // Both people's rows for the day are locked; undoing or replacing a swap also frees its partner.
             $existing = AttendanceDayChange::whereIn('user_id', $users->pluck('id'))->where('date', $d)->lockForUpdate()->get();
             $own = $existing->firstWhere('user_id', $user->id);
-            $release = fn (AttendanceDayChange $c) => $c->kind === 'swap' && AttendanceDayChange::where('user_id', $c->swap_user_id)->where('date', $d)->where('swap_user_id', $c->user_id)->delete();
+            $release = function (AttendanceDayChange $c) use ($d, &$touched) {
+                $c->kind === 'swap' && ($touched[] = $c->swap_user_id) && AttendanceDayChange::where('user_id', $c->swap_user_id)->where('date', $d)->where('swap_user_id', $c->user_id)->delete();
+            };
             $row = function (User $u, string $k, ?string $s, ?string $e, ?User $partner, ?AttendanceDayChange $old) use ($d, $reason) {
                 $new = AttendanceDayChange::updateOrCreate(['user_id' => $u->id, 'date' => $d], ['kind' => $k, 'start' => $s, 'end' => $e, 'swap_user_id' => $partner?->id, 'reason' => $reason, 'created_by' => auth()->id()]);
                 Audit::log('attendance.day_changed', $new, ['user_id' => $u->id, 'date' => $d, 'old' => $old ? $old->only('kind', 'start', 'end') : ['kind' => 'usual'], 'new' => $new->only('kind', 'start', 'end', 'swap_user_id'), 'reason' => $reason]);
@@ -356,6 +360,7 @@ class AttendanceService
                     $own->delete();
                     Audit::log('attendance.day_changed', $own, ['user_id' => $user->id, 'date' => $d, 'old' => $own->only('kind', 'start', 'end'), 'new' => ['kind' => 'usual'], 'reason' => $reason]);
                 }
+                self::resnapshot($touched, $date);
 
                 return;
             }
@@ -373,11 +378,40 @@ class AttendanceService
                 }
                 $row($user, 'swap', $b['start'], $b['end'], $with, $own);
                 $row($with, 'swap', $a['start'], $a['end'], $user, $theirs);
+                self::resnapshot($touched, $date);
 
                 return;
             }
             $row($user, $kind, $kind === 'hours' ? $start : null, $kind === 'hours' ? $end : null, null, $own);
+            self::resnapshot($touched, $date);
         });
+    }
+
+    /**
+     * A one-day change saved after the person already clocked in counts for that day (ruling M): the records of the day take the schedule now in
+     * force (and become regular or extra with it), so Late, Hours and Overtime follow. Day off and leave leave records alone. Audited per record.
+     */
+    private static function resnapshot(array $userIds, CarbonImmutable $date): void
+    {
+        $ids = array_values(array_unique(array_filter($userIds)));
+        $changes = self::changes($ids, $date, $date);
+        foreach (User::whereIn('id', $ids)->get() as $u) {
+            $u->loadMissing('schedules');
+            $sched = self::scheduleFor($u, $date, $changes);
+            if (in_array($sched['change'] ?? null, ['off', 'leave'], true)) {
+                continue;
+            }
+            $working = isset($sched['start']);
+            $new = ['scheduled_start' => $working ? $sched['start'] : null, 'scheduled_end' => $working ? $sched['end'] : null, 'kind' => $working ? 'regular' : 'extra'];
+            foreach (Attendance::where('user_id', $u->id)->where('business_date', $date->toDateString())->lockForUpdate()->get() as $a) {
+                $old = $a->only('scheduled_start', 'scheduled_end', 'kind');
+                if ($old === $new) {
+                    continue;
+                }
+                $a->forceFill($new)->save();
+                Audit::log('attendance.rescheduled', $a, ['user_id' => $u->id, 'date' => $date->toDateString(), 'old' => $old, 'new' => $new]);
+            }
+        }
     }
 
     // ---- Owner: fix In/Out ---------------------------------------------------------------------------------------------------
@@ -392,27 +426,60 @@ class AttendanceService
         return DB::transaction(function () use ($record, $in, $out, $now) {
             $a = Attendance::lockForUpdate()->findOrFail($record->id);
             Attendance::where('user_id', $a->user_id)->lockForUpdate()->get();
-            if ($in > $now) {
-                throw ValidationException::withMessages(['clock_in_at' => 'Clock-in cannot be in the future']);
-            }
             if ($out === null && $a->clock_out_at !== null) {
                 throw ValidationException::withMessages(['clock_out_at' => 'Enter a clock-out time']);
             }
-            if ($out && ($out > $now || $out <= $in)) {
-                throw ValidationException::withMessages(['clock_out_at' => $out > $now ? 'Clock-out cannot be in the future' : 'Clock-out must be after clock-in']);
-            }
-            $overlap = Attendance::where('user_id', $a->user_id)->whereKeyNot($a->id)
-                ->when($out, fn ($q) => $q->where('clock_in_at', '<', $out))
-                ->where(fn ($q) => $q->whereNull('clock_out_at')->orWhere('clock_out_at', '>', $in))->exists();
-            if ($overlap) {
-                throw ValidationException::withMessages(['clock_in_at' => 'These times overlap another record of this person']);
-            }
+            self::assertTimes($a, $a->user_id, $in, $out, $now);
             $old = ['clock_in_at' => $a->clock_in_at->toIso8601String(), 'clock_out_at' => $a->clock_out_at?->toIso8601String(), 'auto_closed' => $a->auto_closed];
             $a->forceFill(['clock_in_at' => $in, 'clock_out_at' => $out, 'auto_closed' => $out ? false : $a->auto_closed])->save();
             Audit::log('attendance.fixed', $a, ['user_id' => $a->user_id, 'old' => $old, 'new' => ['clock_in_at' => $in->toIso8601String(), 'clock_out_at' => $out?->toIso8601String(), 'auto_closed' => $a->auto_closed]]);
 
             return $a;
         });
+    }
+
+    /** Adds a record nobody made (someone forgot to clock in); permission staff.shifts is checked by the caller. Same checks and audit as fix(); the day's schedule is snapshotted, nobody is told "late". */
+    public static function add(User $user, CarbonImmutable $in, ?CarbonImmutable $out, ?CarbonInterface $at = null): Attendance
+    {
+        $now = self::at($at);
+        $in = $in->setTimezone(self::TZ);
+        $out = $out?->setTimezone(self::TZ);
+        if (! $user->is_active) {
+            throw ValidationException::withMessages(['user_id' => 'This staff member is inactive']);
+        }
+
+        return DB::transaction(function () use ($user, $in, $out, $now) {
+            User::whereKey($user->id)->lockForUpdate()->first(); // serialises two adds for one person, which the overlap check below relies on
+            self::autoClose($now, $user->id);
+            self::assertTimes(null, $user->id, $in, $out, $now);
+            $user->loadMissing('schedules');
+            [$date, $sched] = self::landingDay($user, $in);
+            $working = isset($sched['start']);
+            $a = Attendance::forceCreate([
+                'user_id' => $user->id, 'business_date' => $date->toDateString(), 'clock_in_at' => $in, 'clock_out_at' => $out,
+                'scheduled_start' => $working ? $sched['start'] : null, 'scheduled_end' => $working ? $sched['end'] : null, 'kind' => $working ? 'regular' : 'extra',
+            ]);
+            Audit::log('attendance.added', $a, ['user_id' => $user->id, 'new' => ['clock_in_at' => $in->toIso8601String(), 'clock_out_at' => $out?->toIso8601String()]]);
+
+            return $a;
+        });
+    }
+
+    /** The checks fix() and add() share: not in the future, out after in, no overlap with another record of the person. */
+    private static function assertTimes(?Attendance $existing, int $userId, CarbonImmutable $in, ?CarbonImmutable $out, CarbonImmutable $now): void
+    {
+        if ($in > $now) {
+            throw ValidationException::withMessages(['clock_in_at' => 'Clock-in cannot be in the future']);
+        }
+        if ($out && ($out > $now || $out <= $in)) {
+            throw ValidationException::withMessages(['clock_out_at' => $out > $now ? 'Clock-out cannot be in the future' : 'Clock-out must be after clock-in']);
+        }
+        $overlap = Attendance::where('user_id', $userId)->when($existing, fn ($q) => $q->whereKeyNot($existing->id))
+            ->when($out, fn ($q) => $q->where('clock_in_at', '<', $out))
+            ->where(fn ($q) => $q->whereNull('clock_out_at')->orWhere('clock_out_at', '>', $in))->exists();
+        if ($overlap) {
+            throw ValidationException::withMessages(['clock_in_at' => 'These times overlap another record of this person']);
+        }
     }
 
     // ---- time helpers --------------------------------------------------------------------------------------------------------

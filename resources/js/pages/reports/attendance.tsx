@@ -19,7 +19,7 @@ type Change = 'hours' | 'off' | 'leave' | 'swap' | null;
 type Chip = { date: string; status: Status; change: Change; no_clock_out: boolean; late_minutes: number; in: boolean };
 type Row = { id: number; name: string; role: string | null; photo_url: string | null; active: boolean; schedule: string | null; days: Chip[]; present: number; scheduled: number; late: number; minutes: number; month_minutes: number };
 type Rec = { id: number; in: string; out: string | null; auto_closed: boolean };
-type DetailDay = Omit<Chip, 'in'> & { label: string; in: string | null; out: string | null; minutes: number; note: string; editable: boolean; records: Rec[] };
+type DetailDay = Omit<Chip, 'in'> & { label: string; in: string | null; out: string | null; minutes: number; note: string; editable: boolean; addable: boolean; records: Rec[] };
 type Detail = {
     user: { id: number; name: string; role: string | null; photo_url: string | null; active: boolean; schedule: string | null };
     week: number;
@@ -333,7 +333,7 @@ export default function Attendance(p: Props) {
             </div>
 
             {detail && <StaffSheet detail={detail} can={can} month={p.month} onWeek={(n) => go({ dweek: n }, ['detail'])} onClose={() => go({ open: null, dweek: null }, ['detail'])} onChange={(date) => openChange(detail.user.id, date)} onFix={(day) => setFixing({ day })} />}
-            {fixing && detail && <FixDialog user={detail.user.name} day={fixing.day} onClose={() => setFixing(null)} />}
+            {fixing && detail && <FixDialog user={detail.user} day={fixing.day} onClose={() => setFixing(null)} />}
             {change && <ChangeDialog key={`${change.user.id}_${change.date}`} data={change} view={view} onClose={() => go({ change: null }, ['change'])} />}
         </>
     );
@@ -410,8 +410,13 @@ function StaffSheet({ detail, can, month, onWeek, onClose, onChange, onFix }: { 
                         <tbody>
                             {detail.days.map((d) => {
                                 const fixable = canEdit && d.records.length > 0;
-                                const time = (v: string | null, late?: boolean) =>
-                                    fixable ? (
+                                const addable = canEdit && d.addable && d.records.length === 0;
+                                const time = (v: string | null, late?: boolean, first?: boolean) =>
+                                    addable && first ? (
+                                        <button type="button" onClick={() => onFix(d)} aria-label={`Add In/Out, ${d.label}`} title="Add a missing record" className="rounded-sm text-caption text-muted-foreground underline decoration-dotted decoration-1 underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-3 focus-visible:ring-ring/30">
+                                            Add
+                                        </button>
+                                    ) : fixable ? (
                                         <button type="button" onClick={() => onFix(d)} aria-label={`Fix In/Out, ${d.label}`} title="Fix In/Out" className={cn('rounded-sm underline decoration-dotted decoration-1 underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-3 focus-visible:ring-ring/30', late ? 'text-warning decoration-warning/50' : 'decoration-muted-foreground/50')}>
                                             {v ?? '—'}
                                         </button>
@@ -424,7 +429,7 @@ function StaffSheet({ detail, can, month, onWeek, onClose, onChange, onFix }: { 
                                         <th scope="row" className="pl-4 text-left text-body-strong">
                                             {d.label}
                                         </th>
-                                        <td>{time(d.in, d.status === 'late' && !!d.in)}</td>
+                                        <td>{time(d.in, d.status === 'late' && !!d.in, true)}</td>
                                         <td>{time(d.out)}</td>
                                         <td>{d.in ? hm(d.minutes) : '—'}</td>
                                         <td className="pr-4">
@@ -461,11 +466,12 @@ function StaffSheet({ detail, can, month, onWeek, onClose, onChange, onFix }: { 
     );
 }
 
-/** In/Out of one record, as the Owner's fix-up. A day with several records asks which one. */
-function FixDialog({ user, day, onClose }: { user: string; day: DetailDay; onClose: () => void }) {
-    const [pick, setPick] = useState(day.records[0].id);
-    const rec = day.records.find((r) => r.id === pick) ?? day.records[0];
-    const form = useForm({ clock_in_at: rec.in, clock_out_at: rec.out ?? '' });
+/** In/Out of one record, as the Owner's fix-up. A day with several records asks which one; a day with none adds the missing record. */
+function FixDialog({ user, day, onClose }: { user: Detail['user']; day: DetailDay; onClose: () => void }) {
+    const adding = day.records.length === 0;
+    const [pick, setPick] = useState(day.records[0]?.id ?? 0);
+    const rec = day.records.find((r) => r.id === pick) ?? day.records[0] ?? { id: 0, in: '', out: '', auto_closed: false };
+    const form = useForm({ user_id: user.id, clock_in_at: rec.in, clock_out_at: rec.out ?? '' });
     const choose = (id: number) => {
         const r = day.records.find((x) => x.id === id)!;
         setPick(id);
@@ -474,13 +480,14 @@ function FixDialog({ user, day, onClose }: { user: string; day: DetailDay; onClo
     };
 
     return (
-        <PosDialog onOpenChange={(o) => !o && onClose()} width={420} title={`Fix In / Out · ${day.label}`} subtitle={user}>
+        <PosDialog onOpenChange={(o) => !o && onClose()} width={420} title={`${adding ? 'Add In / Out' : 'Fix In / Out'} · ${day.label}`} subtitle={user.name}>
             <form
                 className="flex flex-col gap-4"
                 onSubmit={(e) => {
                     e.preventDefault();
                     form.transform((d) => ({ ...d, clock_out_at: d.clock_out_at || null }));
-                    form.put(`/attendances/${rec.id}`, { preserveScroll: true, onSuccess: onClose });
+                    const opts = { preserveScroll: true, onSuccess: onClose };
+                    adding ? form.post('/attendances', opts) : form.put(`/attendances/${rec.id}`, opts);
                 }}
             >
                 {day.records.length > 1 && (
@@ -502,14 +509,14 @@ function FixDialog({ user, day, onClose }: { user: string; day: DetailDay; onClo
                         </Select>
                     </div>
                 )}
-                <Input label="Clock in" type="datetime-local" value={form.data.clock_in_at} onChange={(e) => form.setData('clock_in_at', e.target.value)} error={form.errors.clock_in_at} />
-                <Input label="Clock out" type="datetime-local" value={form.data.clock_out_at} onChange={(e) => form.setData('clock_out_at', e.target.value)} error={form.errors.clock_out_at} helper={rec.out === null ? 'Leave empty while the person is still on shift.' : undefined} />
+                <Input label="Clock in" type="datetime-local" value={form.data.clock_in_at} onChange={(e) => form.setData('clock_in_at', e.target.value)} error={form.errors.clock_in_at || (adding ? form.errors.user_id : undefined)} />
+                <Input label="Clock out" type="datetime-local" value={form.data.clock_out_at} onChange={(e) => form.setData('clock_out_at', e.target.value)} error={form.errors.clock_out_at} helper={adding ? 'Nobody clocked in this day. Leave empty while the person is still on shift.' : rec.out === null ? 'Leave empty while the person is still on shift.' : undefined} />
                 <div className="flex justify-end gap-2.5">
                     <Button type="button" variant="secondary" onClick={onClose}>
                         Cancel
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        <CheckIcon /> Save times
+                        <CheckIcon /> {adding ? 'Add record' : 'Save times'}
                     </Button>
                 </div>
             </form>

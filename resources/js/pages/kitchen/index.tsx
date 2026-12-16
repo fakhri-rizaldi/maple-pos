@@ -58,12 +58,13 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
     useEffect(() => () => clearTimeout(arrivalTimer.current), []);
     useEffect(() => {
         const ids = orders.map((o) => o.id);
-        // The sound follows the matrix: only users whose role is ticked for "New order to cook" hear it (the server's copy of the same order is then skipped).
-        const added = seen.current ? orders.filter((o) => !seen.current!.has(o.id) && o.status === 'pending' && receives && claim('new_order_to_cook', `order:${o.id}`)) : [];
+        // Everyone looking at the page sees the highlight and the banner; only the sound follows the matrix ("New order to cook"), once per order
+        // even if the server's copy arrives too.
+        const added = seen.current ? orders.filter((o) => !seen.current!.has(o.id) && o.status === 'pending') : [];
         seen.current = new Set(ids);
         if (added.length === 0) return;
         const last = added[added.length - 1];
-        chime();
+        added.filter((o) => claim('new_order_to_cook', `order:${o.id}`)).length > 0 && receives && chime();
         setFresh((f) => [...f, ...added.map((o) => o.id)]);
         setArrival(`New order · ${ticketId(last)} · ${ticketWhere(last)}`);
         setTimeout(() => setFresh((f) => f.filter((id) => !added.some((o) => o.id === id))), 15_000);
