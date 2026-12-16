@@ -45,13 +45,12 @@ export function MenuGrid({ categories, onAdd, toolbar }: { categories: Category[
                 <div className="flex flex-wrap gap-5">
                     {items.map((i) => (
                         <div key={i.id} className="flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1">
-                            {i.photo_url ? <img src={i.photo_url} alt="" className={cn('h-32 w-full shrink-0 object-cover', i.sold_out && 'opacity-50')} /> : <div className="h-32 w-full shrink-0 bg-secondary" />}
-                            <div className="flex flex-col gap-0.5 px-2.5 pt-2 pb-2.5">
+                            {i.photo_url ? <img src={i.photo_url} alt="" className={cn('h-32 w-full shrink-0 object-cover', i.sold_out && 'opacity-50')} /> : <div className="grid h-32 w-full shrink-0 place-items-center bg-secondary text-maple-200"><SoupIcon size={44} className="stroke-[1.4]" /></div>}
+                            <div className="flex flex-1 flex-col gap-0.5 px-2.5 pt-2 pb-1.5">
                                 <p className="truncate text-body-strong">{i.name}</p>
                                 <p className="truncate text-caption text-muted-foreground">{i.description}</p>
-                                {/* The design's rating row sits here; ratings do not exist, the space stays so the card keeps its shape. */}
-                                <div className="h-[21px]" />
-                                <div className="flex items-center justify-between pt-1">
+                                {/* Pinned to the bottom, so a missing description (or rating, Phase 4) never moves the price. */}
+                                <div className="mt-auto flex items-center justify-between">
                                     <Money amount={i.price} className="text-price" />
                                     {i.sold_out ? (
                                         <Badge aria-label={`${i.name} is sold out`}>Sold out</Badge>

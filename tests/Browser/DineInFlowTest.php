@@ -166,3 +166,15 @@ it('takes an optional phone for a dine-in guest and shows it on the next order',
 
     $page->click('[aria-label="Table"]')->click('internal:role=option[name="T1 ·"i]')->assertScript("$value.value === '•••• 9900' && $value.readOnly");
 });
+
+it('keeps every menu card in line when one has no description and another no photo', function () {
+    $this->seed(DemoSeeder::class);
+    MenuItem::firstWhere('name', 'Iced Orange')->update(['description' => null]);
+    MenuItem::firstWhere('name', 'Garden Salad')->forceFill(['photo_path' => null])->save();
+    actingAsDemo('tazrin');
+
+    $page = visit('/pos')->resize(1440, 900)->assertSee('Garden Salad');
+    // Distance from the Add button to the bottom of its card, the same on every card.
+    $page->assertScript("new Set([...document.querySelectorAll('[aria-label^=\"Add \"]')].map((b) => Math.round(b.closest('.shadow-e1').getBoundingClientRect().bottom - b.getBoundingClientRect().bottom))).size === 1");
+    $page->assertScript("!!document.querySelector('[aria-label=\"Add Garden Salad\"]').closest('.shadow-e1').firstElementChild.querySelector('svg')");
+});
