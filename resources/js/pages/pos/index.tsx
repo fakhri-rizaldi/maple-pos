@@ -32,13 +32,14 @@ type Props = {
     ready: OrderCard[];
     takeaways: PaidTakeaway[];
     reject_reasons: string[];
+    shift_open: boolean;
 };
 type Panel = 'incoming' | 'bills' | 'ready' | null;
 
 /** Props that change while the cashier works; reloaded on every Echo event and, as a safety net, every few seconds. */
-const LIVE = ['incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids'];
+const LIVE = ['incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open'];
 
-export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons }: Props) {
+export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
     const [picked, setPicked] = useState<Item | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
@@ -100,11 +101,11 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
             {echoIsConfigured() && <Live onOpen={setPanel} />}
             <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
                 <MenuGrid categories={menu} onAdd={add} toolbar={toolbar} />
-                <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} onPay={setPayingId} />
+                <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={setPayingId} />
             </div>
 
             {picked && <ItemSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
-            <IncomingOrders orders={incoming} reasons={reject_reasons} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
+            <IncomingOrders orders={incoming} reasons={reject_reasons} shiftOpen={shift_open} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
             <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); b.split ? setSplitting(b) : setPayingId(b.id); }} />
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}
             {splitBill && <SplitDialog key={splitBill.id} bill={splitBill} rates={rates} photos={photos} onClose={() => setSplitting(null)} />}

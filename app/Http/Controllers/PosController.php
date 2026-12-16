@@ -13,6 +13,7 @@ use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
 use App\Services\BusinessDay;
+use App\Services\ShiftService;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -39,6 +40,7 @@ class PosController extends Controller
                         ])->values(),
                     ])->values(),
                 ])->values(),
+            'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => fn () => Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area']),
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),

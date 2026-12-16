@@ -7,23 +7,25 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { NoShift } from '@/components/pos/no-shift';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Tabs } from '@/components/ui/tabs';
 import type { OrderCard } from '@/types/pos';
 import { timeOf } from '@/types/pos';
 
 /** QR orders waiting for the cashier: Accept sends them to the kitchen (and takes stock), Reject needs a reason. */
-export function IncomingOrders({ orders, reasons, open, onOpenChange }: { orders: OrderCard[]; reasons: string[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function IncomingOrders({ orders, reasons, shiftOpen, open, onOpenChange }: { orders: OrderCard[]; reasons: string[]; shiftOpen: boolean; open: boolean; onOpenChange: (open: boolean) => void }) {
     return (
         <PosSheet open={open} onOpenChange={onOpenChange} title="Incoming orders" subtitle="From table QR · accept to send to the kitchen">
             <Tabs label="Incoming orders" items={[{ value: 'new', label: `New ${orders.length}` }]} />
+            {!shiftOpen && <NoShift />}
             {orders.length === 0 && <EmptyState title="No new orders" description="QR orders from tables show up here." />}
-            {orders.map((o) => <IncomingCard key={o.id} order={o} reasons={reasons} />)}
+            {orders.map((o) => <IncomingCard key={o.id} order={o} reasons={reasons} shiftOpen={shiftOpen} />)}
         </PosSheet>
     );
 }
 
-function IncomingCard({ order, reasons }: { order: OrderCard; reasons: string[] }) {
+function IncomingCard({ order, reasons, shiftOpen }: { order: OrderCard; reasons: string[]; shiftOpen: boolean }) {
     const form = useForm({ reason: '' });
     const [rejecting, setRejecting] = useState(false);
     const [choice, setChoice] = useState('');
@@ -81,7 +83,7 @@ function IncomingCard({ order, reasons }: { order: OrderCard; reasons: string[] 
             ) : (
                 <div className="grid grid-cols-2 gap-2.5">
                     <Button variant="outline" onClick={() => setRejecting(true)}>Reject</Button>
-                    <Button loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true })}><CheckIcon /> Accept</Button>
+                    <Button disabled={!shiftOpen} loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true })}><CheckIcon /> Accept</Button>
                 </div>
             )}
         </div>

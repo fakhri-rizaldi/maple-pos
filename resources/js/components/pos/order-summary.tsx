@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
 import { Money } from '@/components/maple/money';
+import { NoShift } from '@/components/pos/no-shift';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,7 +16,7 @@ import type { PosTable, Rates } from '@/types/pos';
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
 /** Cart, order type and guest details. Prices shown here are a preview: the server prices every line again. */
-export function OrderSummary({ cart, onChange, tables, rates, onPay }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; onPay: (billId: number) => void }) {
+export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void }) {
     const [type, setType] = useState<'dine_in' | 'takeaway'>('dine_in');
     const [tableId, setTableId] = useState('');
     const [name, setName] = useState('');
@@ -31,7 +32,7 @@ export function OrderSummary({ cart, onChange, tables, rates, onPay }: { cart: C
 
     const q = quote(cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0 })), null, rates);
     const phoneBad = phone !== '' && !PHONE.test(phone);
-    const canSend = !sending && cart.length > 0 && name.trim() !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
+    const canSend = shiftOpen && !sending && cart.length > 0 && name.trim() !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
     const clear = () => {
         onChange([]);
@@ -153,6 +154,7 @@ export function OrderSummary({ cart, onChange, tables, rates, onPay }: { cart: C
             {row(`Tax ${rates.tax}%`, formatRupiah(q.tax))}
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
+            {!shiftOpen && <NoShift />}
             <div className="flex gap-2.5">
                 {takeaway ? (
                     <>

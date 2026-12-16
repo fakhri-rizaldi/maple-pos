@@ -18,6 +18,7 @@ beforeEach(function () {
     $this->extra = $this->burger->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
         ->choices()->create(['name' => 'Extra cheese', 'price_delta' => 5000, 'sort' => 0, 'is_active' => true]);
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    openShift(User::factory()->create()); // staff orders below need one
     $this->other = Table::create(['name' => 'T5', 'area' => 'Main hall', 'seats' => 4]);
 });
 

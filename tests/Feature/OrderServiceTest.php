@@ -31,6 +31,7 @@ beforeEach(function () {
         ->choices()->create(['name' => 'Extra cheese', 'price_delta' => 5000, 'sort' => 0, 'is_active' => true]);
     $this->extraCheese->recipeLines()->create(['ingredient_id' => $this->cheddar->id, 'base_qty' => 1]);
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    openShift($this->kasir);
 });
 
 function burgerLine(int $qty = 1, array $choiceIds = []): array

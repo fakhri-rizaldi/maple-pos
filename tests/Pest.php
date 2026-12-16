@@ -4,9 +4,12 @@ use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Setting;
+use App\Models\Shift;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\ShiftService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -73,6 +76,18 @@ function dish(string $name, array $recipe): MenuItem
     }
 
     return $item;
+}
+
+/** Staff orders and payments need an open cash shift. */
+function openShift(User $by): Shift
+{
+    return ShiftService::open($by, 0, (string) Str::uuid());
+}
+
+function closeShift(): void
+{
+    $shift = ShiftService::current();
+    ShiftService::close($shift, $shift->opener, ShiftService::expectedCash($shift), null);
 }
 
 /** Browser tests: every page visited from now on is seen as this demo user. */

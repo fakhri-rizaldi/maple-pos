@@ -124,13 +124,14 @@ it('shows today\'s orders, sales and kitchen counts on the dashboard by business
 
     // 02:00 belongs to the previous business day (day starts 04:00).
     $this->travelTo(CarbonImmutable::parse('2026-12-12 02:00', 'Asia/Jakarta'));
+    openShift($this->kasir);
     $old = $place();
     $this->travelTo(CarbonImmutable::parse('2026-12-12 10:00', 'Asia/Jakarta'));
     $place();
     $cooking = $place();
     OrderService::advance($cooking, 'cooking', $this->dapur);
 
-    $shift = ShiftService::open($this->kasir, 0, (string) Str::uuid());
+    $shift = ShiftService::current();
     payment($shift, 162800, extra: ['created_at' => now()]);
     payment($shift, 40000, extra: ['created_at' => CarbonImmutable::parse('2026-12-12 03:00', 'Asia/Jakarta')]); // yesterday's trading day
     payment($shift, 25000, extra: ['refunded_at' => now(), 'refund_shift_id' => $shift->id]); // refunded: not revenue

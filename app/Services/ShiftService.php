@@ -22,6 +22,13 @@ class ShiftService
         return Shift::whereNull('closed_at')->first();
     }
 
+    /** Orders need an open shift. Holds its row (shared) until the caller's transaction ends, so the shift cannot close in between. */
+    public static function assertOpen(): void
+    {
+        Shift::whereNull('closed_at')->sharedLock()->exists()
+            || throw ValidationException::withMessages(['shift' => 'Open a shift first']);
+    }
+
     public static function open(User $by, int $openingCash, string $key): Shift
     {
         if ($existing = Shift::firstWhere('idempotency_key', $key)) {

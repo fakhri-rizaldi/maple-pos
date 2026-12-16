@@ -21,6 +21,7 @@ beforeEach(function () {
     $this->bun = stocked('Bun', 10);
     $this->burger = dish('Cheese Burger', [$this->bun->id => 1]);
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    openShift(User::factory()->create()); // staff orders below need one
     $this->as = fn (string $role) => $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole($role)));
 });
 
