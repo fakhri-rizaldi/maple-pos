@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\OrderUpdated;
 use App\Models\Bill;
+use App\Models\Bundle;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -27,7 +28,7 @@ class OrderService
 
     private const NEXT = ['pending' => 'cooking', 'cooking' => 'ready'];
 
-    /** @param array{type: string, table_id?: int, guest_name: string, guest_phone?: string, lines: list<array{menu_item_id: int, qty: int, choice_ids?: list<int>, note?: string}>} $data */
+    /** @param array{type: string, table_id?: int, guest_name: string, guest_phone?: string, lines: list<array{menu_item_id: int, qty: int, choice_ids?: list<int>, note?: string}>, bundles?: list<array{bundle_id: int, qty: int, picks: array, note?: string}>} $data */
     public static function place(array $data, ?User $by, string $idempotencyKey): Order
     {
         if ($existing = Order::firstWhere('idempotency_key', $idempotencyKey)) {
@@ -39,17 +40,24 @@ class OrderService
             'table_id' => ['required_if:type,dine_in', 'prohibited_if:type,takeaway', 'nullable', 'integer'],
             'guest_name' => ['required', 'string', 'max:100'],
             'guest_phone' => ['nullable', 'string', 'max:30'],
-            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines' => ['required_without:bundles', 'array', 'max:50'],
             'lines.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
             'lines.*.choice_ids' => ['array'],
             'lines.*.choice_ids.*' => ['integer', 'distinct'],
             'lines.*.note' => ['nullable', 'string', 'max:200'],
+            'bundles' => ['required_without:lines', 'array', 'max:20'],
+            'bundles.*.bundle_id' => ['required', 'integer', 'exists:bundles,id'],
+            'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+            'bundles.*.picks' => ['array'],
+            'bundles.*.note' => ['nullable', 'string', 'max:200'],
         ])->validate();
+        $data += ['lines' => [], 'bundles' => []];
 
         try {
             return DB::transaction(function () use ($data, $by, $idempotencyKey) {
-                $lines = array_map(self::priceLine(...), $data['lines'], array_keys($data['lines']));
+                $requests = [...$data['lines'], ...self::expandBundles($data['bundles'], $by ? 'pos' : 'qr')];
+                $lines = array_map(self::priceLine(...), $requests, array_keys($requests));
                 $needs = self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines));
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
 
@@ -183,8 +191,11 @@ class OrderService
             if ($lineIds === [] || $lines->count() !== count(array_unique($lineIds))) {
                 throw ValidationException::withMessages(['lines' => 'Pick open lines of this order']);
             }
-            if ($lines->whereNotNull('payment_id')->isNotEmpty()) {
-                throw ValidationException::withMessages(['lines' => 'A paid line cannot be voided']);
+            // A bundle is voided as a whole: pulling in the rest of its group is what makes the paid check below cover all of it.
+            $groups = $lines->pluck('bundle_group')->filter()->unique();
+            $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->with('menuItem')->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get());
+            if ($paid = $lines->whereNotNull('payment_id')->first()) {
+                throw ValidationException::withMessages(['lines' => $paid->bundle_group ? "{$paid->bundle_name} is already partly paid, so it cannot be voided" : 'A paid line cannot be voided']);
             }
             // An equal split fixes the bill total with its first share; guests paying by item are not affected (their remaining lines just shrink).
             if ($bill->split_mode === 'equal') {
@@ -303,6 +314,25 @@ class OrderService
         Availability::assertCovers($needs);
     }
 
+    /**
+     * Bundle requests become the line requests of their units, priced by Bundles (never by the client).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function expandBundles(array $bundles, string $channel): array
+    {
+        $requests = [];
+        foreach ($bundles as $i => $req) {
+            $bundle = Bundle::findOrFail($req['bundle_id']);
+            Bundles::available($bundle, $channel) || throw ValidationException::withMessages(["bundles.{$i}.bundle_id" => "{$bundle->name} is not available right now"]);
+            $units = Bundles::expand($bundle, $req['picks'] ?? [], $req['qty']);
+            $units[0]['note'] = $req['note'] ?? null; // the kitchen reads it once
+            array_push($requests, ...$units);
+        }
+
+        return $requests;
+    }
+
     /** Price and snapshot one requested line from the database; request prices are never read. */
     private static function priceLine(array $req, int $i): array
     {
@@ -329,7 +359,8 @@ class OrderService
             'menu_item_id' => $item->id,
             'name' => $item->name,
             'qty' => $req['qty'],
-            'unit_price' => max(0, $item->price + (int) $choices->sum('price_delta')),
+            'unit_price' => $req['unit_price'] ?? max(0, $item->price + (int) $choices->sum('price_delta')), // only a bundle's expanded units carry one
+            ...array_intersect_key($req, ['bundle_id' => 1, 'bundle_name' => 1, 'bundle_group' => 1]),
             'options' => $choices->map(fn ($c) => ['group' => $item->optionGroups->find($c->option_group_id)->name, 'choice' => $c->name, 'delta' => $c->price_delta])->values()->all(),
             'choice_ids' => $choiceIds,
             'note' => $item->allow_notes ? ($req['note'] ?? null) : null,

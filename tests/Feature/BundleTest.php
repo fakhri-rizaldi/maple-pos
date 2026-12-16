@@ -1,0 +1,345 @@
+<?php
+
+use App\Models\AuditLog;
+use App\Models\Bundle;
+use App\Models\OrderLine;
+use App\Models\StockMovement;
+use App\Models\Table;
+use App\Models\User;
+use App\Services\Bundles;
+use App\Services\OrderService;
+use App\Services\PaymentService;
+use Carbon\CarbonImmutable;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+beforeEach(function () {
+    Carbon::setTestNow('2026-12-10 12:00:00 Asia/Jakarta'); // a Thursday
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    $this->kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $this->owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    $this->actingAs($this->kasir);
+    openShift($this->kasir);
+    $this->bun = stocked('Bun', 10);
+    $this->tea = stocked('Tea', 10);
+    $this->cola = stocked('Cola', 10);
+    $this->burger = dish('Burger', [$this->bun->id => 1]);
+    $this->icedTea = tap(dish('Iced Tea', [$this->tea->id => 1]))->update(['price' => 12000]);
+    $this->colaItem = tap(dish('Cola', [$this->cola->id => 1]))->update(['price' => 10000]);
+    $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    // Combo: a burger and a drink (cola, or tea for +3.000) at 50.000.
+    $this->combo = makeBundle();
+});
+
+function makeBundle(array $over = [], bool $withParts = true): Bundle
+{
+    $t = test();
+    $b = Bundle::create($over + ['name' => 'Combo', 'price' => 50000, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+    if ($withParts) {
+        $b->items()->create(['menu_item_id' => $t->burger->id, 'qty' => 1]);
+        $g = $b->groups()->create(['name' => 'Drink', 'pick' => 1, 'sort' => 0]);
+        $g->options()->create(['menu_item_id' => $t->colaItem->id, 'upcharge' => 0, 'sort' => 0]);
+        $g->options()->create(['menu_item_id' => $t->icedTea->id, 'upcharge' => 3000, 'sort' => 1]);
+    }
+
+    return $b->fresh(); // column defaults
+}
+
+/** A bundle request picking the tea (option 2) or the cola (option 1) for its drink group. */
+function comboReq(?Bundle $b = null, int $qty = 1, string $drink = 'tea', array $over = []): array
+{
+    $b ??= test()->combo;
+    $group = $b->groups->first();
+
+    return $over + ['bundle_id' => $b->id, 'qty' => $qty, 'picks' => ['groups' => [$group->id => [['option_id' => $group->options[$drink === 'tea' ? 1 : 0]->id]]]]];
+}
+
+function stockLeft($ingredient): float
+{
+    return $ingredient->fresh()->stock_qty;
+}
+
+function bundleOrder(array $bundles, array $lines = [], ?User $by = null, ?string $key = null)
+{
+    $data = ['type' => 'dine_in', 'table_id' => test()->table->id, 'guest_name' => 'Budi', 'lines' => $lines, 'bundles' => $bundles];
+
+    return OrderService::place($data, $by ?? test()->kasir, $key ?? (string) Str::uuid());
+}
+
+it('shares a total over units in proportion with the exact sum', function (int $total, array $prices) {
+    $shares = Bundles::shares($total, $prices);
+
+    expect(array_sum($shares))->toBe($total)->and($shares)->toHaveCount(count($prices));
+})->with([
+    [100, [1, 1, 1]], [53000, [35000, 12000]], [1, [5, 5, 5]], [0, [10, 20]], [99999, [0, 0, 0]], [50000, [35000, 0]], [7, [1]],
+]);
+
+it('hands the leftover rupiah to the largest remainders, the first on a tie', function () {
+    expect(Bundles::shares(100, [1, 1, 1]))->toBe([34, 33, 33])
+        ->and(Bundles::shares(53000, [35000, 12000]))->toBe([39468, 13532])
+        ->and(Bundles::shares(9, [0, 0, 0]))->toBe([3, 3, 3]);
+});
+
+it('adds up to the exact price over lines, bill and split, for a bundle of 3 with an upcharge', function () {
+    $order = bundleOrder([comboReq(qty: 3)]);
+    $lines = $order->lines;
+
+    // (50.000 + 3.000 upcharge) × 3, one line per unit inside, each qty 3.
+    expect($lines)->toHaveCount(2)->and($lines->pluck('qty')->unique()->all())->toBe([3])
+        ->and($lines->sum(fn ($l) => $l->qty * $l->unit_price))->toBe(159000)
+        ->and($lines->pluck('bundle_group')->unique())->toHaveCount(1)
+        ->and($lines->pluck('bundle_name')->unique()->all())->toBe(['Combo'])->and($lines->pluck('bundle_id')->unique()->all())->toBe([$this->combo->id]);
+
+    // One guest pays one of the three bundles (1 unit of each line): the bundle price, to the rupiah.
+    $payment = PaymentService::pay($order->bill, [$lines[0]->id, $lines[1]->id], [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 3, 'units' => [$lines[0]->id => 1, $lines[1]->id => 1]]);
+    expect($payment->subtotal)->toBe(53000);
+
+    $all = OrderLine::where('order_id', $order->id)->get();
+    expect($all)->toHaveCount(4)->and($all->sum(fn ($l) => $l->qty * $l->unit_price))->toBe(159000)
+        ->and($all->pluck('bundle_group')->unique())->toHaveCount(1)->and($all->pluck('bundle_name')->unique()->all())->toBe(['Combo']);
+
+    $rest = PaymentService::pay($order->bill->fresh(), $all->whereNull('payment_id')->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 2, 'parts' => 3]);
+    expect($rest->subtotal)->toBe(106000);
+});
+
+it('prices only from the server: a posted price, extra picks and wrong picks are refused', function () {
+    $req = comboReq();
+    $req['unit_price'] = 1;
+    $req['price'] = 1;
+    $order = bundleOrder([$req]);
+    expect($order->lines->sum('unit_price'))->toBe(53000);
+
+    $group = $this->combo->groups->first();
+    [$cola, $tea] = [$group->options[0]->id, $group->options[1]->id];
+    $other = makeBundle(['name' => 'Other']);
+    $bad = [
+        'too many' => [$group->id => [['option_id' => $cola], ['option_id' => $tea]]],
+        'none' => [],
+        'option of another group' => [$group->id => [['option_id' => $other->groups->first()->options[0]->id]]],
+        'unknown group' => [$group->id => [['option_id' => $cola]], 999999 => [['option_id' => $cola]]],
+        'not an option' => [$group->id => [['option_id' => 999999]]],
+    ];
+    foreach ($bad as $label => $groups) {
+        expect(fn () => bundleOrder([['bundle_id' => $this->combo->id, 'qty' => 1, 'picks' => ['groups' => $groups]]]))->toThrow(ValidationException::class);
+    }
+    expect(OrderLine::count())->toBe(2);
+});
+
+it('lets the same option be picked twice', function () {
+    $b = makeBundle(['name' => 'Two drinks'], false);
+    $g = $b->groups()->create(['name' => 'Drink', 'pick' => 2, 'sort' => 0]);
+    $o = $g->options()->create(['menu_item_id' => $this->colaItem->id, 'upcharge' => 0, 'sort' => 0]);
+    $order = bundleOrder([['bundle_id' => $b->id, 'qty' => 1, 'picks' => ['groups' => [$g->id => [['option_id' => $o->id], ['option_id' => $o->id]]]]]]);
+
+    expect($order->lines)->toHaveCount(2)->and($order->lines->sum('unit_price'))->toBe(50000);
+});
+
+it('needs the required option of an item inside, and adds its delta to the price', function () {
+    $size = $this->burger->optionGroups()->create(['name' => 'Size', 'min_select' => 1, 'max_select' => 1, 'sort' => 0]);
+    $large = $size->choices()->create(['name' => 'Large', 'price_delta' => 4000, 'sort' => 0, 'is_active' => true]);
+    $fixed = $this->combo->items->first();
+
+    expect(fn () => bundleOrder([comboReq()]))->toThrow(ValidationException::class);
+    $req = comboReq();
+    $req['picks']['choices'] = [$fixed->id => [$large->id]];
+    $order = bundleOrder([$req]);
+
+    expect($order->lines->sum('unit_price'))->toBe(57000)->and($order->lines->firstWhere('menu_item_id', $this->burger->id)->choice_ids)->toBe([$large->id]);
+});
+
+it('checks availability: day, hours past midnight, dates, active, channel', function () {
+    $at = fn (string $t) => CarbonImmutable::parse("$t Asia/Jakarta");
+    $night = makeBundle(['name' => 'Night', 'days' => [4], 'starts_at' => '22:00', 'ends_at' => '02:00'], false); // Thursday night
+    expect(Bundles::available($night, 'pos', $at('2026-12-10 23:00')))->toBeTrue()
+        ->and(Bundles::available($night, 'pos', $at('2026-12-11 01:30')))->toBeTrue() // Friday 01:30 is still Thursday's night
+        ->and(Bundles::available($night, 'pos', $at('2026-12-11 02:00')))->toBeFalse()
+        ->and(Bundles::available($night, 'pos', $at('2026-12-10 01:30')))->toBeFalse() // Wednesday's night
+        ->and(Bundles::available($night, 'pos', $at('2026-12-10 21:59')))->toBeFalse()
+        ->and(Bundles::available($night, 'pos', $at('2026-12-11 23:00')))->toBeFalse(); // Friday
+
+    $lunch = makeBundle(['name' => 'Lunch', 'starts_at' => '11:00', 'ends_at' => '14:00', 'starts_on' => '2026-12-10', 'ends_on' => '2026-12-10'], false);
+    expect(Bundles::available($lunch, 'pos', $at('2026-12-10 11:00')))->toBeTrue()
+        ->and(Bundles::available($lunch, 'pos', $at('2026-12-10 14:00')))->toBeFalse()
+        ->and(Bundles::available($lunch, 'pos', $at('2026-12-11 12:00')))->toBeFalse()
+        ->and(Bundles::available($lunch, 'pos', $at('2026-12-09 12:00')))->toBeFalse();
+
+    $this->combo->update(['show_qr' => false]);
+    expect(Bundles::available($this->combo, 'pos'))->toBeTrue()->and(Bundles::available($this->combo, 'qr'))->toBeFalse();
+    $this->combo->update(['is_active' => false]);
+    expect(Bundles::available($this->combo, 'pos'))->toBeFalse();
+});
+
+it('refuses a bundle that turned inactive, left its hours or sold out between cart and send', function () {
+    $this->combo->update(['is_active' => false]);
+    expect(fn () => bundleOrder([comboReq()]))->toThrow(ValidationException::class, 'not available');
+
+    $this->combo->update(['is_active' => true, 'starts_at' => '13:00', 'ends_at' => '14:00']); // it is 12:00
+    expect(fn () => bundleOrder([comboReq()]))->toThrow(ValidationException::class, 'not available');
+
+    $this->combo->update(['starts_at' => null, 'ends_at' => null, 'show_qr' => false]);
+    expect(fn () => OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'G', 'bundles' => [comboReq()]], null, (string) Str::uuid()))
+        ->toThrow(ValidationException::class, 'not available'); // a guest; the cashier still sells it
+
+    $this->colaItem->update(['is_available' => false]);
+    expect(fn () => bundleOrder([comboReq(drink: 'cola')]))->toThrow(ValidationException::class, 'sold out');
+    expect(OrderLine::count())->toBe(0);
+});
+
+it('marks a bundle sold out for a fixed item or a group with no option left, and archived items count', function () {
+    expect(Bundles::soldOutIds())->toBe([]);
+    $this->colaItem->update(['is_available' => false]);
+    expect(Bundles::soldOutIds())->toBe([]); // tea is still there
+    $this->icedTea->update(['archived_at' => now()]);
+    expect(Bundles::soldOutIds())->toBe([$this->combo->id]);
+    $this->icedTea->update(['archived_at' => null]);
+    $this->bun->forceFill(['stock_qty' => 0])->save();
+    expect(Bundles::soldOutIds())->toBe([$this->combo->id]);
+});
+
+it('sums the stock of bundle units and normal lines before checking', function () {
+    $burgers = fn (int $n) => [['menu_item_id' => $this->burger->id, 'qty' => $n, 'choice_ids' => []]];
+
+    // 6 + 5 burgers on 10 buns: each alone fits, together they do not.
+    expect(fn () => bundleOrder([comboReq(qty: 6, drink: 'cola')], $burgers(5)))->toThrow(ValidationException::class, 'Not enough stock');
+    expect(OrderLine::count())->toBe(0);
+
+    $order = bundleOrder([comboReq(qty: 6, drink: 'cola')], $burgers(4));
+    expect($order->status)->toBe('pending')->and(stockLeft($this->bun))->toBe(0.0)->and(stockLeft($this->cola))->toBe(4.0);
+    expect(StockMovement::where('type', 'sale')->where('reference_type', (new OrderLine)->getMorphClass())->count())->toBe(3);
+});
+
+it('replays the same idempotency key to the same order', function () {
+    $key = (string) Str::uuid();
+    $first = bundleOrder([comboReq(qty: 2)], key: $key);
+    $again = bundleOrder([comboReq(qty: 2)], key: $key);
+
+    expect($again->id)->toBe($first->id)->and(OrderLine::count())->toBe(2)->and(stockLeft($this->bun))->toBe(8.0);
+});
+
+it('takes a bundle from a guest as a waiting QR order, deducting at accept', function () {
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Guest', 'bundles' => [comboReq(drink: 'cola')]], null, (string) Str::uuid());
+
+    expect($order->status)->toBe('waiting')->and(stockLeft($this->bun))->toBe(10.0); // a waiting order holds no stock
+    OrderService::accept($order, $this->kasir);
+    expect(stockLeft($this->bun))->toBe(9.0);
+});
+
+it('needs lines or bundles', function () {
+    expect(fn () => OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'B'], $this->kasir, (string) Str::uuid()))->toThrow(ValidationException::class);
+    expect(fn () => OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'B', 'lines' => [], 'bundles' => []], $this->kasir, (string) Str::uuid()))->toThrow(ValidationException::class);
+});
+
+it('voids a whole bundle when one of its lines is voided, returning the stock', function () {
+    $order = bundleOrder([comboReq(qty: 2)], [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]);
+    $bundleLines = $order->lines->whereNotNull('bundle_group');
+    $normal = $order->lines->whereNull('bundle_group')->first();
+    expect(stockLeft($this->bun))->toBe(7.0);
+
+    OrderService::voidLines($order, [$bundleLines->first()->id], 'Guest left', $this->kasir);
+
+    expect(OrderLine::whereIn('id', $bundleLines->modelKeys())->whereNotNull('voided_at')->count())->toBe(2)
+        ->and($normal->fresh()->voided_at)->toBeNull()->and($order->fresh()->status)->toBe('pending')
+        ->and(stockLeft($this->bun))->toBe(9.0)->and(stockLeft($this->tea))->toBe(10.0);
+});
+
+it('refuses to void a bundle with any paid line, also after a split by units', function () {
+    $order = bundleOrder([comboReq(qty: 3)]);
+    [$a, $b] = [$order->lines[0], $order->lines[1]];
+    PaymentService::pay($order->bill, [$a->id, $b->id], [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 3, 'units' => [$a->id => 1, $b->id => 1]]);
+
+    // The unpaid rest is a line of its own, yet still the same group: the paid unit blocks the void.
+    expect(fn () => OrderService::voidLines($order, [$a->id], 'Oops', $this->kasir))->toThrow(ValidationException::class, 'partly paid');
+    expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0);
+});
+
+it('lets the kitchen and PIN rules stand for a bundle', function () {
+    $order = bundleOrder([comboReq()]);
+    OrderService::advance($order, 'cooking', $this->kasir);
+
+    expect(fn () => OrderService::voidLines($order, [$order->lines[0]->id], 'Late', $this->kasir))->toThrow(AuthorizationException::class);
+    OrderService::voidLines($order, [$order->lines[0]->id], 'Late', $this->kasir, $this->owner);
+    expect(StockMovement::where('type', 'waste_void')->count())->toBe(2);
+});
+
+it('cancels a paid takeaway bundle as a whole', function () {
+    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'bundles' => [comboReq(qty: 2)]], $this->kasir, (string) Str::uuid());
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+    PaymentService::cancelTakeaway($payment, 'Changed mind', $this->kasir, $this->owner);
+
+    expect(OrderLine::whereNull('voided_at')->count())->toBe(0)->and(stockLeft($this->bun))->toBe(10.0);
+});
+
+it('lists sellable bundles with items, groups and options in a fixed number of queries', function () {
+    $count = function () {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $rows = Bundles::sellable('pos');
+        DB::disableQueryLog();
+
+        return [count(DB::getQueryLog()), $rows];
+    };
+    [$one, $rows] = $count();
+    foreach (range(1, 4) as $n) {
+        makeBundle(['name' => "B$n"]);
+    }
+    [$five, $rows5] = $count();
+
+    expect($five)->toBe($one)->and($rows5)->toHaveCount(5)
+        ->and($rows[0])->toMatchArray(['id' => $this->combo->id, 'name' => 'Combo', 'price' => 50000, 'sold_out' => false])
+        ->and($rows[0]['items'][0])->toMatchArray(['menu_item_id' => $this->burger->id, 'qty' => 1])
+        ->and($rows[0]['groups'][0]['options'])->toHaveCount(2)->and($rows[0]['groups'][0]['options'][1])->toMatchArray(['upcharge' => 3000, 'sold_out' => false]);
+
+    $this->combo->update(['show_pos' => false]);
+    expect(Bundles::sellable('pos'))->toHaveCount(4);
+});
+
+function bundleForm(array $over = []): array
+{
+    return $over + ['name' => 'Breakfast', 'price' => 40000, 'days' => [1, 2, 3], 'show_pos' => true, 'show_qr' => true, 'show_banner' => false, 'is_active' => true,
+        'items' => [['menu_item_id' => test()->burger->id, 'qty' => 1]],
+        'groups' => [['name' => 'Drink', 'pick' => 1, 'options' => [['menu_item_id' => test()->colaItem->id, 'upcharge' => 0], ['menu_item_id' => test()->icedTea->id, 'upcharge' => 2000]]]]];
+}
+
+it('creates, updates, toggles and deletes bundles for master.bundles only', function () {
+    $this->actingAs($this->kasir)->post('/bundles', bundleForm())->assertForbidden();
+    $this->actingAs($this->kasir)->post("/bundles/{$this->combo->id}/toggle")->assertForbidden();
+
+    $this->actingAs($this->owner)->post('/bundles', bundleForm())->assertSessionHasNoErrors();
+    $b = Bundle::firstWhere('name', 'Breakfast');
+    expect($b->items)->toHaveCount(1)->and($b->groups->first()->options)->toHaveCount(2)->and(AuditLog::where('action', 'bundle.saved')->count())->toBe(1);
+
+    $this->actingAs($this->owner)->put("/bundles/{$b->id}", bundleForm(['price' => 45000, 'starts_at' => '07:00', 'ends_at' => '10:00', 'groups' => []]))->assertSessionHasNoErrors();
+    expect($b->fresh())->price->toBe(45000)->and($b->groups()->count())->toBe(0)->and($b->fresh()->starts_at)->toStartWith('07:00');
+
+    $this->actingAs($this->owner)->post("/bundles/{$b->id}/toggle");
+    expect($b->fresh()->is_active)->toBeFalse();
+
+    $this->actingAs($this->owner)->delete("/bundles/{$b->id}");
+    expect(Bundle::find($b->id))->toBeNull();
+});
+
+it('validates the bundle form', function () {
+    $post = fn (array $over) => $this->actingAs($this->owner)->post('/bundles', bundleForm($over));
+
+    $post(['items' => [], 'groups' => []])->assertSessionHasErrors('items');
+    $post(['starts_at' => '07:00'])->assertSessionHasErrors('ends_at');
+    $post(['days' => []])->assertSessionHasErrors('days');
+    $post(['starts_on' => '2026-12-10', 'ends_on' => '2026-12-01'])->assertSessionHasErrors('ends_on');
+    $post(['items' => [['menu_item_id' => $this->burger->id, 'qty' => 0]]])->assertSessionHasErrors('items.0.qty');
+    $this->burger->update(['archived_at' => now()]);
+    $post([])->assertSessionHasErrors('items.0.menu_item_id');
+    expect(Bundle::count())->toBe(1);
+});
+
+it('deactivates instead of deleting a bundle that was ordered', function () {
+    bundleOrder([comboReq()]);
+    $this->actingAs($this->owner)->delete("/bundles/{$this->combo->id}");
+
+    expect($this->combo->fresh())->is_active->toBeFalse()->and(Bundles::listing()[0]['referenced'])->toBeTrue();
+});

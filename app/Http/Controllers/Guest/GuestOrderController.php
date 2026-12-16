@@ -63,12 +63,17 @@ class GuestOrderController extends Controller
             'idempotency_key' => ['required', 'uuid'],
             'guest_name' => ['required', 'string', 'max:40'],
             'guest_phone' => ['nullable', 'string', 'regex:/^(\+62|08)\d{7,13}$/'], // 9–15 digits
-            'lines' => ['required', 'array', 'min:1', 'max:30'],
+            'lines' => ['required_without:bundles', 'array', 'max:30'],
             'lines.*.menu_item_id' => ['required', 'integer', Rule::exists('menu_items', 'id')->where('show_in_qr', true)],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
             'lines.*.choice_ids' => ['array', 'max:20'],
             'lines.*.choice_ids.*' => ['integer', 'distinct'],
             'lines.*.note' => ['nullable', 'string', 'max:140'],
+            'bundles' => ['required_without:lines', 'array', 'max:10'],
+            'bundles.*.bundle_id' => ['required', 'integer', Rule::exists('bundles', 'id')->where('show_qr', true)],
+            'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
+            'bundles.*.picks' => ['array'],
+            'bundles.*.note' => ['nullable', 'string', 'max:140'],
         ]);
 
         // Only validated fields reach the service; prices and totals are computed there from the database.
@@ -77,7 +82,8 @@ class GuestOrderController extends Controller
             'table_id' => $table->id,
             'guest_name' => $data['guest_name'],
             'guest_phone' => $data['guest_phone'] ?? null,
-            'lines' => $data['lines'],
+            'lines' => $data['lines'] ?? [],
+            'bundles' => $data['bundles'] ?? [],
         ], null, $data['idempotency_key']);
 
         return to_route('guest.order', [$token, $order->id]);

@@ -5,6 +5,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoodsReceiptController;
@@ -134,6 +135,14 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');
         Route::delete('menu/{menuItem}', [MenuItemController::class, 'destroy'])->name('menu.destroy');
         Route::post('menu/{menuItem}/restore', [MenuItemController::class, 'restore'])->name('menu.restore');
+    });
+
+    Route::middleware('can:master.bundles')->group(function () {
+        Route::post('bundles', [BundleController::class, 'store'])->name('bundles.store');
+        // Multipart forms reach this as POST with _method=put.
+        Route::put('bundles/{bundle}', [BundleController::class, 'update'])->name('bundles.update');
+        Route::post('bundles/{bundle}/toggle', [BundleController::class, 'toggle'])->name('bundles.toggle');
+        Route::delete('bundles/{bundle}', [BundleController::class, 'destroy'])->name('bundles.destroy');
     });
 
     Route::middleware('can:master.ingredients')->group(function () {
