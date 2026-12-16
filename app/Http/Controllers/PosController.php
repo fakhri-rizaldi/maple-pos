@@ -13,6 +13,7 @@ use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
 use App\Services\BusinessDay;
+use App\Services\Customers;
 use App\Services\ShiftService;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -43,9 +44,12 @@ class PosController extends Controller
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => function () {
-                $guests = Bill::where('status', 'open')->whereNotNull('table_id')->pluck('guest_name', 'table_id');
+                $open = Bill::where('status', 'open')->whereNotNull('table_id')->get(['table_id', 'guest_name', 'guest_phone'])->keyBy('table_id');
 
-                return Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area'])->map(fn (Table $t) => $t->only('id', 'name', 'area') + ['guest' => $guests[$t->id] ?? null]);
+                return Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area'])->map(fn (Table $t) => $t->only('id', 'name', 'area') + [
+                    'guest' => $open[$t->id]?->guest_name ?? null,
+                    'phone' => Customers::visiblePhone($open[$t->id]?->guest_phone ?? null, request()->user()),
+                ]);
             },
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),

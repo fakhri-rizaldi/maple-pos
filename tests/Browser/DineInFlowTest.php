@@ -152,3 +152,17 @@ it('fills in the guest of a table with an open bill and lets go of it on a free 
 
     expect(Bill::where('status', 'open')->sole()->orders()->count())->toBe(2);
 });
+
+it('takes an optional phone for a dine-in guest and shows it on the next order', function () {
+    $this->seed(DemoSeeder::class);
+    ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    $phone = 'internal:label="Phone (optional)"i';
+    $value = "document.querySelector('aside input[type=tel]')";
+
+    $page = visit('/pos')->resize(1440, 900)->click('[aria-label="Table"]')->click('internal:role=option[name="T1 ·"i]')
+        ->fill('internal:label="Guest name"i', 'Fakhri')->fill($phone, '123')->assertSee('Use 08')->fill($phone, '0812 7788 9900')
+        ->click('[aria-label="Add Garden Salad"]')->click('Send to kitchen')->assertSee('Add menu items to start an order.');
+    expect(App\Models\Customer::firstWhere('phone', '6281277889900')->name)->toBe('Fakhri');
+
+    $page->click('[aria-label="Table"]')->click('internal:role=option[name="T1 ·"i]')->assertScript("$value.value === '•••• 9900' && $value.readOnly");
+});

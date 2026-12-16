@@ -24,8 +24,8 @@ export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string
 
 export type Rates = { tax: number; service: number; rounding: number };
 
-/** `guest`: name on the table's open bill, null when the table is free. */
-export type PosTable = { id: number; name: string; area: string; guest: string | null };
+/** `guest` and `phone`: from the table's open bill, null when the table is free or no phone was given (last four digits only without master.customers). */
+export type PosTable = { id: number; name: string; area: string; guest: string | null; phone: string | null };
 
 /** Where the order is: table name for dine-in, pickup name/number for takeaway. */
 export const placeOf = (o: OrderCard) => (o.type === 'dine_in' ? (o.table ?? 'Table') : `Takeaway · ${o.guest_name}`);
