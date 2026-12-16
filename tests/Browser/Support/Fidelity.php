@@ -30,6 +30,8 @@ class Fidelity
         $page->resize($w, $h)->waitForEvent('networkidle');
         $blur = ($manifest['keep_focus'] ?? false) ? '' : 'document.activeElement?.blur();'; // references show no focus ring unless the set focuses a control itself
         $page->script("(async () => { await document.fonts.ready; $blur return true })()");
+        // User-approved shell revision (2026-12-16): the app dropped the references' 76px desktop header and shows the user at the sidebar bottom. Undo both here, so the rest stays comparable; ShellFidelityTest covers the real shell.
+        $page->script("(() => { const m = document.querySelector('[data-slot=sidebar-inset]'); if (!m || innerWidth < 768) return; document.documentElement.style.setProperty('--shell-header', '76px'); m.style.paddingTop = parseFloat(getComputedStyle(m).paddingTop) + 76 + 'px'; document.querySelectorAll('[data-sidebar=footer]').forEach((f) => f.style.visibility = 'hidden'); })()");
         $page->screenshot(false, "fidelity-$key");
         $actual = Screenshot::path("fidelity-$key");
 

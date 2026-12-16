@@ -3,10 +3,13 @@ import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
 import { XIcon } from '@/components/icons';
 import { NavMain } from '@/components/nav-main';
+import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarHeader,
+    SidebarTrigger,
     useSidebar,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
@@ -34,17 +37,21 @@ export function AppSidebar() {
     );
 }
 
-/** Logo lockup, then the nav. `sheet` is the mobile sheet (also forced by the kit), which adds a close button. */
+/** Logo lockup, the nav, then the signed-in user at the bottom. `sheet` is the mobile sheet (also forced by the kit), which adds a close button. */
 export function SidebarInner({ nav, sheet = false }: { nav: ServerNavItem[]; sheet?: boolean }) {
     const { isMobile, setOpenMobile } = useSidebar();
 
     return (
         <>
             <SidebarHeader className="gap-0 p-0 px-3 pt-7 pb-9 group-data-[collapsible=icon]:items-center">
-                <div className="flex items-center justify-between">
+                <div className="group/brand relative flex items-center justify-between">
                     <Link href={dashboard()} prefetch className="flex items-center gap-2.5 pl-1 group-data-[collapsible=icon]:mr-3 group-data-[collapsible=icon]:pl-0">
-                        <AppLogo />
+                        <AppLogo swap={!sheet && !isMobile} />
                     </Link>
+                    {/* the toggle sits on the logo row and only takes clicks while the row is hovered or focused (always on touch screens) */}
+                    {!sheet && !isMobile && (
+                        <SidebarTrigger className="pointer-events-none absolute top-1/2 left-1 size-12 -translate-y-1/2 opacity-0 transition-opacity group-hover/brand:pointer-events-auto group-hover/brand:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 group-data-[collapsible=icon]:left-0 group-data-[collapsible=icon]:size-11 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100" />
+                    )}
                     {(sheet || isMobile) && (
                         <button type="button" aria-label="Close menu" onClick={() => setOpenMobile(false)} className="text-muted-foreground">
                             <XIcon className="size-5" />
@@ -59,6 +66,10 @@ export function SidebarInner({ nav, sheet = false }: { nav: ServerNavItem[]; she
                     <NavMain items={nav} />
                 </div>
             </SidebarContent>
+
+            <SidebarFooter className="border-t border-sidebar-border px-3 py-4 group-data-[collapsible=icon]:items-center">
+                <NavUser />
+            </SidebarFooter>
         </>
     );
 }
