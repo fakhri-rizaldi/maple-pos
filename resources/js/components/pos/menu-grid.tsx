@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** Category tiles, search and product cards; Add hands the item up (the page opens the option sheet when it has groups). */
-export function MenuGrid({ categories, onAdd, toolbar }: { categories: Category[]; onAdd: (item: Item) => void; toolbar: ReactNode }) {
-    const [tab, setCat] = useState<number | null>(null);
+export function MenuGrid({ categories, onAdd, toolbar, initialCategory = null }: { categories: Category[]; onAdd: (item: Item) => void; toolbar: ReactNode; initialCategory?: number | null }) {
+    const [tab, setCat] = useState<number | null>(initialCategory);
     const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
     const [query, setQuery] = useState('');
     const q = query.trim().toLowerCase();

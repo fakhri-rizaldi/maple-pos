@@ -1,7 +1,8 @@
-import { Head, Link, router, usePage } from "@inertiajs/react";
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
+import { Head, router, usePage } from "@inertiajs/react";
+import { ArrowDownIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
+import { BannerCarousel, fallbackSlide, type BannerOptions, type SlideView } from "@/components/banner/banner-view";
 import { CashInput, ClockInDialog } from "@/components/maple/clock-in-dialog";
 import { Money } from "@/components/maple/money";
 import { StatCard } from "@/components/maple/stat-card";
@@ -43,6 +44,7 @@ type RecentOrder = {
 };
 type Props = {
     now: string;
+    banner: BannerOptions & { slides: SlideView[] };
     stats: { orders: Stat; customers: Stat; revenue?: Stat };
     kitchen: { pending: number; cooking: number; ready: number };
     /** One of the two: sales in rupiah, or the number of orders for people who may not see money. */
@@ -191,7 +193,7 @@ function Overview({ stats, byHour, money, hours }: { stats: Props["stats"]; byHo
     );
 }
 
-export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hour, orders_by_hour, hours, recent_orders, shift }: Props) {
+export default function Dashboard({ now: serverNow, banner, stats, kitchen, sales_by_hour, orders_by_hour, hours, recent_orders, shift }: Props) {
     const money = sales_by_hour !== undefined;
     const byHour = sales_by_hour ?? orders_by_hour ?? [];
     const chartTitle = money ? "Sales by hour" : "Orders by hour";
@@ -229,23 +231,7 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
 
                 <div className="flex flex-1 flex-col gap-6 xl:flex-row">
                     <div className="flex min-w-0 flex-col gap-5 xl:flex-1">
-                        <section className="relative flex h-[253px] flex-col items-start justify-start gap-3 overflow-hidden rounded-xl bg-hero bg-[image:var(--gradient-hero-warm)] pt-10 pl-8">
-                            <img src="/images/hero-food.png" alt="" className="absolute top-0 right-0 hidden h-full w-[448px] object-cover md:block" />
-                            <div className="absolute top-0 right-[448px] hidden h-full w-[72px] translate-x-[72px] bg-gradient-to-r from-[#FCEFE3] to-[#FCEFE300] md:block" />
-                            <h2 className="relative text-display text-foreground">
-                                Good Food,
-                                <br />
-                                Good <span className="text-link">Mood!</span>
-                            </h2>
-                            <p className="relative text-body-lg text-foreground">Delicious meals, delivered with love.</p>
-                            {perms.includes("pos.order") && (
-                                <Button asChild className="relative">
-                                    <Link href={pos.index()}>
-                                        View Menu <ArrowRightIcon />
-                                    </Link>
-                                </Button>
-                            )}
-                        </section>
+                        <BannerCarousel slides={banner.slides.length ? banner.slides : [fallbackSlide(perms.includes("pos.order") ? pos.index().url : null)]} options={banner} />
 
                             <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex-1">
                                 <div className="flex items-center gap-2">

@@ -132,6 +132,12 @@
     105,
     322,
     42
+   ],
+   [
+    596,
+    177,
+    466,
+    253
    ]
   ],
   "threshold": 0.01,
@@ -144,7 +150,8 @@
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
    "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
-   "cash shift status and button (user-approved revision 2026-12-16: \"Start shift\" instead of \"Clock In\", which is the attendance button)"
+   "cash shift status and button (user-approved revision 2026-12-16: \"Start shift\" instead of \"Clock In\", which is the attendance button)",
+   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared"
   ]
  },
  "dashboard-shift-active": {
@@ -211,6 +218,12 @@
     505,
     760,
     310
+   ],
+   [
+    596,
+    177,
+    466,
+    253
    ]
   ],
   "threshold": 0.01,
@@ -223,7 +236,8 @@
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
-   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)"
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
+   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared"
   ]
  },
  "pos-order-at-cashier": {
@@ -6967,7 +6981,7 @@
    1440,
    1100
   ],
-  "route": "/settings",
+  "route": "/settings?section=banner",
   "state": "Dashboard banner section, slide list",
   "masks": [
    [
@@ -7005,6 +7019,24 @@
     838,
     45,
     20
+   ],
+   [
+    589,
+    288,
+    522,
+    184
+   ],
+   [
+    627,
+    566,
+    72,
+    304
+   ],
+   [
+    274,
+    177,
+    260,
+    844
    ]
   ],
   "threshold": 0.01,
@@ -7014,7 +7046,10 @@
    "user avatar photo (no avatar feature) (412021)",
    "clock/date \"Sat\u2013Sun, 12\u201313 Dec\" (412155)",
    "clock/date \"7\u201313 Dec\" (412178)",
-   "clock/date \"24 Dec\" (412224)"
+   "clock/date \"24 Dec\" (412224)",
+   "live preview (owner's revision 2026-12-17): the app draws the real banner scaled to the box, with the shipped graphics; the design shows an unscaled cut-out of the old hero photo",
+   "slide thumbnails (owner's revision 2026-12-17): the five shipped graphics instead of the design's food photos",
+   "settings section list (the app has more sections than the design, as on settings-general)"
   ]
  },
  "settings-banner-edit-slide": {
@@ -7025,7 +7060,7 @@
    1440,
    1100
   ],
-  "route": "/settings",
+  "route": "/settings?section=banner",
   "state": "Edit slide side panel open",
   "masks": [
    [
@@ -7075,6 +7110,36 @@
     570,
     200,
     20
+   ],
+   [
+    589,
+    288,
+    522,
+    184
+   ],
+   [
+    627,
+    566,
+    72,
+    304
+   ],
+   [
+    274,
+    177,
+    260,
+    844
+   ],
+   [
+    948,
+    129,
+    464,
+    150
+   ],
+   [
+    948,
+    680,
+    464,
+    120
    ]
   ],
   "threshold": 0.01,
@@ -7086,7 +7151,12 @@
    "clock/date \"7\u201313 Dec\" (412528)",
    "clock/date \"24 Dec\" (412574)",
    "clock/date \"Sat, 12 Dec 2026\" (412658)",
-   "clock/date \"Sun, 13 Dec 2026\" (412667)"
+   "clock/date \"Sun, 13 Dec 2026\" (412667)",
+   "live preview (owner's revision 2026-12-17): the app draws the real banner scaled to the box, with the shipped graphics; the design shows an unscaled cut-out of the old hero photo",
+   "slide thumbnails (owner's revision 2026-12-17): the five shipped graphics instead of the design's food photos",
+   "settings section list (the app has more sections than the design, as on settings-general)",
+   "slide image (owner's revision 2026-12-17): a shipped graphic instead of the design's pizza photo",
+   "ready-made graphics row (new, below the design's last field: the owner may pick a shipped graphic instead of uploading)"
   ]
  },
  "insights": {

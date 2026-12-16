@@ -5,6 +5,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\BannerController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -218,6 +219,14 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::put('settings/notifications', [NotificationSettingController::class, 'update'])->middleware('can:settings.notifications')->name('settings.notifications');
     Route::post('settings/appearance', [SettingController::class, 'appearance'])->name('settings.appearance');
     Route::post('settings/queue-token', [SettingController::class, 'regenerateToken'])->middleware('can:settings.outlet')->name('settings.queue-token');
+
+    Route::middleware('can:settings.banner')->prefix('settings/banner')->name('banner.')->group(function () {
+        Route::post('slides', [BannerController::class, 'store'])->name('store');
+        Route::put('slides/order', [BannerController::class, 'reorder'])->name('reorder');
+        Route::put('slides/{slide}', [BannerController::class, 'update'])->name('update'); // multipart arrives as POST with _method=put
+        Route::delete('slides/{slide}', [BannerController::class, 'destroy'])->name('destroy');
+        Route::put('options', [BannerController::class, 'options'])->name('options');
+    });
 
     Route::middleware('can:settings.access')->group(function () {
         Route::get('access', [AccessController::class, 'index'])->name('access.index');

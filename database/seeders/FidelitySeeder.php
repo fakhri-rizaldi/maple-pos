@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Attendance;
 use App\Models\AttendanceDayChange;
+use App\Models\BannerSlide;
 use App\Models\Bill;
 use App\Models\Bundle;
 use App\Models\Customer;
@@ -80,6 +81,7 @@ class FidelitySeeder extends Seeder
             'kitchen-new-order' => self::kitchen(false),
             'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
             'settings-general', 'settings-printer-receipt' => self::settings($key),
+            'settings-banner', 'settings-banner-edit-slide' => self::banner(),
             // The design's Admin is the Owner here: the matrix has the three role columns of the design and the Owner fixed on Bell rows.
             'settings-notifications' => User::firstWhere('username', 'tazrin.nahar')->syncRoles('Owner'),
             'notifications-owner-bell' => (function () {
@@ -468,6 +470,25 @@ class FidelitySeeder extends Seeder
                 'data' => json_encode(['title' => $title, 'detail' => $detail, 'tone' => $tone, 'icon' => $icon, 'action' => ['label' => $label, 'url' => '/dashboard'], 'popup_actions' => [], 'sound' => false, 'popup' => false]),
                 'read_at' => $unread ? null : $created, 'event' => $event, 'subject' => null, 'dedupe_key' => null, 'in_bell' => true, 'needs_action' => $needs, 'created_at' => $created, 'updated_at' => $created,
             ]);
+        }
+    }
+
+    /** The design's five slides, on Saturday 12 Dec 2026 (the second is the one being edited); the graphics are the five shipped ones, not the design's photos. */
+    private static function banner(): void
+    {
+        self::settings('settings-banner');
+        Carbon::setTestNow(CarbonImmutable::parse('2026-12-12 14:32', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(Carbon::getTestNow());
+        $pizza = MenuCategory::create(['name' => 'Pizza', 'sort' => 90]);
+        $dessert = MenuCategory::firstWhere('name', 'Dessert');
+        foreach ([
+            ['good-food', 'Good Food, Good Mood!', 'Delicious meals, delivered with love.', 'Order now', 'pos', null, null, null],
+            ['weekend-marathon', 'Weekend Game Marathon', '2 hours free play with any pizza', 'See menu', 'category', $pizza->id, '2026-12-12', '2026-12-13'],
+            ['burger-iced-orange', 'Burger + Iced Orange', 'Bundle Rp 55.000 this week', 'Add bundle', 'bundles', null, '2026-12-07', '2026-12-13'],
+            ['takeaway', 'Takeaway is open', 'Order at the cashier, pick up in 15 min', null, 'none', null, null, null],
+            ['christmas', 'Christmas Game Night', 'Free hot chocolate for every table', 'See menu', 'category', $dessert->id, '2026-12-24', '2026-12-24'],
+        ] as $i => [$builtin, $title, $text, $label, $type, $target, $from, $to]) {
+            BannerSlide::create(['builtin' => $builtin, 'title' => $title, 'text' => $text, 'button_label' => $label, 'target_type' => $type, 'target_id' => $target, 'starts_on' => $from, 'ends_on' => $to, 'sort' => $i, 'is_active' => true]);
         }
     }
 

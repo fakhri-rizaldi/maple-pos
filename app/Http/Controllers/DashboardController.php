@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Setting;
+use App\Services\Banner;
 use App\Services\BusinessDay;
 use App\Services\OpeningHours;
 use App\Services\ShiftService;
@@ -66,6 +67,7 @@ class DashboardController extends Controller
                 'customers' => $stat($newCustomers($start, $end), $newCustomers($yStart, $yEnd)),
                 ...($canSales ? ['revenue' => $stat((int) $sales->sum('total'), $revenue($yStart, $yEnd))] : []),
             ],
+            'banner' => Banner::forDashboard($user),
             'recent_orders' => $recent,
             'kitchen' => collect(['pending', 'cooking', 'ready'])->mapWithKeys(fn ($s) => [$s => Order::where('status', $s)->count()]),
             // Money for those who may see it; everyone else gets the number of orders in the same charts.

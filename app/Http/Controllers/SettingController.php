@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Setting;
 use App\Services\Audit;
+use App\Services\Banner;
 use App\Services\Customers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,14 +29,16 @@ class SettingController extends Controller
         $outlet = $request->user()->can('settings.outlet');
         $printer = $request->user()->can('settings.printer');
         $notifications = $request->user()->can('settings.notifications');
+        $banner = $request->user()->can('settings.banner');
         $keys = [...($outlet ? self::OUTLET : []), ...($printer ? self::PRINTER : [])];
         $logo = Setting::get('logo_path');
         $mark = Setting::get('mark_path');
 
         return Inertia::render('settings/index', [
             'settings' => [...collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all(), ...($outlet ? ['outlet_whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '', 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'mark_url' => $mark ? Storage::disk('public')->url($mark) : null,
-                    'queue_display_token' => Setting::get('queue_display_token')] : [])],
-            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications],
+                'queue_display_token' => Setting::get('queue_display_token')] : [])],
+            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications, 'banner' => $banner],
+            'banner' => $banner ? Banner::forSettings() : null,
             'notifications' => $notifications ? NotificationSettingController::props() : null,
             // Outlet identity is on every receipt, so the preview shows it to printer-only users too.
             'outlet' => ['name' => Setting::get('outlet_name'), 'address' => Setting::get('outlet_address'), 'phone' => Setting::get('outlet_phone'), 'instagram' => Setting::get('outlet_instagram'), 'whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '',

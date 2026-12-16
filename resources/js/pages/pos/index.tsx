@@ -102,11 +102,20 @@ export default function Pos({ categories, bundles, tables, sold_out_ids, disable
         })),
     }))];
 
+    // A dashboard banner button opens the POS on a category (?category=, 0 is Bundles) and may add one bundle (?bundle=).
+    const link = new URLSearchParams(url.split('?')[1]);
+    const startCategory = link.get('category') === null ? null : Number(link.get('category'));
+
     const add = (item: Item) => {
         if (item.bundle ? !isPlain(item.bundle) : item.option_groups.length > 0) return setPicked(item);
         const i = cart.findIndex((l) => l.item.id === item.id && l.choiceIds.length === 0 && !l.note);
         setCart(i < 0 ? [...cart, { item, choiceIds: [], note: '', qty: 1 }] : cart.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l)));
     };
+
+    useEffect(() => {
+        const wanted = menu.find((c) => c.id === 0)?.items.find((i) => i.id === -Number(link.get('bundle')));
+        wanted && !wanted.sold_out && add(wanted);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const toolbar = (
         <>
@@ -125,7 +134,7 @@ export default function Pos({ categories, bundles, tables, sold_out_ids, disable
             <Head title="POS" />
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
             <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
-                <MenuGrid categories={menu} onAdd={add} toolbar={toolbar} />
+                <MenuGrid categories={menu} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
                 <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={setPayingId} />
             </div>
 

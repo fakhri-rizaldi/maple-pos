@@ -36,6 +36,9 @@ class Setting extends Model
         'notify_cash_difference' => 20000, // Rp; a closing shift off by more tells the Owner
         'notify_price_increase' => 10, // %; a purchase this much dearer than the last tells the Owner
         'notify_voids_per_shift' => 3, // more voids by one cashier in one shift tells the Owner
+        'banner_rotate' => true, // the dashboard carousel (Settings > Dashboard banner)
+        'banner_pause_on_hover' => true,
+        'banner_interval' => 6, // seconds
         'receipt_footer' => 'Thank you for playing with us! · See you next game.',
     ];
 
