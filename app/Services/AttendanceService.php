@@ -125,9 +125,16 @@ class AttendanceService
         $now = self::at($at);
         $closed = 0;
         foreach (Attendance::whereNull('clock_out_at')->when($userId, fn ($q) => $q->where('user_id', $userId))->get() as $a) {
-            if ($out = self::closeAt($a, $now)) {
-                $closed += Attendance::whereKey($a->id)->whereNull('clock_out_at')->update(['clock_out_at' => $out, 'auto_closed' => true]);
+            if (! self::closeAt($a, $now)) {
+                continue; // nothing overdue: no lock, no write
             }
+            // Re-read under a lock: an Owner fix-up may have moved the clock-in since the list above was read.
+            $closed += DB::transaction(function () use ($a, $now) {
+                $fresh = Attendance::whereKey($a->id)->whereNull('clock_out_at')->lockForUpdate()->first();
+                $out = $fresh ? self::closeAt($fresh, $now) : null;
+
+                return $out ? Attendance::whereKey($fresh->id)->update(['clock_out_at' => $out, 'auto_closed' => true]) : 0;
+            });
         }
 
         return $closed;
@@ -292,6 +299,8 @@ class AttendanceService
     /**
      * Changes one day for a user (permission staff.shifts is checked by the caller): usual (undo), hours (start+end), off, leave, or swap
      * with $with, who must both be working that day; the swap rewrites both people in one transaction. Audited with old and new values.
+     * Existing swaps of both people (and their partners) are released first, so the new hours come from what is left.
+     * Past days are allowed (sick leave recorded afterwards), but records keep their snapshot: a past change only affects a day without a record.
      */
     public static function changeDay(User $user, CarbonImmutable $date, string $kind, ?string $start = null, ?string $end = null, ?string $reason = null, ?User $with = null): void
     {
@@ -303,6 +312,9 @@ class AttendanceService
         }
         if ($kind === 'hours' && (! $time($start) || ! $time($end) || $start === $end)) {
             throw ValidationException::withMessages(['start' => 'Enter a start and an end time']);
+        }
+        if (! $user->is_active) {
+            throw ValidationException::withMessages(['user' => 'This staff member is inactive']);
         }
         if ($kind === 'swap' && (! $with || $with->is($user) || ! $with->is_active)) {
             throw ValidationException::withMessages(['swap_with' => 'Choose another active staff member']);
@@ -333,6 +345,9 @@ class AttendanceService
             if ($kind === 'swap') {
                 $theirs = $existing->firstWhere('user_id', $with->id);
                 $theirs && $release($theirs);
+                // Drop both old swap rows, so neither side reads its previous swap's hours.
+                $own?->kind === 'swap' && $own->delete();
+                $theirs?->kind === 'swap' && $theirs->delete();
                 $changes = self::changes($users->pluck('id'), $date, $date);
                 [$a, $b] = [self::scheduleFor($user, $date, $changes), self::scheduleFor($with, $date, $changes)];
                 if (! isset($a['start']) || ! isset($b['start'])) {

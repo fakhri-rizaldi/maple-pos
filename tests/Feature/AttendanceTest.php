@@ -433,3 +433,45 @@ it('fills the On shift now card of Users from real clock-ins', function () {
     travel('2026-12-15 04:00'); // forgotten clock-out: closed when the page reads
     $this->get('/users')->assertInertia(fn (Assert $p) => $p->where('on_shift', []));
 });
+
+it('gives everyone the right hours when a swap is replaced or the partner was already swapped', function () {
+    $a = work($this->kasir, '08:00', '16:00');
+    $x = work(User::factory()->create(), '16:00', '23:00');
+    $y = work(User::factory()->create(), '12:00', '20:00');
+    $z = work(User::factory()->create(), '10:00', '18:00');
+    $hours = fn (User $u) => status($u, '2026-12-15')['scheduled'];
+
+    Att::changeDay($a, jkt('2026-12-15'), 'swap', with: $x);
+    Att::changeDay($a, jkt('2026-12-15'), 'swap', with: $y); // A↔X replaced by A↔Y
+    expect($hours($a))->toBe(['start' => '12:00', 'end' => '20:00'])->and($hours($y))->toBe(['start' => '08:00', 'end' => '16:00'])
+        ->and($hours($x))->toBe(['start' => '16:00', 'end' => '23:00'])->and(status($x, '2026-12-15')['change'])->toBeNull();
+
+    Att::changeDay($y, jkt('2026-12-15'), 'usual');
+    Att::changeDay($y, jkt('2026-12-15'), 'swap', with: $z);
+    Att::changeDay($a, jkt('2026-12-15'), 'swap', with: $y); // Y was swapped with Z
+    expect($hours($a))->toBe(['start' => '12:00', 'end' => '20:00'])->and($hours($y))->toBe(['start' => '08:00', 'end' => '16:00'])
+        ->and($hours($z))->toBe(['start' => '10:00', 'end' => '18:00'])->and(status($z, '2026-12-15')['change'])->toBeNull();
+});
+
+it('refuses a change for an inactive user', function () {
+    $u = work($this->kasir, '08:00', '16:00');
+    $u->update(['is_active' => false]);
+    expect(fn () => Att::changeDay($u->fresh(), jkt('2026-12-15'), 'off'))->toThrow(ValidationException::class);
+});
+
+it('closes from the fixed clock-in, not a stale read', function () {
+    $u = work($this->kasir, '08:00', '16:00');
+    travel('2026-12-14 08:00');
+    $a = Att::clockIn($u);
+    travel('2026-12-15 05:00');
+    $stale = Attendance::find($a->id); // read before the Owner's fix
+    Att::fix($a, jkt('2026-12-14 17:30'), null); // moves the in after the scheduled end
+    expect(Att::closeAt($stale, Att::now()))->not->toBeNull(); // a stale copy would close at 16:00, before the new in
+
+    Att::autoClose();
+    expect(Attendance::find($a->id)->clock_out_at->format('H:i'))->toBe('17:30');
+});
+
+it('relies on Asia/Jakarta as the app timezone because attendance columns are plain timestamps', function () {
+    expect(config('app.timezone'))->toBe('Asia/Jakarta');
+});
