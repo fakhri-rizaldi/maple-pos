@@ -310,7 +310,16 @@ class OrderService
         // A split fixes what the guests owe; nothing may join the bill until it is paid (new orders would strand it open or change an equal share).
         $bill?->split_mode && throw ValidationException::withMessages(['table_id' => self::SPLIT_REFUSAL]);
 
-        return $bill ?? self::newBill($data, $table);
+        if (! $bill) {
+            return self::newBill($data, $table);
+        }
+        // A phone given later still makes the bill's guest a customer. Only under the same name: a friend at the table may order with their own phone.
+        if (! $bill->guest_phone && ($data['guest_phone'] ?? null) && mb_strtolower(trim($data['guest_name'])) === mb_strtolower(trim($bill->guest_name))) {
+            $bill->forceFill(['guest_phone' => $data['guest_phone']])->save();
+            Customers::link($bill);
+        }
+
+        return $bill;
     }
 
     private static function newBill(array $data, ?Table $table = null): Bill

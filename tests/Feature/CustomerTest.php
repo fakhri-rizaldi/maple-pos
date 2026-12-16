@@ -449,3 +449,46 @@ it('agrees with the guest QR phone field: whatever the form accepts becomes a cu
     ['08'.'1234567890123', true], // 08 and 13 digits: the longest
     ['08'.'12345678901234', false],
 ]);
+
+/** A dine-in order entered at the cashier, through the POS route. */
+function custDineIn(string $name, ?string $phone, Table $table)
+{
+    return test()->actingAs(test()->kasir)->post('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => $name, 'guest_phone' => $phone,
+        'lines' => [['menu_item_id' => test()->burger->id, 'qty' => 1, 'choice_ids' => []]]]);
+}
+
+it('creates a customer from a dine-in order at the cashier when a phone is given, and none without', function () {
+    custDineIn('Fakhri', '081277889900', $this->table)->assertSessionHasNoErrors();
+    custDineIn('Budi', null, Table::create(['name' => 'T5', 'area' => 'Main hall', 'seats' => 2]))->assertSessionHasNoErrors();
+    custDineIn('Ayu', '12345', Table::create(['name' => 'T6', 'area' => 'Main hall', 'seats' => 2]))->assertSessionHasErrors('guest_phone');
+
+    expect(Customer::sole()->only('name', 'phone'))->toBe(['name' => 'Fakhri', 'phone' => '6281277889900'])
+        ->and(Bill::firstWhere('table_id', $this->table->id)->customer_id)->toBe(Customer::sole()->id);
+});
+
+it('links an open bill to a customer when its guest gives a phone later, at the cashier or by QR', function (string $via) {
+    custDineIn('Fakhri', null, $this->table);
+    expect(Customer::count())->toBe(0);
+
+    $via === 'cashier' ? custDineIn('Fakhri', '081277889900', $this->table)->assertSessionHasNoErrors() : custQr('081277889900', ' fakhri ', $this->table);
+
+    $bill = Bill::sole();
+    expect($bill->guest_phone)->toBe('081277889900')->and($bill->customer_id)->toBe(Customer::sole()->id)->and($bill->orders()->count())->toBe(2);
+})->with(['cashier', 'qr']);
+
+it('never puts a friend\'s phone on the bill guest, nor replaces a phone already given', function () {
+    custDineIn('Fakhri', null, $this->table);
+    custQr('081200000001', 'Rafi', $this->table); // a friend at the same table
+    expect(Customer::count())->toBe(0)->and(Bill::sole()->guest_phone)->toBeNull();
+
+    custQr('081277889900', 'Fakhri', $this->table);
+    custQr('081200000002', 'Fakhri', $this->table);
+    expect(Customer::sole()->phone)->toBe('6281277889900')->and(Bill::sole()->guest_phone)->toBe('081277889900');
+});
+
+it('shows the POS the phone on a table\'s open bill, masked for a cashier', function () {
+    custDineIn('Fakhri', '081277889900', $this->table);
+
+    $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', 'Fakhri')->where('tables.0.phone', '•••• 9900'));
+    $this->actingAs($this->owner)->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.phone', '081277889900'));
+});
