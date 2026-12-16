@@ -45,7 +45,7 @@ class ReceiptController extends Controller
                 'guest_name' => $bill->guest_name.$label,
                 'pickup_number' => $bill->pickup_number,
                 'lines' => $equal ? [['name' => "Equal share {$payment->guest_no} of {$bill->split_parts}", 'qty' => 1, 'unit_price' => $payment->subtotal, 'options' => [], 'discount' => 0, 'total' => $payment->subtotal]] : $lines->map(fn (OrderLine $l) => [
-                    ...$l->only('name', 'qty', 'unit_price'),
+                    ...$l->only('name', 'qty', 'unit_price', 'bundle_group', 'bundle_name', 'bundle_units'),
                     'options' => array_column($l->options, 'choice'),
                     'discount' => (int) $l->discount_amount,
                     'total' => $l->qty * $l->unit_price - (int) $l->discount_amount,

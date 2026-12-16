@@ -6899,34 +6899,13 @@
     26,
     42,
     42
-   ],
-   [
-    1099,
-    390,
-    55,
-    20
-   ],
-   [
-    1099,
-    462,
-    106,
-    20
-   ],
-   [
-    1099,
-    534,
-    69,
-    20
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "sidebar nav list (band; later-module items shift the rest) (433242)",
    "header bell (433362)",
-   "user avatar photo (no avatar feature) (433368)",
-   "clock/date \"Sat\u2013Sun\" (433456)",
-   "clock/date \"Daily 14:00\u201317:00\" (433481)",
-   "clock/date \"24\u201326 Dec\" (433506)"
+   "user avatar photo (no avatar feature) (433368)"
   ]
  },
  "menu-edit-bundle": {
@@ -6959,21 +6938,15 @@
     42
    ],
    [
-    1099,
-    390,
-    55,
-    20
+    868,
+    722,
+    544,
+    158
    ],
    [
-    1099,
-    462,
-    106,
-    20
-   ],
-   [
-    1099,
-    534,
-    69,
+    1094,
+    356,
+    20,
     20
    ]
   ],
@@ -6982,9 +6955,8 @@
    "sidebar nav list (band; later-module items shift the rest) (433527)",
    "header bell (433647)",
    "user avatar photo (no avatar feature) (433653)",
-   "clock/date \"Sat\u2013Sun\" (433739)",
-   "clock/date \"Daily 14:00\u201317:00\" (433764)",
-   "clock/date \"24\u201326 Dec\" (433789)"
+   "First day, Last day and Photo fields: the bundle rules ask for them (spec), the design panel leaves this area empty",
+   "pencil that opens a choice group (name, number of picks, upcharges): the design does not show how these are edited"
   ]
  },
  "settings-banner": {

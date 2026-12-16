@@ -2,6 +2,7 @@ import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
 import { CheckCircleIcon, QrIcon, ReceiptIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
+import { BundleSheet } from '@/components/bundle-sheet';
 import { ItemSheet } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
 import { IncomingOrders } from '@/components/pos/incoming-orders';
@@ -15,6 +16,8 @@ import { ReadyToServe } from '@/components/pos/ready-to-serve';
 import { Toast } from '@/components/maple/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { bundleCategory, isPlain } from '@/lib/bundles';
+import type { Bundle } from '@/lib/bundles';
 import { chime } from '@/lib/chime';
 import { announceLocal, claim } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
@@ -22,6 +25,7 @@ import type { OpenBill, OrderCard, PaidTakeaway, PosTable, Rates } from '@/types
 
 type Props = {
     categories: Category[];
+    bundles: Bundle[];
     tables: PosTable[];
     sold_out_ids: number[];
     disabled_choice_ids: number[];
@@ -36,9 +40,9 @@ type Props = {
 type Panel = 'incoming' | 'bills' | 'ready' | null;
 
 /** Props that change while the cashier works; reloaded on every Echo event and, as a safety net, every few seconds. */
-const LIVE = ['incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open', 'tables'];
+const LIVE = ['bundles', 'incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open', 'tables'];
 
-export default function Pos({ categories, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
+export default function Pos({ categories, bundles, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
     const [picked, setPicked] = useState<Item | null>(null);
     const [panel, setPanel] = useState<Panel>(null);
@@ -88,7 +92,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     }, [ready]);
 
     // Live availability is merged in here so the grid and option sheet share one shape with the guest menu.
-    const menu = categories.map((c) => ({
+    const menu = [...bundleCategory(bundles), ...categories.map((c) => ({
         ...c,
         items: c.items.map((i) => ({
             ...i,
@@ -96,10 +100,10 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
             sold_out: sold_out_ids.includes(i.id),
             option_groups: i.option_groups.map((g) => ({ ...g, choices: g.choices.map((ch) => ({ ...ch, disabled: disabled_choice_ids.includes(ch.id) })) })),
         })),
-    }));
+    }))];
 
     const add = (item: Item) => {
-        if (item.option_groups.length > 0) return setPicked(item);
+        if (item.bundle ? !isPlain(item.bundle) : item.option_groups.length > 0) return setPicked(item);
         const i = cart.findIndex((l) => l.item.id === item.id && l.choiceIds.length === 0 && !l.note);
         setCart(i < 0 ? [...cart, { item, choiceIds: [], note: '', qty: 1 }] : cart.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l)));
     };
@@ -114,6 +118,8 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
         </>
     );
 
+    const PickSheet = picked?.bundle ? BundleSheet : ItemSheet;
+
     return (
         <>
             <Head title="POS" />
@@ -123,7 +129,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
                 <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={setPayingId} />
             </div>
 
-            {picked && <ItemSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
+            {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
             <IncomingOrders orders={incoming} reasons={reject_reasons} shiftOpen={shift_open} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
             <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); b.split ? setSplitting(b) : setPayingId(b.id); }} />
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}

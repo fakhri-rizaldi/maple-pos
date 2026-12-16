@@ -7,6 +7,8 @@ import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
 import { SearchBar } from '@/components/maple/search-bar';
+import { BundleList } from '@/components/menu/bundle-list';
+import type { CatalogItem } from '@/components/menu/bundle-list';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +20,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import type { Bundle } from '@/lib/bundles';
 import { formatRupiah } from '@/lib/money';
 
 type Line = { ingredient_id: number | null; qty: number | string; unit_id: number | null };
@@ -72,7 +75,21 @@ function updatedLabel(iso: string, now: string) {
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
-export default function Menu({ now, items, categories, ingredients, units }: { now: string; items: Item[]; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[] }) {
+type Props = { now: string; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[]; catalog: CatalogItem[] };
+
+/** Items and Bundles; a user with only one of the two permissions gets that list and no switch. */
+export default function MenuPage({ items, bundles, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null }) {
+    const [view, setView] = useState('items');
+    const views = items && bundles && (
+        <Tabs label="Menu List" value={view} onValueChange={setView}
+            items={[{ value: 'items', label: `Items ${items.filter((i) => !i.archived).length}` }, { value: 'bundles', label: `Bundles ${bundles.length}` }]} />
+    );
+    if (bundles && (view === 'bundles' || !items)) return <BundleList now={props.now} bundles={bundles} catalog={catalog} categories={props.categories} views={views} />;
+
+    return items && <Items {...props} items={items} views={views} />;
+}
+
+function Items({ now, items, categories, ingredients, units, views }: Omit<Props, 'catalog'> & { items: Item[]; views: React.ReactNode }) {
     const [tab, setTab] = useState('all');
     const [status, setStatus] = useState('all');
     const [query, setQuery] = useState('');
@@ -121,6 +138,7 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                 </div>
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <div className="flex flex-wrap items-center gap-3">
+                        {views}
                         <Tabs
                             label="Category"
                             value={tab}

@@ -1,3 +1,4 @@
+import { receiptRows } from '@/components/maple/receipt-paper';
 import type { ReceiptData, ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { formatRupiah } from '@/lib/money';
 
@@ -55,9 +56,9 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, taxLab
         r.cashier ? cols('Cashier', r.cashier) : '',
         r.table ? cols('Table', `${r.table} · ${r.guest_name}`) : cols('Takeaway', `${r.pickup_number ?? ''} · ${r.guest_name}`),
         rule,
-        ...r.lines.map((l) => [
+        ...receiptRows(r.lines).map((l) => l.amount === null ? wrap(`${l.qty} x ${l.name}${l.options.length > 0 ? ` - ${l.options.join(', ')}` : ''}`, width - 2).map((t) => `  ${t}\n`).join('') : [
             BOLD, text(l.name), PLAIN, text(l.options.join(', ')),
-            cols(`${l.qty} x ${n(l.unit_price)}`, n(l.qty * l.unit_price)),
+            cols(l.count, n(l.amount)),
             l.discount > 0 ? cols('Discount', `-${n(l.discount)}`) : '',
         ].join('')),
         rule,

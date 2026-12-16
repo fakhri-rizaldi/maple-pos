@@ -128,8 +128,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
     });
 
+    Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index'); // items or bundles: the controller checks either permission
     Route::middleware('can:master.menu')->group(function () {
-        Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index');
         Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
         // Multipart forms reach this as POST with _method=put.
         Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');

@@ -424,3 +424,66 @@ it('counts a voided bundle once towards the voids limit', function () {
     OrderService::voidLines($second, [$second->lines[0]->id], 'Mistake', $this->kasir);
     expect(DB::table('notifications')->where('event', 'many_voids')->count())->toBeGreaterThan(0);
 });
+
+it('opens the Menu List for either permission, each with only its own list', function () {
+    $with = fn (string ...$p) => tap(User::factory()->create(), fn ($u) => $u->givePermissionTo($p));
+
+    $this->actingAs($with('master.bundles'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->component('menu/index')
+        ->where('items', null)->where('ingredients', [])->where('bundles.0.name', 'Combo')
+        ->where('catalog.0', ['id' => $this->burger->id, 'name' => 'Burger', 'price' => 35000, 'menu_category_id' => $this->burger->menu_category_id, 'archived' => false, 'cost' => 0]));
+    $this->actingAs($with('master.menu'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->where('bundles', null)->where('catalog', []));
+    $this->actingAs($this->owner)->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->has('bundles', 1)->has('catalog', 3));
+    $this->actingAs($this->kasir)->get('/menu')->assertForbidden();
+
+    $titles = fn (User $u) => collect($this->actingAs($u)->get('/dashboard')->inertiaProps('nav'))->pluck('children')->filter()->flatten(1)->pluck('title');
+    expect($titles($with('master.bundles')))->toContain('Menu List')->and($titles($this->kasir))->not->toContain('Menu List');
+    $this->actingAs($with('master.bundles'))->post('/menu', [])->assertForbidden(); // the items stay with master.menu
+});
+
+it('offers only what can be sold now on the POS and on the QR menu', function () {
+    makeBundle(['name' => 'QR only', 'show_pos' => false]);
+    makeBundle(['name' => 'Weekend', 'days' => [6, 7]]);
+
+    expect(collect($this->actingAs($this->kasir)->get('/pos')->inertiaProps('bundles'))->pluck('name')->all())->toBe(['Combo'])
+        ->and(collect($this->get("/t/{$this->table->qr_token}")->inertiaProps('bundles'))->pluck('name')->all())->toBe(['Combo', 'QR only']);
+});
+
+it('tells every screen which bundle a line belongs to', function () {
+    $guest = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Rina', 'bundles' => [comboReq()]], null, (string) Str::uuid());
+    $tag = $guest->lines[0]->only('bundle_group', 'bundle_name', 'bundle_units');
+    expect($tag)->toMatchArray(['bundle_name' => 'Combo', 'bundle_units' => 2])->and($tag['bundle_group'])->not->toBeNull();
+    $has = fn (?array $line) => expect($line)->toMatchArray($tag);
+
+    $has($this->get("/t/{$this->table->qr_token}/orders/{$guest->id}")->inertiaProps('order.lines.0'));
+    $has($this->actingAs($this->kasir)->get('/pos')->inertiaProps('incoming.0.lines.0'));
+    OrderService::accept($guest, $this->kasir);
+    $has($this->getJson("/t/{$this->table->qr_token}/bill")->json('lines.0'));
+    $has($this->actingAs($this->owner)->get('/pos')->inertiaProps('open_bills.0.orders.0.lines.0'));
+    $has($this->get('/kitchen')->inertiaProps('orders.0.lines.0'));
+    $has($this->get('/orders')->inertiaProps('orders.data.0.detail.lines.0'));
+    $has($this->get('/orders')->inertiaProps('orders.data.0.detail.actions.void.lines.0'));
+    $payment = PaymentService::pay($guest->bill, $guest->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+    $has($this->get("/payments/{$payment->id}/receipt")->inertiaProps('receipt.lines.0'));
+});
+
+it('does not offer to void the open rest of a partly paid bundle', function () {
+    $order = bundleOrder([comboReq()], [['menu_item_id' => $this->colaItem->id, 'qty' => 1]]);
+    $lines = $order->lines()->whereNotNull('bundle_group')->get();
+    PaymentService::pay($order->bill, [$lines[0]->id], [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2]);
+
+    expect(collect($this->actingAs($this->owner)->get('/orders')->inertiaProps('orders.data.0.detail.actions.void.lines'))->pluck('name')->all())->toBe(['Cola']);
+});
+
+it('reports bundle sales beside the items inside, also when the bill is split', function () {
+    $order = bundleOrder([comboReq(qty: 3)]); // 3 × 53.000
+    [$a, $b] = $order->lines->all();
+    PaymentService::pay($order->bill, [$a->id, $b->id], [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$a->id => 1, $b->id => 1]]);
+    $report = fn () => $this->actingAs($this->owner)->get('/reports/sales')->inertiaProps();
+    expect($report()['bundles'][0])->toMatchArray(['name' => 'Combo', 'qty' => 1, 'revenue' => 53000]);
+
+    PaymentService::pay($order->bill->fresh(), $order->lines()->whereNull('payment_id')->pluck('id')->all(), [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 2, 'parts' => 2]);
+    expect($report()['bundles'])->toHaveCount(1)
+        ->and($report()['bundles'][0])->toMatchArray(['name' => 'Combo', 'qty' => 3, 'revenue' => 159000])
+        ->and(collect($report()['top_items']['qty'])->pluck('qty', 'name')->all())->toBe(['Burger' => 3, 'Iced Tea' => 3]);
+    expect($this->get('/reports/sales/export')->streamedContent())->toContain("Bundles\n")->toContain('Combo,3,159000');
+});

@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { Money } from '@/components/maple/money';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { lineRows } from '@/lib/bundles';
+import type { BundleTag } from '@/lib/bundles';
+import { cn } from '@/lib/utils';
 
-type Line = { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null };
+type Line = BundleTag & { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null };
 
 /** Read-only running bill of the guest's table (fetched fresh each time it opens). */
 export function BillSheet({ token, open, onOpenChange }: { token: string; open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -31,14 +34,14 @@ export function BillSheet({ token, open, onOpenChange }: { token: string; open: 
                     {failed && <p role="alert" className="text-body text-destructive">{failed}</p>}
                     {!bill && !failed && <Spinner />}
                     {bill?.lines.length === 0 && <p className="text-body text-muted-foreground">Nothing ordered yet.</p>}
-                    {bill?.lines.map((l, i) => (
-                        <div key={i} className="flex justify-between gap-3 text-body">
+                    {lineRows(bill?.lines ?? [], (l) => l.qty * l.unit_price).map((r) => (
+                        <div key={r.key} className={cn('flex justify-between gap-3 text-body', r.child && 'pl-5 text-subtle-foreground')}>
                             <div className="min-w-0">
-                                <p>{l.qty} × {l.name}</p>
-                                {l.options.length > 0 && <p className="text-body-sm text-muted-foreground">{l.options.map((o) => o.choice).join(', ')}</p>}
-                                {l.note && <p className="text-body-sm text-muted-foreground">Note: {l.note}</p>}
+                                <p>{r.qty} × {r.name}</p>
+                                {!!r.line?.options.length && <p className="text-body-sm text-muted-foreground">{r.line.options.map((o) => o.choice).join(', ')}</p>}
+                                {r.line?.note && <p className="text-body-sm text-muted-foreground">Note: {r.line.note}</p>}
                             </div>
-                            <Money amount={l.qty * l.unit_price} />
+                            {r.amount !== null && <Money amount={r.amount} />}
                         </div>
                     ))}
                     {bill && bill.lines.length > 0 && (

@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils';
 
 /** Category tiles, search and product cards; Add hands the item up (the page opens the option sheet when it has groups). */
 export function MenuGrid({ categories, onAdd, toolbar }: { categories: Category[]; onAdd: (item: Item) => void; toolbar: ReactNode }) {
-    const [cat, setCat] = useState<number | null>(null);
+    const [tab, setCat] = useState<number | null>(null);
+    const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
     const [query, setQuery] = useState('');
     const q = query.trim().toLowerCase();
     const items = categories.filter((c) => cat === null || c.id === cat).flatMap((c) => c.items).filter((i) => !q || i.name.toLowerCase().includes(q));
@@ -38,7 +39,7 @@ export function MenuGrid({ categories, onAdd, toolbar }: { categories: Category[
 
             <div className="flex items-center justify-between">
                 <h2 className="text-h3">{cat === null ? 'All menu' : categories.find((c) => c.id === cat)?.name}</h2>
-                <span className="text-body text-muted-foreground">{items.length} items</span>
+                <span className="text-body text-muted-foreground">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
             </div>
 
             {items.length === 0 ? (

@@ -381,7 +381,7 @@ class OrderService
             'name' => $item->name,
             'qty' => $req['qty'],
             'unit_price' => $bundlePrice ?? max(0, $item->price + (int) $choices->sum('price_delta')),
-            ...array_intersect_key($req, ['bundle_id' => 1, 'bundle_name' => 1, 'bundle_group' => 1]),
+            ...array_intersect_key($req, ['bundle_id' => 1, 'bundle_name' => 1, 'bundle_group' => 1, 'bundle_units' => 1]),
             'options' => $choices->map(fn ($c) => ['group' => $item->optionGroups->find($c->option_group_id)->name, 'choice' => $c->name, 'delta' => $c->price_delta])->values()->all(),
             'choice_ids' => $choiceIds,
             'note' => $item->allow_notes ? ($req['note'] ?? null) : null,

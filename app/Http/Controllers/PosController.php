@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
+use App\Services\Bundles;
 use App\Services\BusinessDay;
 use App\Services\Customers;
 use App\Services\ShiftService;
@@ -41,6 +42,7 @@ class PosController extends Controller
                         ])->values(),
                     ])->values(),
                 ])->values(),
+            'bundles' => fn () => Bundles::sellable('pos'),
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => function () {
@@ -100,7 +102,7 @@ class PosController extends Controller
             'guest_name' => $o->bill->guest_name,
             'pickup_number' => $o->bill->pickup_number,
             'created_at' => $o->created_at->toIso8601String(),
-            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
+            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
             'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
         ];
     }

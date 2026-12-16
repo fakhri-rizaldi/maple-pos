@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { BillSheet } from '@/components/guest/bill-sheet';
 import { Money } from '@/components/maple/money';
 import { Button } from '@/components/ui/button';
+import { lineRows } from '@/lib/bundles';
+import type { BundleTag } from '@/lib/bundles';
 import { cn } from '@/lib/utils';
 
-type Line = { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null };
+type Line = BundleTag & { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null };
 type Order = { id: number; number: string; status: string; reject_reason: string | null; lines: Line[] };
 
 const STEPS = [
@@ -72,14 +74,14 @@ export default function Status({ order }: { order: Order }) {
                 )}
 
                 <div className="flex flex-col gap-2 rounded-xl bg-card p-4 shadow-e1">
-                    {order.lines.map((l, i) => (
-                        <div key={i} className="flex justify-between gap-3 text-body">
+                    {lineRows(order.lines, (l) => l.qty * l.unit_price).map((r) => (
+                        <div key={r.key} className={cn('flex justify-between gap-3 text-body', r.child && 'pl-5 text-subtle-foreground')}>
                             <div className="min-w-0">
-                                <p>{l.qty} × {l.name}</p>
-                                {l.options.length > 0 && <p className="text-body-sm text-muted-foreground">{l.options.map((o) => o.choice).join(', ')}</p>}
-                                {l.note && <p className="text-body-sm text-muted-foreground">Note: {l.note}</p>}
+                                <p>{r.qty} × {r.name}</p>
+                                {!!r.line?.options.length && <p className="text-body-sm text-muted-foreground">{r.line.options.map((o) => o.choice).join(', ')}</p>}
+                                {r.line?.note && <p className="text-body-sm text-muted-foreground">Note: {r.line.note}</p>}
                             </div>
-                            <Money amount={l.qty * l.unit_price} />
+                            {r.amount !== null && <Money amount={r.amount} />}
                         </div>
                     ))}
                 </div>

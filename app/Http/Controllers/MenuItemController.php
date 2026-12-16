@@ -11,11 +11,12 @@ use App\Models\OptionRecipeLine;
 use App\Models\RecipeLine;
 use App\Models\Unit;
 use App\Services\Audit;
+use App\Services\Bundles;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
@@ -25,8 +26,11 @@ use Throwable;
 
 class MenuItemController extends Controller
 {
-    public function index(): Response
+    /** Items and Bundles tabs: each is null for a user without its permission, who then never sees that tab. */
+    public function index(Request $request): Response
     {
+        [$canItems, $canBundles] = [$request->user()->can('master.menu'), $request->user()->can('master.bundles')];
+        abort_unless($canItems || $canBundles, 403);
         $items = MenuItem::with(['category', 'recipeLines.ingredient', 'optionGroups.choices.recipeLines'])->orderBy('sort')->orderBy('name')->get();
         // Option adjustments are stored in base units; the form edits them in each ingredient's base unit.
         $baseUnit = Ingredient::pluck('base_unit_id', 'id');
@@ -35,7 +39,10 @@ class MenuItemController extends Controller
         return Inertia::render('menu/index', [
             // The server clock decides what "Today" means in the Updated column, not the device's.
             'now' => now()->toIso8601String(),
-            'items' => $items->map(function (MenuItem $m) use ($baseUnit, $referenced) {
+            'bundles' => $canBundles ? Bundles::listing() : null,
+            // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
+            'catalog' => $canBundles ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => $m->recipeLines->isEmpty() ? null : $m->portionCost()]) : [],
+            'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced) {
                 $cost = $m->portionCost();
 
                 return [
@@ -66,7 +73,7 @@ class MenuItemController extends Controller
                 ];
             }),
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
-            'ingredients' => Ingredient::with('baseUnit')->where('is_active', true)->orderBy('name')->get()->map(fn (Ingredient $i) => [
+            'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
                 'name' => $i->name,
                 'base_unit_id' => $i->base_unit_id,
@@ -75,7 +82,7 @@ class MenuItemController extends Controller
                 'low_stock' => $i->lowStock(),
                 'recipe_cost' => round($i->recipeCostPerBase(), 4),
             ]),
-            'units' => Unit::where('is_active', true)->orderBy('id')->get(['id', 'symbol', 'type', 'factor']),
+            'units' => ! $canItems ? [] : Unit::where('is_active', true)->orderBy('id')->get(['id', 'symbol', 'type', 'factor']),
         ]);
     }
 

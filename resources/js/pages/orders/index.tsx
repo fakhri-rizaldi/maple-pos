@@ -16,12 +16,14 @@ import { Pagination } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
+import { lineRows } from '@/lib/bundles';
+import type { BundleTag } from '@/lib/bundles';
 import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { CancelDialog } from '@/pages/receipts/show';
 
 type Status = 'completed' | 'open' | 'voided' | 'refunded';
-type Line = { id: number; qty: number; name: string; options: string[]; unit_price: number; total: number; voided: boolean; paid: boolean };
+type Line = BundleTag & { id: number; qty: number; name: string; options: string[]; unit_price: number; total: number; voided: boolean; paid: boolean };
 type Step = { label: string; meta: string; state: 'done' | 'current' | 'voided' };
 type Detail = {
     timeline: Step[];
@@ -31,7 +33,7 @@ type Detail = {
     actions: {
         reprint: string | null;
         refund: { payment_id: number; total: number; pickup_number: string | null } | null;
-        void: { after_kitchen: boolean; status: string; lines: { id: number; qty: number; name: string; amount: number }[] } | null;
+        void: { after_kitchen: boolean; status: string; lines: (BundleTag & { id: number; qty: number; name: string; amount: number })[] } | null;
         go_to_bill: string | null;
     };
 };
@@ -279,16 +281,19 @@ function DetailPanel({ order: o, onClose, onVoid, onRefund }: { order: Row; onCl
                 </ol>
                 <h3 className="text-body-strong">Items</h3>
                 <ul className="flex flex-col gap-2 rounded-xl bg-secondary p-3.5">
-                    {lines.map((l) => (
-                        <li key={l.id} className={cn('flex gap-2 text-body', l.voided && 'text-muted-foreground line-through')}>
-                            <span className={cn('text-body-strong', !l.voided && 'text-link')}>{l.qty}x</span>
-                            <span className="flex-1">
-                                {l.name}
-                                {l.options.length > 0 && <span className="text-caption text-muted-foreground"> · {l.options.join(', ')}</span>}
-                            </span>
-                            <Money amount={l.total} />
-                        </li>
-                    ))}
+                    {lineRows(lines, (l) => l.total).map(({ line, ...r }) => {
+                        const voided = r.lines.every((l) => l.voided);
+                        return (
+                            <li key={r.key} className={cn('flex gap-2 text-body', voided && 'text-muted-foreground line-through', r.child && 'pl-6')}>
+                                <span className={cn(!r.child && 'text-body-strong', !voided && 'text-link')}>{r.qty}x</span>
+                                <span className="flex-1">
+                                    {r.name}
+                                    {!!line?.options.length && <span className="text-caption text-muted-foreground"> · {line.options.join(', ')}</span>}
+                                </span>
+                                {r.amount !== null && <Money amount={r.amount} />}
+                            </li>
+                        );
+                    })}
                 </ul>
                 <dl className="flex flex-col gap-3">
                     <Kv k="Subtotal" v={money.subtotal} />
@@ -378,7 +383,8 @@ function VoidDialog({ order: o, onClose }: { order: Row; onClose: () => void }) 
     const [note, setNote] = useState('');
     const form = useForm({ line_ids: [] as number[], reason: '', approver_username: '', approver_pin: '' });
     const picked = v.lines.filter((l) => form.data.line_ids.includes(l.id));
-    const toggle = (id: number) => form.setData('line_ids', form.data.line_ids.includes(id) ? form.data.line_ids.filter((x) => x !== id) : [...form.data.line_ids, id]);
+    const rows = lineRows(v.lines, (l) => l.amount).filter((r) => !r.child); // a bundle is one choice: the server voids it as a whole
+    const toggle = (ids: number[]) => form.setData('line_ids', form.data.line_ids.includes(ids[0]) ? form.data.line_ids.filter((x) => !ids.includes(x)) : [...form.data.line_ids, ...ids]);
     const names = picked.map((l) => l.name).join(', ') || 'the items';
     const other = Object.entries(form.errors).filter(([k]) => !['reason', 'approver_username', 'approver_pin'].includes(k));
 
@@ -396,12 +402,13 @@ function VoidDialog({ order: o, onClose }: { order: Row; onClose: () => void }) 
                 <fieldset className="flex flex-col gap-5">
                     <legend className="mb-5 text-body-strong">What to void</legend>
                     <div className="flex flex-col rounded-2xl border border-border px-4 py-1">
-                        {v.lines.map((l, i) => (
-                            <div key={l.id} className={cn('flex items-center gap-3 py-2.5', i > 0 && 'border-t border-border')}>
+                        {rows.map((r, i) => (
+                            <div key={r.key} className={cn('flex items-center gap-3 py-2.5', i > 0 && 'border-t border-border')}>
                                 <div className="flex-1">
-                                    <Checkbox checked={form.data.line_ids.includes(l.id)} onCheckedChange={() => toggle(l.id)} label={`${l.qty}x ${l.name}`} />
+                                    <Checkbox checked={form.data.line_ids.includes(r.lines[0].id)} onCheckedChange={() => toggle(r.lines.map((l) => l.id))} label={`${r.qty}x ${r.name}`}
+                                        description={r.bundle ? `Voids the whole bundle: ${r.lines.map((l) => `${l.qty}x ${l.name}`).join(', ')}` : undefined} />
                                 </div>
-                                <Money amount={l.amount} />
+                                <Money amount={r.amount ?? 0} />
                             </div>
                         ))}
                     </div>

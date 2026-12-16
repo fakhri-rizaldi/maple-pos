@@ -8,6 +8,7 @@ use App\Services\Csv;
 use App\Services\OpeningHours;
 use App\Services\SalesFigures;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -78,11 +79,12 @@ class SalesReportController extends Controller
             'breakdown' => array_intersect_key($a, array_flip(['gross', 'discounts', 'service', 'tax', 'rounding', 'total', 'refunds', 'net'])),
             'methods' => $this->methods($cur),
             'chart' => $this->chart($from, $to, $pFrom, $days === 1),
+            'bundles' => $this->bundles($cur),
             'top_items' => ['qty' => $this->topItems($cur, 'qty'), 'revenue' => $this->topItems($cur, 'revenue')],
         ]);
     }
 
-    /** CSV with sections (summary, by day, by hour, top items) for the current range. */
+    /** CSV with sections (summary, by day, by hour, top items, bundles) for the current range. */
     public function export(Request $request): StreamedResponse
     {
         [, , $from, $to, $days] = $this->span($request);
@@ -117,6 +119,12 @@ class SalesReportController extends Controller
                 foreach ($this->topItems($cur, $by) as $i) {
                     $write([$i['name'], $i['qty'], $i['revenue']]);
                 }
+            }
+            $write([]);
+            $write(['Bundles']);
+            $write(['Bundle', 'Quantity', 'Revenue (Rp)']);
+            foreach ($this->bundles($cur) as $b) {
+                $write([$b['name'], $b['qty'], $b['revenue']]);
             }
         });
     }
@@ -163,16 +171,38 @@ class SalesReportController extends Controller
         ])->all();
     }
 
-    /** Top 5 menu items from the order lines of paid orders: voided lines/orders and refunded payments are not sales. */
+    /** Lines that count as sales in the window: voided lines/orders and refunded payments are not sales. */
+    private function soldLines(array $w): Builder
+    {
+        return DB::table('order_lines')->join('payments', 'payments.id', '=', 'order_lines.payment_id')->join('orders', 'orders.id', '=', 'order_lines.order_id')
+            ->whereNull('order_lines.voided_at')->whereNull('payments.refunded_at')->where('orders.status', '!=', 'voided')
+            ->where('payments.created_at', '>=', $w[0])->where('payments.created_at', '<', $w[1]);
+    }
+
+    /** Every bundle sold, biggest revenue first. Its items count in the item table as well. Paid units ÷ units per bundle, so a split bill counts a bundle once. */
+    private function bundles(array $w): array
+    {
+        $revenue = 'sum(order_lines.qty * order_lines.unit_price - order_lines.discount_amount)';
+
+        return $this->soldLines($w)->join('bundles', 'bundles.id', '=', 'order_lines.bundle_id')
+            ->groupBy('bundles.id', 'bundles.name', 'bundles.photo_path')->orderByRaw("$revenue desc, bundles.id")
+            ->selectRaw("bundles.id, bundles.name, bundles.photo_path, round(sum(order_lines.qty::numeric / order_lines.bundle_units)) as qty, $revenue as revenue")->get()
+            ->map($this->ranked(...))->all();
+    }
+
+    /** Top 5 menu items from the order lines of paid orders. */
     private function topItems(array $w, string $by): array
     {
         $revenue = 'sum(order_lines.qty * order_lines.unit_price - order_lines.discount_amount)';
 
-        return DB::table('order_lines')->join('payments', 'payments.id', '=', 'order_lines.payment_id')->join('orders', 'orders.id', '=', 'order_lines.order_id')->join('menu_items', 'menu_items.id', '=', 'order_lines.menu_item_id')
-            ->whereNull('order_lines.voided_at')->whereNull('payments.refunded_at')->where('orders.status', '!=', 'voided')
-            ->where('payments.created_at', '>=', $w[0])->where('payments.created_at', '<', $w[1])
+        return $this->soldLines($w)->join('menu_items', 'menu_items.id', '=', 'order_lines.menu_item_id')
             ->groupBy('menu_items.id', 'menu_items.name', 'menu_items.photo_path')->orderByRaw($by === 'qty' ? 'sum(order_lines.qty) desc, menu_items.id' : "$revenue desc, menu_items.id")->limit(5)
             ->selectRaw("menu_items.id, menu_items.name, menu_items.photo_path, sum(order_lines.qty) as qty, $revenue as revenue")->get()
-            ->map(fn ($i) => ['id' => $i->id, 'name' => $i->name, 'qty' => (int) $i->qty, 'revenue' => (int) $i->revenue, 'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null])->all();
+            ->map($this->ranked(...))->all();
+    }
+
+    private function ranked(object $i): array
+    {
+        return ['id' => $i->id, 'name' => $i->name, 'qty' => (int) $i->qty, 'revenue' => (int) $i->revenue, 'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null];
     }
 }

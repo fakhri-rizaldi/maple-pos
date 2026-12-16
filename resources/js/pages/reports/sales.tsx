@@ -25,6 +25,7 @@ type Props = {
     methods: { name: string; total: number; share: number }[];
     chart: Point[];
     top_items: { qty: Item[]; revenue: Item[] };
+    bundles: Item[];
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -282,7 +283,48 @@ function Row({ label, value, strong, minus }: { label: string; value: number; st
     );
 }
 
-export default function SalesReport({ today, filters, range, previous, kpis, breakdown, methods, chart, top_items }: Props) {
+/** Ranked table of what was sold: the top items, and every bundle. */
+function Ranking({ label, rows }: { label: 'Item' | 'Bundle'; rows: Item[] }) {
+    return (
+        <table className="w-full table-fixed">
+            <colgroup>
+                <col className="w-7" />
+                <col />
+                <col className="w-[102px] max-sm:w-[68px]" />
+                <col className="w-[122px] max-sm:w-[92px]" />
+                <col className="w-[74px] max-sm:w-0" />
+            </colgroup>
+            <thead>
+                <tr className="border-b border-border text-caption text-muted-foreground">
+                    <th className="px-1 pb-[7px] text-left font-normal">#</th>
+                    <th className="pb-[7px] pl-3 text-left font-normal">{label}</th>
+                    <th className="pr-3 pb-[7px] text-right font-normal">Qty sold</th>
+                    <th className="pr-3 pb-[7px] text-right font-normal">Net sales</th>
+                    <th aria-hidden />
+                </tr>
+            </thead>
+            <tbody>
+                <tr aria-hidden className="h-2" />
+                {rows.map((it, i) => (
+                    <tr key={it.id} className="h-12">
+                        <td className="px-1 text-body text-link">{i + 1}</td>
+                        <td className="pl-3">
+                            <div className="flex items-center gap-3">
+                                <MenuPhoto src={it.photo_url} category={label} iconSize={16} className="size-8 rounded-lg" />
+                                <span className="truncate text-[14px] leading-5">{it.name}</span>
+                            </div>
+                        </td>
+                        <td className="pr-3 text-right text-body">{it.qty}</td>
+                        <td className="pr-3 text-right text-body">{jt(it.revenue)}</td>
+                        <td aria-hidden />
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    );
+}
+
+export default function SalesReport({ today, filters, range, previous, kpis, breakdown, methods, chart, top_items, bundles }: Props) {
     const [by, setBy] = useState<'qty' | 'revenue'>('qty');
     const items = top_items[by];
 
@@ -356,44 +398,10 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                         {items.length === 0 ? (
                             <EmptyState kind="no-results" title="No items" description="Nothing was sold in this period." />
                         ) : (
-                            <table className="w-full table-fixed">
-                                <colgroup>
-                                    <col className="w-7" />
-                                    <col />
-                                    <col className="w-[102px]" />
-                                    <col className="w-[122px]" />
-                                    <col className="w-[74px]" />
-                                </colgroup>
-                                <thead>
-                                    <tr className="border-b border-border text-caption text-muted-foreground">
-                                        <th className="px-1 pb-[7px] text-left font-normal">#</th>
-                                        <th className="pb-[7px] pl-3 text-left font-normal">Item</th>
-                                        <th className="pr-3 pb-[7px] text-right font-normal">Qty sold</th>
-                                        <th className="pr-3 pb-[7px] text-right font-normal">Net sales</th>
-                                        <th aria-hidden />
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr aria-hidden className="h-2" />
-                                    {items.map((it, i) => (
-                                        <tr key={it.id} className="h-12">
-                                            <td className="px-1 text-body text-link">{i + 1}</td>
-                                            <td className="pl-3">
-                                                <div className="flex items-center gap-3">
-                                                    <MenuPhoto src={it.photo_url} iconSize={16} className="size-8 rounded-lg" />
-                                                    <span className="truncate text-[14px] leading-5">{it.name}</span>
-                                                </div>
-                                            </td>
-                                            <td className="pr-3 text-right text-body">{it.qty}</td>
-                                            <td className="pr-3 text-right text-body">{jt(it.revenue)}</td>
-                                            <td aria-hidden />
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                            <Ranking label="Item" rows={items} />
                         )}
                     </Card>
-                    <Card title="Sales breakdown">
+                    <Card title="Sales breakdown" className={cn(bundles.length > 0 && 'xl:row-span-2')}>
                         <div className="flex flex-col">
                             <Row label="Gross sales" value={breakdown.gross} />
                             <Row label="Discounts" value={breakdown.discounts} minus />
@@ -409,6 +417,11 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                             <span className="flex-1">Refunds {kpis.refunds.count} · {formatRupiah(kpis.refunds.value)}</span>
                         </div>
                     </Card>
+                    {bundles.length > 0 && (
+                        <Card title="Bundles" aside={<span className="text-caption text-muted-foreground">The items inside also count in Top items</span>}>
+                            <Ranking label="Bundle" rows={bundles} />
+                        </Card>
+                    )}
                 </div>
             </div>
         </>

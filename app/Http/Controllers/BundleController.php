@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Throwable;
 
-/** Bundle admin. The list is Bundles::listing(); the Menu List page (Task 2) renders it. */
+/** Bundle admin. The list is Bundles::listing(); MenuItemController::index renders it. */
 class BundleController extends Controller
 {
     public function store(Request $request): RedirectResponse

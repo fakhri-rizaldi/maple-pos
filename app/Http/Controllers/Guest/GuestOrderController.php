@@ -11,6 +11,7 @@ use App\Models\OrderLine;
 use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
+use App\Services\Bundles;
 use App\Services\OpeningHours;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +37,7 @@ class GuestOrderController extends Controller
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
+            'bundles' => Bundles::sellable('qr'),
             'categories' => $categories->map(fn (MenuCategory $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
@@ -101,7 +103,7 @@ class GuestOrderController extends Controller
                 'number' => $order->number,
                 'status' => $order->status,
                 'reject_reason' => $order->reject_reason,
-                'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note'))->values(),
+                'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
         ]);
     }
@@ -116,7 +118,7 @@ class GuestOrderController extends Controller
             : collect();
 
         return response()->json([
-            'lines' => $lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note'))->values(),
+            'lines' => $lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
         ]);
     }

@@ -54,7 +54,7 @@ class Bundles
 
         return array_map(fn ($u, $share) => [
             'menu_item_id' => $u[0]->id, 'qty' => $qty, 'choice_ids' => $u[1], 'unit_price' => $share,
-            'bundle_id' => $b->id, 'bundle_name' => $b->name, 'bundle_group' => $group,
+            'bundle_id' => $b->id, 'bundle_name' => $b->name, 'bundle_group' => $group, 'bundle_units' => count($units),
         ], $units, $shares);
     }
 
@@ -128,7 +128,7 @@ class Bundles
 
     private static function load()
     {
-        return Bundle::with('items.menuItem.optionGroups.choices', 'items.menuItem.recipeLines', 'groups.options.menuItem.optionGroups.choices')->orderBy('name')->get();
+        return Bundle::with('items.menuItem.optionGroups.choices', 'items.menuItem.recipeLines', 'groups.options.menuItem.optionGroups.choices')->orderBy('id')->get();
     }
 
     private static function rows($bundles): array

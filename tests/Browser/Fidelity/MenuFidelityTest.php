@@ -30,3 +30,11 @@ it('matches the design: edit item, details', function () {
 it('matches the design: edit item, recipe', function () {
     Fidelity::assertMatches(menuList('menu-edit-recipe')->click('[aria-label="Edit Cheese Burger"]')->click('role=tab[name="Recipe"]'), 'menu-edit-recipe');
 });
+
+it('matches the design: bundles', function () {
+    Fidelity::assertMatches(menuList('menu-bundles')->click('role=tab[name=/Bundles/]')->hover('tr:has-text("Game Night for 2")'), 'menu-bundles');
+});
+
+it('matches the design: edit bundle panel', function () {
+    Fidelity::assertMatches(menuList('menu-edit-bundle')->click('role=tab[name=/Bundles/]')->click('[aria-label="Edit Game Night for 2"]')->assertSee('Edit bundle'), 'menu-edit-bundle');
+});

@@ -1,5 +1,7 @@
 import { CheckCircleIcon, CheckIcon, ClockIcon, EditIcon, FlameIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { lineRows } from '@/lib/bundles';
+import type { BundleTag } from '@/lib/bundles';
 import { cn } from '@/lib/utils';
 
 export type Ticket = {
@@ -12,7 +14,7 @@ export type Ticket = {
     pickup_number: string | null;
     since: string;
     late: boolean;
-    lines: { id: number; name: string; qty: number; note: string | null; options: string[] }[];
+    lines: (BundleTag & { id: number; name: string; qty: number; note: string | null; options: string[] })[];
 };
 
 const ACTION = { pending: { label: 'Start', to: 'cooking', icon: FlameIcon }, cooking: { label: 'Ready', to: 'ready', icon: CheckIcon } } as const;
@@ -54,11 +56,13 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
                     </span>
                 </header>
                 <ul className="flex flex-col text-[16px] leading-[26px] font-medium">
-                    {ticket.lines.map((l) => (
-                        <li key={l.id}>
+                    {lineRows(ticket.lines, () => 0).map(({ line: l, ...r }) => l ? (
+                        <li key={r.key} className={cn(r.child && 'border-l-2 border-maple-200 pl-2.5')}>
                             <span className="whitespace-pre">{l.qty}x  {l.name}</span>
                             {l.options.length > 0 && <p className="text-body-sm leading-5 text-muted-foreground">{l.options.join(' · ')}</p>}
                         </li>
+                    ) : (
+                        <li key={r.key} className="mt-1 text-caption text-muted-foreground">{r.name}</li>
                     ))}
                 </ul>
                 {notes.map((l) => (

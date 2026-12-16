@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Tabs } from '@/components/ui/tabs';
+import { lineRows } from '@/lib/bundles';
+import { cn } from '@/lib/utils';
 import type { OrderCard } from '@/types/pos';
 import { placeOf, timeOf } from '@/types/pos';
 
@@ -43,7 +45,7 @@ function ReadyCard({ order }: { order: OrderCard }) {
                 </div>
             </div>
             <ul className="text-body">
-                {order.lines.map((l) => <li key={l.id} className="whitespace-pre">{l.qty}x  {l.name}</li>)}
+                {lineRows(order.lines, () => 0).map((r) => <li key={r.key} className={cn('whitespace-pre', r.child && 'pl-6 text-subtle-foreground')}>{r.qty}x  {r.name}</li>)}
             </ul>
             {takeaway && (
                 <p className="flex items-center gap-2 rounded-md bg-primary-soft px-3 py-2 text-body-sm text-accent-foreground">

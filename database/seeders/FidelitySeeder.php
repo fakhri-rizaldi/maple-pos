@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Attendance;
 use App\Models\AttendanceDayChange;
 use App\Models\Bill;
+use App\Models\Bundle;
 use App\Models\Customer;
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
@@ -65,6 +66,7 @@ class FidelitySeeder extends Seeder
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17)), // T-018 as in the design
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
+            'menu-bundles', 'menu-edit-bundle' => self::bundles(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
             'opname-list', 'opname-count', 'opname-review' => self::opname(),
             'goods-receipts-all', 'goods-receipts-new' => self::stock(false),
@@ -875,6 +877,58 @@ class FidelitySeeder extends Seeder
             'Iced Orange' => '2026-12-08 10:00', 'French Fries' => '2026-12-08 10:00', 'Garden Salad' => '2026-12-07 10:00', 'Strawberry Cupcake' => '2026-12-10 14:10'];
         foreach ($updated as $name => $at) {
             MenuItem::where('name', $name)->update(['updated_at' => CarbonImmutable::parse($at, 'Asia/Jakarta'), 'is_available' => ! in_array($name, ['Margherita Pizza', 'Strawberry Cupcake'])]);
+        }
+    }
+
+    /**
+     * The Bundles tab on the same menu: the design's four bundles. Each item costs one made-up ingredient (Rp 1 a piece) so the margins come out at 64, 63, 65
+     * and 68%, and Game Night at the design's Rp 36.400. All are in order history, so the panel offers Deactivate only, as in the design.
+     */
+    private static function bundles(): void
+    {
+        self::menu();
+        foreach (['Lemon Tea' => 25000, 'Mineral Water' => 25000, 'Iced Coffee' => 30000, 'Milkshake' => 25000] as $name => $price) {
+            MenuItem::where('name', 'like', 'Drinks sample%')->orderBy('id')->first()->update(['name' => $name, 'price' => $price]);
+        }
+        MenuItem::where('name', 'like', 'Drinks sample%')->update(['menu_category_id' => MenuCategory::firstWhere('name', 'Food')->id]); // the design offers five drinks
+        MenuItem::query()->update(['is_available' => true]);
+        $rupiah = Ingredient::create(['name' => 'Rupiah', 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);
+        $rupiah->forceFill(['stock_qty' => 1_000_000, 'avg_cost' => 1])->save();
+        $cost = ['Cheese Burger' => 13800, 'Margherita Pizza' => 16000, 'French Fries' => 8400, 'Strawberry Cupcake' => 9750, 'Chicken Biryani' => 15200, 'Iced Orange' => 6000, 'Lemon Tea' => 6000, 'Mineral Water' => 6000, 'Iced Coffee' => 6000];
+        foreach ($cost as $name => $qty) {
+            $item = MenuItem::firstWhere('name', $name);
+            $item->recipeLines()->delete();
+            $item->recipeLines()->create(['ingredient_id' => $rupiah->id, 'qty' => $qty, 'unit_id' => $rupiah->base_unit_id, 'base_qty' => $qty]);
+        }
+        $id = fn (string $name) => MenuItem::firstWhere('name', $name)->id;
+        $drinks = [['Iced Orange', 0], ['Lemon Tea', 0], ['Mineral Water', 0], ['Iced Coffee', 5000]];
+        $make = function (string $name, int $price, string $photo, array $items, ?array $group = null, array $over = []) use ($id, $drinks) {
+            $b = Bundle::create($over + ['name' => $name, 'price' => $price, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+            $source = base_path("../maple-design-system-work/assets/$photo.png");
+            is_file($source) && Storage::disk('public')->put("bundles/$photo.png", file_get_contents($source)) && $b->forceFill(['photo_path' => "bundles/$photo.png"])->save();
+            foreach ($items as [$qty, $dish]) {
+                $b->items()->create(['menu_item_id' => $id($dish), 'qty' => $qty]);
+            }
+            if ($group) {
+                $g = $b->groups()->create(['name' => $group[0], 'pick' => $group[1], 'sort' => 0]);
+                foreach ($drinks as $i => [$drink, $upcharge]) {
+                    $g->options()->create(['menu_item_id' => $id($drink), 'upcharge' => $upcharge, 'sort' => $i]);
+                }
+            }
+
+            return $b;
+        };
+        $bundles = [
+            $make('Burger + Iced Orange', 55000, 'food-burger', [[1, 'Cheese Burger'], [1, 'Iced Orange']]),
+            $make('Game Night for 2', 99000, 'food-pizza', [[1, 'Margherita Pizza'], [1, 'French Fries']], ['Drinks', 2], ['days' => [6, 7], 'show_banner' => true]),
+            $make('Sweet Break', 45000, 'cat-dessert', [[1, 'Strawberry Cupcake']], ['Drink', 1], ['starts_at' => '14:00', 'ends_at' => '17:00']),
+            $make('Family Feast', 220000, 'food-biryani', [[2, 'Chicken Biryani'], [1, 'Margherita Pizza']], ['Drinks', 4], ['starts_on' => '2026-12-24', 'ends_on' => '2026-12-26']),
+        ];
+        $bill = Bill::forceCreate(['number' => 'FB-B1', 'type' => 'takeaway', 'guest_name' => 'Dimas', 'status' => 'paid', 'business_date' => '2026-12-09', 'opened_at' => now()->subDay()]);
+        $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => '#MK1', 'source' => 'cashier', 'status' => 'picked_up']);
+        foreach ($bundles as $b) {
+            $order->lines()->forceCreate(['menu_item_id' => $id('Iced Orange'), 'name' => 'Iced Orange', 'qty' => 1, 'unit_price' => $b->price, 'options' => [], 'choice_ids' => [],
+                'bundle_id' => $b->id, 'bundle_name' => $b->name, 'bundle_group' => (string) Str::uuid(), 'bundle_units' => 1]);
         }
     }
 

@@ -1,4 +1,4 @@
-import { CakeSlice, Coffee, CupSoda, Pizza, Popcorn, Sandwich } from 'lucide-react';
+import { CakeSlice, Coffee, CupSoda, Package, Pizza, Popcorn, Sandwich } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { UtensilsIcon } from '@/components/icons';
 import { cn } from '@/lib/utils';
@@ -7,6 +7,7 @@ type Icon = ComponentType<{ size?: number; className?: string }>;
 
 // Categories are free text (Parameters), so the icon follows the words in the name, in English and Indonesian; the first match wins.
 const ICONS: [RegExp, Icon][] = [
+    [/bundle|\bpaket\b/i, Package],
     [/coffee|kopi|espresso/i, Coffee],
     [/drink|beverage|minum|juice|\bjus\b|\btea\b|\bteh\b|mocktail/i, CupSoda],
     [/dessert|cake|\bkue\b|sweet|manis|ice cream|es krim|pastry|bakery/i, CakeSlice],

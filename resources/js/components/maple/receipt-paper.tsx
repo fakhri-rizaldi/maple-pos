@@ -1,7 +1,9 @@
 import { Logo } from '@/components/maple/logo';
+import { lineRows } from '@/lib/bundles';
+import type { BundleTag } from '@/lib/bundles';
 import { formatRupiah } from '@/lib/money';
 
-export type ReceiptLine = { name: string; qty: number; unit_price: number; options: string[]; discount: number; total: number };
+export type ReceiptLine = BundleTag & { name: string; qty: number; unit_price: number; options: string[]; discount: number; total: number };
 export type ReceiptData = {
     bill_number: string;
     orders: string[];
@@ -24,6 +26,16 @@ export type ReceiptData = {
 export type ReceiptOutlet = { name: string; address: string; phone: string; whatsapp?: string; instagram: string; logo_url: string | null };
 
 const n = (v: number) => v.toLocaleString('id-ID');
+
+/** What the paper lists, on screen and in ESC/POS: a bundle with its price and discount once, its items as names only. */
+export const receiptRows = (lines: ReceiptLine[]) =>
+    lineRows(lines, (l) => l.qty * l.unit_price).map((r) => ({
+        ...r,
+        options: r.line?.options ?? [],
+        discount: r.child ? 0 : r.lines.reduce((sum, l) => sum + l.discount, 0),
+        // Part of a split bundle may not divide into whole rupiah: then the quantity stands alone.
+        count: r.amount !== null && r.amount % r.qty === 0 ? `${r.qty} x ${n(r.amount / r.qty)}` : `${r.qty} x`,
+    }));
 
 function Cols({ a, b, strong }: { a: string; b: string; strong?: boolean }) {
     return (
@@ -54,11 +66,13 @@ export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, taxLabel 
             {r.cashier && <Cols a="Cashier" b={r.cashier} />}
             {r.table ? <Cols a="Table" b={`${r.table} · ${r.guest_name}`} /> : <Cols a="Takeaway" b={`${r.pickup_number ?? ''} · ${r.guest_name}`} />}
             <Rule />
-            {r.lines.map((l, i) => (
-                <div key={i} className="flex w-full flex-col">
+            {receiptRows(r.lines).map((l) => l.amount === null ? (
+                <span key={l.key} className="-mt-1 w-full pl-3 text-caption">{l.qty} x {l.name}{l.options.length > 0 && ` · ${l.options.join(', ')}`}</span>
+            ) : (
+                <div key={l.key} className="flex w-full flex-col">
                     <strong className="text-body-strong">{l.name}</strong>
                     {l.options.length > 0 && <span className="text-caption">{l.options.join(', ')}</span>}
-                    <Cols a={`${l.qty} x ${n(l.unit_price)}`} b={n(l.qty * l.unit_price)} />
+                    <Cols a={l.count} b={n(l.amount)} />
                     {l.discount > 0 && <Cols a="Discount" b={`-${n(l.discount)}`} />}
                 </div>
             ))}

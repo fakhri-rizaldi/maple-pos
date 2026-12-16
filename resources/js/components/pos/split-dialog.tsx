@@ -149,7 +149,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                         <hr className="border-border" />
                         {q ? (
                             <>
-                                {mine.map((u) => <Row key={`${u.line.id}-${u.i}`} label={`${u.line.name} (${nth(u)})`} amount={u.line.unit_price} />)}
+                                {mine.map((u) => <Row key={`${u.line.id}-${u.i}`} label={<>{u.line.name} ({nth(u)}){u.line.bundle_name && <span className="block text-caption text-muted-foreground">{u.line.bundle_name}</span>}</>} amount={u.line.unit_price} />)}
                                 {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} />}
                                 <Row label={`Tax ${rates.tax}%`} amount={q.tax} />
                                 {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed />}
@@ -253,7 +253,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                             <MenuPhoto {...photos[u.line.menu_item_id]} className="size-10 rounded-xl" />
                             <div className="min-w-0 flex-1">
                                 <p className="text-body-strong">{u.line.name}</p>
-                                <p className="text-caption text-muted-foreground">{nth(u)} · {formatRupiah(u.line.unit_price)}</p>
+                                <p className="text-caption text-muted-foreground">{nth(u)} · {formatRupiah(u.line.unit_price)}{u.line.bundle_name && ` · ${u.line.bundle_name}`}</p>
                             </div>
                             <div className="flex gap-1.5">
                                 {guests.map((g) => (
