@@ -20,7 +20,7 @@ class AccessController extends Controller
             'groups' => collect(PermissionSeeder::PERMISSIONS)->map(fn ($perms) => collect($perms)
                 ->map(fn ($p, $key) => ['key' => $key, 'label' => $p[0], 'description' => $p[1]])->values())->all(),
             'roles' => Role::with('permissions')->withCount('users')->orderByRaw("name = 'Owner' desc")->orderBy('id')->get()
-                ->map(fn (Role $r) => ['name' => $r->name, 'users' => $r->users_count, 'permissions' => $r->permissions->pluck('name')->all()]),
+                ->map(fn (Role $r) => ['name' => $r->name, 'description' => $r->description, 'users' => $r->users_count, 'permissions' => $r->permissions->pluck('name')->all()]),
         ]);
     }
 
@@ -65,6 +65,7 @@ class AccessController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:40', Rule::unique('roles', 'name')],
+            'description' => ['nullable', 'string', 'max:120'],
             'copy_from' => ['nullable', Rule::exists('roles', 'name')],
         ]);
 
@@ -72,6 +73,7 @@ class AccessController extends Controller
         abort_if($source && ! $request->user()->canGrant($source), 403);
 
         $role = Role::create(['name' => $data['name']]);
+        $role->forceFill(['description' => ($data['description'] ?? null) ?: null])->save();
         $source && $role->syncPermissions($source->permissions);
         Audit::log('access.changed', $role, ['role' => $role->name, 'created' => true, 'copy_from' => $data['copy_from'] ?? null]);
 

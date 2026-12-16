@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccessController;
+use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WasteController;
+use App\Http\Middleware\EnsurePinIsOwn;
 use App\Http\Middleware\EnsureUserCanSignIn;
 use Illuminate\Support\Facades\Route;
 
@@ -56,7 +58,13 @@ Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(funct
 
 Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
+// The only pages open to a user who must still choose their own PIN (plus logout above).
 Route::middleware(['auth', EnsureUserCanSignIn::class])->group(function () {
+    Route::get('choose-pin', [ChoosePinController::class, 'create'])->name('pin.choose');
+    Route::post('choose-pin', [ChoosePinController::class, 'store'])->middleware('throttle:10,1')->name('pin.choose.store');
+});
+
+Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::middleware('can:pos.shift')->group(function () {
         Route::get('shifts', ShiftLogController::class)->name('shifts.index');

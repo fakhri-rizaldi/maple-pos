@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { ChevronUpIcon } from '@/components/icons';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSidebar } from '@/components/ui/sidebar';
 import { UserMenuContent } from '@/components/user-menu-content';
@@ -21,6 +21,7 @@ export function NavUser() {
                 aria-label={`Account menu for ${user.name}`}
             >
                 <Avatar size="md">
+                    {user.avatar && <AvatarImage src={user.avatar} alt="" />}
                     <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                 </Avatar>
                 <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden" data-test="header-user">

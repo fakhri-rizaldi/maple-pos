@@ -2341,12 +2341,6 @@
     36
    ],
    [
-    831,
-    366,
-    140,
-    462
-   ],
-   [
     30,
     131,
     208,
@@ -2359,18 +2353,6 @@
     42
    ],
    [
-    671,
-    366,
-    160,
-    462
-   ],
-   [
-    1111,
-    366,
-    185,
-    462
-   ],
-   [
     565,
     177,
     275,
@@ -2380,12 +2362,9 @@
   "threshold": 0.01,
   "mask_notes": [
    "header bell (400816)",
-   "users default-shift column (400885)",
    "sidebar nav list (band; later-module items shift the rest) (400690)",
-   "user avatar photo (no avatar feature)",
-   "users phone column (no phone field)",
-   "users last sign-in column (no sign-in tracking)",
-   "users 'On shift now' card (no attendance feature)"
+   "avatar photo in the design header (the sample user has none)",
+   "users 'On shift now' card (attendance arrives with Phase 3b Task 2)"
   ]
  },
  "users-edit": {
@@ -2406,28 +2385,10 @@
     36
    ],
    [
-    831,
-    366,
-    140,
-    462
-   ],
-   [
-    1186,
-    325,
-    226,
-    64
-   ],
-   [
     948,
     405,
     170,
     64
-   ],
-   [
-    1130,
-    405,
-    282,
-    70
    ],
    [
     30,
@@ -2442,50 +2403,19 @@
     42
    ],
    [
-    671,
-    366,
-    160,
-    462
-   ],
-   [
-    1111,
-    366,
-    185,
-    462
-   ],
-   [
     565,
     177,
     275,
     95
-   ],
-   [
-    1284,
-    106,
-    130,
-    30
-   ],
-   [
-    1186,
-    243,
-    226,
-    68
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (401221)",
-   "users default-shift column (401288)",
-   "users default shift (401554)",
-   "users effective from (401562)",
-   "users days off (401571)",
+   "users effective-from date (date input, renders the browser format)",
    "sidebar nav list (band; later-module items shift the rest) (401101)",
-   "user avatar photo (no avatar feature)",
-   "users phone column (no phone field)",
-   "users last sign-in column (no sign-in tracking)",
-   "users 'On shift now' card (no attendance feature)",
-   "users upload photo button (no photo upload)",
-   "users phone field (no phone)"
+   "avatar photo in the design header (the sample user has none)",
+   "users 'On shift now' card (attendance arrives with Phase 3b Task 2)"
   ]
  },
  "users-reset-pin": {
@@ -2506,12 +2436,6 @@
     36
    ],
    [
-    831,
-    366,
-    140,
-    462
-   ],
-   [
     30,
     131,
     208,
@@ -2524,40 +2448,18 @@
     42
    ],
    [
-    671,
-    366,
-    160,
-    462
-   ],
-   [
-    1111,
-    366,
-    185,
-    462
-   ],
-   [
     565,
     177,
     275,
     95
-   ],
-   [
-    508,
-    361,
-    424,
-    26
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (401751)",
-   "users default-shift column (401818)",
    "sidebar nav list (band; later-module items shift the rest) (401631)",
-   "user avatar photo (no avatar feature)",
-   "users phone column (no phone field)",
-   "users last sign-in column (no sign-in tracking)",
-   "users 'On shift now' card (no attendance feature)",
-   "'choose own PIN at next sign in' checkbox (feature not built)"
+   "avatar photo in the design header (the sample user has none)",
+   "users 'On shift now' card (attendance arrives with Phase 3b Task 2)"
   ]
  },
  "access-roles": {
@@ -2588,26 +2490,13 @@
     28,
     42,
     42
-   ],
-   [
-    677,
-    222,
-    340,
-    16
-   ],
-   [
-    1065,
-    222,
-    340,
-    16
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (431556)",
    "sidebar nav list (band; later-module items shift the rest) (431430)",
-   "user avatar photo (no avatar feature)",
-   "role descriptions (roles have no description)"
+   "avatar photo in the design header (the sample user has none)"
   ]
  },
  "access-add-role": {
@@ -2638,34 +2527,13 @@
     28,
     42,
     42
-   ],
-   [
-    677,
-    222,
-    340,
-    16
-   ],
-   [
-    1065,
-    222,
-    340,
-    16
-   ],
-   [
-    488,
-    243,
-    464,
-    55
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
    "header bell (432429)",
    "sidebar nav list (band; later-module items shift the rest) (432309)",
-   "user avatar photo (no avatar feature)",
-   "role descriptions (roles have no description)",
-   "role descriptions (roles have no description)",
-   "add role description field (no role description)"
+   "avatar photo in the design header (the sample user has none)"
   ]
  },
  "tables-all": {

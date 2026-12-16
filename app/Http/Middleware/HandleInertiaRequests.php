@@ -44,6 +44,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user() ? [
                     ...$request->user()->only('id', 'name', 'username'),
+                    'avatar' => $request->user()->photoUrl(),
                     'role' => $request->user()->roles->first()?->name,
                     'permissions' => $request->user()->getAllPermissions()->pluck('name')->all(),
                 ] : null,

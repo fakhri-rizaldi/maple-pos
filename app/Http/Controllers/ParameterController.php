@@ -34,8 +34,8 @@ class ParameterController extends Controller
                 'units' => Unit::count(), 'menu_categories' => MenuCategory::count(), default => (int) ($param[$key] ?? 0),
             }];
         }
-        // Stock, Sales, Purchasing in that order.
-        $sections = collect(['Stock', 'Sales', 'Purchasing'])->map(fn ($s) => ['title' => $s, 'groups' => $sections[$s]])->all();
+        // Stock, Sales, Staff, Purchasing in that order.
+        $sections = collect(['Stock', 'Sales', 'Staff', 'Purchasing'])->map(fn ($s) => ['title' => $s, 'groups' => $sections[$s]])->all();
 
         return Inertia::render('parameters/index', [
             'sections' => $sections,
@@ -234,6 +234,15 @@ class ParameterController extends Controller
             'name' => ['required', 'string', 'max:100', Rule::unique('parameter_values', 'name')->where('group', $group)->ignore($value)],
             'is_active' => ['required', 'boolean'],
         ]);
+
+        if ($group === 'shift_template') {
+            // Stored as "08:00–16:00" whatever dash was typed; the staff schedule reads the times from the name.
+            $times = ParameterValue::shiftTimes($data['name']) ?? throw ValidationException::withMessages(['name' => 'Use start–end times like 08:00–16:00 (24-hour).']);
+            $data['name'] = $times[0].'–'.$times[1];
+            if (ParameterValue::where(['group' => $group, 'name' => $data['name']])->whereKeyNot($value?->id)->exists()) {
+                throw ValidationException::withMessages(['name' => 'This shift already exists.']);
+            }
+        }
 
         return $group === 'payment_term' ? $data + ['meta' => ['days' => ParameterValue::termDays($data['name'])]] : $data;
     }

@@ -859,11 +859,37 @@ class FidelitySeeder extends Seeder
         $fixture->delete();
         $tazrin = User::firstWhere('username', 'tazrin');
         $tazrin->update(['username' => 'tazrin.nahar']);
-        $tazrin->givePermissionTo('master.users', 'settings.access');
+        $tazrin->givePermissionTo('master.users', 'settings.access', 'staff.shifts');
         $tazrin->forceFill(['created_at' => '2026-03-03 09:00:00'])->save();
-        User::firstWhere('username', 'nadia')->forceFill(['failed_pin_attempts' => 5, 'locked_at' => CarbonImmutable::now()->setTime(11, 40)])->save();
+        // Monday 14 Dec 2026, noon: "Today" in the design's last sign-in column and the Effective from date of the edit panel.
+        $now = CarbonImmutable::parse('2026-12-14 12:00', 'Asia/Jakarta');
+        Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
+        User::firstWhere('username', 'nadia')->forceFill(['failed_pin_attempts' => 5, 'locked_at' => $now->setTime(11, 40)])->save();
         if ($withInactive) {
             User::create(['name' => 'Yoga Pratama', 'username' => 'yoga', 'pin' => '123456', 'is_active' => false])->assignRole('Kasir');
         }
+        // username => [phone, shift, days off (ISO), last sign-in]
+        $sample = [
+            'hendra' => ['0811 2233 4455', null, [], '2026-12-14 07:52'],
+            'tazrin.nahar' => ['0812 3456 7890', '08:00–16:00', [1], '2026-12-14 07:58'],
+            'rafi' => ['0813 1111 2222', '16:00–23:00', [], '2026-12-13 15:55'],
+            'nadia' => ['0815 9876 5432', '12:00–20:00', [], '2026-12-14 11:40'],
+            'budi' => ['0817 2468 1357', '08:00–16:00', [], '2026-12-14 07:45'],
+            'sari' => ['0819 1357 2468', '14:00–22:00', [], '2026-12-13 13:50'],
+            'yoga' => ['0821 5555 6666', null, [], '2026-11-01 10:00'],
+        ];
+        foreach ($sample as $username => [$phone, $shift, $off, $lastSignIn]) {
+            if (! $user = User::firstWhere('username', $username)) {
+                continue;
+            }
+            $user->forceFill(['phone' => Customers::normalizePhone($phone), 'last_login_at' => CarbonImmutable::parse($lastSignIn, 'Asia/Jakarta')])->save();
+            if ($shift) {
+                [$start, $end] = ParameterValue::shiftTimes($shift);
+                $user->schedules()->create(['effective_from' => '2026-01-01', 'start' => $start, 'end' => $end, 'days_off' => $off]);
+            }
+        }
+        User::firstWhere('username', 'tazrin.nahar')->forceFill(['pin_changed_at' => CarbonImmutable::parse('2026-11-02 09:00', 'Asia/Jakarta')])->save();
+        User::firstWhere('username', 'yoga')?->forceFill(['deactivated_at' => CarbonImmutable::parse('2026-11-02 09:00', 'Asia/Jakarta')])->save();
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePinIsOwn;
 use App\Http\Middleware\EnsureUserCanSignIn;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -17,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     // Channel auth runs behind the same sign-in checks as staff pages.
-    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['web', 'auth', EnsureUserCanSignIn::class]])
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['web', 'auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class]])
     ->withMiddleware(function (Middleware $middleware): void {
         // Behind Dokploy/Traefik: honour X-Forwarded-* from Docker (private) networks only; TRUSTED_PROXIES=* is an explicit opt-in.
         $proxies = env('TRUSTED_PROXIES') ?: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16';

@@ -136,6 +136,20 @@ it('voids a pending line without an approver and returns its stock', function ()
     expect($order->fresh()->status)->toBe('voided')->and($this->bun->fresh()->stock_qty)->toBe(10.0);
 });
 
+it('refuses an approver who still has a temporary PIN, even with the right PIN', function () {
+    $order = cashierOrder();
+    OrderService::advance($order, 'cooking', $this->dapur);
+    $this->owner->forceFill(['must_change_pin' => true])->save();
+    $void = fn () => $this->actingAs($this->kasir)->post("/orders/{$order->id}/void", ['line_ids' => [$order->lines[0]->id], 'reason' => 'Burnt', 'approver_username' => $this->owner->username, 'approver_pin' => '123456']);
+
+    $void()->assertSessionHasErrors(['approver_pin' => "{$this->owner->name} has a temporary PIN and must choose their own at sign-in before approving."]);
+    expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0);
+
+    $this->owner->forceFill(['must_change_pin' => false])->save();
+    $void()->assertRedirect();
+    expect(OrderLine::sole()->voided_at)->not->toBeNull();
+});
+
 it('voids after cooking only with a valid approver PIN', function () {
     $order = cashierOrder();
     OrderService::advance($order, 'cooking', $this->dapur);

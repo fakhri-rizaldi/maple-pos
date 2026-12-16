@@ -65,7 +65,7 @@ class OrderController extends Controller
         $approver = null;
         if ($afterKitchen) {
             // PIN first (counted and locked like sign in), then the permission: voidLines trusts the approver it gets.
-            $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect');
+            $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect', approver: true);
             abort_unless($approver->is_active && $approver->can('pos.approve_void'), 403, 'This user cannot approve voids');
         }
         OrderService::voidLines($order, $data['line_ids'], $data['reason'], $request->user(), $approver);
