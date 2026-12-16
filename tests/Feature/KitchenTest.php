@@ -21,6 +21,7 @@ beforeEach(function () {
     $this->dapur = $role('Dapur');
     $this->burger = dish('Cheese Burger', [stocked('Bun', 20)->id => 1]);
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    openShift($this->kasir);
 });
 
 function kitchenOrder(string $type = 'dine_in', string $status = 'pending'): Order

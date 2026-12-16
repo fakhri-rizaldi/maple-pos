@@ -108,3 +108,18 @@ it('splits a table bill equally: each guest pays a share, the last share closes 
 
     expect(Payment::pluck('total')->all())->toBe([29_700, 29_700])->and(Bill::firstWhere('type', 'dine_in')->status)->toBe('paid');
 });
+
+it('makes the cashier start a shift on the POS before an order can go to the kitchen', function () {
+    $this->seed(DemoSeeder::class);
+    actingAsDemo('tazrin');
+
+    $page = visit('/pos')->resize(1440, 900)
+        ->assertSee('No shift is open. Start one to take orders.')
+        ->click('button:has-text("Start shift")')
+        ->fill('internal:label="Opening cash in the drawer"i', '500000')
+        ->click('internal:role=dialog >> button:has-text("Clock In")')
+        ->assertDontSee('No shift is open');
+
+    expect(ShiftService::current()->opening_cash)->toBe(500_000);
+    $page->click('button:has-text("Add") >> nth=0')->assertSee('Send to kitchen');
+});

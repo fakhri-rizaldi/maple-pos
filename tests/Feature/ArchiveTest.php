@@ -5,7 +5,6 @@ use App\Models\MenuItem;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\OrderService;
-use App\Services\ShiftService;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -22,6 +21,7 @@ beforeEach(function () {
     $this->bun = stocked('Bun', 20);
     $this->burger = dish('Cheese Burger', [$this->bun->id => 1]);
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    openShift($this->kasir);
 });
 
 function orderOf(MenuItem $item, $by = null)
@@ -79,7 +79,6 @@ it('hides an archived menu item from the POS and the QR menu and refuses new ord
     expect(fn () => orderOf($this->burger))->toThrow(Illuminate\Validation\ValidationException::class);
 
     // The bill that was already open is still payable.
-    ShiftService::open($this->kasir, 0, (string) Str::uuid());
     $this->actingAs($this->kasir)->postJson("/bills/{$open->bill_id}/payments", [
         'idempotency_key' => (string) Str::uuid(), 'line_ids' => $open->lines->modelKeys(), 'line_discounts' => [], 'bill_discount' => null, 'received' => 100000,
     ])->assertRedirect();

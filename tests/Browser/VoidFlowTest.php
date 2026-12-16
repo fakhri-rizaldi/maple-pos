@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Table;
@@ -15,6 +16,7 @@ function burgerAtT2(): array
 
 it('voids a pending line back into stock and a cooking line as waste with a supervisor PIN', function () {
     $this->seed(DemoSeeder::class);
+    openShift(User::firstWhere('username', 'tazrin'));
     $patty = Ingredient::firstWhere('name', 'Beef patty');
     $stock = (float) $patty->stock_qty;
     $tazrin = actingAsDemo('tazrin');

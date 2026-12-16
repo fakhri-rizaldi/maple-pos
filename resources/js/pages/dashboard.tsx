@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from "@inertiajs/react";
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
+import { CashInput, ClockInDialog } from "@/components/maple/clock-in-dialog";
 import { Money } from "@/components/maple/money";
 import { StatCard } from "@/components/maple/stat-card";
 import { Badge } from "@/components/ui/badge";
@@ -50,7 +51,6 @@ type Props = {
     shift: Shift | null;
 };
 
-const QUICK_CASH = [300_000, 500_000, 1_000_000];
 const clock = (iso: string) =>
     new Date(iso)
         .toLocaleTimeString("id-ID", {
@@ -61,34 +61,6 @@ const clock = (iso: string) =>
         .replace(".", ":");
 
 /** Rupiah text box: digits only, shown with dot grouping; the value stays an integer. */
-function CashInput({
-    label,
-    value,
-    onChange,
-    error,
-}: {
-    label: string;
-    value: number | null;
-    onChange: (n: number | null) => void;
-    error?: string;
-}) {
-    return (
-        <Input
-            label={label}
-            inputMode="numeric"
-            placeholder="Rp 0"
-            value={value === null ? "" : formatRupiah(value)}
-            error={error}
-            onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
-                onChange(
-                    digits ? Math.min(Number(digits), 2_000_000_000) : null,
-                );
-            }}
-        />
-    );
-}
-
 const AGO_TONE = { served: "success", picked_up: "success", ready: "success", cooking: "warning", pending: "info", waiting: "neutral", rejected: "danger", voided: "danger" } as const;
 const AGO_LABEL: Record<string, string> = { served: "Completed", picked_up: "Completed", ready: "Ready", cooking: "Cooking", pending: "Pending", waiting: "Waiting", rejected: "Cancelled", voided: "Cancelled" };
 
@@ -363,82 +335,6 @@ function KitchenStrip({ kitchen }: { kitchen: Props["kitchen"] }) {
                 </div>
             ))}
         </section>
-    );
-}
-
-function ClockInDialog({ onClose }: { onClose: () => void }) {
-    const [cash, setCash] = useState<number | null>(null);
-    const [error, setError] = useState<string>();
-    const [sending, setSending] = useState(false);
-    const key = useRef<string | null>(null); // a retry of the same count reuses its key
-
-    const submit = () => {
-        key.current ??= uuid();
-        setSending(true);
-        setError(undefined);
-        router.post(
-            "/shifts",
-            { idempotency_key: key.current, opening_cash: cash },
-            {
-                preserveScroll: true,
-                onSuccess: onClose,
-                onError: (e) =>
-                    setError(e.opening_cash ?? e.shift ?? e.idempotency_key),
-                onFinish: () => setSending(false),
-            },
-        );
-    };
-    const pick = (n: number | null) => {
-        key.current = null;
-        setCash(n);
-    };
-
-    return (
-        <Dialog open onOpenChange={(o) => !o && !sending && onClose()}>
-            <DialogContent className="sm:max-w-[440px]">
-                <DialogHeader>
-                    <DialogTitle>Start shift</DialogTitle>
-                    <DialogDescription>
-                        Count the cash before you start. It is the starting
-                        point for the Close Shift count.
-                    </DialogDescription>
-                </DialogHeader>
-                <CashInput
-                    label="Opening cash in the drawer"
-                    value={cash}
-                    onChange={pick}
-                    error={error}
-                />
-                <div className="flex flex-wrap gap-2">
-                    {QUICK_CASH.map((n) => (
-                        <Button
-                            key={n}
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => pick(n)}
-                        >
-                            {formatRupiah(n)}
-                        </Button>
-                    ))}
-                </div>
-                <DialogFooter>
-                    <Button
-                        variant="secondary"
-                        onClick={onClose}
-                        disabled={sending}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        onClick={submit}
-                        disabled={sending || cash === null}
-                    >
-                        <ClockIcon /> Clock In
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
     );
 }
 

@@ -59,9 +59,9 @@ class FidelitySeeder extends Seeder
             // Table 2's order is still cooking; the test marks it Ready while the page is open.
             'pos-ready-toast' => self::pos(cooking: '#MK10264'),
             'pos-payment-cash' => self::pos(pay: 'cash'),
-            'pos-split-by-item', 'pos-split-pay-share', 'pos-split-all-paid' => tap(self::pos(split: true), fn () => Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // the cashier pays into a shift; Table 4 as five single-unit lines, so each unit goes to its own guest
+            'pos-split-by-item', 'pos-split-pay-share', 'pos-split-all-paid' => self::pos(split: true), // Table 4 as five single-unit lines, so each unit goes to its own guest
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
-            'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17) && Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => CarbonImmutable::now()->subHours(6), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()])), // T-018 as in the design; the cashier has a shift to pay into
+            'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17)), // T-018 as in the design
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
             'opname-list', 'opname-count', 'opname-review' => self::opname(),
@@ -693,6 +693,8 @@ class FidelitySeeder extends Seeder
         Carbon::setTestNow($at('14:36'));
         CarbonImmutable::setTestNow($at('14:36'));
 
+        // Orders and payments need an open shift.
+        Shift::forceCreate(['opened_by' => User::firstWhere('username', 'tazrin.nahar')->id, 'opened_at' => $at('08:30'), 'opening_cash' => 500000, 'idempotency_key' => (string) Str::uuid()]);
         Table::each(fn (Table $t) => $t->update(['name' => 'Table '.substr($t->name, 1)]));
         // The design menu has no French Fries / Garden Salad card and no option groups; order lines keep their own names, so those rows are free to go.
         $stand = MenuItem::firstWhere('name', 'Chicken Biryani')->id;
