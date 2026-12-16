@@ -86,7 +86,7 @@ export function BundleList({ now, bundles, catalog, categories, views }: { now: 
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <div className="flex flex-wrap items-center gap-3">
                         {views}
-                        <SearchBar value={query} onValueChange={setQuery} placeholder="Search bundles..." className="ml-auto w-[240px]" />
+                        <SearchBar value={query} onValueChange={setQuery} placeholder="Search bundles..." className="ml-auto w-[240px] max-sm:w-full" />
                     </div>
                     {shown.length === 0 ? (
                         <EmptyState
@@ -96,17 +96,17 @@ export function BundleList({ now, bundles, catalog, categories, views }: { now: 
                         />
                     ) : (
                         <div className="overflow-hidden rounded-md border border-border">
-                            <Table className="min-w-[820px] table-fixed border-separate border-spacing-0">
+                            <Table className="table-fixed lg:min-w-[820px] border-separate border-spacing-0">
                                 <colgroup>
                                     <col />
                                     {[120, 120, 110, 80, 150, 95, 56].map((w, i) => (
-                                        <col key={i} style={{ width: w }} className={cn(i === 1 && 'max-xl:hidden')} />
+                                        <col key={i} style={{ width: w }} className={cn(i === 1 && 'max-xl:hidden', i < 5 && 'max-lg:hidden')} />
                                     ))}
                                 </colgroup>
                                 <TableHeader>
                                     <TableRow>
                                         {['Bundle', 'Price', 'Normal price', 'Guest saves', 'Margin', 'Available', 'Status'].map((h) => (
-                                            <TableHead key={h} className={cn(cell, h === 'Normal price' && 'max-xl:hidden')}>
+                                            <TableHead key={h} className={cn(cell, h === 'Normal price' && 'max-xl:hidden', !['Bundle', 'Status'].includes(h) && 'max-lg:hidden')}>
                                                 {h}
                                             </TableHead>
                                         ))}
@@ -123,18 +123,20 @@ export function BundleList({ now, bundles, catalog, categories, views }: { now: 
                                             <TableRow key={b.id} className={cn('h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', editing === b && 'bg-secondary')}>
                                                 <TableCell className={cell}>
                                                     <div className="flex items-center gap-3 pr-3">
-                                                        <MenuPhoto src={b.photo_url} category="Bundles" className={cn('size-12 rounded-md', !b.is_active && 'opacity-50')} />
+                                                        <MenuPhoto src={b.photo_url} category="Bundles" className={cn('size-12 rounded-md max-sm:hidden', !b.is_active && 'opacity-50')} />
                                                         <div className="flex min-w-0 flex-col gap-0.5">
-                                                            <div className="truncate text-body-strong">{b.name}</div>
+                                                            <div className="truncate text-body-strong max-sm:whitespace-normal">{b.name}</div>
+                                                            {/* Narrow screens keep name, status and edit; the price and the days move under the name. */}
+                                                            <div className="text-caption whitespace-normal lg:hidden">{formatRupiah(b.price)} · {when(b)}</div>
                                                             <div className="truncate text-caption text-muted-foreground" title={contents(b)}>{contents(b)}</div>
                                                         </div>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className={`${cell} text-body-strong tabular-nums`}>{formatRupiah(b.price)}</TableCell>
+                                                <TableCell className={`${cell} text-body-strong tabular-nums max-lg:hidden`}>{formatRupiah(b.price)}</TableCell>
                                                 <TableCell className={cn(cell, 'tabular-nums text-subtle-foreground max-xl:hidden', f.saves > 0 && 'line-through')}>{formatRupiah(f.normal)}</TableCell>
-                                                <TableCell className={cn(cell, 'tabular-nums', f.saves > 0 ? 'text-success' : 'text-muted-foreground')}>{f.saves > 0 ? formatRupiah(f.saves) : '—'}</TableCell>
-                                                <TableCell className={`${cell} tabular-nums`}>{f.margin === null ? '—' : `${f.margin}%`}</TableCell>
-                                                <TableCell className={`${cell} pr-3! whitespace-normal text-subtle-foreground`}>{when(b)}</TableCell>
+                                                <TableCell className={cn(cell, 'tabular-nums max-lg:hidden', f.saves > 0 ? 'text-success' : 'text-muted-foreground')}>{f.saves > 0 ? formatRupiah(f.saves) : '—'}</TableCell>
+                                                <TableCell className={`${cell} tabular-nums max-lg:hidden`}>{f.margin === null ? '—' : `${f.margin}%`}</TableCell>
+                                                <TableCell className={`${cell} pr-3! whitespace-normal text-subtle-foreground max-lg:hidden`}>{when(b)}</TableCell>
                                                 <TableCell className={cell}>
                                                     <Badge tone={tone}>{label}</Badge>
                                                 </TableCell>

@@ -99,7 +99,7 @@ export function BundleForm({ bundle, catalog, categories, onClose, onDelete }: {
                                     </label>
                                     <span className="min-w-0 flex-1 truncate text-body">{i?.name}{i?.archived && <span className="text-destructive"> · archived, remove it</span>}</span>
                                     <span className="text-caption text-muted-foreground tabular-nums">{formatRupiah(i?.price ?? 0)}</span>
-                                    <button type="button" aria-label={`Remove ${i?.name}`} onClick={() => setData('items', data.items.filter((_, k) => k !== n))} className="grid place-items-center rounded-xs text-muted-foreground outline-none hover:text-destructive focus-visible:ring-3 focus-visible:ring-ring/30"><TrashIcon size={14} /></button>
+                                    <button type="button" aria-label={`Remove ${i?.name}`} onClick={() => setData('items', data.items.filter((_, k) => k !== n))} className="-m-3 grid place-items-center rounded-sm p-3 text-muted-foreground outline-none hover:text-destructive focus-visible:ring-3 focus-visible:ring-ring/30"><TrashIcon size={14} /></button>
                                 </li>
                             );
                         })}

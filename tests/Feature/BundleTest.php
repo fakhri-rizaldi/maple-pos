@@ -52,13 +52,19 @@ function makeBundle(array $over = [], bool $withParts = true): Bundle
     return $b->fresh(); // column defaults
 }
 
+/** Every fixed item of the bundle, with nothing to choose. */
+function fixedPicks(Bundle $b): array
+{
+    return $b->items()->pluck('id')->mapWithKeys(fn ($id) => [$id => []])->all();
+}
+
 /** A bundle request picking the tea (option 2) or the cola (option 1) for its drink group. */
 function comboReq(?Bundle $b = null, int $qty = 1, string $drink = 'tea', array $over = []): array
 {
     $b ??= test()->combo;
     $group = $b->groups->first();
 
-    return $over + ['bundle_id' => $b->id, 'qty' => $qty, 'picks' => ['groups' => [$group->id => [['option_id' => $group->options[$drink === 'tea' ? 1 : 0]->id]]]]];
+    return $over + ['bundle_id' => $b->id, 'qty' => $qty, 'picks' => ['groups' => [$group->id => [['option_id' => $group->options[$drink === 'tea' ? 1 : 0]->id]]], 'choices' => fixedPicks($b)]];
 }
 
 function stockLeft($ingredient): float
@@ -127,7 +133,7 @@ it('prices only from the server: a posted price, extra picks and wrong picks are
         'not an option' => [$group->id => [['option_id' => 999999]]],
     ];
     foreach ($bad as $label => $groups) {
-        expect(fn () => bundleOrder([['bundle_id' => $this->combo->id, 'qty' => 1, 'picks' => ['groups' => $groups]]]))->toThrow(ValidationException::class);
+        expect(fn () => bundleOrder([['bundle_id' => $this->combo->id, 'qty' => 1, 'picks' => ['groups' => $groups, 'choices' => fixedPicks($this->combo)]]]))->toThrow(ValidationException::class);
     }
     expect(OrderLine::count())->toBe(2);
 });
@@ -188,7 +194,7 @@ it('refuses a bundle that turned inactive, left its hours or sold out between ca
         ->toThrow(ValidationException::class, 'not available'); // a guest; the cashier still sells it
 
     $this->colaItem->update(['is_available' => false]);
-    expect(fn () => bundleOrder([comboReq(drink: 'cola')]))->toThrow(ValidationException::class, 'sold out');
+    expect(fn () => bundleOrder([comboReq(drink: 'cola')]))->toThrow(ValidationException::class, 'Combo: Cola is sold out');
     expect(OrderLine::count())->toBe(0);
 });
 
@@ -486,4 +492,45 @@ it('reports bundle sales beside the items inside, also when the bill is split', 
         ->and($report()['bundles'][0])->toMatchArray(['name' => 'Combo', 'qty' => 3, 'revenue' => 159000])
         ->and(collect($report()['top_items']['qty'])->pluck('qty', 'name')->all())->toBe(['Burger' => 3, 'Iced Tea' => 3]);
     expect($this->get('/reports/sales/export')->streamedContent())->toContain("Bundles\n")->toContain('Combo,3,159000');
+});
+
+it('refuses a bundle without choices that was saved between cart and send, also when only the price changed', function () {
+    $b = makeBundle(['name' => 'Plain'], false);
+    $b->items()->create(['menu_item_id' => $this->burger->id, 'qty' => 1]);
+    $req = ['bundle_id' => $b->id, 'qty' => 1, 'picks' => ['groups' => [], 'choices' => fixedPicks($b)]];
+    $save = fn (array $over) => $this->actingAs($this->owner)->put("/bundles/{$b->id}", bundleForm(['name' => 'Plain', 'days' => [1, 2, 3, 4, 5, 6, 7], 'groups' => [], 'items' => [['menu_item_id' => $this->burger->id, 'qty' => 1]], ...$over]))->assertSessionHasNoErrors();
+    $refused = function (array $r) {
+        $errors = [];
+        try {
+            bundleOrder([comboReq(), $r]);
+        } catch (ValidationException $e) {
+            $errors = $e->errors();
+        }
+        expect($errors['bundles.1'] ?? null)->toBe(['Plain has changed'])->and(OrderLine::count())->toBe(0);
+    };
+
+    $save(['price' => 60000]); // only the price
+    $refused($req);
+    $fresh = ['picks' => ['choices' => fixedPicks($b)]] + $req;
+    $save(['price' => 60000, 'items' => [['menu_item_id' => $this->colaItem->id, 'qty' => 1]]]);
+    $refused($fresh);
+    $refused(['picks' => []] + $req); // a fixed item left out
+
+    expect(bundleOrder([['picks' => ['choices' => fixedPicks($b)]] + $req])->lines->sum('unit_price'))->toBe(60000);
+});
+
+it('names the bundle when an item inside is sold out at send time', function () {
+    $this->burger->update(['is_available' => false]);
+    try {
+        bundleOrder([comboReq()]);
+        $errors = [];
+    } catch (ValidationException $e) {
+        $errors = $e->errors();
+    }
+
+    expect($errors)->toBe(['bundles.0' => ['Combo: Burger is sold out']]);
+});
+
+it('looks for bundles in order history for the Menu List only', function () {
+    expect(Bundles::sellable('pos')[0])->not->toHaveKey('referenced')->and(Bundles::listing()[0]['referenced'])->toBeFalse();
 });

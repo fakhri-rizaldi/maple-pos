@@ -20,7 +20,7 @@ class ReceiptController extends Controller
     {
         $bill = $payment->bill->load('diningTable', 'orders');
         $equal = $bill->split_mode === 'equal';
-        $lines = $equal ? collect() : $payment->lines()->with('order:id,number')->get(); // an equal share is not a set of items: one line stands for it
+        $lines = $equal ? collect() : $payment->lines()->with('order:id,number')->orderBy('id')->get(); // an equal share is not a set of items: one line stands for it
         $label = $payment->guest_no ? " · Guest {$payment->guest_no}/{$bill->split_parts}" : '';
         $logo = Setting::get('logo_path');
 

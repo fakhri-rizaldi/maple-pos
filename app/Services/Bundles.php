@@ -19,21 +19,23 @@ class Bundles
      * Lines for OrderService::place, one per unit inside the bundle, each with qty = bundles ordered, sharing one bundle_group.
      * The shares add up to (price + upcharges + option deltas), so a line total sum × qty is exact.
      *
-     * @param  array{groups?: array<int, list<array{option_id: int, choice_ids?: list<int>}>>, choices?: array<int, list<int>>}  $picks  groups: group id → one entry per pick; choices: bundle item id → option choices of that fixed item
+     * @param  array{groups?: array<int, list<array{option_id: int, choice_ids?: list<int>}>>, choices?: array<int, list<int>>}  $picks  groups: group id → one entry per pick; choices: bundle item id → option choices of that fixed item, an empty list when it has none to choose; every fixed item must be there
      * @return list<array<string, mixed>>
      */
     public static function expand(Bundle $b, array $picks, int $qty): array
     {
         $b->load('items.menuItem.optionGroups.choices', 'groups.options.menuItem.optionGroups.choices');
+        $given = $picks['groups'] ?? [];
+        $fixed = $picks['choices'] ?? [];
+        // Every save gives the parts new ids, so a cart from before a save (new contents, or only a new price) never matches.
+        if (array_diff(array_keys($given), $b->groups->modelKeys()) !== [] || array_diff(array_keys($fixed), $b->items->modelKeys()) !== [] || array_diff($b->items->modelKeys(), array_keys($fixed)) !== []) {
+            throw ValidationException::withMessages(['bundles' => "{$b->name} has changed"]);
+        }
         $units = []; // [item, choice ids, upcharge]
         foreach ($b->items as $bi) {
             for ($n = 0; $n < $bi->qty; $n++) {
-                $units[] = [$bi->menuItem, self::ids($picks['choices'][$bi->id] ?? []), 0];
+                $units[] = [$bi->menuItem, self::ids($fixed[$bi->id]), 0];
             }
-        }
-        $given = $picks['groups'] ?? [];
-        if (array_diff(array_keys($given), $b->groups->modelKeys()) !== []) {
-            throw ValidationException::withMessages(['bundles' => "A choice does not belong to {$b->name}"]);
         }
         foreach ($b->groups as $group) {
             $entries = $given[$group->id] ?? [];
@@ -123,7 +125,9 @@ class Bundles
     /** All bundles for the Menu List, with whether an order ever used them. @return list<array<string, mixed>> */
     public static function listing(): array
     {
-        return self::rows(self::load());
+        $used = DB::table('order_lines')->whereNotNull('bundle_id')->distinct()->pluck('bundle_id');
+
+        return array_map(fn (array $b) => $b + ['referenced' => $used->contains($b['id'])], self::rows(self::load()));
     }
 
     private static function load()
@@ -136,7 +140,6 @@ class Bundles
         $out = Availability::soldOutItemIds();
         $stock = Ingredient::pluck('stock_qty', 'id');
         $disabled = Availability::disabledChoiceIds();
-        $used = DB::table('order_lines')->whereNotNull('bundle_id')->distinct()->pluck('bundle_id');
         $item = fn (MenuItem $i) => ['menu_item_id' => $i->id, 'name' => $i->name, 'price' => $i->price, 'allow_notes' => $i->allow_notes,
             'option_groups' => $i->optionGroups->map(fn ($g) => $g->only('id', 'name', 'min_select', 'max_select') + [
                 'choices' => $g->choices->map(fn ($c) => $c->only('id', 'name', 'price_delta') + ['disabled' => in_array($c->id, $disabled, true)])->values(),
@@ -144,7 +147,6 @@ class Bundles
 
         return $bundles->map(fn (Bundle $b) => $b->only('id', 'name', 'description', 'price', 'days', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'show_pos', 'show_qr', 'show_banner', 'is_active') + [
             'photo_url' => $b->photo_path ? Storage::disk('public')->url($b->photo_path) : null,
-            'referenced' => $used->contains($b->id),
             'sold_out' => self::soldOut($b, $out, $stock),
             'items' => $b->items->map(fn ($bi) => ['id' => $bi->id, 'qty' => $bi->qty] + $item($bi->menuItem))->values()->all(),
             'groups' => $b->groups->map(fn ($g) => $g->only('id', 'name', 'pick') + ['options' => $g->options->map(fn ($o) => ['id' => $o->id, 'upcharge' => $o->upcharge,

@@ -19,7 +19,8 @@ export type Bundle = {
     show_banner: boolean;
     is_active: boolean;
     sold_out: boolean;
-    referenced: boolean;
+    /** Only in the Menu List. */
+    referenced?: boolean;
     items: (Part & { id: number; qty: number })[];
     groups: BundleGroup[];
 };
@@ -60,15 +61,25 @@ function parts(b: Bundle, picks: Picks) {
 /** Price of one bundle with these picks; the server recomputes it, this is only for display. */
 export const bundleUnit = (b: Bundle, picks: Picks) => Math.max(0, b.price + parts(b, picks).reduce((n, p) => n + p.extra * p.qty, 0));
 export const takesNote = (b: Bundle, picks: Picks) => parts(b, picks).some((p) => p.allow_notes);
-/** "2x Iced Orange · Less ice" under a bundle in the cart. */
-export const partLines = (item: Item, picks: Picks, qty: number) => parts(item.bundle!, picks).map((p) => `${p.qty * qty}x ${[p.name, p.options.join(', ')].filter(Boolean).join(' · ')}`);
+/** "2x Iced Orange · Less ice" under a bundle in the cart; the same item twice is one row. */
+export function partLines(item: Item, picks: Picks, qty: number) {
+    const counts = new Map<string, number>();
+    for (const p of parts(item.bundle!, picks)) {
+        const text = [p.name, p.options.join(', ')].filter(Boolean).join(' · ');
+        counts.set(text, (counts.get(text) ?? 0) + p.qty * qty);
+    }
+    return [...counts].map(([text, n]) => `${n}x ${text}`);
+}
+
+/** The picks with every fixed item in them, chosen or not: the server compares the ids to see that the bundle was not changed since. */
+const sentPicks = ({ item, picks = noPicks }: CartLine): Picks => ({ ...picks, choices: Object.fromEntries(item.bundle!.items.map((i) => [i.id, picks.choices[i.id] ?? []])) });
 
 /** The order request's `lines` and `bundles` for a cart. */
 export function orderPayload(cart: CartLine[]) {
     const note = (l: CartLine) => (l.item.allow_notes && l.note.trim() ? l.note.trim() : null);
     return {
         lines: cart.filter((l) => !l.item.bundle).map((l) => ({ menu_item_id: l.item.id, qty: l.qty, choice_ids: l.choiceIds, note: note(l) })),
-        bundles: cart.filter((l) => l.item.bundle).map((l) => ({ bundle_id: l.item.bundle!.id, qty: l.qty, picks: l.picks ?? noPicks, note: note(l) })),
+        bundles: cart.filter((l) => l.item.bundle).map((l) => ({ bundle_id: l.item.bundle!.id, qty: l.qty, picks: sentPicks(l), note: note(l) })),
     };
 }
 
@@ -84,21 +95,25 @@ export function orderErrors(errors: Record<string, string>, cart: CartLine[]) {
 
 export type BundleTag = { bundle_group?: string | null; bundle_name?: string | null; /** Units in one bundle. */ bundle_units?: number | null };
 /** One row to show: an ordinary line, a bundle (`bundle`, its total once) or an item under it (`child`, no amount). `lines` holds the order lines behind the row. */
-export type LineRow<T> = { key: string; name: string; qty: number; amount: number | null; bundle: boolean; child: boolean; lines: T[]; line?: T };
+export type LineRow<T> = { key: string; name: string; qty: number; amount: number | null; bundle: boolean; child: boolean; lines: T[]; line?: T; /** Of a bundle: "1x Margherita Pizza, 2x French Fries". */ contents?: string };
+
+const count = (lines: { qty: number }[]) => lines.reduce((n, l) => n + l.qty, 0);
 
 /**
  * Order lines as rows, the lines of one bundle gathered under its name. The total is that of the lines given, so part of a split bundle shows what that
- * part costs. A split cuts a line in two, hence the count from bundle_units.
+ * part costs. A split cuts a line in two, hence the count from bundle_units. The same item twice is one row, unless one was paid and the other not.
  */
-export function lineRows<T extends BundleTag & { name: string; qty: number }>(lines: T[], amount: (l: T) => number): LineRow<T>[] {
+export function lineRows<T extends BundleTag & { name: string; qty: number; options?: unknown; note?: string | null; paid?: boolean }>(lines: T[], amount: (l: T) => number): LineRow<T>[] {
     return lines.flatMap((l, i): LineRow<T>[] => {
         if (!l.bundle_group) return [{ key: `${i}`, name: l.name, qty: l.qty, amount: amount(l), bundle: false, child: false, lines: [l], line: l }];
         const group = lines.filter((x) => x.bundle_group === l.bundle_group);
         if (group[0] !== l) return []; // already under its bundle
-        const units = group.reduce((n, x) => n + x.qty, 0);
+        const same: Record<string, T[]> = {};
+        group.forEach((x) => (same[JSON.stringify([x.name, x.options, x.note, x.paid])] ??= []).push(x));
+        const children = Object.values(same).map((xs, j) => ({ key: `${l.bundle_group}-${j}`, name: xs[0].name, qty: count(xs), amount: null, bundle: false, child: true, lines: xs, line: xs[0] }));
         return [
-            { key: l.bundle_group, name: l.bundle_name ?? 'Bundle', qty: Math.max(Math.ceil(units / (l.bundle_units ?? group.length)), ...group.map((x) => x.qty)), amount: group.reduce((n, x) => n + amount(x), 0), bundle: true, child: false, lines: group },
-            ...group.map((x, j) => ({ key: `${l.bundle_group}-${j}`, name: x.name, qty: x.qty, amount: null, bundle: false, child: true, lines: [x], line: x })),
+            { key: l.bundle_group, name: l.bundle_name ?? 'Bundle', qty: Math.ceil(count(group) / (l.bundle_units ?? group.length)), amount: group.reduce((n, x) => n + amount(x), 0), bundle: true, child: false, lines: group, contents: children.map((c) => `${c.qty}x ${c.name}`).join(', ') },
+            ...children,
         ];
     });
 }

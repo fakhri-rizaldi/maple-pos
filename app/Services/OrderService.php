@@ -336,7 +336,7 @@ class OrderService
         foreach ($bundles as $i => $req) {
             $bundle = Bundle::findOrFail($req['bundle_id']);
             Bundles::available($bundle, $channel) || throw ValidationException::withMessages(["bundles.{$i}.bundle_id" => "{$bundle->name} is not available right now"]);
-            $units = Bundles::expand($bundle, $req['picks'] ?? [], $req['qty']);
+            $units = self::onBundle("bundles.$i", '', fn () => Bundles::expand($bundle, $req['picks'] ?? [], $req['qty']));
             if (filled($req['note'] ?? null)) {
                 // The kitchen reads it once: on the first unit whose item takes notes.
                 $takes = MenuItem::whereKey(array_column($units, 'menu_item_id'))->where('allow_notes', true)->pluck('id');
@@ -352,6 +352,16 @@ class OrderService
         }
 
         return $requests;
+    }
+
+    /** Run a check on one bundle of the request: a refusal comes back under that bundle's key, so the cart can say which one to remove. */
+    private static function onBundle(string $key, string $prefix, callable $check): mixed
+    {
+        try {
+            return $check();
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages([$key => $prefix.$e->getMessage()]);
+        }
     }
 
     /** Price and snapshot one requested line from the database; request prices are never read. */
@@ -373,7 +383,8 @@ class OrderService
             }
         }
         // Sold out, inactive or out-of-stock choices, and stock for this line alone.
-        Availability::assertOrderable($item, $choiceIds, $req['qty']);
+        $check = fn () => Availability::assertOrderable($item, $choiceIds, $req['qty']);
+        isset($req['bundle_name']) ? self::onBundle($key, "{$req['bundle_name']}: ", $check) : $check();
 
         return [
             'item' => $item,

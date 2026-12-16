@@ -38,7 +38,7 @@ function gameNightReq(Bundle $b, int $qty = 1): array
     $orange = $b->items()->with('menuItem.optionGroups.choices')->get()->last();
     $fries = $b->groups->first()->options->first()->id;
 
-    return ['bundle_id' => $b->id, 'qty' => $qty, 'picks' => ['groups' => [$b->groups->first()->id => [['option_id' => $fries], ['option_id' => $fries]]], 'choices' => [$orange->id => [$orange->menuItem->optionGroups[0]->choices[0]->id]]]];
+    return ['bundle_id' => $b->id, 'qty' => $qty, 'picks' => ['groups' => [$b->groups->first()->id => [['option_id' => $fries], ['option_id' => $fries]]], 'choices' => [$b->items()->min('id') => [], $orange->id => [$orange->menuItem->optionGroups[0]->choices[0]->id]]]];
 }
 
 it('creates a bundle in the Menu List, changes it, deactivates and deletes it', function () {
@@ -86,7 +86,7 @@ it('sells a bundle at the POS with its picks, down to the receipt', function () 
         ->assertSee('· Game Night');
     $page->screenshot(false, 'bundle-payment-1440');
     $page->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->click('Print receipt')
-        ->assertSee('1 x Garden Salad')->assertSee('1 x 109.000')->assertSee('PAID');
+        ->assertSee('2 x Garden Salad')->assertSee('1 x 109.000')->assertSee('PAID');
     $page->screenshot(false, 'bundle-receipt-1440');
     $page->assertNoJavaScriptErrors();
 
@@ -132,9 +132,24 @@ it('tells the cashier to remove a bundle that changed while it sat in the cart',
         ->click('button:has-text("Takeaway")')->fill('internal:label="Name for pickup"i', 'Dimas');
     $b->groups()->delete(); // saved in the Menu List meanwhile
 
-    $page->click('button:has-text("Hold")')->assertSee('Remove the bundle from the order')->screenshot(false, 'bundle-stale-1440');
+    $page->click('button:has-text("Hold")')->assertSee('Game Night has changed. Remove Game Night from the order')->screenshot(false, 'bundle-stale-1440');
     $page->click('[aria-label="Remove one Game Night"]')->assertSee('Add menu items to start an order.')->assertNoJavaScriptErrors();
     expect(Order::count())->toBe(0);
+});
+
+it('names the bundle to remove when an item inside sold out before sending', function () {
+    $b = Bundle::create(['name' => 'Pizza Set', 'price' => 70000, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+    foreach (['Margherita Pizza' => 1, 'French Fries' => 2] as $name => $qty) {
+        $b->items()->create(['menu_item_id' => MenuItem::firstWhere('name', $name)->id, 'qty' => $qty]);
+    }
+    ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    $page = visit('/pos')->resize(1440, 960)->click('[aria-label="Add Pizza Set"]')->assertSee('2x French Fries') // nothing to choose: straight into the cart
+        ->click('[aria-label="Add Garden Salad"]')->click('button:has-text("Takeaway")')->fill('internal:label="Name for pickup"i', 'Dimas');
+    MenuItem::firstWhere('name', 'Margherita Pizza')->update(['is_available' => false]);
+
+    $page->click('button:has-text("Hold")')->assertSee('Pizza Set: Margherita Pizza is sold out. Remove Pizza Set from the order')->screenshot(false, 'bundle-soldout-1440');
+    $page->click('[aria-label="Remove one Pizza Set"]')->click('button:has-text("Hold")')->assertSee('Add menu items to start an order.')->assertNoJavaScriptErrors();
+    expect(Order::sole()->lines()->pluck('name')->all())->toBe(['Garden Salad']);
 });
 
 it('voids a bundle as one choice, names it when splitting, and reports it', function () {
@@ -164,9 +179,15 @@ it('voids a bundle as one choice, names it when splitting, and reports it', func
     foreach ([[1440, 960], [1024, 768], [390, 844]] as [$w, $h]) {
         $report->resize($w, $h)->screenshot(true, "bundle-report-$w");
     }
+    $items = visit('/menu');
+    foreach ([[1440, 960], [1024, 768], [390, 844]] as [$w, $h]) {
+        $items->resize($w, $h)->screenshot(false, "bundle-items-tab-$w");
+    }
     $list = visit('/menu')->resize(1440, 960)->click('role=tab[name=/Bundles/]')->assertSee('Game Night');
     foreach ([[1440, 960], [1024, 768], [390, 844]] as [$w, $h]) {
         $list->resize($w, $h)->screenshot(false, "bundle-list-$w");
+        // Status and edit are in view, without scrolling the table sideways.
+        $list->assertScript("(() => { const r = document.querySelector('[aria-label=\"Edit Game Night\"]').getBoundingClientRect(); return r.right <= innerWidth && r.left > 0; })()");
     }
     $list->resize(1024, 768)->click('[aria-label="Edit Game Night"]')->assertSee('Edit bundle')->click('[aria-label="Edit choice group Sides"]')->screenshot(false, 'bundle-form-edit-1024');
     $list->assertNoJavaScriptErrors();

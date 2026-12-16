@@ -74,7 +74,7 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
                                     ) : (
                                         <div key={o.id} className={box}>
                                             {label}
-                                            <QuantityStepper value={count} min={0} max={count + left} itemLabel={o.name} disabled={o.sold_out}
+                                            <QuantityStepper size="md" value={count} min={0} max={count + left} itemLabel={o.name} disabled={o.sold_out}
                                                 onChange={(n) => setEntries(g, n > count ? [...mine, { option_id: o.id, choice_ids: [] }] : mine.filter((_, i) => i !== mine.findLastIndex((e) => e.option_id === o.id)))} />
                                         </div>
                                     );

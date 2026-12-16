@@ -140,13 +140,14 @@ function Items({ now, items, categories, ingredients, units, views }: Omit<Props
                     <div className="flex flex-wrap items-center gap-3">
                         {views}
                         <Tabs
+                            className="max-w-full overflow-x-auto rounded-full [scrollbar-width:none]"
                             label="Category"
                             value={tab}
                             onValueChange={setTab}
                             items={[{ value: 'all', label: `All ${count()}` }, ...categories.map((c) => ({ value: String(c.id), label: `${c.name} ${count(c.id)}` }))]}
                         />
-                        <div className="ml-auto flex items-center gap-3">
-                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search menu items..." className="w-[260px]" />
+                        <div className="ml-auto flex items-center gap-3 max-sm:w-full">
+                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search menu items..." className="w-[260px] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" />
                             <Select value={status} onValueChange={setStatus}>
                                 <SelectTrigger className="w-auto" aria-label="Filter by status">
                                     <SelectValue />

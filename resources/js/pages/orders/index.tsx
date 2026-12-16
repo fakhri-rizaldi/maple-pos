@@ -406,7 +406,7 @@ function VoidDialog({ order: o, onClose }: { order: Row; onClose: () => void }) 
                             <div key={r.key} className={cn('flex items-center gap-3 py-2.5', i > 0 && 'border-t border-border')}>
                                 <div className="flex-1">
                                     <Checkbox checked={form.data.line_ids.includes(r.lines[0].id)} onCheckedChange={() => toggle(r.lines.map((l) => l.id))} label={`${r.qty}x ${r.name}`}
-                                        description={r.bundle ? `Voids the whole bundle: ${r.lines.map((l) => `${l.qty}x ${l.name}`).join(', ')}` : undefined} />
+                                        description={r.bundle ? `Voids the whole bundle: ${r.contents}` : undefined} />
                                 </div>
                                 <Money amount={r.amount ?? 0} />
                             </div>

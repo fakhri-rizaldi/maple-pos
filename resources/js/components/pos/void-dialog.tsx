@@ -31,7 +31,7 @@ export function VoidDialog({ order, onClose }: { order: OrderCard; onClose: () =
                             return (
                                 <Checkbox key={r.key} disabled={paid} checked={form.data.line_ids.includes(r.lines[0].id)} onCheckedChange={() => toggle(r.lines.map((l) => l.id))}
                                     label={<span className="flex gap-2">{r.qty}x {r.name} <Money amount={r.amount ?? 0} className="text-muted-foreground" /></span>}
-                                    description={[r.bundle && `Voids the whole bundle: ${r.lines.map((l) => `${l.qty}x ${l.name}`).join(', ')}`, paid && (r.bundle ? 'Partly paid, cannot be voided' : 'Paid, cannot be voided')].filter(Boolean).join(' · ') || undefined} />
+                                    description={[r.bundle && `Voids the whole bundle: ${r.contents}`, paid && (r.bundle ? 'Partly paid, cannot be voided' : 'Paid, cannot be voided')].filter(Boolean).join(' · ') || undefined} />
                             );
                         })}
                     </fieldset>

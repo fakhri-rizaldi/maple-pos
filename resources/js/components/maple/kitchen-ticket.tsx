@@ -58,7 +58,7 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
                 <ul className="flex flex-col text-[16px] leading-[26px] font-medium">
                     {lineRows(ticket.lines, () => 0).map(({ line: l, ...r }) => l ? (
                         <li key={r.key} className={cn(r.child && 'border-l-2 border-maple-200 pl-2.5')}>
-                            <span className="whitespace-pre">{l.qty}x  {l.name}</span>
+                            <span className="whitespace-pre">{r.qty}x  {r.name}</span>
                             {l.options.length > 0 && <p className="text-body-sm leading-5 text-muted-foreground">{l.options.join(' · ')}</p>}
                         </li>
                     ) : (

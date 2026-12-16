@@ -91,13 +91,13 @@ it('prints a bundle once with its items as names, and the part a guest paid on a
     $this->seed(DemoSeeder::class);
     openShift($user = actingAsDemo('tazrin'));
     $bundle = Bundle::create(['name' => 'Pizza Set', 'price' => 70001, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
-    foreach (['Margherita Pizza', 'French Fries'] as $name) {
-        $bundle->items()->create(['menu_item_id' => MenuItem::firstWhere('name', $name)->id, 'qty' => 1]);
+    foreach (['Margherita Pizza' => 1, 'French Fries' => 2] as $name => $qty) {
+        $bundle->items()->create(['menu_item_id' => MenuItem::firstWhere('name', $name)->id, 'qty' => $qty]);
     }
-    $order = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'bundles' => [['bundle_id' => $bundle->id, 'qty' => 2]]], $user, (string) Str::uuid());
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'bundles' => [['bundle_id' => $bundle->id, 'qty' => 2, 'picks' => ['choices' => $bundle->items()->pluck('id')->mapWithKeys(fn ($id) => [$id => []])->all()]]]], $user, (string) Str::uuid());
     [$a, $b] = $order->lines->all();
-    // Guest 1 takes one whole set of the two.
-    $payment = PaymentService::pay($order->bill, [$a->id, $b->id], [], null, 500_000, (string) Str::uuid(), $user, ['guest' => 1, 'parts' => 2, 'units' => [$a->id => 1, $b->id => 1]]);
+    // Guest 1 takes one whole set of the two: a pizza and both units of one fries line.
+    $payment = PaymentService::pay($order->bill, [$a->id, $b->id], [], null, 500_000, (string) Str::uuid(), $user, ['guest' => 1, 'parts' => 2, 'units' => [$a->id => 1, $b->id => 2]]);
 
     $page = visit("/payments/{$payment->id}/receipt")->resize(1440, 960);
     $page->script(QZ_ON);
@@ -106,7 +106,7 @@ it('prints a bundle once with its items as names, and the part a guest paid on a
     $page->script('new Promise((r) => setTimeout(r, 1500))');
 
     $text = $page->script('window.qzJobs')[0]['text'];
-    expect($text)->toContain("Pizza Set\n\x1BE\x00\x1D!\x001 x 70.001".str_repeat(' ', 48 - 10 - 6)."70.001\n  1 x Margherita Pizza\n  1 x French Fries\n");
+    expect($text)->toContain("Pizza Set\n\x1BE\x00\x1D!\x001 x 70.001".str_repeat(' ', 48 - 10 - 6)."70.001\n  2 x French Fries\n  1 x Margherita Pizza\n");
 
     // The order still counts two sets, although the split cut every line in two.
     $page->navigate('/orders')->click("[aria-label=\"Open order {$order->number}\"]")->assertSeeIn('[role=dialog] ul', 'Rp 140.002');
