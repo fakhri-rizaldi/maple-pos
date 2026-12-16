@@ -581,3 +581,12 @@ it('refuses an added record that runs backwards, into the future, over another r
     $post('2026-12-13 09:00', '2026-12-13 10:00', $inactive->id)->assertSessionHasErrors('user_id');
     $post('2026-12-13 09:00', '2026-12-13 10:00', 99999)->assertSessionHasErrors('user_id');
 });
+
+it('closes an added record without a clock-out when its day is already over, and keeps today\'s open', function () {
+    travel('2026-12-10 12:00');
+
+    $past = Att::add($this->kasir, jkt('2026-12-08 09:00'), null);
+    expect($past->clock_out_at)->not->toBeNull()->and($past->auto_closed)->toBeTrue();
+
+    expect(Att::add($this->kasir, jkt('2026-12-10 09:00'), null)->clock_out_at)->toBeNull();
+});

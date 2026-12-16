@@ -11,6 +11,7 @@ use Spatie\Permission\Models\Role;
  *
  * Fields: group, label, hint (shown in Settings), how (fixed: 'Sound + popup' | 'Popup' | 'Sound' | 'Bell'), roles (ticked by default;
  * only used until the matrix is first saved), permission (acting permission: holders receive it even without a role tick; null = none),
+ *   (Only a permission that really acts on the event: stock.receive is held by every Dapur, so it would override the ticks for payments, prices and deliveries.)
  * open (permission needed to see the item's links; null = anyone), tone (danger|warning|info|success), icon (see ICONS in the bell),
  * needs_action (stays under "Needs action" until Notify::done), bell (listed in the bell; false = sound/popup only),
  * skip_actor (the signed-in user who caused it is not told: their own action is noise).
@@ -34,13 +35,13 @@ class NotifyEvents
             'open' => 'kitchen.view', 'tone' => 'warning', 'icon' => 'clock', 'needs_action' => false, 'bell' => true, 'skip_actor' => false],
         'menu_sold_out' => ['group' => 'Kitchen', 'label' => 'Menu sold out', 'hint' => 'An ingredient ran out', 'how' => 'Popup', 'roles' => ['Owner', 'Kasir', 'Dapur'], 'permission' => null,
             'open' => 'stock.receive', 'tone' => 'danger', 'icon' => 'x', 'needs_action' => true, 'bell' => true, 'skip_actor' => false],
-        'ingredient_below_minimum' => ['group' => 'Stock', 'label' => 'Ingredient below minimum stock', 'hint' => 'From sales and waste', 'how' => 'Bell', 'roles' => ['Owner', 'Dapur'], 'permission' => 'stock.receive',
+        'ingredient_below_minimum' => ['group' => 'Stock', 'label' => 'Ingredient below minimum stock', 'hint' => 'From sales and waste', 'how' => 'Bell', 'roles' => ['Owner', 'Dapur'], 'permission' => null,
             'open' => 'stock.receive', 'tone' => 'warning', 'icon' => 'alert', 'needs_action' => true, 'bell' => true, 'skip_actor' => false],
         'opname_waiting' => ['group' => 'Stock', 'label' => 'Stock opname waiting for approval', 'hint' => 'After the count is submitted', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => 'stock.opname_approve',
             'open' => ['stock.opname', 'stock.opname_approve'], 'tone' => 'info', 'icon' => 'database', 'needs_action' => true, 'bell' => true, 'skip_actor' => true],
-        'purchase_price_up' => ['group' => 'Stock', 'label' => 'Purchase price went up', 'hint' => 'Goods Receipt vs last purchase', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => 'stock.receive',
+        'purchase_price_up' => ['group' => 'Stock', 'label' => 'Purchase price went up', 'hint' => 'Goods Receipt vs last purchase', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => null,
             'open' => 'stock.receive', 'tone' => 'warning', 'icon' => 'arrow-up', 'needs_action' => false, 'bell' => true, 'skip_actor' => true],
-        'delivery_today' => ['group' => 'Stock', 'label' => 'Delivery expected today', 'hint' => 'Supplier delivery day, at opening', 'how' => 'Bell', 'roles' => ['Dapur'], 'permission' => 'stock.receive',
+        'delivery_today' => ['group' => 'Stock', 'label' => 'Delivery expected today', 'hint' => 'Supplier delivery day, at opening', 'how' => 'Bell', 'roles' => ['Dapur'], 'permission' => null,
             'open' => 'stock.receive', 'tone' => 'info', 'icon' => 'info', 'needs_action' => false, 'bell' => true, 'skip_actor' => false],
         'cash_difference' => ['group' => 'Staff and cash', 'label' => 'Cash difference at close shift', 'hint' => 'Short or over the limit', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => null,
             'open' => 'pos.shift', 'tone' => 'warning', 'icon' => 'alert', 'needs_action' => false, 'bell' => true, 'skip_actor' => true],
@@ -48,7 +49,7 @@ class NotifyEvents
             'open' => 'staff.attendance', 'tone' => 'warning', 'icon' => 'clock', 'needs_action' => false, 'bell' => true, 'skip_actor' => false],
         'account_locked' => ['group' => 'Staff and cash', 'label' => 'Account locked', 'hint' => '5 wrong PINs', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => 'master.users',
             'open' => 'master.users', 'tone' => 'warning', 'icon' => 'lock', 'needs_action' => true, 'bell' => true, 'skip_actor' => false],
-        'supplier_payment_due' => ['group' => 'Staff and cash', 'label' => 'Supplier payment due', 'hint' => '3 days before the due date', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => 'stock.receive',
+        'supplier_payment_due' => ['group' => 'Staff and cash', 'label' => 'Supplier payment due', 'hint' => '3 days before the due date', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => null,
             'open' => 'master.suppliers', 'tone' => 'warning', 'icon' => 'dollar', 'needs_action' => true, 'bell' => true, 'skip_actor' => false],
         // "Weekly insights ready" belongs to Phase 4 (Insights) and is added then.
         'daily_summary' => ['group' => 'Reports', 'label' => 'Daily sales summary', 'hint' => 'At closing time', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => null,

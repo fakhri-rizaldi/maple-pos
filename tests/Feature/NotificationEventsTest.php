@@ -652,3 +652,17 @@ it('lets the lock of a killed scheduled job expire within minutes, not a day', f
 
     expect($jobs)->toHaveCount(4)->and($jobs->every(fn ($e) => $e->withoutOverlapping && $e->expiresAt <= 10))->toBeTrue();
 });
+
+it('lets the ticks decide the stock and supplier notices, though every Dapur may receive stock', function () {
+    foreach (['purchase_price_up', 'supplier_payment_due'] as $e) {
+        Notify::event($e, ['title' => $e], 'k');
+        expect(($this->rows)($this->dapur, $e))->toHaveCount(0)->and(($this->rows)($this->owner, $e))->toHaveCount(1);
+    }
+
+    // Unticking Dapur really stops its notices.
+    Setting::put('notify_matrix', [...NotifyEvents::matrix(), 'delivery_today' => [], 'ingredient_below_minimum' => []]);
+    foreach (['delivery_today', 'ingredient_below_minimum'] as $e) {
+        Notify::event($e, ['title' => $e], 'k');
+        expect(($this->rows)($this->dapur, $e))->toHaveCount(0)->and(($this->rows)($this->owner, $e))->toHaveCount(1); // the Owner always hears Bell events
+    }
+});

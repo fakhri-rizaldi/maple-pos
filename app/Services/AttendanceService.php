@@ -460,8 +460,9 @@ class AttendanceService
                 'scheduled_start' => $working ? $sched['start'] : null, 'scheduled_end' => $working ? $sched['end'] : null, 'kind' => $working ? 'regular' : 'extra',
             ]);
             Audit::log('attendance.added', $a, ['user_id' => $user->id, 'new' => ['clock_in_at' => $in->toIso8601String(), 'clock_out_at' => $out?->toIso8601String()]]);
+            self::autoClose($now, $user->id); // an open record for a day already over closes now, as a forgotten clock-out would
 
-            return $a;
+            return $a->refresh();
         });
     }
 
