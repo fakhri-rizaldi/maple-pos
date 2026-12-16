@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { CheckIcon, EditIcon, InfoIcon, MoreIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useEffect, useMemo, useState } from 'react';
+import { MenuPhoto } from '@/components/maple/menu-photo';
 import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
@@ -175,11 +176,7 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                                         <TableRow key={i.id} className="h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border">
                                             <TableCell className={cell}>
                                                 <div className="flex items-center gap-3 pr-3">
-                                                    {i.photo_url ? (
-                                                        <img src={i.photo_url} alt="" className={`size-12 shrink-0 rounded-md object-cover ${i.is_available ? '' : 'opacity-50'}`} />
-                                                    ) : (
-                                                        <div className="size-12 shrink-0 rounded-md bg-secondary" />
-                                                    )}
+                                                    <MenuPhoto src={i.photo_url} category={i.category} className={`size-12 rounded-md ${i.is_available ? '' : 'opacity-50'}`} />
                                                     <div className="min-w-0">
                                                         <div className="truncate text-body-strong">{i.name}</div>
                                                         <div className="truncate text-caption text-muted-foreground">{i.description}</div>

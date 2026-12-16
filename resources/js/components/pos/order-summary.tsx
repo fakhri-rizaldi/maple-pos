@@ -3,6 +3,7 @@ import { ArrowRightIcon, BagIcon, EditIcon, PauseIcon, TrashIcon, UtensilsIcon }
 import { useEffect, useRef, useState } from 'react';
 import { unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
+import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { NoShift } from '@/components/pos/no-shift';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
@@ -129,7 +130,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
                 {cart.map((l, i) => (
                     <div key={i} className="flex flex-col gap-1.5">
                         <div className="flex items-center gap-3">
-                            {l.item.photo_url ? <img src={l.item.photo_url} alt="" className="size-11 shrink-0 rounded-md object-cover" /> : <div className="size-11 shrink-0 rounded-md bg-secondary" />}
+                            <MenuPhoto src={l.item.photo_url} category={l.item.category} className="size-11 rounded-md" />
                             <div className="min-w-0 flex-1">
                                 <p className="text-body-strong">{l.item.name}</p>
                                 <Money amount={unit(l)} className="block text-caption text-muted-foreground" />

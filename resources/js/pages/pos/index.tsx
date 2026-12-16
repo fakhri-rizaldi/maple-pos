@@ -48,7 +48,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
     // A split keeps its last copy of the bill: the bill leaves open_bills the moment the last guest pays, and the dialog still shows the summary.
     const [splitting, setSplitting] = useState<OpenBill | null>(null);
     const splitBill = splitting && (open_bills.find((b) => b.id === splitting.id) ?? splitting);
-    const photos = Object.fromEntries(categories.flatMap((c) => c.items).map((i) => [i.id, i.photo_url]));
+    const photos = Object.fromEntries(categories.flatMap((c) => c.items.map((i) => [i.id, { src: i.photo_url, category: c.name }])));
     const page = usePage();
     const url = page.url;
     const receives = (event: string) => !!page.props.notifications?.receives.includes(event);
@@ -92,6 +92,7 @@ export default function Pos({ categories, tables, sold_out_ids, disabled_choice_
         ...c,
         items: c.items.map((i) => ({
             ...i,
+            category: c.name,
             sold_out: sold_out_ids.includes(i.id),
             option_groups: i.option_groups.map((g) => ({ ...g, choices: g.choices.map((ch) => ({ ...ch, disabled: disabled_choice_ids.includes(ch.id) })) })),
         })),

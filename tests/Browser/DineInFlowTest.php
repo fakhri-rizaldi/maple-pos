@@ -167,14 +167,25 @@ it('takes an optional phone for a dine-in guest and shows it on the next order',
     $page->click('[aria-label="Table"]')->click('internal:role=option[name="T1 ·"i]')->assertScript("$value.value === '•••• 9900' && $value.readOnly");
 });
 
-it('keeps every menu card in line when one has no description and another no photo', function () {
+it('keeps every menu card in line, and shows the category icon for items without a photo', function () {
     $this->seed(DemoSeeder::class);
+    alwaysOpen();
     MenuItem::firstWhere('name', 'Iced Orange')->update(['description' => null]);
-    MenuItem::firstWhere('name', 'Garden Salad')->forceFill(['photo_path' => null])->save();
+    MenuItem::whereIn('name', ['Garden Salad', 'Iced Orange', 'French Fries', 'Strawberry Cupcake'])->update(['photo_path' => null]);
     actingAsDemo('tazrin');
+    $icons = fn (string $card) => "Object.fromEntries([...document.querySelectorAll('[aria-label^=\"Add \"]')].filter((b) => b.closest('$card').querySelector('[data-test=no-photo]')).map((b) => [b.ariaLabel.slice(4), b.closest('$card').querySelector('[data-test=no-photo] svg').getAttribute('class').match(/lucide-(cup-soda|cake-slice|popcorn)/)?.[1] ?? 'cutlery']))";
+    $expected = ['French Fries' => 'popcorn', 'Garden Salad' => 'cutlery', 'Iced Orange' => 'cup-soda', 'Strawberry Cupcake' => 'cake-slice'];
 
     $page = visit('/pos')->resize(1440, 900)->assertSee('Garden Salad');
     // Distance from the Add button to the bottom of its card, the same on every card.
     $page->assertScript("new Set([...document.querySelectorAll('[aria-label^=\"Add \"]')].map((b) => Math.round(b.closest('.shadow-e1').getBoundingClientRect().bottom - b.getBoundingClientRect().bottom))).size === 1");
-    $page->assertScript("!!document.querySelector('[aria-label=\"Add Garden Salad\"]').closest('.shadow-e1').firstElementChild.querySelector('svg')");
+    $seen = (array) $page->script($icons('.shadow-e1'));
+    ksort($seen);
+    expect($seen)->toBe($expected);
+    $page->assertNoJavaScriptErrors();
+
+    $guest = visit('/t/'.Table::firstWhere('name', 'T4')->qr_token)->resize(390, 844)->assertSee('Garden Salad');
+    $seen = (array) $guest->script($icons('.shadow-e1'));
+    ksort($seen);
+    expect($seen)->toBe($expected);
 });
