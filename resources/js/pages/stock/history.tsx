@@ -18,7 +18,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import {
+import { minTableWidth,
     Table,
     TableBody,
     TableCell,
@@ -241,7 +241,7 @@ export default function StockHistory({
                         <EmptyState kind="no-results" title="No stock movements" description="Nothing moved for these filters." />
                     ) : (
                         <div className="overflow-x-auto rounded-md border border-border">
-                            <Table className="table-fixed border-separate border-spacing-0">
+                            <Table style={minTableWidth(COLS, 140)} className="table-fixed border-separate border-spacing-0">
                                 <colgroup>
                                     {COLS.map((w, n) => (
                                         <col key={n} style={w ? { width: w } : undefined} />

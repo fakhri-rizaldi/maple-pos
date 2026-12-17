@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -124,7 +124,7 @@ export default function Customers({ customers, filters, summary }: { customers: 
                         />
                     ) : (
                         <div className="overflow-x-auto rounded-md border border-border">
-                            <Table className="table-fixed border-separate border-spacing-0">
+                            <Table style={minTableWidth(COLS, 110)} className="table-fixed border-separate border-spacing-0">
                                 <colgroup>
                                     {COLS.map((w, n) => (
                                         <col key={n} style={w ? { width: w } : undefined} />

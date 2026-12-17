@@ -11,7 +11,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
 type Used = { used: number; used_label?: string };
@@ -24,6 +24,8 @@ type Props = { sections: { title: string; groups: { key: string; title: string; 
 const BASE = { weight: 'g', volume: 'ml', count: 'pcs' } as const;
 const TYPE = { weight: 'Weight', volume: 'Volume', count: 'Count' } as const;
 const cell = 'px-0! first:pl-4! last:pr-4!';
+// Seven columns beside the group list: below the design's 1440 px they tighten, so the name keeps its room.
+const UNIT_COLS = ['', 'w-20 max-[1439px]:w-[60px]', 'w-[100px] max-[1439px]:w-[75px]', 'w-[170px] max-[1439px]:w-[130px]', 'w-[150px] max-[1439px]:w-[110px]', 'w-[90px] max-[1439px]:w-20', 'w-14'];
 const dec = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const decimal = (n: number) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 }).format(n);
 const SUBTITLE: Record<string, string> = {
@@ -108,16 +110,16 @@ export default function Parameters({ sections, group, title, rows }: Props) {
 
 function ValueTable({ group, rows, onEdit }: { group: string; rows: Row[]; onEdit: (r: Row) => void }) {
     const units = group === 'units';
-    const widths = units ? [null, 80, 100, 170, 150, 90, 56] : group === 'menu_categories' ? [60, null, 100, 90, 56] : [null, 100, 90, 56];
+    const widths = units ? [] : group === 'menu_categories' ? [60, null, 100, 90, 56] : [null, 100, 90, 56];
     const heads = units ? ['Unit', 'Symbol', 'Type', 'Conversion', 'Used in', 'Status', ''] : group === 'menu_categories' ? ['Order', 'Category', 'Items', 'Status', ''] : ['Value', 'Used in', 'Status', ''];
 
     return (
         <div className="overflow-hidden rounded-md border border-border">
-            <Table className="table-fixed border-separate border-spacing-0">
+            <Table style={units ? undefined : minTableWidth(widths, 135)} className={cn('table-fixed border-separate border-spacing-0', units && 'min-w-[781px] max-[1439px]:min-w-[646px]')}>
                 <colgroup>
-                    {widths.map((w, i) => (
-                        <col key={i} style={w ? { width: w } : undefined} />
-                    ))}
+                    {units
+                        ? UNIT_COLS.map((c, i) => <col key={i} className={c} />)
+                        : widths.map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}
                 </colgroup>
                 <TableHeader>
                     <TableRow>
