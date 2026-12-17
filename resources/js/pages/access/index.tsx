@@ -1,6 +1,7 @@
-import { Head, useForm } from '@inertiajs/react';
-import { CheckIcon, InfoIcon, PlusIcon } from '@/components/icons';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { CheckIcon, InfoIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { Fragment, useState } from 'react';
+import { IconButton } from '@/components/maple/icon-button';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,7 @@ import { cn } from '@/lib/utils';
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
 type Perm = { key: string; label: string; description: string };
-type Role = { name: string; description: string | null; users: number; permissions: string[] };
+type Role = { id: number; built_in: boolean; name: string; description: string | null; users: number; permissions: string[] };
 
 export default function Access({
     groups,
@@ -29,6 +30,7 @@ export default function Access({
     roles: Role[];
 }) {
     const [adding, setAdding] = useState(false);
+    const [deleting, setDeleting] = useState<Role | null>(null);
     // Editable roles only: Owner is always full and is never sent.
     const form = useForm({
         roles: Object.fromEntries(
@@ -38,7 +40,7 @@ export default function Access({
     const saved = Object.fromEntries(roles.map((r) => [r.name, r.permissions]));
     // A role added after load has no draft yet: fall back to what is saved.
     const current = (role: string) => form.data.roles[role] ?? saved[role];
-    const changes = Object.entries(form.data.roles).reduce(
+    const changes = Object.entries(form.data.roles).filter(([role]) => saved[role]).reduce(
         (n, [role, keys]) =>
             n +
             keys.filter((k) => !saved[role].includes(k)).length +
@@ -83,6 +85,7 @@ export default function Access({
                                 <Badge tone={r.name === 'Owner' ? 'primary' : 'neutral'}>
                                     {r.users} {r.users === 1 ? 'user' : 'users'}
                                 </Badge>
+                                {!r.built_in && <IconButton variant="ghost" size="sm" className="-my-1 -mr-1 text-muted-foreground" aria-label={`Delete ${r.name}`} icon={<TrashIcon />} onClick={() => setDeleting(r)} />}
                             </div>
                             <p className="text-caption text-muted-foreground">
                                 {r.description ?? (r.name === 'Owner' ? 'Full access, cannot be changed' : `${r.permissions.length} permissions`)}
@@ -162,8 +165,62 @@ export default function Access({
                     </div>
                 </div>
             </div>
+            {deleting && (
+                <DeleteRoleDialog
+                    role={deleting}
+                    onClose={() => setDeleting(null)}
+                    onDeleted={() => {
+                        // Its draft goes too, or Save changes would send a role that no longer exists.
+                        form.setData('roles', Object.fromEntries(Object.entries(form.data.roles).filter(([name]) => name !== deleting.name)));
+                        setDeleting(null);
+                    }}
+                />
+            )}
             {adding && <AddRoleDialog roles={roles.map((r) => r.name)} onClose={() => setAdding(false)} />}
         </>
+    );
+}
+
+function DeleteRoleDialog({ role, onClose, onDeleted }: { role: Role; onClose: () => void; onDeleted: () => void }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const inUse = role.users > 0;
+
+    return (
+        <PosDialog onOpenChange={(o) => !o && onClose()} width={440} title={inUse ? `Can't delete ${role.name} yet` : `Delete ${role.name}?`} className="gap-4">
+            <p className="text-body text-muted-foreground">
+                {inUse
+                    ? `${role.users} ${role.users === 1 ? 'user still has' : 'users still have'} this role. Give them another role in Users first.`
+                    : 'Nobody has this role. Its permissions are deleted with it; this cannot be undone.'}
+            </p>
+            {error && <p role="alert" className="text-body-sm text-destructive">{error}</p>}
+            <div className="flex items-center justify-end gap-2.5">
+                <Button variant="secondary" onClick={onClose}>
+                    Cancel
+                </Button>
+                {inUse ? (
+                    <Button asChild>
+                        <Link href="/users">Open Users</Link>
+                    </Button>
+                ) : (
+                    <Button
+                        variant="destructive"
+                        loading={busy}
+                        onClick={() =>
+                            router.delete(`/access/roles/${role.id}`, {
+                                preserveScroll: true,
+                                onStart: () => setBusy(true),
+                                onFinish: () => setBusy(false),
+                                onError: (e) => setError(Object.values(e)[0]),
+                                onSuccess: onDeleted,
+                            })
+                        }
+                    >
+                        <TrashIcon /> Delete role
+                    </Button>
+                )}
+            </div>
+        </PosDialog>
     );
 }
 

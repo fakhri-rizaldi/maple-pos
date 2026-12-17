@@ -247,5 +247,6 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::get('access', [AccessController::class, 'index'])->name('access.index');
         Route::put('access', [AccessController::class, 'update'])->name('access.update');
         Route::post('access/roles', [AccessController::class, 'storeRole'])->name('access.roles.store');
+        Route::delete('access/roles/{role}', [AccessController::class, 'destroyRole'])->name('access.roles.destroy');
     });
 });
