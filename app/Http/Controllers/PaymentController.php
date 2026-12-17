@@ -27,6 +27,7 @@ class PaymentController extends Controller
         if ($bill->type === 'takeaway') {
             // Stay on /pos: the page opens the pickup dialog, whose Print receipt opens the receipt with ?print=1.
             Inertia::flash('paid_takeaway', ['payment_id' => $p->id, 'pickup' => $p->bill->pickup_number, 'name' => $bill->guest_name, 'items' => (int) $p->lines()->sum('qty'), 'total' => $p->total, 'change' => $p->change, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name')]);
+            Inertia::flash('kitchen_orders', $bill->orders()->whereNotIn('status', ['rejected', 'voided'])->pluck('id')); // a takeaway reaches the kitchen when it is paid
 
             return back();
         }

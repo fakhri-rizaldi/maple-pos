@@ -2,6 +2,7 @@ import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
 import { CheckCircleIcon, QrIcon, ReceiptIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { BundleSheet } from '@/components/bundle-sheet';
 import { ItemSheet } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
@@ -19,11 +20,14 @@ import { Button } from '@/components/ui/button';
 import { bundleCategory, isPlain } from '@/lib/bundles';
 import type { Bundle } from '@/lib/bundles';
 import { chime } from '@/lib/chime';
+import { headers } from '@/lib/printer';
 import { announceLocal, claim } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import type { OpenBill, OrderCard, PaidTakeaway, PosTable, Rates } from '@/types/pos';
 
 type Props = {
+    favourite_ids: number[];
+    ratings: Record<number, { avg: number; count: number }>;
     categories: Category[];
     bundles: Bundle[];
     tables: PosTable[];
@@ -42,9 +46,16 @@ type Panel = 'incoming' | 'bills' | 'ready' | null;
 /** Props that change while the cashier works; reloaded on every Echo event and, as a safety net, every few seconds. */
 const LIVE = ['bundles', 'incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open', 'tables'];
 
-export default function Pos({ categories, bundles, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
+export default function Pos({ favourite_ids, ratings, categories, bundles, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
     const [picked, setPicked] = useState<Item | null>(null);
+    // Hearts show at once; the server call follows, and a failure puts the heart back.
+    const [favourites, setFavourites] = useState(favourite_ids);
+    const favour = (item: Item, on: boolean) => {
+        const set = (yes: boolean) => setFavourites((f) => (yes ? [...f.filter((id) => id !== item.id), item.id] : f.filter((id) => id !== item.id)));
+        set(on);
+        fetch(`/favourites/${item.id}`, { method: on ? 'PUT' : 'DELETE', headers: headers() }).then((r) => { if (!r.ok) throw new Error(); }).catch(() => { set(!on); toast.error('Could not save the favourite'); });
+    };
     const [panel, setPanel] = useState<Panel>(null);
     const [payingId, setPayingId] = useState<number | null>(null);
     const [justPaid, setJustPaid] = useState<JustPaid | null>(null);
@@ -97,6 +108,7 @@ export default function Pos({ categories, bundles, tables, sold_out_ids, disable
         items: c.items.map((i) => ({
             ...i,
             category: c.name,
+            rating: ratings[i.id] ?? null,
             sold_out: sold_out_ids.includes(i.id),
             option_groups: i.option_groups.map((g) => ({ ...g, choices: g.choices.map((ch) => ({ ...ch, disabled: disabled_choice_ids.includes(ch.id) })) })),
         })),
@@ -134,7 +146,7 @@ export default function Pos({ categories, bundles, tables, sold_out_ids, disable
             <Head title="POS" />
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
             <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
-                <MenuGrid categories={menu} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
+                <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
                 <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={setPayingId} />
             </div>
 

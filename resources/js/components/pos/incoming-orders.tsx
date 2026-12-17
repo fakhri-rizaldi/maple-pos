@@ -11,6 +11,7 @@ import { NoShift } from '@/components/pos/no-shift';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Tabs } from '@/components/ui/tabs';
 import { lineRows } from '@/lib/bundles';
+import { printKitchenTickets } from '@/lib/printer';
 import { cn } from '@/lib/utils';
 import type { OrderCard } from '@/types/pos';
 import { timeOf } from '@/types/pos';
@@ -85,7 +86,7 @@ function IncomingCard({ order, reasons, shiftOpen }: { order: OrderCard; reasons
             ) : (
                 <div className="grid grid-cols-2 gap-2.5">
                     <Button variant="outline" onClick={() => setRejecting(true)}>Reject</Button>
-                    <Button disabled={!shiftOpen} loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true })}><CheckIcon /> Accept</Button>
+                    <Button disabled={!shiftOpen} loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true, onSuccess: (page) => void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []) })}><CheckIcon /> Accept</Button>
                 </div>
             )}
         </div>

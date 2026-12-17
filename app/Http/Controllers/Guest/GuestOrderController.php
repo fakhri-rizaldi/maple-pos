@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Guest;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bill;
+use App\Models\BillFeedback;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -103,6 +104,8 @@ class GuestOrderController extends Controller
                 'number' => $order->number,
                 'status' => $order->status,
                 'reject_reason' => $order->reject_reason,
+                // The link to rate the food, once the bill is paid (a refund makes it 'cancelled').
+                'feedback_url' => $order->bill->status === 'paid' ? BillFeedback::forBill($order->bill)->url() : null,
                 'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
         ]);

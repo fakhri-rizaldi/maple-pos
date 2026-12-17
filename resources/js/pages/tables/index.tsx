@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { CheckIcon, EditIcon, LoaderIcon, PlusIcon, PrinterIcon, TrashIcon } from '@/components/icons';
+import { CheckIcon, DownloadIcon, EditIcon, LoaderIcon, PlusIcon, PrinterIcon, TrashIcon } from '@/components/icons';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { ParameterSelect } from '@/components/maple/parameter-select';
@@ -17,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
+import { downloadTent } from '@/lib/tent';
 import { cn } from '@/lib/utils';
 
 type Wifi = { name: string; has_password: boolean; can_edit: boolean; password?: string };
@@ -172,11 +174,16 @@ function TableSheet({ table, areas, onClose }: { table: Row | null; areas: strin
                                     <span className="text-body-strong">Table QR code</span>
                                     <p className="text-caption text-muted-foreground">Opens the menu for {table.name}. Orders placed with it go to {table.name} and wait for the cashier to accept.</p>
                                     <span className="max-w-full truncate rounded-sm bg-secondary px-2.5 py-1.5 text-caption">{table.qr_url.replace(/^https?:\/\//, '')}</span>
-                                    <Button variant="outline" size="sm" asChild>
-                                        <Link href={`/tables/print?table=${table.id}`}>
-                                            <PrinterIcon /> Print
-                                        </Link>
-                                    </Button>
+                                    <div className="flex gap-2">
+                                        <Button variant="outline" size="sm" asChild>
+                                            <Link href={`/tables/print?table=${table.id}`}>
+                                                <PrinterIcon /> Print
+                                            </Link>
+                                        </Button>
+                                        <Button type="button" variant="outline" size="sm" onClick={() => downloadTent(table.name, table.qr_url).catch(() => toast.error('The PNG could not be made'))}>
+                                            <DownloadIcon /> Download PNG
+                                        </Button>
+                                    </div>
                                 </div>
                             </div>
                             <div className="flex items-center gap-3 rounded-xl bg-secondary px-4 py-3">

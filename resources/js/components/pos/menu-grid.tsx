@@ -1,4 +1,4 @@
-import { PlusIcon, SoupIcon } from '@/components/icons';
+import { HeartIcon, PlusIcon, SoupIcon, StarIcon } from '@/components/icons';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Category, Item } from '@/components/item-sheet';
@@ -11,12 +11,15 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** Category tiles, search and product cards; Add hands the item up (the page opens the option sheet when it has groups). */
-export function MenuGrid({ categories, onAdd, toolbar, initialCategory = null }: { categories: Category[]; onAdd: (item: Item) => void; toolbar: ReactNode; initialCategory?: number | null }) {
+export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, toolbar, initialCategory = null }: { categories: Category[]; favourites: number[]; onFavourite: (item: Item, on: boolean) => void; onAdd: (item: Item) => void; toolbar: ReactNode; initialCategory?: number | null }) {
+    // The signed-in user's hearts as the first tile (id -1, only while there is one); kept out of All Items so nothing shows twice.
+    const hearted = menu.flatMap((c) => c.items).filter((i) => !i.bundle && favourites.includes(i.id));
+    const categories = hearted.length ? [{ id: -1, name: 'Favourites', items: hearted }, ...menu] : menu;
     const [tab, setCat] = useState<number | null>(initialCategory);
     const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
     const [query, setQuery] = useState('');
     const q = query.trim().toLowerCase();
-    const items = categories.filter((c) => cat === null || c.id === cat).flatMap((c) => c.items).filter((i) => !q || i.name.toLowerCase().includes(q));
+    const items = (cat === null ? menu : categories.filter((c) => c.id === cat)).flatMap((c) => c.items).filter((i) => !q || i.name.toLowerCase().includes(q));
 
     return (
         <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -30,7 +33,7 @@ export function MenuGrid({ categories, onAdd, toolbar, initialCategory = null }:
                     <button key={c.id ?? 'all'} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}
                         className={cn('flex h-[105px] w-[95px] shrink-0 flex-col items-center justify-end gap-1.5 rounded-lg pb-3 text-[13px] font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30',
                             cat === c.id ? 'bg-primary text-primary-foreground shadow-glow' : 'border border-border bg-secondary text-foreground hover:border-maple-200 hover:bg-accent')}>
-                        {c.photo_url ? <img src={c.photo_url} alt="" className="h-[62px] w-[72px] object-contain" /> : c.id === null ? <SoupIcon size={44} className={cn('stroke-[1.6]', cat === c.id ? 'text-primary-foreground' : 'text-link')} />
+                        {c.photo_url ? <img src={c.photo_url} alt="" className="h-[62px] w-[72px] object-contain" /> : c.id === -1 ? <HeartIcon size={40} filled className={cn(cat === c.id ? 'text-primary-foreground' : 'text-link')} /> : c.id === null ? <SoupIcon size={44} className={cn('stroke-[1.6]', cat === c.id ? 'text-primary-foreground' : 'text-link')} />
                             : <CategoryIcon name={c.name} size={40} className={cn('mb-0.5 stroke-[1.5]', cat === c.id ? 'text-primary-foreground' : 'text-link')} />}
                         {c.name}
                     </button>
@@ -47,12 +50,23 @@ export function MenuGrid({ categories, onAdd, toolbar, initialCategory = null }:
             ) : (
                 <div className="flex flex-wrap gap-5">
                     {items.map((i) => (
-                        <div key={i.id} className="flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1">
+                        <div key={i.id} className="relative flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1">
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
+                            {!i.bundle && (
+                                <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={() => onFavourite(i, !favourites.includes(i.id))}
+                                    className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                                    <HeartIcon size={14} filled={favourites.includes(i.id)} className={favourites.includes(i.id) ? 'text-crimson-600' : 'text-foreground'} />
+                                </button>
+                            )}
                             <div className="flex flex-1 flex-col gap-0.5 px-2.5 pt-2 pb-1.5">
                                 <p className="truncate text-body-strong">{i.name}</p>
                                 <p className="truncate text-caption text-muted-foreground">{i.description}</p>
-                                {/* Pinned to the bottom, so a missing description (or rating, Phase 4) never moves the price. */}
+                                {i.rating && (
+                                    <p className="flex items-center gap-1 pt-1.5 text-caption text-subtle-foreground" aria-label={`Rated ${i.rating.avg.toFixed(1)} from ${i.rating.count} ratings`}>
+                                        <StarIcon size={12} filled className="text-warning-400" /> {i.rating.avg.toFixed(1)} ({i.rating.count})
+                                    </p>
+                                )}
+                                {/* Pinned to the bottom, so a missing description or rating never moves the price. */}
                                 <div className="mt-auto flex items-center justify-between">
                                     <Money amount={i.price} className="text-price" />
                                     {i.sold_out ? (

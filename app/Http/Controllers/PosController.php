@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bill;
+use App\Models\ItemRating;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -16,6 +17,7 @@ use App\Services\Bundles;
 use App\Services\BusinessDay;
 use App\Services\Customers;
 use App\Services\ShiftService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,6 +30,8 @@ class PosController extends Controller
     public function index(): Response
     {
         return Inertia::render('pos/index', [
+            // This cashier's own hearts. Not live: the page keeps them itself after a toggle.
+            'favourite_ids' => fn () => DB::table('menu_favourites')->where('user_id', request()->user()->id)->pluck('menu_item_id'),
             'categories' => fn () => MenuCategory::where('is_active', true)->orderBy('sort')
                 ->with(['items' => fn ($q) => $q->whereNull('archived_at')->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get()
                 ->map(fn (MenuCategory $c) => [
@@ -42,6 +46,7 @@ class PosController extends Controller
                         ])->values(),
                     ])->values(),
                 ])->values(),
+            'ratings' => fn () => ItemRating::summary(), // one aggregate for every card
             'bundles' => fn () => Bundles::sellable('pos'),
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
