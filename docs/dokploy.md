@@ -231,6 +231,14 @@ Yang dikirim ke Gemini: nama menu dan bahan, hari, dan persen. Tidak pernah: rup
 ```sh
 su-exec www-data php artisan maple:demo-history --days=35     # sekitar 3 detik per hari riwayat, jadi ± 2 menit
 ```
+
+**Supaya keempat kartu Insights muncul** (peluang, peringatan stok, risiko margin, info), pakai perintah ini. Ia membangun ulang penjualan demo 12 minggu dan hari ini, mengubah stok bahan resep, dan menghapus run Insights lama. Semua penjualan **hari ini** ikut dihapus. Hanya untuk staging. Jalankan di latar (± 5 menit), jadi tetap jalan walaupun terminal terputus:
+```bash
+cd /var/www/html
+nohup su-exec www-data php artisan maple:demo-insights --until=16:00 --site=pos.fakhriproject.my.id > /tmp/demo.log 2>&1 &
+tail -f /tmp/demo.log        # Ctrl+C hanya menutup tampilan log
+```
+Kalau terhenti di tengah, jalankan lagi dari awal.
 Kalau riwayat demo yang lebih pendek sudah ada, tambahkan `--fresh` (hanya menghapus data demo). Setelah itu klik *Refresh* di halaman Insights.
 
 ## 7. Urutan deploy & update
