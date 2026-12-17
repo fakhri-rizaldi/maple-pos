@@ -220,6 +220,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
     Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
     Route::put('settings/notifications', [NotificationSettingController::class, 'update'])->middleware('can:settings.notifications')->name('settings.notifications');
+    Route::put('settings/insights', [SettingController::class, 'insights'])->middleware('can:settings.outlet')->name('settings.insights');
     Route::post('settings/appearance', [SettingController::class, 'appearance'])->name('settings.appearance');
     Route::post('settings/queue-token', [SettingController::class, 'regenerateToken'])->middleware('can:settings.outlet')->name('settings.queue-token');
 

@@ -6744,20 +6744,14 @@
    [
     591,
     1256,
-    78,
+    112,
     15
    ],
    [
     274,
     177,
     260,
-    480
-   ],
-   [
-    574,
-    1229,
-    822,
-    48
+    600
    ]
   ],
   "threshold": 0.01,
@@ -6766,9 +6760,8 @@
    "header bell (416885)",
    "user avatar photo (no avatar feature) (416891)",
    "clock/date \"Delivery expected today\" (417205)",
-   "clock/date \"Monday 05:00\" (417320)",
-   "settings section list (the app lists its own sections: Kitchen, Queue display, Appearance; Dashboard banner and Insights are hidden until Phase 4)",
-   "Weekly insights ready row (Phase 4): the test inserts a blank row of the same height so the rows below keep the design's position"
+   "hint \"Monday 05:00\": the day and time are a parameter, so the app says \"After the weekly run\" (417320)",
+   "settings section list (the app lists its own sections, as on settings-general)"
   ]
  },
  "pos-split-equally": {

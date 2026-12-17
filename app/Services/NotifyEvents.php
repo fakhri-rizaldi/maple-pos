@@ -51,7 +51,8 @@ class NotifyEvents
             'open' => 'master.users', 'tone' => 'warning', 'icon' => 'lock', 'needs_action' => true, 'bell' => true, 'skip_actor' => false],
         'supplier_payment_due' => ['group' => 'Staff and cash', 'label' => 'Supplier payment due', 'hint' => '3 days before the due date', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => null,
             'open' => 'master.suppliers', 'tone' => 'warning', 'icon' => 'dollar', 'needs_action' => true, 'bell' => true, 'skip_actor' => false],
-        // "Weekly insights ready" belongs to Phase 4 (Insights) and is added then.
+        'weekly_insights' => ['group' => 'Reports', 'label' => 'Weekly insights ready', 'hint' => 'After the weekly run', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => null,
+            'open' => 'reports.insights', 'tone' => 'info', 'icon' => 'chart-sq', 'needs_action' => false, 'bell' => true, 'skip_actor' => false],
         'daily_summary' => ['group' => 'Reports', 'label' => 'Daily sales summary', 'hint' => 'At closing time', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => null,
             'open' => 'reports.sales', 'tone' => 'info', 'icon' => 'chart-sq', 'needs_action' => false, 'bell' => true, 'skip_actor' => false],
     ];

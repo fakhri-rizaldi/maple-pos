@@ -5,6 +5,7 @@ namespace App\Services\Insights;
 use App\Models\InsightCard;
 use App\Models\InsightRun;
 use App\Services\BusinessDay;
+use App\Services\Notify;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,9 @@ class Run
                 }
                 $run->forceFill(['status' => 'success', 'result' => $result, 'text_source' => in_array('gemini', array_column($cards, 'source')) ? 'gemini' : 'template', 'finished_at' => now()])->save();
             });
+            // Refresh is watched on the page itself; a first week without enough history has nothing to read yet.
+            $kind === 'weekly' && $forecast->enough() && Notify::event('weekly_insights', ['title' => 'Weekly insights are ready', 'detail' => "This week's summary · ".$today->startOfWeek()->format('j M').' – '.$today->endOfWeek()->format('j M'),
+                'action' => ['label' => 'Open', 'url' => '/reports/insights']], "run:{$run->id}");
         } catch (Throwable $e) {
             report($e);
             self::fail($e->getMessage());

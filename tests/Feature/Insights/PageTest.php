@@ -3,10 +3,13 @@
 use App\Jobs\RunInsights;
 use App\Models\InsightRun;
 use App\Models\User;
+use App\Services\Insights\Params;
 use App\Services\Insights\Run;
 use Carbon\CarbonImmutable;
 use Database\Seeders\FidelitySeeder;
+use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
@@ -91,4 +94,35 @@ it('sends what the screen shows and links cards only to screens the user may ope
 
     $this->actingAs(tap(User::factory()->create())->givePermissionTo('reports.insights', 'master.ingredients'));
     expect($cards()->pluck('action.url')->all())->toBe([null, '/ingredients', null, null]);
+});
+
+it('saves the parameters per group, with an error on each bad field, for settings.outlet only', function () {
+    $user = insightsUser('settings.printer');
+    $this->put('/settings/insights', ['cards' => ['max' => 3]])->assertForbidden();
+    $this->get('/settings')->assertInertia(fn ($p) => $p->where('insights', null));
+
+    config(['services.gemini.key' => 'very-secret']);
+    $user->givePermissionTo('settings.outlet');
+    $this->get('/settings')->assertDontSee('very-secret')->assertInertia(fn ($p) => $p->where('insights.gemini_key', true)->where('insights.values.cards.max', 4)
+        ->where('insights.fields', fn ($f) => $f['forecast.trend_min'] == ['default' => 0.8, 'min' => 0.5, 'max' => 1] && $f['confidence.medium_max_error_pct'] == ['default' => 20, 'min' => null, 'max' => 100] && $f['schedule.weekly_time'] == ['default' => '05:00', 'min' => null, 'max' => null]));
+
+    $this->put('/settings/insights', ['cards' => ['max' => '99'], 'stock' => ['danger_days' => '']])->assertSessionHasErrors(['cards.max', 'stock.danger_days']);
+    $this->put('/settings/insights', ['cards' => ['max' => '3'], 'gemini' => ['enabled' => false]])->assertSessionHasNoErrors();
+    expect(Params::current()->get('cards.max'))->toBe(3)->and(Params::current()->get('gemini.enabled'))->toBeFalse();
+});
+
+it('tells the Owner when the weekly run is ready, not after a Refresh or without a forecast', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 05:00', 'Asia/Jakarta'));
+    $this->seed([PermissionSeeder::class, UnitSeeder::class, MenuCategorySeeder::class]);
+    $owner = tap(User::factory()->create())->assignRole('Owner');
+    $tea = dish('Tea', [])->id;
+    $rows = fn () => DB::table('notifications')->where('event', 'weekly_insights')->where('notifiable_id', $owner->id)->get();
+
+    Run::execute('weekly');
+    soldOrder('2026-11-16 12:00', [$tea => 1]);
+    Run::execute('manual');
+    expect($rows())->toBeEmpty();
+
+    Run::execute('weekly');
+    expect(json_decode($rows()->sole()->data, true))->toMatchArray(['title' => 'Weekly insights are ready', 'detail' => "This week's summary · 14 Dec – 20 Dec", 'action' => ['label' => 'Open', 'url' => '/reports/insights']]);
 });

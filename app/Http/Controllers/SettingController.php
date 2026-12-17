@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Services\Audit;
 use App\Services\Banner;
 use App\Services\Customers;
+use App\Services\Insights\Params;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +40,7 @@ class SettingController extends Controller
                 'queue_display_token' => Setting::get('queue_display_token')] : [])],
             'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications, 'banner' => $banner],
             'banner' => $banner ? Banner::forSettings() : null,
+            'insights' => $outlet ? ['values' => Params::current()->all(), 'fields' => Params::fields(), 'gemini_key' => filled(config('services.gemini.key'))] : null, // whether there is a key, never the key
             'notifications' => $notifications ? NotificationSettingController::props() : null,
             // Outlet identity is on every receipt, so the preview shows it to printer-only users too.
             'outlet' => ['name' => Setting::get('outlet_name'), 'address' => Setting::get('outlet_address'), 'phone' => Setting::get('outlet_phone'), 'instagram' => Setting::get('outlet_instagram'), 'whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '',
@@ -120,6 +122,16 @@ class SettingController extends Controller
         $changed && Audit::log('settings.changed', null, ['keys' => $changed]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Settings saved']);
+
+        return back();
+    }
+
+    /** The Insights parameters, posted as group => [key => value]. Params checks every value, stores it and writes the audit row. */
+    public function insights(Request $request): RedirectResponse
+    {
+        Params::save($request->except('_method', '_token'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Insights settings saved. They count from the next run.']);
 
         return back();
     }

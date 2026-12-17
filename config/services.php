@@ -18,6 +18,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    // Insights & Forecast texts (App\Services\Insights\Narrator). No key = template texts.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

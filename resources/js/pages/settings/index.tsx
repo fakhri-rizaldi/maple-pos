@@ -13,6 +13,7 @@ import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 import { BannerSection } from '@/components/settings/banner-section';
 import type { BannerData } from '@/components/settings/banner-slide-sheet';
+import { InsightsSection, type InsightsSettings } from '@/components/settings/insights-section';
 import { PrinterOptions, testPrint } from '@/components/settings/printer-options';
 import { NotificationsPanel, type NotificationSettings } from '@/components/notifications/settings-panel';
 
@@ -50,6 +51,7 @@ const SECTIONS = [
     { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },
     { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', sub: 'When an order counts as late on the Kitchen Display.', outlet: true },
     { id: 'queue', title: 'Queue display', hint: 'TV link', sub: 'The link the pickup TV opens.', outlet: true },
+    { id: 'insights', title: 'Insights', hint: 'Forecast and alert parameters', sub: '', outlet: true },
     { id: 'notifications', title: 'Notifications', hint: 'Bell alerts per role', sub: '', outlet: 'notifications' },
     { id: 'appearance', title: 'Appearance', hint: 'Light or dark', sub: 'Stored on this device only.', outlet: null },
 ];
@@ -111,7 +113,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     );
 }
 
-export default function Settings({ settings, can, outlet, notifications, banner }: { settings: S; can: { outlet: boolean; printer: boolean; notifications: boolean; banner: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null; banner: BannerData | null }) {
+export default function Settings({ settings, can, outlet, notifications, banner, insights }: { settings: S; can: { outlet: boolean; printer: boolean; notifications: boolean; banner: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null; insights: InsightsSettings | null; banner: BannerData | null }) {
     const { appearance, updateAppearance } = useAppearance();
     const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet === 'banner' ? can.banner : s.outlet ? can.outlet : can.printer));
     // ?section=notifications deep-links a section (the bell's "Notification settings").
@@ -179,7 +181,7 @@ export default function Settings({ settings, can, outlet, notifications, banner 
                             </button>
                         ))}
                     </nav>
-                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : active === 'banner' && banner ? <BannerSection data={banner} /> : <form
+                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : active === 'banner' && banner ? <BannerSection data={banner} /> : active === 'insights' && insights ? <InsightsSection data={insights} /> : <form
                         onSubmit={(e) => {
                             e.preventDefault();
                             form.post('/settings', {

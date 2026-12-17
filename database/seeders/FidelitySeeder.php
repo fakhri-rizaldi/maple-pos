@@ -496,7 +496,7 @@ class FidelitySeeder extends Seeder
     }
 
     /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
-    /** The design's six bell items for the signed-in Admin on Thursday 10 Dec: four unread, three needing action, two groups. "Weekly insights" belongs to Phase 4, so its row is raw data only. */
+    /** The design's six bell items for the signed-in Admin on Thursday 10 Dec: four unread, three needing action, two groups. */
     private static function bell(): void
     {
         $user = User::firstWhere('username', 'tazrin.nahar');

@@ -86,6 +86,16 @@ class Params
         return $this->values;
     }
 
+    /** The limits of the Settings form: key => [default, min, max]; min and max are null for a value that is not a number. @return array<string, array{default: mixed, min: float|null, max: float|null}> */
+    public static function fields(): array
+    {
+        return array_map(function ($row) {
+            preg_match('/(?:between:([\d.]+),|max:)([\d.]+)/', $row[1], $m);
+
+            return ['default' => $row[0], 'min' => is_numeric($m[1] ?? '') ? (float) $m[1] : null, 'max' => isset($m[2]) ? (float) $m[2] : null];
+        }, self::KEYS);
+    }
+
     /**
      * Checks and stores changed values, audited. Keys left out keep their value; errors are keyed `group.key`.
      *

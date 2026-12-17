@@ -302,7 +302,7 @@ it('saves the matrix and limits in one request, validated against the registry a
     // The settings page hands the matrix, every role (custom too) and the limits to permitted users only.
     Role::create(['name' => 'Barista']);
     $this->get('/settings')->assertInertia(fn ($p) => $p->where('can.notifications', true)->where('notifications.roles', ['Owner', 'Kasir', 'Dapur', 'Barista'])->where('notifications.limits.kitchen_late_minutes', 15)
-        ->has('notifications.events', 17)->where('notifications.matrix.order_late', ['Kasir', 'Dapur']));
+        ->has('notifications.events', 18)->where('notifications.matrix.order_late', ['Kasir', 'Dapur']));
     $this->actingAs($this->kasir)->get('/settings')->assertInertia(fn ($p) => $p->where('can.notifications', false)->where('notifications', null));
 });
 
