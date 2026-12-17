@@ -4,11 +4,13 @@ import { toast } from 'sonner';
 import { AlertIcon, ArrowDownIcon, ArrowRightIcon, ChevronRightIcon, ClockIcon, InfoIcon, LoaderIcon, TrendIcon } from '@/components/icons';
 import { ForecastChart, type ActualDay, type ForecastDay } from '@/components/insights/forecast-chart';
 import { Heatmap, HeatLegend, type HeatmapData } from '@/components/insights/heatmap';
+import { RunningOut } from '@/components/insights/running-out';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dayLabel, dayMonth, longDate, weekday, weekOf } from '@/lib/dates';
 import { jt } from '@/lib/money';
+import type { Suggestion } from '@/lib/restock';
 import { cn } from '@/lib/utils';
 
 type Missing = { reason: 'not_enough_history' | 'stale'; weeks_needed: number } | null;
@@ -17,6 +19,8 @@ type InsightCard = { id: number; type: Type; title: string; body: string; confid
 type Roles = { cashier: number; kitchen: number };
 type Block = { date: string; start: string; end: string; needed: Roles; diff: Roles | null };
 type Props = {
+    today: string;
+    ingredients: Suggestion[] | null;
     run: {
         at: string;
         date: string;
@@ -42,7 +46,7 @@ type Props = {
     } | null;
     refresh: { state: 'idle' | 'queued' | 'running' | 'failed'; slow: boolean; can: boolean };
     schedule: string;
-    can: { schedule: boolean };
+    can: { schedule: boolean; receive: boolean };
 };
 
 const TYPES = {
@@ -152,7 +156,7 @@ function StaffRow({ block }: { block: Block }) {
     );
 }
 
-export default function Insights({ run, overview, refresh, schedule, can }: Props) {
+export default function Insights({ today, run, overview, ingredients, refresh, schedule, can }: Props) {
     const busy = refresh.state === 'queued' || refresh.state === 'running';
     const [sending, setSending] = useState(false);
     const { start, stop } = usePoll(3000, { only: ['run', 'overview', 'refresh'] }, { autoStart: false });
@@ -170,6 +174,7 @@ export default function Insights({ run, overview, refresh, schedule, can }: Prop
             {!busy && !sending && <LoaderIcon aria-hidden="true" />} Refresh
         </Button>
     );
+    const runningOut = ingredients && <RunningOut rows={ingredients} today={today} canReceive={can.receive} />;
     const made = run && `${longDate(run.at.slice(0, 10))} ${run.at.slice(11)}`;
     // Nothing at all to draw yet: one clear message instead of four empty cards.
     const blank = !run || !overview || (run.missing && run.heatmap.missing);
@@ -267,6 +272,8 @@ export default function Insights({ run, overview, refresh, schedule, can }: Prop
                             )}
                         </div>
 
+                        {runningOut}
+
                         <div className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-5 xl:grid-cols-[minmax(0,1fr)_360px]">
                             <Card title={`Busy hours · average orders per hour${run.heatmap.weeks > 0 ? `, last ${run.heatmap.weeks} ${run.heatmap.weeks === 1 ? 'week' : 'weeks'}` : ''}`} aside={!run.heatmap.missing && <HeatLegend levels={run.heatmap.levels} />}>
                                 {run.heatmap.missing ? <p className="text-body text-muted-foreground">Busy hours appear after {weeks(run.heatmap.missing.weeks_needed)}.</p> : <Heatmap data={run.heatmap} />}
@@ -293,6 +300,8 @@ export default function Insights({ run, overview, refresh, schedule, can }: Prop
                         </div>
                     </>
                 )}
+                {/* Needs stock, not sales history, so it also shows before the first forecast. */}
+                {blank && runningOut}
 
                 <p className="flex items-center gap-2 text-caption text-muted-foreground">
                     <InfoIcon size={14} className="shrink-0" aria-hidden="true" />
