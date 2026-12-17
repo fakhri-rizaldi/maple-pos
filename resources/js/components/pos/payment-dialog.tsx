@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { formatRupiah, lineDiscount, parseDiscount, quote } from '@/lib/money';
-import { printAfterPayment } from '@/lib/printer';
+import { printAfterPayment, printKitchenTickets } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, Rates } from '@/types/pos';
 
@@ -60,7 +60,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                 bill_discount: billD,
                 received,
             },
-            { preserveScroll: true, onSuccess: (page) => { onClose(); const t = page.flash.paid_takeaway as PaidTakeaway | undefined; if (t) { onPaidTakeaway(t); void printAfterPayment(t.payment_id); } }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setPaying(false) },
+            { preserveScroll: true, onSuccess: (page) => { onClose(); const t = page.flash.paid_takeaway as PaidTakeaway | undefined; if (t) { onPaidTakeaway(t); void printAfterPayment(t.payment_id); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); } }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setPaying(false) },
         );
     };
 
@@ -108,7 +108,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                             <div key={r.line.id} className="flex items-center gap-3">
                                 <div className="min-w-0 flex-1">
                                     <p className="text-body-strong">{r.line.name}</p>
-                                    <p className="text-caption text-muted-foreground">{r.line.qty} × {formatRupiah(r.line.unit_price)}</p>
+                                    <p className="text-caption text-muted-foreground">{r.line.qty} × {formatRupiah(r.line.unit_price)}{r.line.bundle_name && ` · ${r.line.bundle_name}`}</p>
                                 </div>
                                 <Cell aria-label={`Discount for ${r.line.name}`} value={lineText[r.line.id] ?? ''} error={r.discount === null}
                                     onChange={(v) => { touch(); setLineText({ ...lineText, [r.line.id]: v }); }} />
@@ -143,7 +143,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                         <hr className="border-border" />
                         {rows.map((r) => (
                             <div key={r.line.id} className="flex items-center justify-between gap-2 text-body">
-                                <span className="text-subtle-foreground">{r.line.qty}x {r.line.name}</span>
+                                <span className="text-subtle-foreground">{r.line.qty}x {r.line.name}{r.line.bundle_name && <span className="block text-caption text-muted-foreground">{r.line.bundle_name}</span>}</span>
                                 <Money amount={r.amount} />
                             </div>
                         ))}

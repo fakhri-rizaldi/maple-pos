@@ -75,7 +75,10 @@ export function PrinterOptions({ children }: { children: ReactNode }) {
             {/* Browser test print: only the sample receipt reaches the paper. */}
             <style>{`@media print { @page { margin: 0 } html, body { height: 100%; overflow: hidden } body * { visibility: hidden } [data-print-area], [data-print-area] * { visibility: visible } [data-print-area] { position: fixed; top: 0; left: 0 } }`}</style>
             <section className="flex flex-col gap-3 border-t border-border pt-4">
-                <h3 className="text-body-strong">Printer</h3>
+                <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="text-body-strong">Printer</h3>
+                    <span className="text-caption text-muted-foreground">Printer and printing options: this device only</span>
+                </div>
                 <div role="status" className={cn('flex items-center gap-3 rounded-md px-4 py-2.5', ready ? 'bg-success-soft text-success' : qz && (error || missing) ? 'bg-destructive/10 text-destructive' : 'bg-secondary text-muted-foreground')}>
                     {ready ? <CheckCircleIcon size={18} className="shrink-0" /> : <InfoIcon size={18} className="shrink-0" />}
                     <div className="flex min-w-0 flex-1 flex-col">
@@ -120,17 +123,25 @@ export function PrinterOptions({ children }: { children: ReactNode }) {
                     </Field>
                 )}
             </section>
-            <section className="flex flex-col gap-3 border-t border-border pt-4">
+            <section className="flex flex-col gap-[11px] border-t border-border pt-[13px] pb-px">
                 <h3 className="text-body-strong">Printing</h3>
-                <Switch label="Print receipt after payment" description="One copy, right after the bill is paid" checked={prefs.autoPrint} onCheckedChange={(v) => update({ autoPrint: v })} />
+                <Switch label={<span className="text-body-strong">Print receipt after payment</span>} description="One copy, right after the bill is paid" className="mr-[11px]" checked={prefs.autoPrint} onCheckedChange={(v) => update({ autoPrint: v })} />
                 <Switch
-                    label="Open the cash drawer on cash payment"
+                    label={<span className="text-body-strong">Open the cash drawer on cash payment</span>}
                     description={qz ? 'Drawer connected to the printer' : 'Needs the QZ Tray connection'}
                     disabled={!qz}
+                    className="mr-[11px]"
                     checked={qz && prefs.drawer}
                     onCheckedChange={(v) => update({ drawer: v })}
                 />
-                <p className="text-caption text-muted-foreground">Connection, printer and printing options are saved on this device only.</p>
+                <Switch
+                    label={<span className="text-body-strong">Print a kitchen ticket when an order is accepted</span>}
+                    description={qz ? 'Only if the kitchen has no Kitchen Display' : 'Needs the QZ Tray connection'}
+                    disabled={!qz}
+                    className="mr-[11px]"
+                    checked={qz && prefs.kitchenTicket}
+                    onCheckedChange={(v) => update({ kitchenTicket: v })}
+                />
             </section>
         </>
     );

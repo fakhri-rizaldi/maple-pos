@@ -4,10 +4,13 @@ namespace Database\Seeders;
 
 use App\Models\Attendance;
 use App\Models\AttendanceDayChange;
+use App\Models\BannerSlide;
 use App\Models\Bill;
+use App\Models\Bundle;
 use App\Models\Customer;
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
+use App\Models\InsightCard;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Opname;
@@ -23,6 +26,7 @@ use App\Models\Table;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Customers;
+use App\Services\Insights\Params;
 use App\Services\Numbers;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -65,6 +69,7 @@ class FidelitySeeder extends Seeder
             'pos-payment-with-discount' => self::pos(pay: 'takeaway'),
             'pos-takeaway-paid' => tap(self::pos(pay: 'takeaway'), fn () => Numbers::next('pickup', null, 17)), // T-018 as in the design
             'menu-all-items', 'menu-add-item', 'menu-edit-details', 'menu-edit-recipe' => self::menu(),
+            'menu-bundles', 'menu-edit-bundle' => self::bundles(),
             'ingredients-all', 'ingredients-edit', 'suppliers-all', 'suppliers-detail' => self::inventory(),
             'opname-list', 'opname-count', 'opname-review' => self::opname(),
             'goods-receipts-all', 'goods-receipts-new' => self::stock(false),
@@ -78,6 +83,7 @@ class FidelitySeeder extends Seeder
             'kitchen-new-order' => self::kitchen(false),
             'kitchen-arrival' => self::kitchenTicket('#MK10270', 'pending', 'takeaway', null, 'Dimas', 'T-018', '14:34:55', [[2, 'Cheese Burger', 'Burger: no onion, extra cheese'], [2, 'Iced Orange', null], [1, 'Strawberry Cupcake', null]]),
             'settings-general', 'settings-printer-receipt' => self::settings($key),
+            'settings-banner', 'settings-banner-edit-slide' => self::banner(),
             // The design's Admin is the Owner here: the matrix has the three role columns of the design and the Owner fixed on Bell rows.
             'settings-notifications' => User::firstWhere('username', 'tazrin.nahar')->syncRoles('Owner'),
             'notifications-owner-bell' => (function () {
@@ -93,6 +99,7 @@ class FidelitySeeder extends Seeder
             'customers-all', 'customers-detail', 'customers-remove-data' => self::customers(),
             'sales-report', 'sales-custom-range' => self::sales(),
             'attendance-overview', 'attendance-current-week', 'attendance-staff-detail', 'attendance-change-shift' => self::attendance($key),
+            'insights' => self::insights(),
             'queue-tv' => self::queue(),
             'queue-ready' => Order::firstWhere('number', '#MK103015')->forceFill(['status' => 'ready', 'ready_at' => CarbonImmutable::parse('2026-12-10 14:31:30', 'Asia/Jakarta')])->save(),
         };
@@ -321,6 +328,50 @@ class FidelitySeeder extends Seeder
         }
     }
 
+    /**
+     * Insights on Thursday 10 Dec 2026: the run of Monday 7 Dec with the design's figures (Rp jt), busy hours and staffing, its texts in English.
+     * Sunday's block is one kitchen short instead of "as scheduled": the page lists blocks that are off.
+     */
+    private static function insights(): void
+    {
+        $at = fn (string $when) => CarbonImmutable::parse("2026-12-$when", 'Asia/Jakarta');
+        Carbon::setTestNow($at('10 22:30'));
+        CarbonImmutable::setTestNow($at('10 22:30'));
+        self::admin();
+        $user = User::firstWhere('username', 'tazrin.nahar');
+        $shift = Shift::forceCreate(['opened_by' => $user->id, 'opened_at' => $at('04 08:00'), 'opening_cash' => 0, 'idempotency_key' => (string) Str::uuid()]);
+        foreach (['04' => 9.1, '05' => 8.4, '06' => 10.2, '07' => 11.4, '08' => 8.4, '09' => 6.9, '10' => 7.7] as $day => $jt) {
+            $bill = Bill::forceCreate(['number' => "FI-$day", 'type' => 'dine_in', 'guest_name' => 'Guest', 'status' => 'paid', 'business_date' => "2026-12-$day", 'opened_at' => $at("$day 12:00")]);
+            DB::table('payments')->insert(['bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => 1, 'user_id' => $user->id, 'idempotency_key' => (string) Str::uuid(), 'subtotal' => $jt * 1e6, 'total' => $jt * 1e6, 'received' => $jt * 1e6, 'created_at' => $at("$day 12:00")]);
+        }
+
+        $run = function (string $day, array $result, array $sales) {
+            $id = DB::table('insight_runs')->insertGetId(['kind' => 'weekly', 'status' => 'success', 'business_date' => "2026-$day", 'params' => json_encode((new Params)->all()), 'result' => json_encode($result), 'text_source' => 'gemini',
+                'started_at' => CarbonImmutable::parse("2026-$day 05:00", 'Asia/Jakarta'), 'finished_at' => CarbonImmutable::parse("2026-$day 05:00", 'Asia/Jakarta')]);
+            foreach ($sales as $date => [$value, $low, $high]) {
+                DB::table('insight_forecasts')->insert(['run_id' => $id, 'date' => "2026-12-$date", 'metric' => 'sales', 'value' => $value * 1e6, 'low' => $low * 1e6, 'high' => $high * 1e6]);
+            }
+
+            return $id;
+        };
+        $heat = ['0011112232110', '0011112232210', '0112112332210', '0112122343210', '0112122344321', '1223333444432', '1223333433221'];
+        $block = fn (string $day, string $start, string $end, array $needed, array $diff) => ['date' => "2026-12-$day", 'start' => $start, 'end' => $end, 'orders_per_hour' => 20, 'needed' => array_combine(['cashier', 'kitchen'], $needed), 'scheduled' => null, 'diff' => array_combine(['cashier', 'kitchen'], $diff)];
+        $run('11-30', [], ['07' => [9.5, 8.5, 10.5]]);
+        $id = $run('12-07', [
+            'missing' => null, 'history_weeks' => 12, 'accuracy_pct' => 8, 'confidence' => 'high',
+            'heatmap' => ['missing' => null, 'weeks' => 8, 'levels' => 5, 'hours' => range(10, 22), 'rows' => array_map(fn ($row, $i) => ['weekday' => $i + 1, 'open' => true, 'cells' => array_map(fn ($l) => ['orders' => $l * 4.5, 'level' => (int) $l], str_split($row))], $heat, array_keys($heat))],
+            'staffing' => [$block('11', '18:00', '22:00', [2, 3], [0, 1]), $block('12', '14:00', '22:00', [2, 3], [1, 1]), $block('13', '12:00', '20:00', [2, 2], [0, 1]), $block('14', '10:00', '18:00', [1, 1], [-1, 0])],
+        ], ['08' => [8.9, 8, 9.8], '09' => [7.5, 6.6, 8.4], '11' => [9.6, 8.6, 10.6], '12' => [11.8, 10.5, 13.1], '13' => [10.4, 9.2, 11.6], '14' => [7.4, 6.4, 8.4], '15' => [7.9, 6.9, 8.9], '16' => [8.3, 7.2, 9.4], '17' => [9.1, 7.9, 10.3]]);
+        foreach ([
+            ['opportunity', 'opportunity', 'high', '78% of Burger orders also add an Iced Orange', 'Together they cost Rp 60.000. Offer them as one bundle to sell more drinks with every burger.', ['orders_a' => 412]],
+            ['warning', 'warning', 'high', 'Cheddar slice runs out on Sat 12 Dec', 'About 9 pcs a day are expected to be used and 18 pcs are left. Order it on Fri 11 Dec at the latest.', []],
+            ['risk', 'risk_cost', 'medium', 'Margin on Cheese Burger fell from 61% to 54%', 'Ground beef costs 12% more than 30 days ago. Look at the price (Rp 35.000) or the patty size.', []],
+            ['info', 'busiest', 'medium', 'Saturday looks like the busiest day', 'Net sales of about Rp 11,8 jt are expected, 23% above the average day. Plan one more person in the kitchen.', []],
+        ] as $sort => [$type, $template, $confidence, $title, $body, $numbers]) {
+            InsightCard::forceCreate(['run_id' => $id, 'sort' => $sort, 'type' => $type, 'score' => 0, 'confidence' => $confidence, 'payload' => ['template' => $template, 'facts' => [], 'money' => [], 'numbers' => $numbers, 'ids' => []], 'title' => $title, 'body' => $body, 'source' => 'gemini']);
+        }
+    }
+
     /** The design header reads "Admin": the sample user is an Admin with every permission. */
     /**
      * Attendance at 14:40 on Thursday 10 Dec 2026, the design's five staff signed in as Tazrin (Kasir, who also holds the attendance permissions, so her row is the highlighted one).
@@ -445,7 +496,7 @@ class FidelitySeeder extends Seeder
     }
 
     /** The design's outlet details; the General screen shows the full address, the receipt preview the short one. */
-    /** The design's six bell items for the signed-in Admin on Thursday 10 Dec: four unread, three needing action, two groups. "Weekly insights" belongs to Phase 4, so its row is raw data only. */
+    /** The design's six bell items for the signed-in Admin on Thursday 10 Dec: four unread, three needing action, two groups. */
     private static function bell(): void
     {
         $user = User::firstWhere('username', 'tazrin.nahar');
@@ -466,6 +517,25 @@ class FidelitySeeder extends Seeder
                 'data' => json_encode(['title' => $title, 'detail' => $detail, 'tone' => $tone, 'icon' => $icon, 'action' => ['label' => $label, 'url' => '/dashboard'], 'popup_actions' => [], 'sound' => false, 'popup' => false]),
                 'read_at' => $unread ? null : $created, 'event' => $event, 'subject' => null, 'dedupe_key' => null, 'in_bell' => true, 'needs_action' => $needs, 'created_at' => $created, 'updated_at' => $created,
             ]);
+        }
+    }
+
+    /** The design's five slides, on Saturday 12 Dec 2026 (the second is the one being edited); the graphics are the five shipped ones, not the design's photos. */
+    private static function banner(): void
+    {
+        self::settings('settings-banner');
+        Carbon::setTestNow(CarbonImmutable::parse('2026-12-12 14:32', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(Carbon::getTestNow());
+        $pizza = MenuCategory::create(['name' => 'Pizza', 'sort' => 90]);
+        $dessert = MenuCategory::firstWhere('name', 'Dessert');
+        foreach ([
+            ['good-food', 'Good Food, Good Mood!', 'Delicious meals, delivered with love.', 'Order now', 'pos', null, null, null],
+            ['weekend-marathon', 'Weekend Game Marathon', '2 hours free play with any pizza', 'See menu', 'category', $pizza->id, '2026-12-12', '2026-12-13'],
+            ['burger-iced-orange', 'Burger + Iced Orange', 'Bundle Rp 55.000 this week', 'Add bundle', 'bundles', null, '2026-12-07', '2026-12-13'],
+            ['takeaway', 'Takeaway is open', 'Order at the cashier, pick up in 15 min', null, 'none', null, null, null],
+            ['christmas', 'Christmas Game Night', 'Free hot chocolate for every table', 'See menu', 'category', $dessert->id, '2026-12-24', '2026-12-24'],
+        ] as $i => [$builtin, $title, $text, $label, $type, $target, $from, $to]) {
+            BannerSlide::create(['builtin' => $builtin, 'title' => $title, 'text' => $text, 'button_label' => $label, 'target_type' => $type, 'target_id' => $target, 'starts_on' => $from, 'ends_on' => $to, 'sort' => $i, 'is_active' => true]);
         }
     }
 
@@ -875,6 +945,58 @@ class FidelitySeeder extends Seeder
             'Iced Orange' => '2026-12-08 10:00', 'French Fries' => '2026-12-08 10:00', 'Garden Salad' => '2026-12-07 10:00', 'Strawberry Cupcake' => '2026-12-10 14:10'];
         foreach ($updated as $name => $at) {
             MenuItem::where('name', $name)->update(['updated_at' => CarbonImmutable::parse($at, 'Asia/Jakarta'), 'is_available' => ! in_array($name, ['Margherita Pizza', 'Strawberry Cupcake'])]);
+        }
+    }
+
+    /**
+     * The Bundles tab on the same menu: the design's four bundles. Each item costs one made-up ingredient (Rp 1 a piece) so the margins come out at 64, 63, 65
+     * and 68%, and Game Night at the design's Rp 36.400. All are in order history, so the panel offers Deactivate only, as in the design.
+     */
+    private static function bundles(): void
+    {
+        self::menu();
+        foreach (['Lemon Tea' => 25000, 'Mineral Water' => 25000, 'Iced Coffee' => 30000, 'Milkshake' => 25000] as $name => $price) {
+            MenuItem::where('name', 'like', 'Drinks sample%')->orderBy('id')->first()->update(['name' => $name, 'price' => $price]);
+        }
+        MenuItem::where('name', 'like', 'Drinks sample%')->update(['menu_category_id' => MenuCategory::firstWhere('name', 'Food')->id]); // the design offers five drinks
+        MenuItem::query()->update(['is_available' => true]);
+        $rupiah = Ingredient::create(['name' => 'Rupiah', 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);
+        $rupiah->forceFill(['stock_qty' => 1_000_000, 'avg_cost' => 1])->save();
+        $cost = ['Cheese Burger' => 13800, 'Margherita Pizza' => 16000, 'French Fries' => 8400, 'Strawberry Cupcake' => 9750, 'Chicken Biryani' => 15200, 'Iced Orange' => 6000, 'Lemon Tea' => 6000, 'Mineral Water' => 6000, 'Iced Coffee' => 6000];
+        foreach ($cost as $name => $qty) {
+            $item = MenuItem::firstWhere('name', $name);
+            $item->recipeLines()->delete();
+            $item->recipeLines()->create(['ingredient_id' => $rupiah->id, 'qty' => $qty, 'unit_id' => $rupiah->base_unit_id, 'base_qty' => $qty]);
+        }
+        $id = fn (string $name) => MenuItem::firstWhere('name', $name)->id;
+        $drinks = [['Iced Orange', 0], ['Lemon Tea', 0], ['Mineral Water', 0], ['Iced Coffee', 5000]];
+        $make = function (string $name, int $price, string $photo, array $items, ?array $group = null, array $over = []) use ($id, $drinks) {
+            $b = Bundle::create($over + ['name' => $name, 'price' => $price, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+            $source = base_path("../maple-design-system-work/assets/$photo.png");
+            is_file($source) && Storage::disk('public')->put("bundles/$photo.png", file_get_contents($source)) && $b->forceFill(['photo_path' => "bundles/$photo.png"])->save();
+            foreach ($items as [$qty, $dish]) {
+                $b->items()->create(['menu_item_id' => $id($dish), 'qty' => $qty]);
+            }
+            if ($group) {
+                $g = $b->groups()->create(['name' => $group[0], 'pick' => $group[1], 'sort' => 0]);
+                foreach ($drinks as $i => [$drink, $upcharge]) {
+                    $g->options()->create(['menu_item_id' => $id($drink), 'upcharge' => $upcharge, 'sort' => $i]);
+                }
+            }
+
+            return $b;
+        };
+        $bundles = [
+            $make('Burger + Iced Orange', 55000, 'food-burger', [[1, 'Cheese Burger'], [1, 'Iced Orange']]),
+            $make('Game Night for 2', 99000, 'food-pizza', [[1, 'Margherita Pizza'], [1, 'French Fries']], ['Drinks', 2], ['days' => [6, 7], 'show_banner' => true]),
+            $make('Sweet Break', 45000, 'cat-dessert', [[1, 'Strawberry Cupcake']], ['Drink', 1], ['starts_at' => '14:00', 'ends_at' => '17:00']),
+            $make('Family Feast', 220000, 'food-biryani', [[2, 'Chicken Biryani'], [1, 'Margherita Pizza']], ['Drinks', 4], ['starts_on' => '2026-12-24', 'ends_on' => '2026-12-26']),
+        ];
+        $bill = Bill::forceCreate(['number' => 'FB-B1', 'type' => 'takeaway', 'guest_name' => 'Dimas', 'status' => 'paid', 'business_date' => '2026-12-09', 'opened_at' => now()->subDay()]);
+        $order = Order::forceCreate(['bill_id' => $bill->id, 'number' => '#MK1', 'source' => 'cashier', 'status' => 'picked_up']);
+        foreach ($bundles as $b) {
+            $order->lines()->forceCreate(['menu_item_id' => $id('Iced Orange'), 'name' => 'Iced Orange', 'qty' => 1, 'unit_price' => $b->price, 'options' => [], 'choice_ids' => [],
+                'bundle_id' => $b->id, 'bundle_name' => $b->name, 'bundle_group' => (string) Str::uuid(), 'bundle_units' => 1]);
         }
     }
 

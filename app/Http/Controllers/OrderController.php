@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\OrderService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,8 +23,9 @@ class OrderController extends Controller
             'guest_phone' => ['nullable', 'string', 'regex:/^(\+62|08)\d{7,13}$/'],
         ]);
         // The service validates the rest and prices every line from the database.
-        $order = OrderService::place($request->only('type', 'table_id', 'guest_name', 'guest_phone', 'lines'), $request->user(), $request->input('idempotency_key'));
+        $order = OrderService::place($request->only('type', 'table_id', 'guest_name', 'guest_phone', 'lines', 'bundles'), $request->user(), $request->input('idempotency_key'));
         Inertia::flash('bill_id', $order->bill_id); // the cashier's Pay opens the payment for this bill
+        $order->status === 'pending' && Inertia::flash('kitchen_orders', [$order->id]); // this device may print its kitchen ticket
 
         return $this->done($order->status === 'pending' ? "Order {$order->number} sent to the kitchen" : "Order {$order->number} saved, waiting for payment");
     }
@@ -30,8 +33,26 @@ class OrderController extends Controller
     public function accept(Request $request, Order $order): RedirectResponse
     {
         OrderService::accept($this->qr($order), $request->user());
+        Inertia::flash('kitchen_orders', [$order->id]);
 
         return $this->done("Order {$order->number} sent to the kitchen");
+    }
+
+    /** What the kitchen ticket prints (lib/escpos.ts): no prices. For the cashier who just sent, accepted or paid the order. */
+    public function ticket(Order $order): JsonResponse
+    {
+        $order->load('bill.diningTable', 'lines');
+
+        return response()->json([
+            ...$order->only('number'),
+            'type' => $order->bill->type,
+            'table' => $order->bill->diningTable?->name,
+            'guest_name' => $order->bill->guest_name,
+            'pickup_number' => $order->bill->pickup_number,
+            'time' => now('Asia/Jakarta')->format('d M Y · H:i'),
+            'paper_width' => (int) Setting::get('paper_width'),
+            'lines' => $order->lines->whereNull('voided_at')->values()->map(fn ($l) => [...$l->only('name', 'qty', 'note', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice')]),
+        ]);
     }
 
     public function reject(Request $request, Order $order): RedirectResponse

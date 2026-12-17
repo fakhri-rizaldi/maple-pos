@@ -7,6 +7,7 @@ import { PosSheet } from '@/components/pos/pos-panel';
 import { VoidDialog } from '@/components/pos/void-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { lineRows } from '@/lib/bundles';
 import { cn } from '@/lib/utils';
 import type { OpenBill, OrderCard, PaidTakeaway } from '@/types/pos';
 import { timeOf } from '@/types/pos';
@@ -44,10 +45,10 @@ export function OpenBills({ bills, takeaways, open, onOpenChange, onPay }: { bil
                                         <span className="text-body-strong">{o.number} <span className="font-normal text-muted-foreground">· {STATUS[o.status]}</span></span>
                                         <Button size="sm" variant="outline" onClick={() => setVoiding(o)}>Void</Button>
                                     </div>
-                                    {o.lines.map((l) => (
-                                        <div key={l.id} className={cn('flex justify-between', l.paid && 'text-muted-foreground')}>
-                                            <span>{l.paid && <Badge tone="success">Paid</Badge>} {l.qty}x {l.name}{l.options.length > 0 && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
-                                            <Money amount={l.qty * l.unit_price} />
+                                    {lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => (
+                                        <div key={r.key} className={cn('flex justify-between', l?.paid && 'text-muted-foreground', r.child && 'pl-5')}>
+                                            <span>{l?.paid && <Badge tone="success">Paid</Badge>} {r.qty}x {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
+                                            {r.amount !== null && <Money amount={r.amount} />}
                                         </div>
                                     ))}
                                 </div>

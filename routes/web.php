@@ -5,11 +5,16 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\BannerController;
+use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FavouriteController;
 use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\Guest\FeedbackController;
 use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
+use App\Http\Controllers\InsightController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\NotificationController;
@@ -62,6 +67,12 @@ Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(funct
     Route::post('orders', 'store')->middleware('throttle:guest-order')->name('guest.orders.store');
 });
 
+// Feedback after paying: the unguessable token in the link is the only key. Guests share the wifi IP, so the budget is per token and IP like the rest.
+Route::prefix('f/{token}')->controller(FeedbackController::class)->group(function () {
+    Route::get('/', 'show')->middleware('throttle:guest-view')->name('guest.feedback');
+    Route::post('/', 'store')->middleware('throttle:guest-order')->name('guest.feedback.store');
+});
+
 Route::post('logout', [PinLoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
 // The only pages open to a user who must still choose their own PIN (plus logout above).
@@ -96,6 +107,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
+    Route::put('favourites/{menuItem}', [FavouriteController::class, 'add'])->middleware('can:pos.order')->name('favourites.add');
+    Route::delete('favourites/{menuItem}', [FavouriteController::class, 'remove'])->middleware('can:pos.order')->name('favourites.remove');
     Route::post('bills/{bill}/payments', [PaymentController::class, 'store'])->middleware('can:pos.order')->name('payments.store');
     Route::post('bills/{bill}/shares', [PaymentController::class, 'share'])->middleware('can:pos.order')->name('payments.share');
     Route::middleware('can:pos.order')->group(function () {
@@ -107,12 +120,15 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::get('stock-history/export', [StockHistoryController::class, 'export'])->middleware('can:stock.history', 'can:reports.export')->name('stock.history.export');
     Route::get('orders', OrderHistoryController::class)->middleware('can:reports.orders')->name('orders.index');
     Route::get('reports/sales', SalesReportController::class)->middleware('can:reports.sales')->name('reports.sales');
+    Route::get('reports/insights', [InsightController::class, 'index'])->middleware('can:reports.insights')->name('reports.insights');
+    Route::post('reports/insights/refresh', [InsightController::class, 'refresh'])->middleware('can:reports.insights', 'can:reports.insights_refresh')->name('reports.insights.refresh');
     Route::get('reports/attendance/export', [AttendanceReportController::class, 'export'])->middleware('can:staff.attendance', 'can:reports.export')->name('reports.attendance.export');
     Route::get('reports/attendance', [AttendanceReportController::class, 'index'])->middleware('can:staff.attendance')->name('reports.attendance');
     Route::post('reports/attendance/day', [AttendanceReportController::class, 'changeDay'])->middleware('can:staff.shifts')->name('reports.attendance.day');
     Route::controller(OrderController::class)->prefix('orders')->name('orders.')->group(function () {
         Route::post('/', 'store')->middleware('can:pos.order')->name('store');
         Route::post('{order}/accept', 'accept')->middleware('can:pos.accept_qr')->name('accept');
+        Route::get('{order}/ticket', 'ticket')->middleware(PermissionMiddleware::using('pos.order|pos.accept_qr'))->name('ticket');
         Route::post('{order}/reject', 'reject')->middleware('can:pos.accept_qr')->name('reject');
         // pos.mark_served or kitchen.update, by target status: checked in the controller.
         Route::post('{order}/status', 'status')->name('status');
@@ -127,13 +143,21 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
     });
 
+    Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index'); // items or bundles: the controller checks either permission
     Route::middleware('can:master.menu')->group(function () {
-        Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index');
         Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
         // Multipart forms reach this as POST with _method=put.
         Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');
         Route::delete('menu/{menuItem}', [MenuItemController::class, 'destroy'])->name('menu.destroy');
         Route::post('menu/{menuItem}/restore', [MenuItemController::class, 'restore'])->name('menu.restore');
+    });
+
+    Route::middleware('can:master.bundles')->group(function () {
+        Route::post('bundles', [BundleController::class, 'store'])->name('bundles.store');
+        // Multipart forms reach this as POST with _method=put.
+        Route::put('bundles/{bundle}', [BundleController::class, 'update'])->name('bundles.update');
+        Route::post('bundles/{bundle}/toggle', [BundleController::class, 'toggle'])->name('bundles.toggle');
+        Route::delete('bundles/{bundle}', [BundleController::class, 'destroy'])->name('bundles.destroy');
     });
 
     Route::middleware('can:master.ingredients')->group(function () {
@@ -207,8 +231,17 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
     Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
     Route::put('settings/notifications', [NotificationSettingController::class, 'update'])->middleware('can:settings.notifications')->name('settings.notifications');
+    Route::put('settings/insights', [SettingController::class, 'insights'])->middleware('can:settings.outlet')->name('settings.insights');
     Route::post('settings/appearance', [SettingController::class, 'appearance'])->name('settings.appearance');
     Route::post('settings/queue-token', [SettingController::class, 'regenerateToken'])->middleware('can:settings.outlet')->name('settings.queue-token');
+
+    Route::middleware('can:settings.banner')->prefix('settings/banner')->name('banner.')->group(function () {
+        Route::post('slides', [BannerController::class, 'store'])->name('store');
+        Route::put('slides/order', [BannerController::class, 'reorder'])->name('reorder');
+        Route::put('slides/{slide}', [BannerController::class, 'update'])->name('update'); // multipart arrives as POST with _method=put
+        Route::delete('slides/{slide}', [BannerController::class, 'destroy'])->name('destroy');
+        Route::put('options', [BannerController::class, 'options'])->name('options');
+    });
 
     Route::middleware('can:settings.access')->group(function () {
         Route::get('access', [AccessController::class, 'index'])->name('access.index');

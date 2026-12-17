@@ -32,7 +32,7 @@ class KitchenController extends Controller
                     'since' => ($o->accepted_at ?? $o->created_at)->toIso8601String(),
                     'late' => ($o->accepted_at ?? $o->created_at)->lt(now()->subMinutes($late)),
                     'lines' => $o->lines->whereNull('voided_at')->values()
-                        ->map(fn (OrderLine $l) => [...$l->only('id', 'name', 'qty', 'note'), 'options' => array_column($l->options, 'choice')]),
+                        ->map(fn (OrderLine $l) => [...$l->only('id', 'name', 'qty', 'note', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice')]),
                 ]),
         ]);
     }

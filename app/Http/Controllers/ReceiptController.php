@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Customers;
+use App\Services\ReceiptOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -20,7 +21,7 @@ class ReceiptController extends Controller
     {
         $bill = $payment->bill->load('diningTable', 'orders');
         $equal = $bill->split_mode === 'equal';
-        $lines = $equal ? collect() : $payment->lines()->with('order:id,number')->get(); // an equal share is not a set of items: one line stands for it
+        $lines = $equal ? collect() : $payment->lines()->with('order:id,number')->orderBy('id')->get(); // an equal share is not a set of items: one line stands for it
         $label = $payment->guest_no ? " · Guest {$payment->guest_no}/{$bill->split_parts}" : '';
         $logo = Setting::get('logo_path');
 
@@ -35,6 +36,7 @@ class ReceiptController extends Controller
             ],
             'paper_width' => (int) Setting::get('paper_width'),
             'footer' => Setting::get('receipt_footer'),
+            'options' => ReceiptOptions::forReceipt($bill),
             'receipt' => [
                 'id' => $payment->id,
                 'bill_number' => $bill->number,
@@ -45,7 +47,7 @@ class ReceiptController extends Controller
                 'guest_name' => $bill->guest_name.$label,
                 'pickup_number' => $bill->pickup_number,
                 'lines' => $equal ? [['name' => "Equal share {$payment->guest_no} of {$bill->split_parts}", 'qty' => 1, 'unit_price' => $payment->subtotal, 'options' => [], 'discount' => 0, 'total' => $payment->subtotal]] : $lines->map(fn (OrderLine $l) => [
-                    ...$l->only('name', 'qty', 'unit_price'),
+                    ...$l->only('name', 'qty', 'unit_price', 'bundle_group', 'bundle_name', 'bundle_units'),
                     'options' => array_column($l->options, 'choice'),
                     'discount' => (int) $l->discount_amount,
                     'total' => $l->qty * $l->unit_price - (int) $l->discount_amount,

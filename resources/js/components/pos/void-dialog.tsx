@@ -5,13 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { lineRows } from '@/lib/bundles';
 import type { OrderCard } from '@/types/pos';
 
 /** Before the kitchen starts, a void returns stock; from Cooking on it is waste and needs a PIN from a user who can approve voids. */
 export function VoidDialog({ order, onClose }: { order: OrderCard; onClose: () => void }) {
     const afterKitchen = !['waiting', 'pending'].includes(order.status);
     const form = useForm({ line_ids: [] as number[], reason: '', approver_username: '', approver_pin: '' });
-    const toggle = (id: number) => form.setData('line_ids', form.data.line_ids.includes(id) ? form.data.line_ids.filter((x) => x !== id) : [...form.data.line_ids, id]);
+    const rows = lineRows(order.lines, (l) => l.qty * l.unit_price).filter((r) => !r.child); // a bundle is one choice: the server voids it as a whole
+    const toggle = (ids: number[]) => form.setData('line_ids', form.data.line_ids.includes(ids[0]) ? form.data.line_ids.filter((x) => !ids.includes(x)) : [...form.data.line_ids, ...ids]);
     const ready = form.data.line_ids.length > 0 && form.data.reason.trim() !== '' && (!afterKitchen || (form.data.approver_username.trim() !== '' && form.data.approver_pin.length === 6));
 
     return (
@@ -24,10 +26,14 @@ export function VoidDialog({ order, onClose }: { order: OrderCard; onClose: () =
                 <form id="void-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); form.post(`/orders/${order.id}/void`, { preserveScroll: true, onSuccess: onClose }); }}>
                     <fieldset className="flex flex-col gap-2">
                         <legend className="mb-1 text-label">Items to void</legend>
-                        {order.lines.map((l) => (
-                            <Checkbox key={l.id} checked={form.data.line_ids.includes(l.id)} onCheckedChange={() => toggle(l.id)}
-                                label={<span className="flex gap-2">{l.qty}x {l.name} <Money amount={l.qty * l.unit_price} className="text-muted-foreground" /></span>} />
-                        ))}
+                        {rows.map((r) => {
+                            const paid = r.lines.some((l) => l.paid);
+                            return (
+                                <Checkbox key={r.key} disabled={paid} checked={form.data.line_ids.includes(r.lines[0].id)} onCheckedChange={() => toggle(r.lines.map((l) => l.id))}
+                                    label={<span className="flex gap-2">{r.qty}x {r.name} <Money amount={r.amount ?? 0} className="text-muted-foreground" /></span>}
+                                    description={[r.bundle && `Voids the whole bundle: ${r.contents}`, paid && (r.bundle ? 'Partly paid, cannot be voided' : 'Paid, cannot be voided')].filter(Boolean).join(' · ') || undefined} />
+                            );
+                        })}
                     </fieldset>
                     <Input label="Reason" maxLength={200} value={form.data.reason} error={form.errors.reason} onChange={(e) => form.setData('reason', e.target.value)} />
                     {afterKitchen && (

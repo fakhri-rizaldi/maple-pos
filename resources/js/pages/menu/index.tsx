@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { CheckIcon, EditIcon, InfoIcon, MoreIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { CheckIcon, EditIcon, InfoIcon, MoreIcon, PlusIcon, StarIcon, TrashIcon } from '@/components/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
@@ -7,6 +7,8 @@ import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
 import { SearchBar } from '@/components/maple/search-bar';
+import { BundleList } from '@/components/menu/bundle-list';
+import type { CatalogItem } from '@/components/menu/bundle-list';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +20,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import type { Bundle } from '@/lib/bundles';
 import { formatRupiah } from '@/lib/money';
 
 type Line = { ingredient_id: number | null; qty: number | string; unit_id: number | null };
@@ -36,6 +39,8 @@ type Item = {
     is_available: boolean;
     show_in_qr: boolean;
     allow_notes: boolean;
+    rating: { avg: number; count: number } | null;
+    comments: { stars: number; comment: string; date: string }[];
     cost: number;
     margin: number | null;
     updated_at: string;
@@ -72,7 +77,21 @@ function updatedLabel(iso: string, now: string) {
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
-export default function Menu({ now, items, categories, ingredients, units }: { now: string; items: Item[]; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[] }) {
+type Props = { now: string; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[]; catalog: CatalogItem[] };
+
+/** Items and Bundles; a user with only one of the two permissions gets that list and no switch. */
+export default function MenuPage({ items, bundles, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null }) {
+    const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('view') ?? 'items'); // ?view=bundles: the link of an Insights card
+    const views = items && bundles && (
+        <Tabs label="Menu List" value={view} onValueChange={setView}
+            items={[{ value: 'items', label: `Items ${items.filter((i) => !i.archived).length}` }, { value: 'bundles', label: `Bundles ${bundles.length}` }]} />
+    );
+    if (bundles && (view === 'bundles' || !items)) return <BundleList now={props.now} bundles={bundles} catalog={catalog} categories={props.categories} views={views} />;
+
+    return items && <Items {...props} items={items} views={views} />;
+}
+
+function Items({ now, items, categories, ingredients, units, views }: Omit<Props, 'catalog'> & { items: Item[]; views: React.ReactNode }) {
     const [tab, setTab] = useState('all');
     const [status, setStatus] = useState('all');
     const [query, setQuery] = useState('');
@@ -121,14 +140,16 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                 </div>
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <div className="flex flex-wrap items-center gap-3">
+                        {views}
                         <Tabs
+                            className="max-w-full overflow-x-auto rounded-full [scrollbar-width:none]"
                             label="Category"
                             value={tab}
                             onValueChange={setTab}
                             items={[{ value: 'all', label: `All ${count()}` }, ...categories.map((c) => ({ value: String(c.id), label: `${c.name} ${count(c.id)}` }))]}
                         />
-                        <div className="ml-auto flex items-center gap-3">
-                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search menu items..." className="w-[260px]" />
+                        <div className="ml-auto flex items-center gap-3 max-sm:w-full">
+                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search menu items..." className="w-[260px] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" />
                             <Select value={status} onValueChange={setStatus}>
                                 <SelectTrigger className="w-auto" aria-label="Filter by status">
                                     <SelectValue />
@@ -180,6 +201,7 @@ export default function Menu({ now, items, categories, ingredients, units }: { n
                                                     <div className="min-w-0">
                                                         <div className="truncate text-body-strong">{i.name}</div>
                                                         <div className="truncate text-caption text-muted-foreground">{i.description}</div>
+                                                        {i.rating && <div className="flex items-center gap-1 text-caption text-subtle-foreground"><StarIcon size={11} filled className="text-warning-400" /> {i.rating.avg.toFixed(1)} ({i.rating.count})</div>}
                                                     </div>
                                                 </div>
                                             </TableCell>
@@ -453,6 +475,23 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                     </div>
                                 ),
                             },
+                            ...(item?.rating ? [{
+                                value: 'ratings',
+                                label: `Ratings ${item.rating.count}`,
+                                content: (
+                                    <div className="flex flex-col gap-3">
+                                        <p className="flex items-center gap-1.5 text-body-strong"><StarIcon size={16} filled className="text-warning-400" /> {item.rating.avg.toFixed(1)} from {item.rating.count} {item.rating.count === 1 ? 'rating' : 'ratings'}</p>
+                                        {item.comments.length === 0 && <p className="text-body text-muted-foreground">No comments yet.</p>}
+                                        {/* Guest text: always plain text, never markup. */}
+                                        {item.comments.map((c, k) => (
+                                            <div key={k} className="flex flex-col gap-0.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                                                <p className="text-caption text-muted-foreground">{'★'.repeat(c.stars)} · {c.date}</p>
+                                                <p className="text-body [overflow-wrap:anywhere] whitespace-pre-wrap">{c.comment}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ),
+                            }] : []),
                         ]}
                     />
                     <div className="mt-auto flex items-center justify-end gap-2.5">

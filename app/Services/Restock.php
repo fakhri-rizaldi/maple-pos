@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Ingredient;
 use App\Models\Setting;
+use App\Services\Insights\Params;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,7 @@ class Restock
             ->orderBy('l.ingredient_id')->orderByDesc('g.posted_at')->orderByDesc('l.id')
             ->selectRaw('distinct on (l.ingredient_id) l.ingredient_id, l.purchase_unit_id')->pluck('purchase_unit_id', 'ingredient_id');
 
+        $params = Params::current();
         $rows = [];
         foreach (Ingredient::with(['baseUnit', 'supplier', 'purchaseUnits' => fn ($q) => $q->orderBy('id')])->where('is_active', true)->whereIn('id', $usage->keys())->get() as $i) {
             $daily = (float) $usage[$i->id] / self::DAYS;
@@ -53,7 +55,7 @@ class Restock
                 'stock' => $stock,
                 'daily_usage' => $daily,
                 'days_left' => $left,
-                'tone' => $left <= 2 ? 'danger' : ($left <= 4 ? 'warning' : 'success'),
+                'tone' => $left <= $params->get('stock.danger_days') ? 'danger' : ($left <= $params->get('stock.warning_days') ? 'warning' : 'success'),
                 'buy_units' => $units,
                 'unit_name' => $unit->name,
                 'base_qty' => $units * $unit->contains_qty,

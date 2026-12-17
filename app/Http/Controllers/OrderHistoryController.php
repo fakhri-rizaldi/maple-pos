@@ -217,7 +217,7 @@ class OrderHistoryController extends Controller
             'status' => $status,
             'detail' => [
                 'timeline' => $this->timeline($order, $bill, $paymentList, $status, $name, $hm, $ctx['methods']),
-                'lines' => $lines->map(fn (OrderLine $l) => [
+                'lines' => $lines->map(fn (OrderLine $l) => $l->only('bundle_group', 'bundle_name', 'bundle_units') + [
                     'id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'options' => array_column($l->options, 'choice'), 'unit_price' => $l->unit_price,
                     'total' => $l->qty * $l->unit_price - $l->discount_amount, 'voided' => $l->voided_at !== null, 'paid' => $l->payment_id !== null,
                 ])->values(),
@@ -265,7 +265,8 @@ class OrderHistoryController extends Controller
     private function actions(Order $order, Bill $bill, Collection $payments, string $status, User $user): array
     {
         $first = $payments->first();
-        $voidable = $order->lines->whereNull('voided_at')->whereNull('payment_id');
+        $partlyPaid = $order->lines->whereNotNull('payment_id')->pluck('bundle_group')->filter();
+        $voidable = $order->lines->whereNull('voided_at')->whereNull('payment_id')->reject(fn (OrderLine $l) => $partlyPaid->contains($l->bundle_group)); // a bundle is voided as a whole or not at all
         $canVoid = $user->can('pos.void_before_kitchen') && in_array($order->status, ['waiting', 'pending', 'cooking', 'ready', 'served', 'picked_up'], true) && $voidable->isNotEmpty();
         // Same rule as ReceiptController's can_cancel and PaymentService::cancelTakeaway.
         $canRefund = $user->can('pos.order') && $first && $bill->type === 'takeaway' && $first->refunded_at === null && $bill->status === 'paid'
@@ -277,7 +278,7 @@ class OrderHistoryController extends Controller
             'void' => $canVoid ? [
                 'after_kitchen' => ! in_array($order->status, ['waiting', 'pending'], true),
                 'status' => ucfirst(str_replace('_', ' ', $order->status)),
-                'lines' => $voidable->map(fn (OrderLine $l) => ['id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'amount' => $l->qty * $l->unit_price])->values(),
+                'lines' => $voidable->map(fn (OrderLine $l) => $l->only('bundle_group', 'bundle_name', 'bundle_units') + ['id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'amount' => $l->qty * $l->unit_price])->values(),
             ] : null,
             'go_to_bill' => $status === 'open' && $user->can('pos.order') ? '/pos' : null,
         ];

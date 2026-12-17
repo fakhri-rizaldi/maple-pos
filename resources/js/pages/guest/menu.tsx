@@ -2,21 +2,27 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { BagIcon } from '@/components/icons';
 import { useRef, useState } from 'react';
 import { BillSheet } from '@/components/guest/bill-sheet';
+import { BundleSheet } from '@/components/bundle-sheet';
 import { ItemSheet, unit } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
+import { PartList } from '@/components/maple/bundle-lines';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { bundleCategory, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
+import type { Bundle } from '@/lib/bundles';
 import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
-export default function Menu({ categories, closed }: { categories: Category[]; closed: string | null }) {
+export default function Menu({ categories: items, bundles, closed }: { categories: Category[]; bundles: Bundle[]; closed: string | null }) {
     const token = usePage().url.split('/')[2];
-    const [cat, setCat] = useState<number | null>(null);
+    const categories = [...bundleCategory(bundles), ...items];
+    const [tab, setCat] = useState<number | null>(null);
+    const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
     const [picked, setPicked] = useState<Item | null>(null);
     const [cart, setCart] = useState<CartLine[]>([]);
     const [cartOpen, setCartOpen] = useState(false);
@@ -46,15 +52,16 @@ export default function Menu({ categories, closed }: { categories: Category[]; c
                 idempotency_key: key.current,
                 guest_name: name.trim(),
                 guest_phone: phone || null,
-                lines: cart.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, choice_ids: l.choiceIds, note: l.item.allow_notes && l.note.trim() ? l.note.trim() : null })),
+                ...orderPayload(cart),
             },
             {
-                onError: (e) => setErrors(Object.values(e)),
+                onError: (e) => setErrors(orderErrors(e, cart)),
                 onFinish: () => setSending(false),
             },
         );
     };
 
+    const PickSheet = picked?.bundle ? BundleSheet : ItemSheet;
     const shown = categories.filter((c) => cat === null || c.id === cat);
     return (
         <>
@@ -105,7 +112,7 @@ export default function Menu({ categories, closed }: { categories: Category[]; c
                 </Button>
             </div>
 
-            {picked && <ItemSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { change([...cart, l]); setPicked(null); }} />}
+            {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { change([...cart, l]); setPicked(null); }} />}
 
             <Sheet open={cartOpen} onOpenChange={setCartOpen}>
                 <SheetContent side="bottom" className="mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
@@ -118,6 +125,7 @@ export default function Menu({ categories, closed }: { categories: Category[]; c
                             <div key={i} className="flex items-start justify-between gap-3">
                                 <div className="min-w-0 text-body">
                                     <p className="text-body-strong">{l.item.name}</p>
+                                    {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} />}
                                     <p className="text-body-sm text-muted-foreground">
                                         {l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).map((c) => c.name).join(', ')}
                                     </p>

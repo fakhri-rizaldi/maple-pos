@@ -3,14 +3,18 @@ import { RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { CheckIcon, PrinterIcon, UploadIcon } from '@/components/icons';
 import { Logo } from '@/components/maple/logo';
-import { ReceiptPaper, type ReceiptData, type ReceiptOutlet } from '@/components/maple/receipt-paper';
+import { ReceiptPaper, type ReceiptData, type ReceiptOptions, type ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
+import { BannerSection } from '@/components/settings/banner-section';
+import type { BannerData } from '@/components/settings/banner-slide-sheet';
+import { InsightsSection, type InsightsSettings } from '@/components/settings/insights-section';
 import { PrinterOptions, testPrint } from '@/components/settings/printer-options';
 import { NotificationsPanel, type NotificationSettings } from '@/components/notifications/settings-panel';
 
@@ -36,17 +40,22 @@ type S = {
     queue_display_token?: string;
     paper_width?: number;
     receipt_footer?: string;
-};
-type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'open_days'>;
+} & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
+type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
+
+/** The receipt content checks, in the design's two columns (top to bottom, left then right). */
+const CHECKS = [['logo', 'Logo'], ['address', 'Address'], ['contact', 'Phone and Instagram'], ['cashier', 'Cashier name'], ['table', 'Table and guest name'], ['tax', 'Tax breakdown'], ['wifi', 'Wi-Fi name and password'], ['qr', 'QR for feedback']] as const;
 
 const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 const SECTIONS = [
     { id: 'general', title: 'General', hint: 'Name, logo, address, hours', sub: 'How the outlet appears in the app, on receipts and on the table QR tents.', outlet: true },
+    { id: 'banner', title: 'Dashboard banner', hint: 'Carousel slides', sub: '', outlet: 'banner' },
     { id: 'printer', title: 'Printer & receipt', hint: 'Thermal printer, receipt layout', sub: 'Thermal printer at the cashier and what the receipt shows. The preview updates as you change options.', outlet: false },
     { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },
     { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', sub: 'When an order counts as late on the Kitchen Display.', outlet: true },
     { id: 'queue', title: 'Queue display', hint: 'TV link', sub: 'The link the pickup TV opens.', outlet: true },
+    { id: 'insights', title: 'Insights', hint: 'Forecast and alert parameters', sub: '', outlet: true },
     { id: 'notifications', title: 'Notifications', hint: 'Bell alerts per role', sub: '', outlet: 'notifications' },
     { id: 'appearance', title: 'Appearance', hint: 'Light or dark', sub: 'Stored on this device only.', outlet: null },
 ];
@@ -108,14 +117,14 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     );
 }
 
-export default function Settings({ settings, can, outlet, notifications }: { settings: S; can: { outlet: boolean; printer: boolean; notifications: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null }) {
+export default function Settings({ settings, can, outlet, wifi, notifications, banner, insights }: { settings: S; wifi: { name: string; password: string } | null; can: { outlet: boolean; printer: boolean; notifications: boolean; banner: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null; insights: InsightsSettings | null; banner: BannerData | null }) {
     const { appearance, updateAppearance } = useAppearance();
-    const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet ? can.outlet : can.printer));
+    const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet === 'banner' ? can.banner : s.outlet ? can.outlet : can.printer));
     // ?section=notifications deep-links a section (the bell's "Notification settings").
     const [active, setActive] = useState(() => sections.find((s) => s.id === new URLSearchParams(window.location.search).get('section'))?.id ?? sections[0].id);
     const { logo_url, mark_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
-    const form = useForm<Record<string, string | number | number[] | File | null>>({ ...values, logo: null, mark_logo: null, _method: 'put' } as Record<string, string | number | number[] | File | null>);
+    const form = useForm<Record<string, string | number | boolean | number[] | File | null>>({ ...values, logo: null, mark_logo: null, _method: 'put' } as Record<string, string | number | boolean | number[] | File | null>);
     const [previews, setPreviews] = useState<{ logo?: string; mark_logo?: string }>({});
     const section = sections.find((s) => s.id === active);
     const text = (key: Key, label: string, props: React.ComponentProps<typeof Input> = {}) => (
@@ -144,11 +153,18 @@ export default function Settings({ settings, can, outlet, notifications }: { set
 
     const paperWidth = Number(form.data.paper_width ?? 80);
     const [testing, setTesting] = useState(false);
+    // The saved Wi-Fi comes only while its check is saved on; until then the preview and the test print show a sample.
+    const options: ReceiptOptions = {
+        logo: !!form.data.receipt_logo, address: !!form.data.receipt_address, contact: !!form.data.receipt_contact, cashier: !!form.data.receipt_cashier, table: !!form.data.receipt_table, tax: !!form.data.receipt_tax,
+        wifi: form.data.receipt_wifi ? (wifi ?? { name: 'Maple Guest', password: 'welcome123' }) : null,
+        feedback_url: form.data.receipt_qr ? `${window.location.origin}/f/sample` : null,
+    };
     const sample = {
         outlet,
         paperWidth,
         footer: String(form.data.receipt_footer ?? ''),
         receipt: SAMPLE,
+        options,
         taxLabel: settings.tax_rate === undefined ? 'Tax' : `Tax ${settings.tax_rate}%`,
         method: 'QRIS',
     };
@@ -176,7 +192,7 @@ export default function Settings({ settings, can, outlet, notifications }: { set
                             </button>
                         ))}
                     </nav>
-                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : <form
+                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : active === 'banner' && banner ? <BannerSection data={banner} /> : active === 'insights' && insights ? <InsightsSection data={insights} /> : <form
                         onSubmit={(e) => {
                             e.preventDefault();
                             form.post('/settings', {
@@ -190,8 +206,8 @@ export default function Settings({ settings, can, outlet, notifications }: { set
                         }}
                         className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl bg-card p-6 shadow-e1"
                     >
-                        <div className="flex items-center gap-3">
-                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <div className="flex items-center gap-3 max-sm:flex-wrap">
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-full">
                                 <h2 className="text-h3">{section?.title}</h2>
                                 {/* 31rem: the design's text column beside its Test print + Save buttons. */}
                                 <p className="max-w-[31rem] text-caption text-muted-foreground">{section?.sub}</p>
@@ -324,6 +340,11 @@ export default function Settings({ settings, can, outlet, notifications }: { set
                                         </div>
                                     </PrinterOptions>
                                     <Group title="Receipt content">
+                                        <div className="grid grid-flow-col grid-cols-2 grid-rows-4 gap-x-6 gap-y-2.5 max-sm:grid-flow-row max-sm:grid-cols-1 max-sm:grid-rows-none">
+                                            {CHECKS.map(([key, label]) => (
+                                                <Checkbox key={key} label={label} checked={!!form.data[`receipt_${key}`]} onCheckedChange={(v) => form.setData(`receipt_${key}`, v === true)} />
+                                            ))}
+                                        </div>
                                         {text('receipt_footer', 'Footer text')}
                                     </Group>
                                 </div>

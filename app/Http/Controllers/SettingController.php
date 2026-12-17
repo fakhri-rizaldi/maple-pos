@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Setting;
 use App\Services\Audit;
+use App\Services\Banner;
 use App\Services\Customers;
+use App\Services\Insights\Params;
+use App\Services\ReceiptOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,24 +21,29 @@ class SettingController extends Controller
     /** Field groups by the permission that edits them. */
     private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days'];
 
-    /** Wi-Fi of the table tents (settings.outlet too), edited on Tables; never sent to the Settings page or any shared prop. */
+    /** Wi-Fi of the table tents (settings.outlet too), edited on Tables; never sent to the Settings page or any shared prop. The one exception is the receipt's Wi-Fi check: with it on, the name and password go with receipts and the printer preview (see ReceiptOptions), to nobody else. */
     private const WIFI = ['wifi_name', 'wifi_password'];
 
-    private const PRINTER = ['paper_width', 'receipt_footer'];
+    private const PRINTER = ['paper_width', 'receipt_footer', 'receipt_logo', 'receipt_address', 'receipt_contact', 'receipt_cashier', 'receipt_table', 'receipt_tax', 'receipt_wifi', 'receipt_qr'];
 
     public function index(Request $request): Response
     {
         $outlet = $request->user()->can('settings.outlet');
         $printer = $request->user()->can('settings.printer');
         $notifications = $request->user()->can('settings.notifications');
+        $banner = $request->user()->can('settings.banner');
         $keys = [...($outlet ? self::OUTLET : []), ...($printer ? self::PRINTER : [])];
         $logo = Setting::get('logo_path');
         $mark = Setting::get('mark_path');
 
         return Inertia::render('settings/index', [
             'settings' => [...collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all(), ...($outlet ? ['outlet_whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '', 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'mark_url' => $mark ? Storage::disk('public')->url($mark) : null,
-                    'queue_display_token' => Setting::get('queue_display_token')] : [])],
-            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications],
+                'queue_display_token' => Setting::get('queue_display_token')] : [])],
+            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications, 'banner' => $banner],
+            'banner' => $banner ? Banner::forSettings() : null,
+            'insights' => $outlet ? ['values' => Params::current()->all(), 'fields' => Params::fields(), 'gemini_key' => filled(config('services.gemini.key'))] : null, // whether there is a key, never the key
+            // For the preview and the test print, only while the check is saved on: the preview shows a sample name until then.
+            'wifi' => $printer ? ReceiptOptions::wifi() : null,
             'notifications' => $notifications ? NotificationSettingController::props() : null,
             // Outlet identity is on every receipt, so the preview shows it to printer-only users too.
             'outlet' => ['name' => Setting::get('outlet_name'), 'address' => Setting::get('outlet_address'), 'phone' => Setting::get('outlet_phone'), 'instagram' => Setting::get('outlet_instagram'), 'whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '',
@@ -80,6 +88,7 @@ class SettingController extends Controller
             'open_days.*' => ['integer', 'between:1,7', 'distinct'],
             'paper_width' => ['sometimes', 'required', Rule::in([58, 80])],
             'receipt_footer' => ['sometimes', 'nullable', 'string', 'max:200'],
+            ...collect(ReceiptOptions::CHECKS)->mapWithKeys(fn ($c) => ["receipt_$c" => ['sometimes', 'boolean']])->all(),
             // SVG is rejected on purpose: it can carry scripts and there is no sanitiser installed.
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
             'mark_logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
@@ -88,6 +97,9 @@ class SettingController extends Controller
         // No network name, no password (the tent prints neither).
         array_key_exists('wifi_name', $data) && blank($data['wifi_name']) && $data['wifi_password'] = '';
 
+        foreach (ReceiptOptions::CHECKS as $c) {
+            isset($data["receipt_$c"]) && $data["receipt_$c"] = $request->boolean("receipt_$c"); // multipart carries 1/0
+        }
         foreach (['rounding', 'paper_width', 'kitchen_late_minutes'] as $k) {
             isset($data[$k]) && $data[$k] = (int) $data[$k];
         }
@@ -117,6 +129,16 @@ class SettingController extends Controller
         $changed && Audit::log('settings.changed', null, ['keys' => $changed]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Settings saved']);
+
+        return back();
+    }
+
+    /** The Insights parameters, posted as group => [key => value]. Params checks every value, stores it and writes the audit row. */
+    public function insights(Request $request): RedirectResponse
+    {
+        Params::save($request->except('_method', '_token'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Insights settings saved. They count from the next run.']);
 
         return back();
     }

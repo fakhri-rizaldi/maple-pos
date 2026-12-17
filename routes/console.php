@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Insights\Run;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -20,3 +21,6 @@ Schedule::command('notifications:run order-late')->everyMinute()->timezone('Asia
 Schedule::command('notifications:run staff')->everyFiveMinutes()->timezone('Asia/Jakarta')->withoutOverlapping(10);
 Schedule::command('notifications:run suppliers')->everyFiveMinutes()->timezone('Asia/Jakarta')->withoutOverlapping(10);
 Schedule::command('notifications:run summary')->everyFiveMinutes()->timezone('Asia/Jakarta')->withoutOverlapping(10);
+
+// The day and time are parameters, read at every check, so a change needs no new schedule.
+Schedule::command('insights:weekly')->everyFiveMinutes()->timezone('Asia/Jakarta')->when(fn () => Run::due())->withoutOverlapping(10);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Guest;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bill;
+use App\Models\BillFeedback;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -11,6 +12,8 @@ use App\Models\OrderLine;
 use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
+use App\Services\Bundles;
+use App\Services\BusinessDay;
 use App\Services\OpeningHours;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +39,7 @@ class GuestOrderController extends Controller
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
+            'bundles' => Bundles::sellable('qr'),
             'categories' => $categories->map(fn (MenuCategory $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
@@ -63,12 +67,17 @@ class GuestOrderController extends Controller
             'idempotency_key' => ['required', 'uuid'],
             'guest_name' => ['required', 'string', 'max:40'],
             'guest_phone' => ['nullable', 'string', 'regex:/^(\+62|08)\d{7,13}$/'], // 9–15 digits
-            'lines' => ['required', 'array', 'min:1', 'max:30'],
+            'lines' => ['required_without:bundles', 'array', 'max:30'],
             'lines.*.menu_item_id' => ['required', 'integer', Rule::exists('menu_items', 'id')->where('show_in_qr', true)],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
             'lines.*.choice_ids' => ['array', 'max:20'],
             'lines.*.choice_ids.*' => ['integer', 'distinct'],
             'lines.*.note' => ['nullable', 'string', 'max:140'],
+            'bundles' => ['required_without:lines', 'array', 'max:10'],
+            'bundles.*.bundle_id' => ['required', 'integer', Rule::exists('bundles', 'id')->where('show_qr', true)],
+            'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
+            'bundles.*.picks' => ['array'],
+            'bundles.*.note' => ['nullable', 'string', 'max:140'],
         ]);
 
         // Only validated fields reach the service; prices and totals are computed there from the database.
@@ -77,7 +86,8 @@ class GuestOrderController extends Controller
             'table_id' => $table->id,
             'guest_name' => $data['guest_name'],
             'guest_phone' => $data['guest_phone'] ?? null,
-            'lines' => $data['lines'],
+            'lines' => $data['lines'] ?? [],
+            'bundles' => $data['bundles'] ?? [],
         ], null, $data['idempotency_key']);
 
         return to_route('guest.order', [$token, $order->id]);
@@ -95,7 +105,9 @@ class GuestOrderController extends Controller
                 'number' => $order->number,
                 'status' => $order->status,
                 'reject_reason' => $order->reject_reason,
-                'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note'))->values(),
+                // The link to rate the food, once the bill is paid (a refund makes it 'cancelled'). Today's bills only: order ids can be guessed by anyone with the table's QR.
+                'feedback_url' => $order->bill->status === 'paid' && $order->bill->business_date->toDateString() === BusinessDay::date()->toDateString() ? BillFeedback::forBill($order->bill)->url() : null,
+                'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
         ]);
     }
@@ -110,7 +122,7 @@ class GuestOrderController extends Controller
             : collect();
 
         return response()->json([
-            'lines' => $lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note'))->values(),
+            'lines' => $lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
         ]);
     }

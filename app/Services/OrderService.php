@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\OrderUpdated;
 use App\Models\Bill;
+use App\Models\Bundle;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -27,7 +28,7 @@ class OrderService
 
     private const NEXT = ['pending' => 'cooking', 'cooking' => 'ready'];
 
-    /** @param array{type: string, table_id?: int, guest_name: string, guest_phone?: string, lines: list<array{menu_item_id: int, qty: int, choice_ids?: list<int>, note?: string}>} $data */
+    /** @param array{type: string, table_id?: int, guest_name: string, guest_phone?: string, lines: list<array{menu_item_id: int, qty: int, choice_ids?: list<int>, note?: string}>, bundles?: list<array{bundle_id: int, qty: int, picks: array, note?: string}>} $data */
     public static function place(array $data, ?User $by, string $idempotencyKey): Order
     {
         if ($existing = Order::firstWhere('idempotency_key', $idempotencyKey)) {
@@ -39,17 +40,33 @@ class OrderService
             'table_id' => ['required_if:type,dine_in', 'prohibited_if:type,takeaway', 'nullable', 'integer'],
             'guest_name' => ['required', 'string', 'max:100'],
             'guest_phone' => ['nullable', 'string', 'max:30'],
-            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines' => ['required_without:bundles', 'array', 'max:50'],
             'lines.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
             'lines.*.choice_ids' => ['array'],
             'lines.*.choice_ids.*' => ['integer', 'distinct'],
             'lines.*.note' => ['nullable', 'string', 'max:200'],
+            'bundles' => ['required_without:lines', 'array', 'max:20'],
+            'bundles.*.bundle_id' => ['required', 'integer', 'exists:bundles,id'],
+            'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+            'bundles.*.picks' => ['array'],
+            'bundles.*.picks.groups' => ['array'],
+            'bundles.*.picks.groups.*' => ['array'],
+            'bundles.*.picks.groups.*.*' => ['array'],
+            'bundles.*.picks.groups.*.*.option_id' => ['required', 'integer'],
+            'bundles.*.picks.groups.*.*.choice_ids' => ['array'],
+            'bundles.*.picks.groups.*.*.choice_ids.*' => ['integer'],
+            'bundles.*.picks.choices' => ['array'],
+            'bundles.*.picks.choices.*' => ['array'],
+            'bundles.*.picks.choices.*.*' => ['integer'],
+            'bundles.*.note' => ['nullable', 'string', 'max:200'],
         ])->validate();
+        $data += ['lines' => [], 'bundles' => []];
 
         try {
             return DB::transaction(function () use ($data, $by, $idempotencyKey) {
-                $lines = array_map(self::priceLine(...), $data['lines'], array_keys($data['lines']));
+                $requests = [...array_map(fn ($r, $i) => [$r, null, "lines.$i"], $data['lines'], array_keys($data['lines'])), ...self::expandBundles($data['bundles'], $by ? 'pos' : 'qr')];
+                $lines = array_map(fn ($r) => self::priceLine(...$r), $requests);
                 $needs = self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines));
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
 
@@ -183,8 +200,11 @@ class OrderService
             if ($lineIds === [] || $lines->count() !== count(array_unique($lineIds))) {
                 throw ValidationException::withMessages(['lines' => 'Pick open lines of this order']);
             }
-            if ($lines->whereNotNull('payment_id')->isNotEmpty()) {
-                throw ValidationException::withMessages(['lines' => 'A paid line cannot be voided']);
+            // A bundle is voided as a whole: pulling in the rest of its group is what makes the paid check below cover all of it.
+            $groups = $lines->pluck('bundle_group')->filter()->unique();
+            $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->with('menuItem')->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get());
+            if ($paid = $lines->whereNotNull('payment_id')->first()) {
+                throw ValidationException::withMessages(['lines' => $paid->bundle_group ? "{$paid->bundle_name} is already partly paid, so it cannot be voided" : 'A paid line cannot be voided']);
             }
             // An equal split fixes the bill total with its first share; guests paying by item are not affected (their remaining lines just shrink).
             if ($bill->split_mode === 'equal') {
@@ -264,7 +284,9 @@ class OrderService
         if (! $shift) {
             return;
         }
-        $n = OrderLine::where('voided_by', $by->id)->whereNull('payment_id')->where('voided_at', '>=', $shift->opened_at)->count();
+        $voided = OrderLine::where('voided_by', $by->id)->whereNull('payment_id')->where('voided_at', '>=', $shift->opened_at);
+        // A bundle is one void however many lines it has.
+        $n = (clone $voided)->whereNull('bundle_group')->count() + (clone $voided)->whereNotNull('bundle_group')->distinct()->count('bundle_group');
         $limit = NotifyEvents::limit('notify_voids_per_shift');
         $n > $limit && Notify::event('many_voids', ['title' => "Many voids · {$by->name}", 'detail' => "$n voided items in this shift (limit $limit)",
             'subject' => "voids:{$shift->id}:{$by->id}", 'action' => ['label' => 'View orders', 'url' => '/orders']], "voids:{$shift->id}:{$by->id}");
@@ -303,33 +325,74 @@ class OrderService
         Availability::assertCovers($needs);
     }
 
+    /**
+     * Bundle requests become the line requests of their units, priced by Bundles (never by the client).
+     *
+     * @return list<array{0: array, 1: int, 2: string}> [line request, unit price, error key]
+     */
+    private static function expandBundles(array $bundles, string $channel): array
+    {
+        $requests = [];
+        foreach ($bundles as $i => $req) {
+            $bundle = Bundle::findOrFail($req['bundle_id']);
+            Bundles::available($bundle, $channel) || throw ValidationException::withMessages(["bundles.{$i}.bundle_id" => "{$bundle->name} is not available right now"]);
+            $units = self::onBundle("bundles.$i", '', fn () => Bundles::expand($bundle, $req['picks'] ?? [], $req['qty']));
+            if (filled($req['note'] ?? null)) {
+                // The kitchen reads it once: on the first unit whose item takes notes.
+                $takes = MenuItem::whereKey(array_column($units, 'menu_item_id'))->where('allow_notes', true)->pluck('id');
+                $at = array_find_key($units, fn ($u) => $takes->contains($u['menu_item_id']))
+                    ?? throw ValidationException::withMessages(["bundles.{$i}.note" => "{$bundle->name} does not take a note"]);
+                $units[$at]['note'] = $req['note'];
+            }
+            foreach ($units as $u) {
+                $price = $u['unit_price'];
+                unset($u['unit_price']);
+                $requests[] = [$u, $price, "bundles.$i"];
+            }
+        }
+
+        return $requests;
+    }
+
+    /** Run a check on one bundle of the request: a refusal comes back under that bundle's key, so the cart can say which one to remove. */
+    private static function onBundle(string $key, string $prefix, callable $check): mixed
+    {
+        try {
+            return $check();
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages([$key => $prefix.$e->getMessage()]);
+        }
+    }
+
     /** Price and snapshot one requested line from the database; request prices are never read. */
-    private static function priceLine(array $req, int $i): array
+    private static function priceLine(array $req, ?int $bundlePrice, string $key): array
     {
         $item = MenuItem::with('optionGroups.choices')->findOrFail($req['menu_item_id']);
         $choiceIds = array_values(array_unique($req['choice_ids'] ?? []));
         $choices = $item->optionGroups->flatMap->choices->whereIn('id', $choiceIds);
         if ($choices->count() !== count($choiceIds)) {
-            throw ValidationException::withMessages(["lines.{$i}.choice_ids" => "A chosen option is not an option of {$item->name}"]);
+            throw ValidationException::withMessages(["{$key}.choice_ids" => "A chosen option is not an option of {$item->name}"]);
         }
         foreach ($item->optionGroups as $group) {
             $n = $choices->where('option_group_id', $group->id)->count();
             if ($group->isRequired() && $n < $group->min_select) {
-                throw ValidationException::withMessages(["lines.{$i}.choice_ids" => "Choose {$group->name} for {$item->name}"]);
+                throw ValidationException::withMessages(["{$key}.choice_ids" => "Choose {$group->name} for {$item->name}"]);
             }
             if ($n > $group->max_select) {
-                throw ValidationException::withMessages(["lines.{$i}.choice_ids" => "Choose at most {$group->max_select} {$group->name} for {$item->name}"]);
+                throw ValidationException::withMessages(["{$key}.choice_ids" => "Choose at most {$group->max_select} {$group->name} for {$item->name}"]);
             }
         }
         // Sold out, inactive or out-of-stock choices, and stock for this line alone.
-        Availability::assertOrderable($item, $choiceIds, $req['qty']);
+        $check = fn () => Availability::assertOrderable($item, $choiceIds, $req['qty']);
+        isset($req['bundle_name']) ? self::onBundle($key, "{$req['bundle_name']}: ", $check) : $check();
 
         return [
             'item' => $item,
             'menu_item_id' => $item->id,
             'name' => $item->name,
             'qty' => $req['qty'],
-            'unit_price' => max(0, $item->price + (int) $choices->sum('price_delta')),
+            'unit_price' => $bundlePrice ?? max(0, $item->price + (int) $choices->sum('price_delta')),
+            ...array_intersect_key($req, ['bundle_id' => 1, 'bundle_name' => 1, 'bundle_group' => 1, 'bundle_units' => 1]),
             'options' => $choices->map(fn ($c) => ['group' => $item->optionGroups->find($c->option_group_id)->name, 'choice' => $c->name, 'delta' => $c->price_delta])->values()->all(),
             'choice_ids' => $choiceIds,
             'note' => $item->allow_notes ? ($req['note'] ?? null) : null,

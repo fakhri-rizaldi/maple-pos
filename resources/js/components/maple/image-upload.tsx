@@ -11,6 +11,7 @@ export function ImageUpload({
     onRemove,
     error,
     maxSizeMb = 2,
+    hint = 'JPG or PNG, square',
     className,
     zoneClassName,
 }: {
@@ -21,6 +22,8 @@ export function ImageUpload({
     /** Server or caller error; client-side size/type errors are shown too. */
     error?: string
     maxSizeMb?: number
+    /** The empty zone's second line, before the size limit. */
+    hint?: string
     className?: string
     /** Overrides for the drop zone itself, e.g. a shorter height inside a side panel. */
     zoneClassName?: string
@@ -83,7 +86,7 @@ export function ImageUpload({
                             {dragging ? <UploadIcon className={cn('size-[22px]', 'text-primary')} /> : <ImageIcon className={cn('size-[22px]', message ? 'text-destructive' : 'text-primary')} />}
                         </span>
                         <span className={cn('text-body-strong', dragging ? 'text-link' : 'text-foreground')}>{dragging ? 'Drop to upload' : 'Drop a photo here or browse'}</span>
-                        <span className="text-caption text-muted-foreground">JPG or PNG, square, up to {maxSizeMb} MB</span>
+                        <span className="text-caption text-muted-foreground">{hint}, up to {maxSizeMb} MB</span>
                     </button>
                 )}
             </div>

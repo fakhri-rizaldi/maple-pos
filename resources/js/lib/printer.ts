@@ -1,13 +1,14 @@
-import type { ReceiptData, ReceiptOutlet } from '@/components/maple/receipt-paper';
+import type { ReceiptData, ReceiptOptions, ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { toast } from 'sonner';
-import { DRAWER, receiptCommands } from '@/lib/escpos';
+import { DRAWER, kitchenTicketCommands, receiptCommands } from '@/lib/escpos';
+import type { TicketData } from '@/lib/escpos';
 
 /** Printing choices of this device: each cashier computer has its own printer, so they are not outlet settings. */
-export type PrinterPrefs = { connection: 'browser' | 'qz'; printer: string; autoPrint: boolean; drawer: boolean; testedAt: string | null };
-export type ReceiptProps = { outlet: ReceiptOutlet; paper_width: number; footer: string; receipt: ReceiptData };
+export type PrinterPrefs = { connection: 'browser' | 'qz'; printer: string; autoPrint: boolean; drawer: boolean; kitchenTicket: boolean; testedAt: string | null };
+export type ReceiptProps = { outlet: ReceiptOutlet; paper_width: number; footer: string; receipt: ReceiptData; options: ReceiptOptions };
 
 const KEY = 'maple.printer';
-const DEFAULTS: PrinterPrefs = { connection: 'browser', printer: '', autoPrint: true, drawer: true, testedAt: null };
+const DEFAULTS: PrinterPrefs = { connection: 'browser', printer: '', autoPrint: true, drawer: true, kitchenTicket: false, testedAt: null };
 
 export function printerPrefs(): PrinterPrefs {
     try {
@@ -19,7 +20,7 @@ export function printerPrefs(): PrinterPrefs {
 
 export const savePrinterPrefs = (prefs: PrinterPrefs) => localStorage.setItem(KEY, JSON.stringify(prefs));
 
-const headers = () => ({ Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '') });
+export const headers = () => ({ Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '') });
 
 async function load() {
     const { default: qz } = await import('qz-tray');
@@ -67,17 +68,27 @@ export function sendToPrinter(commands: string): Promise<void> {
 }
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : 'QZ Tray did not answer');
-const commandsOf = (p: ReceiptProps) => receiptCommands({ outlet: p.outlet, paperWidth: p.paper_width, footer: p.footer, receipt: p.receipt });
+const commandsOf = (p: ReceiptProps) => receiptCommands({ outlet: p.outlet, paperWidth: p.paper_width, footer: p.footer, receipt: p.receipt, options: p.options });
+
+/** The browser's print dialog, once the receipt's QR image is there: it is made after the first render. Without a QR at once; at the latest after 2 seconds. */
+async function printPage(): Promise<void> {
+    const end = Date.now() + 2000;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    while (document.querySelector('article [data-qr-pending]') && Date.now() < end) await sleep(30);
+    const img = document.querySelector<HTMLImageElement>('article img[alt="QR code"]');
+    if (img) await Promise.race([img.decode().catch(() => {}), sleep(end - Date.now())]);
+    window.print();
+}
 
 /** Prints from the receipt page. If QZ Tray fails the browser's print dialog opens, so a receipt can always be printed. */
 export async function printReceipt(props: ReceiptProps, { paper = true, drawer = false } = {}): Promise<void> {
-    if (printerPrefs().connection === 'browser') return paper ? window.print() : undefined;
+    if (printerPrefs().connection === 'browser') return paper ? printPage() : undefined;
     if (!paper && !drawer) return;
     try {
         await sendToPrinter((drawer ? DRAWER : '') + (paper ? commandsOf(props) : ''));
     } catch (e) {
         toast.error(`Direct printing failed: ${reason(e)}`);
-        paper && window.print();
+        if (paper) await printPage();
     }
 }
 
@@ -94,5 +105,28 @@ export async function printAfterPayment(paymentId: number): Promise<void> {
         await sendToPrinter((drawer ? DRAWER : '') + (autoPrint ? commandsOf(await res.json()) : ''));
     } catch (e) {
         toast.error(`Direct printing failed: ${reason(e)}. Use Print receipt instead.`);
+    }
+}
+
+const ticketsPrinted = new Set<number>();
+
+/**
+ * The kitchen ticket of each order, when this device has the option on (QZ Tray only), once per order. Called after this device accepted an order,
+ * sent a dine-in order to the kitchen or paid a takeaway. It never blocks the order: a failure is a toast.
+ */
+export async function printKitchenTickets(orderIds: number[]): Promise<void> {
+    const { connection, kitchenTicket } = printerPrefs();
+    if (connection !== 'qz' || !kitchenTicket) return;
+    for (const id of orderIds.filter((i) => !ticketsPrinted.has(i))) {
+        ticketsPrinted.add(id);
+        try {
+            const res = await fetch(`/orders/${id}/ticket`, { headers: headers(), cache: 'no-store' });
+            if (!res.ok) throw new Error('The ticket could not be loaded');
+            const { paper_width, ...ticket } = (await res.json()) as TicketData & { paper_width: number };
+            await sendToPrinter(kitchenTicketCommands(ticket, paper_width));
+        } catch (e) {
+            ticketsPrinted.delete(id);
+            toast.error(`Kitchen ticket not printed: ${reason(e)}`);
+        }
     }
 }

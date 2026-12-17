@@ -47,6 +47,8 @@ QUEUE_CONNECTION=database
 BROADCAST_CONNECTION=reverb
 OWNER_USERNAME=...            # first Owner, used by db:seed
 OWNER_PIN=123456              # exactly 6 digits
+GEMINI_API_KEY=               # optional, web AND queue: Gemini words the Insights cards (dokploy.md 6c); empty = template texts
+# GEMINI_MODEL=gemini-4-hydrogen
 
 # Reverb server + what the PHP side uses to publish
 REVERB_APP_ID=maple

@@ -11,15 +11,15 @@
   "state": "guest, empty form",
   "masks": [
    [
-    1193,
-    563,
-    72,
-    16
+    530,
+    383,
+    380,
+    20
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "forgot PIN link (no such feature)"
+   "app-name sentence: the app adds the outlet name from Settings to the mock-up's line"
   ]
  },
  "login-desktop-error": {
@@ -34,15 +34,15 @@
   "state": "submit a wrong PIN",
   "masks": [
    [
-    1193,
-    627,
-    72,
-    17
+    530,
+    330,
+    380,
+    20
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "forgot PIN link (no such feature)"
+   "app-name sentence: the app adds the outlet name from Settings to the mock-up's line"
   ]
  },
  "login-tablet-default": {
@@ -57,15 +57,15 @@
   "state": "guest, empty form, 1024x768 viewport",
   "masks": [
    [
-    641,
-    531,
-    72,
-    16
+    322,
+    287,
+    380,
+    20
    ]
   ],
   "threshold": 0.01,
   "mask_notes": [
-   "forgot PIN link (no such feature)"
+   "app-name sentence: the app adds the outlet name from Settings to the mock-up's line"
   ]
  },
  "dashboard-before-clock-in": {
@@ -132,6 +132,12 @@
     105,
     322,
     42
+   ],
+   [
+    596,
+    177,
+    466,
+    253
    ]
   ],
   "threshold": 0.01,
@@ -144,7 +150,8 @@
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
    "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
-   "cash shift status and button (user-approved revision 2026-12-16: \"Start shift\" instead of \"Clock In\", which is the attendance button)"
+   "cash shift status and button (user-approved revision 2026-12-16: \"Start shift\" instead of \"Clock In\", which is the attendance button)",
+   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared"
   ]
  },
  "dashboard-shift-active": {
@@ -211,6 +218,12 @@
     505,
     760,
     310
+   ],
+   [
+    596,
+    177,
+    466,
+    253
    ]
   ],
   "threshold": 0.01,
@@ -223,7 +236,8 @@
    "Today's Overview: period picker (no period feature yet)",
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
-   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)"
+   "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
+   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared"
   ]
  },
  "pos-order-at-cashier": {
@@ -250,12 +264,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -272,12 +280,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -286,34 +288,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -332,17 +316,12 @@
   "mask_notes": [
    "header bell (380596)",
    "sidebar nav list (band; later-module items shift the rest) (380476)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -371,12 +350,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -393,12 +366,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -407,34 +374,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -453,17 +402,12 @@
   "mask_notes": [
    "header bell (386395)",
    "sidebar nav list (band; later-module items shift the rest) (386275)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -492,12 +436,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -514,12 +452,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -528,34 +460,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -580,17 +494,12 @@
   "mask_notes": [
    "header bell (381044)",
    "sidebar nav list (band; later-module items shift the rest) (380924)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature",
    "pos| Accepted / Rejected tabs: only new orders are listed"
@@ -620,12 +529,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -642,12 +545,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -656,34 +553,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -702,17 +581,12 @@
   "mask_notes": [
    "header bell (381606)",
    "sidebar nav list (band; later-module items shift the rest) (381486)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -741,12 +615,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -763,12 +631,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -777,34 +639,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -829,17 +673,12 @@
   "mask_notes": [
    "header bell (388355)",
    "sidebar nav list (band; later-module items shift the rest) (388235)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature",
    "pos| served card with Undo: served history and undo do not exist"
@@ -869,12 +708,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -891,12 +724,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -905,34 +732,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -951,17 +760,12 @@
   "mask_notes": [
    "header bell (387903)",
    "sidebar nav list (band; later-module items shift the rest) (387783)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -1002,12 +806,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -1024,12 +822,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -1038,34 +830,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -1086,17 +860,12 @@
    "QRIS/Debit option (382485)",
    "QRIS/Debit option (382502)",
    "sidebar nav list (band; later-module items shift the rest) (382017)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -1137,12 +906,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -1159,12 +922,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -1173,34 +930,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -1227,17 +966,12 @@
    "QRIS/Debit option (434468)",
    "QRIS/Debit option (434476)",
    "sidebar nav list (band; later-module items shift the rest) (433964)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature",
    "pos| Cash tile and the amount/change block it reveals: user-approved deviation: Cash preselected (2026-12-13)"
@@ -1267,12 +1001,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -1289,12 +1017,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -1303,34 +1025,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -1349,17 +1053,12 @@
   "mask_notes": [
    "header bell (384302)",
    "sidebar nav list (band; later-module items shift the rest) (384182)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -1400,12 +1099,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -1422,12 +1115,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -1436,34 +1123,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -1484,17 +1153,12 @@
    "QRIS/Debit option (385255)",
    "QRIS/Debit option (385272)",
    "sidebar nav list (band; later-module items shift the rest) (384796)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -1523,12 +1187,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -1545,12 +1203,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -1559,34 +1211,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -1605,17 +1239,12 @@
   "mask_notes": [
    "header bell (385460)",
    "sidebar nav list (band; later-module items shift the rest) (385340)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
   ]
@@ -1644,12 +1273,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -1666,12 +1289,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -1680,34 +1297,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -1732,17 +1331,12 @@
   "mask_notes": [
    "header bell (387380)",
    "sidebar nav list (band; later-module items shift the rest) (387260)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature",
    "pos| paid subtitle with clock time \"QRIS \u00b7 Takeaway for Dimas \u00b7 14:36\""
@@ -3062,9 +2656,15 @@
    ],
    [
     574,
-    482,
+    525,
     439,
-    440
+    140
+   ],
+   [
+    574,
+    293,
+    439,
+    24
    ]
   ],
   "threshold": 0.01,
@@ -3074,7 +2674,8 @@
    "sidebar nav list (band; later-module items shift the rest) (412709)",
    "Printer status card (live state of this device, not the sample printer)",
    "Connection select (our wording: browser print or QZ Tray)",
-   "Printing toggles and receipt content (kitchen ticket and content checks not built, the rest moves up)"
+   "Printing switches (this device's own state: in the design QZ Tray is connected, here the browser prints, so the drawer and kitchen ticket switches are off and say 'Needs the QZ Tray connection')",
+   "Printer heading row (our caption: the printer and printing options are saved on this device only)"
   ]
  },
  "component-button": {
@@ -6512,6 +6113,12 @@
     815,
     760,
     75
+   ],
+   [
+    596,
+    177,
+    414,
+    253
    ]
   ],
   "threshold": 0.01,
@@ -6547,7 +6154,8 @@
    "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); as dashboard-shift-active)",
    "Total Orders figure: the design frame shows a busy day's 12.5K, the seeded dashboard shows its sample",
    "Total Revenue figure: the design frame shows Rp 152 jt, the seeded dashboard shows its sample",
-   "Sales by hour bars and hour labels spilling below the card: the test harness's 76px header offset (Fidelity::assertMatches) pushes the chart past its fixed-height card; once the bars are filled they show"
+   "Sales by hour bars and hour labels spilling below the card: the test harness's 76px header offset (Fidelity::assertMatches) pushes the chart past its fixed-height card; once the bars are filled they show",
+   "banner art left of the bell panel (owner's revision 2026-12-17), as dashboard-shift-active"
   ]
  },
  "notifications-cashier-popups": {
@@ -6586,12 +6194,6 @@
     15
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -6608,12 +6210,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -6622,34 +6218,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -6670,17 +6248,12 @@
    "header bell (416380)",
    "user avatar photo (no avatar feature) (416386)",
    "clock/date \"Baked today\" (416554)",
-   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
-   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
    "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
-   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
    "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
-   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
    "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
-   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
    "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
-   "pos| product card favourite heart: favourites do not exist (as pos-order-at-cashier)",
    "pos| product card rating: ratings do not exist (as pos-order-at-cashier)",
    "pos| header avatar photo: no avatar feature (as pos-order-at-cashier)"
   ]
@@ -6723,20 +6296,14 @@
    [
     591,
     1256,
-    78,
+    112,
     15
    ],
    [
     274,
     177,
     260,
-    480
-   ],
-   [
-    574,
-    1229,
-    822,
-    48
+    600
    ]
   ],
   "threshold": 0.01,
@@ -6745,9 +6312,8 @@
    "header bell (416885)",
    "user avatar photo (no avatar feature) (416891)",
    "clock/date \"Delivery expected today\" (417205)",
-   "clock/date \"Monday 05:00\" (417320)",
-   "settings section list (the app lists its own sections: Kitchen, Queue display, Appearance; Dashboard banner and Insights are hidden until Phase 4)",
-   "Weekly insights ready row (Phase 4): the test inserts a blank row of the same height so the rows below keep the design's position"
+   "hint \"Monday 05:00\": the day and time are a parameter, so the app says \"After the weekly run\" (417320)",
+   "settings section list (the app lists its own sections, as on settings-general)"
   ]
  },
  "pos-split-equally": {
@@ -6774,12 +6340,6 @@
     520
    ],
    [
-    422,
-    314,
-    26,
-    26
-   ],
-   [
     282,
     483,
     90,
@@ -6796,12 +6356,6 @@
     483,
     90,
     22
-   ],
-   [
-    826,
-    314,
-    26,
-    26
    ],
    [
     686,
@@ -6810,34 +6364,16 @@
     22
    ],
    [
-    422,
-    568,
-    26,
-    26
-   ],
-   [
     282,
     737,
     90,
     22
    ],
    [
-    624,
-    568,
-    26,
-    26
-   ],
-   [
     484,
     737,
     90,
     22
-   ],
-   [
-    826,
-    568,
-    26,
-    26
    ],
    [
     686,
@@ -6856,19 +6392,654 @@
   "mask_notes": [
    "header bell (384302)",
    "sidebar nav list (band; later-module items shift the rest) (384182)",
-   "pos| product card favourite heart: favourites do not exist",
+   "pos| product card favourite heart: only Cheese Burger is filled in the design, and a filled heart adds the Favourites tile",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| product card favourite heart: favourites do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature"
+  ]
+ },
+ "menu-bundles": {
+  "frame": "Menu List / Bundles",
+  "page": "33 Screens \u00b7 Bundles & Discounts",
+  "node": 433233,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "Bundles tab list",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (433242)",
+   "header bell (433362)",
+   "user avatar photo (no avatar feature) (433368)"
+  ]
+ },
+ "menu-edit-bundle": {
+  "frame": "Menu List / Edit bundle",
+  "page": "33 Screens \u00b7 Bundles & Discounts",
+  "node": 433518,
+  "viewport": [
+   1440,
+   960
+  ],
+  "route": "/menu",
+  "state": "Edit bundle panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    868,
+    722,
+    544,
+    158
+   ],
+   [
+    1094,
+    356,
+    20,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (433527)",
+   "header bell (433647)",
+   "user avatar photo (no avatar feature) (433653)",
+   "First day, Last day and Photo fields: the bundle rules ask for them (spec), the design panel leaves this area empty",
+   "pencil that opens a choice group (name, number of picks, upcharges): the design does not show how these are edited"
+  ]
+ },
+ "settings-banner": {
+  "frame": "Settings / Dashboard banner",
+  "page": "31 Screens \u00b7 Settings",
+  "node": 411886,
+  "viewport": [
+   1440,
+   1100
+  ],
+  "route": "/settings?section=banner",
+  "state": "Dashboard banner section, slide list",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1090,
+    646,
+    122,
+    20
+   ],
+   [
+    1090,
+    710,
+    57,
+    20
+   ],
+   [
+    1090,
+    838,
+    45,
+    20
+   ],
+   [
+    589,
+    288,
+    522,
+    184
+   ],
+   [
+    627,
+    566,
+    72,
+    304
+   ],
+   [
+    274,
+    177,
+    260,
+    844
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (411895)",
+   "header bell (412015)",
+   "user avatar photo (no avatar feature) (412021)",
+   "clock/date \"Sat\u2013Sun, 12\u201313 Dec\" (412155)",
+   "clock/date \"7\u201313 Dec\" (412178)",
+   "clock/date \"24 Dec\" (412224)",
+   "live preview (owner's revision 2026-12-17): the app draws the real banner scaled to the box, with the shipped graphics; the design shows an unscaled cut-out of the old hero photo",
+   "slide thumbnails (owner's revision 2026-12-17): the five shipped graphics instead of the design's food photos",
+   "settings section list (the app has more sections than the design, as on settings-general)"
+  ]
+ },
+ "settings-banner-edit-slide": {
+  "frame": "Settings / Edit slide",
+  "page": "31 Screens \u00b7 Settings",
+  "node": 412236,
+  "viewport": [
+   1440,
+   1100
+  ],
+  "route": "/settings?section=banner",
+  "state": "Edit slide side panel open",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    520
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    1090,
+    646,
+    122,
+    20
+   ],
+   [
+    1090,
+    710,
+    57,
+    20
+   ],
+   [
+    1090,
+    838,
+    45,
+    20
+   ],
+   [
+    961,
+    570,
+    200,
+    20
+   ],
+   [
+    1199,
+    570,
+    200,
+    20
+   ],
+   [
+    589,
+    288,
+    522,
+    184
+   ],
+   [
+    627,
+    566,
+    72,
+    304
+   ],
+   [
+    274,
+    177,
+    260,
+    844
+   ],
+   [
+    948,
+    129,
+    464,
+    150
+   ],
+   [
+    948,
+    680,
+    464,
+    120
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (412245)",
+   "header bell (412365)",
+   "user avatar photo (no avatar feature) (412371)",
+   "clock/date \"Sat\u2013Sun, 12\u201313 Dec\" (412505)",
+   "clock/date \"7\u201313 Dec\" (412528)",
+   "clock/date \"24 Dec\" (412574)",
+   "clock/date \"Sat, 12 Dec 2026\" (412658)",
+   "clock/date \"Sun, 13 Dec 2026\" (412667)",
+   "live preview (owner's revision 2026-12-17): the app draws the real banner scaled to the box, with the shipped graphics; the design shows an unscaled cut-out of the old hero photo",
+   "slide thumbnails (owner's revision 2026-12-17): the five shipped graphics instead of the design's food photos",
+   "settings section list (the app has more sections than the design, as on settings-general)",
+   "slide image (owner's revision 2026-12-17): a shipped graphic instead of the design's pizza photo",
+   "ready-made graphics row (new, below the design's last field: the owner may pick a shipped graphic instead of uploading)"
+  ]
+ },
+ "insights": {
+  "frame": "Insights & Forecast / Overview",
+  "page": "20 Screens \u00b7 Insights & Forecast",
+  "node": 430920,
+  "viewport": [
+   1440,
+   1350
+  ],
+  "route": "/reports/insights",
+  "state": "overview",
+  "masks": [
+   [
+    30,
+    131,
+    208,
+    646
+   ],
+   [
+    1202,
+    29,
+    36,
+    36
+   ],
+   [
+    1254,
+    26,
+    42,
+    42
+   ],
+   [
+    274,
+    137,
+    620,
+    20
+   ],
+   [
+    294,
+    197,
+    1039,
+    22
+   ],
+   [
+    1093,
+    962,
+    139,
+    20
+   ],
+   [
+    1093,
+    1033,
+    138,
+    20
+   ],
+   [
+    1093,
+    1104,
+    136,
+    20
+   ],
+   [
+    1093,
+    1175,
+    135,
+    20
+   ],
+   [
+    1310,
+    112,
+    95,
+    28
+   ],
+   [
+    351,
+    254,
+    90,
+    24
+   ],
+   [
+    311,
+    290,
+    236,
+    106
+   ],
+   [
+    311,
+    378,
+    222,
+    40
+   ],
+   [
+    631,
+    254,
+    82,
+    24
+   ],
+   [
+    591,
+    290,
+    236,
+    106
+   ],
+   [
+    591,
+    378,
+    222,
+    40
+   ],
+   [
+    911,
+    254,
+    52,
+    24
+   ],
+   [
+    871,
+    290,
+    236,
+    106
+   ],
+   [
+    871,
+    378,
+    222,
+    40
+   ],
+   [
+    1190,
+    254,
+    42,
+    24
+   ],
+   [
+    1150,
+    290,
+    236,
+    106
+   ],
+   [
+    1150,
+    378,
+    222,
+    40
+   ],
+   [
+    294,
+    492,
+    425,
+    44
+   ],
+   [
+    730,
+    494,
+    297,
+    40
+   ],
+   [
+    292,
+    544,
+    30,
+    186
+   ],
+   [
+    300,
+    728,
+    712,
+    20
+   ],
+   [
+    632,
+    552,
+    50,
+    18
+   ],
+   [
+    668,
+    563,
+    137,
+    32
+   ],
+   [
+    1081,
+    492,
+    225,
+    22
+   ],
+   [
+    1081,
+    528,
+    300,
+    56
+   ],
+   [
+    1081,
+    596,
+    300,
+    56
+   ],
+   [
+    1081,
+    664,
+    300,
+    56
+   ],
+   [
+    1081,
+    732,
+    300,
+    56
+   ],
+   [
+    1081,
+    800,
+    300,
+    56
+   ],
+   [
+    294,
+    914,
+    410,
+    44
+   ],
+   [
+    738,
+    926,
+    30,
+    20
+   ],
+   [
+    986,
+    926,
+    40,
+    20
+   ],
+   [
+    334,
+    974,
+    570,
+    16
+   ],
+   [
+    294,
+    994,
+    34,
+    192
+   ],
+   [
+    1081,
+    914,
+    160,
+    22
+   ],
+   [
+    1093,
+    981,
+    130,
+    18
+   ],
+   [
+    1250,
+    967,
+    142,
+    26
+   ],
+   [
+    1093,
+    1052,
+    130,
+    18
+   ],
+   [
+    1250,
+    1038,
+    142,
+    26
+   ],
+   [
+    1093,
+    1123,
+    130,
+    18
+   ],
+   [
+    1250,
+    1109,
+    142,
+    26
+   ],
+   [
+    1093,
+    1194,
+    130,
+    18
+   ],
+   [
+    1250,
+    1180,
+    142,
+    26
+   ],
+   [
+    1081,
+    1238,
+    140,
+    22
+   ],
+   [
+    294,
+    1300,
+    790,
+    20
+   ]
+  ],
+  "threshold": 0.01,
+  "mask_notes": [
+   "sidebar nav list (band; later-module items shift the rest) (430929)",
+   "header bell (431055)",
+   "user avatar photo (no avatar feature) (431061)",
+   "clock/date \"Dibuat Senin, 7 Des 2026\" (431071)",
+   "clock/date \"Ringkasan minggu ini \u00b7 7\" (431080)",
+   "clock/date \"Jum 11 \u00b7 18:00\u201322:00\" (431378)",
+   "clock/date \"Sab 12 \u00b7 14:00\u201322:00\" (431385)",
+   "clock/date \"Min 13 \u00b7 12:00\u201320:00\" (431392)",
+   "clock/date \"Sen 14 \u00b7 10:00\u201318:00\" (431399)",
+   "English text over the Indonesian design: Refresh button label",
+   "English text over the Indonesian design: card 1 type chip",
+   "English text over the Indonesian design: card 1 title and body",
+   "English text over the Indonesian design: card 1 confidence",
+   "English text over the Indonesian design: card 2 type chip",
+   "English text over the Indonesian design: card 2 title and body",
+   "English text over the Indonesian design: card 2 confidence",
+   "English text over the Indonesian design: card 3 type chip",
+   "English text over the Indonesian design: card 3 title and body",
+   "English text over the Indonesian design: card 3 confidence",
+   "English text over the Indonesian design: card 4 type chip",
+   "English text over the Indonesian design: card 4 title and body",
+   "English text over the Indonesian design: card 4 confidence",
+   "English text over the Indonesian design: chart title",
+   "English text over the Indonesian design: chart legend",
+   "English text over the Indonesian design: y axis labels",
+   "English text over the Indonesian design: day labels",
+   "English text over the Indonesian design: Today label",
+   "English text over the Indonesian design: busiest day pill",
+   "English text over the Indonesian design: Next 7 days title",
+   "English text over the Indonesian design: figure 1",
+   "English text over the Indonesian design: figure 2",
+   "English text over the Indonesian design: figure 3",
+   "English text over the Indonesian design: figure 4",
+   "English text over the Indonesian design: figure 5",
+   "English text over the Indonesian design: busy hours title",
+   "English text over the Indonesian design: Quiet",
+   "English text over the Indonesian design: Busy",
+   "English text over the Indonesian design: hour labels",
+   "English text over the Indonesian design: weekday labels",
+   "English text over the Indonesian design: staffing title",
+   "English text over the Indonesian design: staffing need 1",
+   "English text over the Indonesian design: staffing badge 1",
+   "English text over the Indonesian design: staffing need 2",
+   "English text over the Indonesian design: staffing badge 2",
+   "English text over the Indonesian design: staffing need 3",
+   "English text over the Indonesian design: staffing badge 3",
+   "English text over the Indonesian design: staffing need 4",
+   "English text over the Indonesian design: staffing badge 4",
+   "English text over the Indonesian design: staff schedule link",
+   "English text over the Indonesian design: footnote"
   ]
  }
 }

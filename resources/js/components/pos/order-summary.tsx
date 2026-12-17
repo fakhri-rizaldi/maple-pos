@@ -3,6 +3,7 @@ import { ArrowRightIcon, BagIcon, EditIcon, PauseIcon, TrashIcon, UtensilsIcon }
 import { useEffect, useRef, useState } from 'react';
 import { unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
+import { PartList } from '@/components/maple/bundle-lines';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { NoShift } from '@/components/pos/no-shift';
@@ -10,6 +11,8 @@ import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
+import { printKitchenTickets } from '@/lib/printer';
 import { uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
 import type { PosTable, Rates } from '@/types/pos';
@@ -61,9 +64,9 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
                 table_id: type === 'dine_in' ? Number(tableId) : null,
                 guest_name: guest,
                 guest_phone: knownPhone === null && phone ? phone : null,
-                lines: cart.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, choice_ids: l.choiceIds, note: l.item.allow_notes && l.note.trim() ? l.note.trim() : null })),
+                ...orderPayload(cart),
             },
-            { preserveScroll: true, onSuccess: (page) => { clear(); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setSending(false) },
+            { preserveScroll: true, onSuccess: (page) => { clear(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
         );
     };
 
@@ -141,6 +144,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
                             <QuantityStepper value={l.qty} min={0} max={99} itemLabel={l.item.name} onChange={(n) => setLine(i, n === 0 ? null : { qty: n })} />
                             <Money amount={unit(l) * l.qty} className="w-[76px] shrink-0 text-right text-[13px] font-semibold" />
                         </div>
+                        {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} className="ml-14" />}
                         {l.item.allow_notes && (noteOpen === i ? (
                             <Input size="sm" className="ml-14 w-auto" aria-label={`Note for ${l.item.name}`} placeholder="Note for the kitchen" maxLength={200} value={l.note} autoFocus
                                 onBlur={() => setNoteOpen(null)} onKeyDown={(e) => e.key === 'Enter' && setNoteOpen(null)} onChange={(e) => setLine(i, { note: e.target.value })} />

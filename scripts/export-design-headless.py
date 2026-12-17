@@ -30,6 +30,11 @@ K = {
  'notifications-owner-bell': ('32 Screens · Notifications', 'Notifications / Owner bell', '/dashboard', 'bell panel open'),
  'notifications-cashier-popups': ('32 Screens · Notifications', 'Notifications / Cashier popups', '/pos', 'three popups'),
  'settings-notifications': ('32 Screens · Notifications', 'Settings / Notifications', '/settings', 'Notifications section'),
+ 'menu-bundles': ('33 Screens · Bundles & Discounts', 'Menu List / Bundles', '/menu', 'Bundles tab list'),
+ 'menu-edit-bundle': ('33 Screens · Bundles & Discounts', 'Menu List / Edit bundle', '/menu', 'Edit bundle panel open'),
+ 'settings-banner': ('31 Screens · Settings', 'Settings / Dashboard banner', '/settings', 'Dashboard banner section, slide list'),
+ 'settings-banner-edit-slide': ('31 Screens · Settings', 'Settings / Edit slide', '/settings', 'Edit slide side panel open'),
+ 'insights': ('20 Screens · Insights & Forecast', 'Insights & Forecast / Overview', '/insights', 'overview'),
 }
 TIME = re.compile(r'\d{1,2}:\d{2}|\b(Today|Yesterday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d\d\b|\bthis month\b', re.I)
 

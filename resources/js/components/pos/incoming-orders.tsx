@@ -10,6 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { NoShift } from '@/components/pos/no-shift';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Tabs } from '@/components/ui/tabs';
+import { lineRows } from '@/lib/bundles';
+import { printKitchenTickets } from '@/lib/printer';
+import { cn } from '@/lib/utils';
 import type { OrderCard } from '@/types/pos';
 import { timeOf } from '@/types/pos';
 
@@ -50,14 +53,14 @@ function IncomingCard({ order, reasons, shiftOpen }: { order: OrderCard; reasons
                 </p>
             )}
             <ul className="flex flex-col gap-2 rounded-md bg-secondary p-3">
-                {order.lines.map((l) => (
-                    <li key={l.id} className="flex items-start gap-2 text-body">
-                        <b className="text-body-strong text-link">{l.qty}x</b>
+                {lineRows(order.lines, (l) => l.qty * l.unit_price).map(({ line, ...r }) => (
+                    <li key={r.key} className={cn('flex items-start gap-2 text-body', r.child && 'pl-6')}>
+                        <b className={cn('text-link', r.child ? 'font-normal' : 'text-body-strong')}>{r.qty}x</b>
                         <span className="min-w-0 flex-1">
-                            {l.name}{l.options.length > 0 && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}
-                            {l.note && <span className="block text-caption text-subtle-foreground">{l.note}</span>}
+                            {r.name}{!!line?.options.length && <span className="text-muted-foreground"> · {line.options.join(', ')}</span>}
+                            {line?.note && <span className="block text-caption text-subtle-foreground">{line.note}</span>}
                         </span>
-                        <Money amount={l.qty * l.unit_price} />
+                        {r.amount !== null && <Money amount={r.amount} />}
                     </li>
                 ))}
             </ul>
@@ -83,7 +86,7 @@ function IncomingCard({ order, reasons, shiftOpen }: { order: OrderCard; reasons
             ) : (
                 <div className="grid grid-cols-2 gap-2.5">
                     <Button variant="outline" onClick={() => setRejecting(true)}>Reject</Button>
-                    <Button disabled={!shiftOpen} loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true })}><CheckIcon /> Accept</Button>
+                    <Button disabled={!shiftOpen} loading={form.processing} onClick={() => form.post(`/orders/${order.id}/accept`, { preserveScroll: true, onSuccess: (page) => void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []) })}><CheckIcon /> Accept</Button>
                 </div>
             )}
         </div>

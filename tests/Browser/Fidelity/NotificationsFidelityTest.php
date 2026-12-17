@@ -4,7 +4,6 @@ use App\Models\User;
 use App\Services\Notify;
 use Database\Seeders\FidelitySeeder;
 use Illuminate\Support\Facades\Auth;
-use Pest\Browser\Playwright\Playwright;
 use Tests\Browser\Support\Fidelity;
 
 beforeEach(fn () => $this->seed(FidelitySeeder::class));
@@ -51,7 +50,5 @@ it('matches the design: settings notifications', function () {
     $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
 
     $page = visit('/settings')->resize(1440, 1640)->click('button:has-text("Notifications")')->assertSee('Who gets told about what');
-    // "Weekly insights ready" (Phase 4) has no row here: a blank row stands in for it, so everything below keeps the design's position (that row is masked).
-    $page->script("(() => { const r = [...document.querySelectorAll('tbody tr')].find((t) => t.textContent.includes('Daily sales summary')); const s = r.cloneNode(false); s.style.height = '48px'; s.innerHTML = '<td colspan=99></td>'; r.before(s); })()");
     Fidelity::assertMatches($page, 'settings-notifications');
 });

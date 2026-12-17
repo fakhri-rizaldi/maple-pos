@@ -2,8 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Setting;
 use App\Http\Controllers\NotificationController;
+use App\Models\Setting;
 use App\Services\AttendanceService;
 use App\Services\Customers;
 use App\Services\NotifyEvents;
@@ -95,7 +95,7 @@ class HandleInertiaRequests extends Middleware
             ['Dashboard', 'home', 'dashboard', null],
             ['POS', 'cart', [
                 ['POS Menu', null, 'pos.index', 'pos.order'],
-                ['Menu List', null, 'menu.index', 'master.menu'],
+                ['Menu List', null, 'menu.index', ['master.menu', 'master.bundles']],
                 ['Order TV Display', null, 'queue.index', 'settings.outlet'],
                 ['Kitchen Display', null, 'kitchen.index', 'kitchen.view'],
                 ['Order History', null, 'orders.index', 'reports.orders'],
@@ -104,6 +104,7 @@ class HandleInertiaRequests extends Middleware
             ['Reports', 'reports', [
                 ['Sales Report', null, 'reports.sales', 'reports.sales'],
                 ['Attendance', null, 'reports.attendance', 'staff.attendance'],
+                ['Insights & Forecast', null, 'reports.insights', 'reports.insights'],
             ]],
             ['Master Data', 'data', [
                 ['Master Ingredients', null, 'ingredients.index', 'master.ingredients'],

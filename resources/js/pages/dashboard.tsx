@@ -1,7 +1,8 @@
-import { Head, Link, router, usePage } from "@inertiajs/react";
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
+import { Head, router, usePage } from "@inertiajs/react";
+import { ArrowDownIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
+import { BannerCarousel, fallbackSlide, type BannerOptions, type SlideView } from "@/components/banner/banner-view";
 import { CashInput, ClockInDialog } from "@/components/maple/clock-in-dialog";
 import { Money } from "@/components/maple/money";
 import { StatCard } from "@/components/maple/stat-card";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { formatRupiah } from "@/lib/money";
 import { cn, uuid } from "@/lib/utils";
 import pos from "@/routes/pos";
@@ -43,6 +45,7 @@ type RecentOrder = {
 };
 type Props = {
     now: string;
+    banner: BannerOptions & { slides: SlideView[] };
     stats: { orders: Stat; customers: Stat; revenue?: Stat };
     kitchen: { pending: number; cooking: number; ready: number };
     /** One of the two: sales in rupiah, or the number of orders for people who may not see money. */
@@ -103,7 +106,7 @@ function EmptyChart({ money }: { money: boolean }) {
 function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; now: number; onOpen: () => void; onClose: () => void }) {
     if (!shift)
         return (
-            <div className="flex items-center gap-3">
+            <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
                 <div className="flex items-center gap-2">
                     <span className="size-2.5 rounded-full bg-neutral-400" />
                     <div className="flex flex-col">
@@ -118,7 +121,7 @@ function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; no
         );
     const mins = Math.max(0, Math.floor((now - new Date(shift.opened_at).getTime()) / 60000));
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
             <div className="flex items-center gap-2.5 rounded-full bg-success-soft py-1.5 pr-4 pl-3">
                 <span className="size-2.5 rounded-full bg-success ring-4 ring-success/20" />
                 <div className="flex flex-col">
@@ -191,7 +194,7 @@ function Overview({ stats, byHour, money, hours }: { stats: Props["stats"]; byHo
     );
 }
 
-export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hour, orders_by_hour, hours, recent_orders, shift }: Props) {
+export default function Dashboard({ now: serverNow, banner, stats, kitchen, sales_by_hour, orders_by_hour, hours, recent_orders, shift }: Props) {
     const money = sales_by_hour !== undefined;
     const byHour = sales_by_hour ?? orders_by_hour ?? [];
     const chartTitle = money ? "Sales by hour" : "Orders by hour";
@@ -207,8 +210,9 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
     }, []);
     const date = new Date(now);
     const dateLine = `${date.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Jakarta" })}, ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })} · ${clock(date.toISOString())}`;
+    const isMobile = useIsMobile();
     const ceiling = niceCeil(Math.max(1, ...byHour.map((h) => h.total)));
-    const dense = hours.length > 14; // round-the-clock hours: narrower bars and "10" instead of "10:00"
+    const dense = hours.length > 14 || isMobile; // round-the-clock hours or a phone: narrower bars and "10" instead of "10:00"
     const barData = hours.map((h) => ({ hour: h, label: dense ? String(h).padStart(2, "0") : `${String(h).padStart(2, "0")}:00`, total: byHour.find((x) => x.hour === h)?.total ?? 0, track: ceiling }));
     const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const peak = byHour.reduce<{ hour: number; total: number } | null>((p, h) => (!p || h.total > p.total ? h : p), null);
@@ -217,8 +221,8 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
         <>
             <Head title="Dashboard" />
             <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
-                <div className="flex items-center gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex min-w-0 flex-1 basis-full flex-col gap-1 sm:basis-0">
                         <h1 className="text-h1 text-foreground">Dashboard</h1>
                         <p className="flex items-center gap-2 text-body text-muted-foreground">
                             <CalendarDIcon size={16} /> {dateLine}
@@ -229,23 +233,7 @@ export default function Dashboard({ now: serverNow, stats, kitchen, sales_by_hou
 
                 <div className="flex flex-1 flex-col gap-6 xl:flex-row">
                     <div className="flex min-w-0 flex-col gap-5 xl:flex-1">
-                        <section className="relative flex h-[253px] flex-col items-start justify-start gap-3 overflow-hidden rounded-xl bg-hero bg-[image:var(--gradient-hero-warm)] pt-10 pl-8">
-                            <img src="/images/hero-food.png" alt="" className="absolute top-0 right-0 hidden h-full w-[448px] object-cover md:block" />
-                            <div className="absolute top-0 right-[448px] hidden h-full w-[72px] translate-x-[72px] bg-gradient-to-r from-[#FCEFE3] to-[#FCEFE300] md:block" />
-                            <h2 className="relative text-display text-foreground">
-                                Good Food,
-                                <br />
-                                Good <span className="text-link">Mood!</span>
-                            </h2>
-                            <p className="relative text-body-lg text-foreground">Delicious meals, delivered with love.</p>
-                            {perms.includes("pos.order") && (
-                                <Button asChild className="relative">
-                                    <Link href={pos.index()}>
-                                        View Menu <ArrowRightIcon />
-                                    </Link>
-                                </Button>
-                            )}
-                        </section>
+                        <BannerCarousel slides={banner.slides.length ? banner.slides : [fallbackSlide(perms.includes("pos.order") ? pos.index().url : null)]} options={banner} />
 
                             <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex-1">
                                 <div className="flex items-center gap-2">
@@ -323,15 +311,15 @@ function KitchenStrip({ kitchen }: { kitchen: Props["kitchen"] }) {
         { label: "Ready", n: kitchen.ready, icon: <CheckCircleIcon size={20} />, tone: "bg-success-soft text-success" },
     ];
     return (
-        <section aria-label="Kitchen status" className="flex h-[90px] flex-1 items-center gap-3 rounded-xl bg-card px-5 shadow-e1">
-            <div className="flex w-[104px] shrink-0 flex-col gap-0.5">
+        <section aria-label="Kitchen status" className="flex flex-1 items-center gap-3 rounded-xl bg-card px-5 shadow-e1 max-sm:flex-wrap max-sm:py-4 sm:h-[90px]">
+            <div className="flex w-full shrink-0 flex-col gap-0.5 sm:w-[104px]">
                 <span className="text-body-sm text-subtle-foreground">Kitchen Status</span>
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold text-success">
                     <span className="size-1.5 rounded-full bg-success" /> Live
                 </span>
             </div>
             {segs.map((s) => (
-                <div key={s.label} className="flex flex-1 items-center gap-3 border-l border-border pl-4">
+                <div key={s.label} className="flex flex-1 items-center gap-3 border-border sm:border-l sm:pl-4">
                     <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", s.tone)}>{s.icon}</span>
                     <div className="flex flex-col">
                         <span className="text-h2 text-foreground">{s.n}</span>

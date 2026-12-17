@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
-import { formatRupiah } from '@/lib/money';
+import { formatRupiah, jt } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Stat = { value: number; change_pct: number | null };
@@ -25,6 +25,7 @@ type Props = {
     methods: { name: string; total: number; share: number }[];
     chart: Point[];
     top_items: { qty: Item[]; revenue: Item[] };
+    bundles: Item[];
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -40,7 +41,6 @@ const span = (a: string, b: string) => {
 };
 /** "1–10 Dec" (legend). */
 const shortSpan = (a: string, b: string) => span(a, b).replace(/ 20\d\d$/, '').replace(/(January|February|March|April|May|June|July|August|September|October|November|December)/g, (m) => m.slice(0, 3));
-const jt = (n: number) => (Math.abs(n) >= 100_000 ? `Rp ${(n / 1e6).toFixed(1).replace('.', ',')} jt` : formatRupiah(n));
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
 function Trend({ pct }: { pct: number | null }) {
@@ -69,8 +69,8 @@ function Kpi({ label, value, pct, helper }: { label: string; value: string; pct?
 function Card({ title, aside, className, children }: { title: string; aside?: React.ReactNode; className?: string; children: React.ReactNode }) {
     return (
         <section aria-label={title} className={cn('flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1', className)}>
-            <div className="flex items-center gap-3">
-                <h2 className="flex-1 text-h4 text-foreground">{title}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+                <h2 className="min-w-max flex-1 text-h4 text-foreground">{title}</h2>
                 {aside}
             </div>
             {children}
@@ -282,7 +282,48 @@ function Row({ label, value, strong, minus }: { label: string; value: number; st
     );
 }
 
-export default function SalesReport({ today, filters, range, previous, kpis, breakdown, methods, chart, top_items }: Props) {
+/** Ranked table of what was sold: the top items, and every bundle. */
+function Ranking({ label, rows }: { label: 'Item' | 'Bundle'; rows: Item[] }) {
+    return (
+        <table className="w-full table-fixed">
+            <colgroup>
+                <col className="w-7" />
+                <col />
+                <col className="w-[102px] max-sm:w-[68px]" />
+                <col className="w-[122px] max-sm:w-[92px]" />
+                <col className="w-[74px] max-sm:w-0" />
+            </colgroup>
+            <thead>
+                <tr className="border-b border-border text-caption text-muted-foreground">
+                    <th className="px-1 pb-[7px] text-left font-normal">#</th>
+                    <th className="pb-[7px] pl-3 text-left font-normal">{label}</th>
+                    <th className="pr-3 pb-[7px] text-right font-normal">Qty sold</th>
+                    <th className="pr-3 pb-[7px] text-right font-normal">Net sales</th>
+                    <th aria-hidden />
+                </tr>
+            </thead>
+            <tbody>
+                <tr aria-hidden className="h-2" />
+                {rows.map((it, i) => (
+                    <tr key={it.id} className="h-12">
+                        <td className="px-1 text-body text-link">{i + 1}</td>
+                        <td className="pl-3">
+                            <div className="flex items-center gap-3">
+                                <MenuPhoto src={it.photo_url} category={label} iconSize={16} className="size-8 rounded-lg" />
+                                <span className="truncate text-[14px] leading-5">{it.name}</span>
+                            </div>
+                        </td>
+                        <td className="pr-3 text-right text-body">{it.qty}</td>
+                        <td className="pr-3 text-right text-body">{jt(it.revenue)}</td>
+                        <td aria-hidden />
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    );
+}
+
+export default function SalesReport({ today, filters, range, previous, kpis, breakdown, methods, chart, top_items, bundles }: Props) {
     const [by, setBy] = useState<'qty' | 'revenue'>('qty');
     const items = top_items[by];
 
@@ -290,8 +331,8 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
         <>
             <Head title="Sales Report" />
             <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
-                <div className="flex items-center gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex min-w-0 flex-1 basis-full flex-col gap-1 md:basis-0">
                         <h1 className="text-h1 text-foreground">Sales Report</h1>
                         <p className="text-body text-muted-foreground">
                             {span(range.from, range.to)} · compared with {span(previous.from, previous.to)}
@@ -311,13 +352,13 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
 
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
                     <Kpi label="Gross sales" value={jt(kpis.gross.value)} pct={kpis.gross.change_pct} helper="Before discounts and refunds" />
-                    <Kpi label="Net sales" value={jt(kpis.net.value)} pct={kpis.net.change_pct} helper="After discounts and refunds, " />
+                    <Kpi label="Net sales" value={jt(kpis.net.value)} pct={kpis.net.change_pct} helper="After discounts and refunds" />
                     <Kpi label="Orders" value={kpis.orders.value.toLocaleString('id-ID')} pct={kpis.orders.change_pct} helper={`Dine in ${kpis.dine_in} · Takeaway ${kpis.takeaway}`} />
                     <Kpi label="Average order" value={formatRupiah(kpis.average.value)} pct={kpis.average.change_pct} helper="Net sales ÷ orders" />
                     <Kpi label="Refunds" value={formatRupiah(kpis.refunds.value)} helper={`${kpis.refunds.count} refunded ${kpis.refunds.count === 1 ? 'payment' : 'payments'}`} />
                 </div>
 
-                <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[1fr_360px]">
                     <Card
                         title={range.days === 1 ? 'Net sales per hour' : 'Net sales per day'}
                         aside={
@@ -327,7 +368,7 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                                     <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-maple-200" />{shortSpan(previous.from, previous.to)}</span>
                                 </span>
                                 {/* Day / Week / Month switching is not built: the control keeps its slot so the header keeps the design's layout. */}
-                                <div className="w-[196px]">
+                                <div className="w-[196px] max-sm:hidden">
                                     <Tabs variant="segmented" value="x" items={[{ value: 'x', label: range.days === 1 ? 'Hour' : 'Day' }]} />
                                 </div>
                             </>
@@ -356,44 +397,10 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                         {items.length === 0 ? (
                             <EmptyState kind="no-results" title="No items" description="Nothing was sold in this period." />
                         ) : (
-                            <table className="w-full table-fixed">
-                                <colgroup>
-                                    <col className="w-7" />
-                                    <col />
-                                    <col className="w-[102px]" />
-                                    <col className="w-[122px]" />
-                                    <col className="w-[74px]" />
-                                </colgroup>
-                                <thead>
-                                    <tr className="border-b border-border text-caption text-muted-foreground">
-                                        <th className="px-1 pb-[7px] text-left font-normal">#</th>
-                                        <th className="pb-[7px] pl-3 text-left font-normal">Item</th>
-                                        <th className="pr-3 pb-[7px] text-right font-normal">Qty sold</th>
-                                        <th className="pr-3 pb-[7px] text-right font-normal">Net sales</th>
-                                        <th aria-hidden />
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr aria-hidden className="h-2" />
-                                    {items.map((it, i) => (
-                                        <tr key={it.id} className="h-12">
-                                            <td className="px-1 text-body text-link">{i + 1}</td>
-                                            <td className="pl-3">
-                                                <div className="flex items-center gap-3">
-                                                    <MenuPhoto src={it.photo_url} iconSize={16} className="size-8 rounded-lg" />
-                                                    <span className="truncate text-[14px] leading-5">{it.name}</span>
-                                                </div>
-                                            </td>
-                                            <td className="pr-3 text-right text-body">{it.qty}</td>
-                                            <td className="pr-3 text-right text-body">{jt(it.revenue)}</td>
-                                            <td aria-hidden />
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                            <Ranking label="Item" rows={items} />
                         )}
                     </Card>
-                    <Card title="Sales breakdown">
+                    <Card title="Sales breakdown" className={cn(bundles.length > 0 && 'xl:row-span-2')}>
                         <div className="flex flex-col">
                             <Row label="Gross sales" value={breakdown.gross} />
                             <Row label="Discounts" value={breakdown.discounts} minus />
@@ -409,6 +416,11 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                             <span className="flex-1">Refunds {kpis.refunds.count} · {formatRupiah(kpis.refunds.value)}</span>
                         </div>
                     </Card>
+                    {bundles.length > 0 && (
+                        <Card title="Bundles" aside={<span className="text-caption text-muted-foreground">The items inside also count in Top items</span>}>
+                            <Ranking label="Bundle" rows={bundles} />
+                        </Card>
+                    )}
                 </div>
             </div>
         </>
