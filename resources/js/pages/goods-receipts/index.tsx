@@ -24,7 +24,7 @@ import { minTableWidth,
 } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { formatRupiah } from "@/lib/money";
-import { qty } from "@/lib/opname";
+import { daysLeft, suggestionLine, type Suggestion } from "@/lib/restock";
 
 type Receipt = {
     id: number;
@@ -37,20 +37,6 @@ type Receipt = {
     total: number;
     status: "draft" | "posted";
 };
-type Suggestion = {
-    id: number;
-    name: string;
-    // Absent for users without stock.history: the card then shows what to buy, never the stock on hand.
-    days_left?: number;
-    tone?: "danger" | "warning" | "success";
-    stock?: number;
-    buy_units: number;
-    unit_name: string;
-    base_qty: number;
-    base_unit: string;
-    order_by: string;
-    enough_until: string | null;
-};
 type Stats = {
     received: number;
     receipts: number;
@@ -61,24 +47,11 @@ type Stats = {
 
 const cell = "px-0! first:pl-4! last:pr-4!";
 const ZONE = "Asia/Jakarta";
-const MEASURE = /^(kg|g|l|ml|pcs)$/i;
 const plain = (iso: string) =>
     new Date(`${iso}T00:00:00Z`)
         .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
         .replace(/^(\w+) /, "$1, ");
 
-function suggestionLine(s: Suggestion) {
-    if (s.enough_until) return `Enough until ${plain(s.enough_until)}`;
-    const measure = MEASURE.test(s.unit_name);
-    const name = s.unit_name.toLowerCase() + (s.buy_units !== 1 && !measure ? "s" : "");
-    return `${qty(s.buy_units)} ${name}${measure ? "" : ` (${qty(s.base_qty)} ${s.base_unit})`}`;
-}
-function daysLeft(s: Suggestion) {
-    if (s.stock === undefined || s.days_left === undefined) return null;
-    if (s.stock <= 0) return "Out of stock";
-    const d = Math.floor(s.days_left);
-    return d < 1 ? "Under a day" : `${d} ${d === 1 ? "day" : "days"} left`;
-}
 
 /** "Today, 16:20" for today's receipts (posted or started time), else "Thu, 10 Dec"; received_on is a business date, read as a plain calendar day. */
 function dayLabel(r: Receipt, today: string) {

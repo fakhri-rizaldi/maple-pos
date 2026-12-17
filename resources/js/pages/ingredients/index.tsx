@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
+import { stockText } from '@/lib/restock';
 
 type PurchaseUnit = { id: number; name: string; contains_qty: number; last_price: number | null };
 const PAGE_SIZE = 8;
@@ -52,13 +53,6 @@ const cost = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const NONE = 'none';
 const cell = 'px-0! first:pl-4! last:pr-4!';
-
-/** Stock as the kitchen says it: grams and millilitres switch to kg and L from 1000. */
-function stockText(qty: number, unit: string) {
-    if (Math.abs(qty) >= 1000 && unit === 'g') return `${num(qty / 1000)} kg`;
-    if (Math.abs(qty) >= 1000 && unit === 'ml') return `${num(qty / 1000)} L`;
-    return `${num(qty)} ${unit}`;
-}
 
 export default function Ingredients({
     ingredients,

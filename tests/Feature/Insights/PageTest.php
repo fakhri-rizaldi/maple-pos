@@ -1,7 +1,10 @@
 <?php
 
 use App\Jobs\RunInsights;
+use App\Models\Ingredient;
 use App\Models\InsightRun;
+use App\Models\StockMovement;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\Insights\Params;
 use App\Services\Insights\Run;
@@ -125,4 +128,19 @@ it('tells the Owner when the weekly run is ready, not after a Refresh or without
 
     Run::execute('weekly');
     expect(json_decode($rows()->sole()->data, true))->toMatchArray(['title' => 'Weekly insights are ready', 'detail' => "This week's summary · 14 Dec – 20 Dec", 'action' => ['label' => 'Open', 'url' => '/reports/insights']]);
+});
+
+it('lists the ingredients that run out first, only for people who may see stock', function () {
+    $user = insightsUser('reports.insights', 'stock.history');
+    $this->seed(UnitSeeder::class);
+    $cheese = Ingredient::create(['name' => 'Cheese', 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'min_stock' => 0, 'lead_time_days' => 1, 'buy_every_days' => 7]);
+    $cheese->forceFill(['stock_qty' => 20])->save();
+    $cheese->purchaseUnits()->create(['name' => 'Pack', 'contains_qty' => 10]);
+    // 70 used in 14 days = 5 a day; 20 left = 4 days.
+    StockMovement::forceCreate(['ingredient_id' => $cheese->id, 'type' => 'sale', 'qty_change' => -70, 'balance_after' => 20, 'unit_cost' => 0, 'created_at' => now()]);
+
+    $this->get('/reports/insights')->assertInertia(fn ($p) => $p->has('ingredients', 1)->where('ingredients.0.name', 'Cheese')->where('ingredients.0.daily_usage', 5)->where('ingredients.0.days_left', 4)->where('can.receive', false));
+
+    $user->revokePermissionTo('stock.history');
+    $this->get('/reports/insights')->assertInertia(fn ($p) => $p->where('ingredients', null));
 });

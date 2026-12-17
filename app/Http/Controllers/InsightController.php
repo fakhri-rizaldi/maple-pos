@@ -10,6 +10,7 @@ use App\Services\BusinessDay;
 use App\Services\Insights\Forecast;
 use App\Services\Insights\Params;
 use App\Services\Insights\Staffing;
+use App\Services\Restock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -64,9 +65,11 @@ class InsightController extends Controller
                 'staffing' => Staffing::pick($run->result['staffing'], $today, $overview['busiest']['date'] ?? null, $run->params['staff']['max_rows']),
             ] : null,
             'overview' => $overview,
+            // Live, not from the run: the same rows as Goods Receipt. Days left give the stock away, so they need stock.history.
+            'ingredients' => $user->can('stock.history') ? Restock::suggestions() : null,
             'refresh' => self::refreshState() + ['can' => $user->can('reports.insights_refresh')],
             'schedule' => ucfirst($params->get('schedule.weekly_day')).' '.$params->get('schedule.weekly_time'),
-            'can' => ['schedule' => $user->can('staff.attendance')],
+            'can' => ['schedule' => $user->can('staff.attendance'), 'receive' => $user->can('stock.receive')],
         ]);
     }
 
