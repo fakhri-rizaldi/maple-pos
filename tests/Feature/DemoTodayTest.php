@@ -11,12 +11,10 @@ use App\Models\Shift;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\AttendanceService;
-use App\Services\BusinessDay;
 use App\Services\Notify;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\ShiftService;
-use Database\Seeders\DemoHistorySeeder;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -149,4 +147,20 @@ it('does not stop the demo history from being built, nor replay its orders', fun
     $this->artisan('maple:demo-history', ['--days' => 1])->assertSuccessful();
 
     expect(Order::count())->toBeGreaterThan($today + 20)->and(DB::table('attendances')->count())->toBe(0)->and(DB::table('notifications')->count())->toBe(0);
+});
+
+it('fills the day up to a later time when asked', function () {
+    Carbon::setTestNow(Carbon::parse('2026-12-16 10:15', 'Asia/Jakarta'));
+    $ask = fn (string $until) => $this->artisan('maple:demo-today', ['--until' => $until]);
+
+    $ask('4 sore')->assertFailed();
+    $ask('16:00')->expectsQuestion("Type {$this->host} to delete them and fill today with demo sales", $this->host)->assertSuccessful();
+
+    $paid = Payment::whereHas('bill', fn ($q) => $q->where('business_date', '2026-12-16'));
+    expect((clone $paid)->where('created_at', '>', Carbon::parse('2026-12-16 14:00', 'Asia/Jakarta'))->exists())->toBeTrue()
+        ->and((clone $paid)->where('created_at', '>', Carbon::parse('2026-12-16 16:00', 'Asia/Jakarta'))->exists())->toBeFalse()
+        ->and(ShiftService::current())->toBeNull();
+    // The cashier can still work today: the fake shift must not block a real one.
+    ShiftService::open($this->tazrin, 0, (string) Str::uuid());
+    expect(($this->sell)('T1')->exists)->toBeTrue();
 });
