@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AuditLog;
+use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Spatie\Permission\Models\Permission;
@@ -150,4 +151,43 @@ it('gives the dashboard sales permission to the Owner and Kasir roles that alrea
     expect(Role::findByName('Kasir')->hasPermissionTo('reports.dashboard'))->toBeTrue()
         ->and(Role::findByName('Kasir')->hasPermissionTo('pos.discount'))->toBeFalse()
         ->and(Role::findByName('Dapur')->hasPermissionTo('reports.dashboard'))->toBeFalse();
+});
+
+it('deletes a role nobody has and forgets its notification ticks', function () {
+    $owner = withRole('Owner');
+    $role = Role::create(['name' => 'Shift lead'])->givePermissionTo('pos.order');
+    Setting::put('notify_matrix', ['order_ready' => ['Kasir', 'Shift lead']]);
+
+    $this->actingAs($owner)->delete("/access/roles/{$role->id}")->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(Role::where('name', 'Shift lead')->exists())->toBeFalse()
+        ->and(Setting::get('notify_matrix'))->toBe(['order_ready' => ['Kasir']])
+        ->and(AuditLog::where('action', 'access.changed')->latest('id')->first()->toArray())->toHaveKey('user_id', $owner->id);
+});
+
+it('keeps a role that still has users, and the built-in roles', function () {
+    Role::create(['name' => 'Shift lead']);
+    withRole('Shift lead');
+    $this->actingAs(withRole('Owner'));
+
+    $this->delete('/access/roles/'.Role::findByName('Shift lead')->id)->assertSessionHasErrors('role');
+    foreach (['Owner', 'Kasir', 'Dapur'] as $name) {
+        $this->delete('/access/roles/'.Role::findByName($name)->id)->assertForbidden();
+    }
+
+    expect(Role::count())->toBe(4);
+});
+
+it('lets a manager without the Owner role delete only weaker roles, never their own', function () {
+    $manager = Role::create(['name' => 'Manager'])->givePermissionTo('settings.access', 'pos.order');
+    $weak = Role::create(['name' => 'Helper'])->givePermissionTo('pos.order');
+    $strong = Role::create(['name' => 'Auditor'])->givePermissionTo('reports.sales');
+    $this->actingAs(withRole('Manager'));
+
+    $this->delete("/access/roles/{$manager->id}")->assertForbidden();
+    $this->delete("/access/roles/{$strong->id}")->assertForbidden();
+    $this->delete("/access/roles/{$weak->id}")->assertRedirect()->assertSessionHasNoErrors();
+    $this->actingAs(withRole('Kasir'))->delete("/access/roles/{$strong->id}")->assertForbidden();
+
+    expect(Role::pluck('name')->sort()->values()->all())->toBe(['Auditor', 'Dapur', 'Kasir', 'Manager', 'Owner']);
 });

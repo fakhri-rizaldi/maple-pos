@@ -1,4 +1,5 @@
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
+import { createPortal } from "react-dom";
 import { PlusIcon, PrinterIcon } from "@/components/icons";
 import { useState } from "react";
 import { Money } from "@/components/maple/money";
@@ -109,6 +110,7 @@ export default function GoodsReceipts({
     const startReceipt = () =>
         router.post("/goods-receipts", {}, { onStart: () => setStarting(true), onFinish: () => setStarting(false) });
 
+    const toBuy = restock.filter((s) => s.buy_units > 0);
     const drafts = receipts.filter((r) => r.status === "draft");
     const shown = receipts.filter(
         (r) =>
@@ -253,7 +255,7 @@ export default function GoodsReceipts({
                             </div>
                         )}
                     </div>
-                    <section aria-label="Suggested to buy" className="hidden w-[360px] shrink-0 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex print:flex">
+                    <section aria-label="Suggested to buy" className="hidden w-[360px] shrink-0 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex">
                         <h2 className="text-h4 text-foreground">Suggested to buy</h2>
                         <p className="text-caption text-muted-foreground">
                             From the forecast and current stock (lead time and min stock per ingredient).
@@ -271,8 +273,8 @@ export default function GoodsReceipts({
                             </div>
                         ))}
                         <div className="flex-1" aria-hidden />
-                        <div className="flex gap-2 print:hidden">
-                            <Button variant="outline" size="sm" onClick={() => window.print()}>
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="sm" disabled={toBuy.length === 0} onClick={() => window.print()}>
                                 <PrinterIcon /> Print list
                             </Button>
                             <div className="flex-1" aria-hidden />
@@ -283,6 +285,47 @@ export default function GoodsReceipts({
                     </section>
                 </div>
             </div>
+            {createPortal(<BuyingList rows={toBuy} today={today} />, document.body)}
         </>
+    );
+}
+
+/** The only thing on paper when this page is printed: a shopping list with a box to tick. Beside the app root, so the list can run over several pages. */
+function BuyingList({ rows, today }: { rows: Suggestion[]; today: string }) {
+    const { name } = usePage().props;
+    const stock = rows.some((s) => s.stock !== undefined);
+
+    return (
+        <div data-buying-list className="hidden bg-white font-sans text-neutral-950 print:block">
+            <style>{`@media print { @page { size: A4; margin: 14mm } html, body { background: #fff } body > *:not([data-buying-list]) { display: none !important } }`}</style>
+            <h1 className="text-h3">Buying list</h1>
+            <p className="pb-4 text-body-sm">
+                {String(name)} · {plain(today)}
+            </p>
+            <table className="w-full border-collapse text-body">
+                <thead>
+                    <tr className="border-b border-neutral-950 text-left text-body-sm">
+                        <th className="w-8 py-2" aria-label="Bought" />
+                        <th className="py-2">Ingredient</th>
+                        <th className="py-2">Buy</th>
+                        {stock && <th className="py-2">Stock left</th>}
+                        <th className="py-2">Order by</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((s) => (
+                        <tr key={s.id} className="break-inside-avoid border-b border-neutral-300">
+                            <td className="py-2">
+                                <span className="block size-4 border border-neutral-950" />
+                            </td>
+                            <td className="py-2 pr-3 font-medium">{s.name}</td>
+                            <td className="py-2 pr-3">{suggestionLine(s)}</td>
+                            {stock && <td className="py-2 pr-3">{daysLeft(s)}</td>}
+                            <td className="py-2">{plain(s.order_by)}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
     );
 }
