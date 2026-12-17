@@ -23,7 +23,7 @@ beforeEach(function () {
     $this->burger = tap(dish('Cheese Burger', []))->update(['price' => 35000]);
     $this->orange = tap(dish('Iced Orange', []))->update(['price' => 25000]);
     $this->cake = tap(dish('Cake', []))->update(['price' => 28000]);
-    $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
+    $this->table = Table::create(['name' => 'Meja 4', 'area' => 'Main hall', 'seats' => 4]);
 });
 
 /** A dine-in bill: burger + orange (+ cake, which is voided), paid unless told not to. */
@@ -71,7 +71,7 @@ it('opens the feedback page for a paid bill with each bought item once and no gu
         ->where('items.0.name', 'Cheese Burger')->where('items.1.name', 'Iced Orange')->has('items', 2) // the voided cake is not offered
         ->missing('table')->missing('order')->missing('bill'));
     $html = $this->get("/f/{$fb->token}")->getContent();
-    expect($html)->not->toContain('Dimas')->not->toContain('081234567890')->not->toContain('T4')->not->toContain('Rp');
+    expect($html)->not->toContain('Dimas')->not->toContain('081234567890')->not->toContain('Meja 4')->not->toContain('Rp');
 });
 
 it('takes the ratings once, then thanks', function () {
