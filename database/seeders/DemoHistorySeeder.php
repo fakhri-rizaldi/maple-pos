@@ -50,6 +50,9 @@ class DemoHistorySeeder extends Seeder
     /** Third block of the keys: '4000' for the history, '4001' for today(), so the two never replay each other's orders. */
     private string $series = '4000';
 
+    /** Start of the last block: the date for today(), so one day's demo never reuses the keys of the day before. */
+    private string $stamp = '00000000';
+
     public function run(int $days = 14): void
     {
         $this->call([PermissionSeeder::class]); // roles for the demo users, idempotent
@@ -140,6 +143,7 @@ class DemoHistorySeeder extends Seeder
         mt_srand((int) str_replace('-', '', $date));
         $this->keys = 0;
         $this->series = '4001';
+        $this->stamp = str_replace('-', '', $date);
         try {
             return Notify::muted(fn () => DB::transaction(function () use ($date, $first, $last) {
                 $this->deleteToday();
@@ -170,6 +174,7 @@ class DemoHistorySeeder extends Seeder
             Carbon::setTestNow($clock);
             Auth::logout();
             $this->series = '4000';
+            $this->stamp = '00000000';
         }
     }
 
@@ -268,7 +273,7 @@ class DemoHistorySeeder extends Seeder
 
     private function key(int $kind): string
     {
-        return sprintf(self::TAG.'%04x-%s-8000-%012x', $kind, $this->series, ++$this->keys);
+        return sprintf(self::TAG.'%04x-%s-8000-%s%04x', $kind, $this->series, $this->stamp, ++$this->keys);
     }
 
     private function day(string $date, int $d, $cashiers, User $owner, $items, $tables): void
