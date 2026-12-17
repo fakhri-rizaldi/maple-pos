@@ -5,7 +5,7 @@ import { SummaryCard } from '@/components/maple/summary-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
 import { qty, signed, STATUS, type OpnameHead } from '@/lib/opname';
@@ -17,6 +17,8 @@ const cell = 'px-0! first:pl-4! last:pr-4!';
 const ZONE = 'Asia/Jakarta';
 const stamp = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: ZONE, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/^(\w+) /, '$1, ').replace(/(\d{4}),? /, '$1, ');
 const tone = (n: number) => (n < 0 ? 'text-destructive' : 'text-success');
+
+const COLS = [undefined, 120, 120, 120, 120, 276];
 
 export default function Review({ opname, lines, stats, reasons }: { opname: OpnameHead; lines: Line[]; stats: Stats; reasons: string[] }) {
     const pending = opname.status === 'submitted';
@@ -75,9 +77,9 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                     />
                     {Object.values(errors).length > 0 && <p className="text-body-sm text-destructive">{errors.opname ?? 'Pick a reason for every difference.'}</p>}
                     <div className="overflow-hidden rounded-md border border-border">
-                        <Table className="table-fixed border-separate border-spacing-0">
+                        <Table style={minTableWidth(COLS, 160)} className="table-fixed border-separate border-spacing-0">
                             <colgroup>
-                                {[undefined, 120, 120, 120, 120, 276].map((w, k) => (
+                                {COLS.map((w, k) => (
                                     <col key={k} style={w ? { width: w } : undefined} />
                                 ))}
                             </colgroup>

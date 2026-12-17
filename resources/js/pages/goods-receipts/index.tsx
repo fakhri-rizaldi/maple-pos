@@ -13,7 +13,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import {
+import { minTableWidth,
     Table,
     TableBody,
     TableCell,
@@ -87,6 +87,8 @@ function dayLabel(r: Receipt, today: string) {
         .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
         .replace(/^(\w+) /, "$1, ");
 }
+
+const COLS = [136, 120, undefined, 60, 115, 101];
 
 export default function GoodsReceipts({
     receipts,
@@ -206,9 +208,9 @@ export default function GoodsReceipts({
                             />
                         ) : (
                             <div className="overflow-hidden rounded-md border border-border">
-                                <Table className="table-fixed border-separate border-spacing-0">
+                                <Table style={minTableWidth(COLS, 150)} className="table-fixed border-separate border-spacing-0">
                                     <colgroup>
-                                        {[136, 120, undefined, 60, 115, 101].map((w, n) => (
+                                        {COLS.map((w, n) => (
                                             <col key={n} style={w ? { width: w } : undefined} />
                                         ))}
                                     </colgroup>
@@ -234,7 +236,7 @@ export default function GoodsReceipts({
                                                 <TableCell className={`${cell} text-subtle-foreground`}>
                                                     {dayLabel(r, today)}
                                                 </TableCell>
-                                                <TableCell className={cell}>{r.supplier ?? "—"}</TableCell>
+                                                <TableCell className={`${cell} whitespace-normal pr-2!`}>{r.supplier ?? "—"}</TableCell>
                                                 <TableCell className={`${cell} text-subtle-foreground`}>{r.items}</TableCell>
                                                 <TableCell className={`${cell} text-body-strong`}>
                                                     <Money amount={r.total} />

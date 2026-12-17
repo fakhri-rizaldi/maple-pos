@@ -15,7 +15,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import {
+import { minTableWidth,
     Table,
     TableBody,
     TableCell,
@@ -281,7 +281,7 @@ export default function GoodsReceiptEdit({
 
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                     <div className="overflow-x-auto rounded-md border border-border">
-                        <Table className="table-fixed border-separate border-spacing-0">
+                        <Table style={minTableWidth(widths, 160)} className="table-fixed border-separate border-spacing-0">
                             <colgroup>
                                 {widths.map((w, n) => (
                                     <col key={n} style={w ? { width: w } : undefined} />

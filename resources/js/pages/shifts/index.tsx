@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Pagination } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useInitials } from '@/hooks/use-initials';
 import { formatRupiah } from '@/lib/money';
 
@@ -85,7 +85,7 @@ export default function ShiftLogs({ shifts, filters, summary }: { shifts: { data
                         <EmptyState kind="no-results" title="No shifts" description="No shift was opened in this period." />
                     ) : (
                         <div className="overflow-x-auto rounded-md border border-border">
-                            <Table className="table-fixed border-separate border-spacing-0">
+                            <Table style={minTableWidth(COLS, 100)} className="table-fixed border-separate border-spacing-0">
                                 <colgroup>
                                     {COLS.map((w, n) => (
                                         <col key={n} style={w ? { width: w } : undefined} />

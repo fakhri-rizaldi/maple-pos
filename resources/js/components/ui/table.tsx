@@ -11,6 +11,11 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   )
 }
 
+/** A fixed-layout table crushes its width-less column when the screen is narrower than the design: give that column a floor, so the table scrolls instead of overlapping. */
+function minTableWidth(widths: (number | null | undefined)[], flexible: number): React.CSSProperties {
+  return { minWidth: widths.reduce<number>((sum, w) => sum + (w ?? flexible), 0) }
+}
+
 function TableHeader(props: React.ComponentProps<"thead">) {
   return <thead data-slot="table-header" className="[&_tr]:h-10 [&_tr]:bg-muted [&_tr]:hover:bg-muted" {...props} />
 }
@@ -46,4 +51,4 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return <td data-slot="table-cell" className={cn("align-middle whitespace-nowrap", className)} {...props} />
 }
 
-export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell }
+export { minTableWidth, Table, TableHeader, TableBody, TableRow, TableHead, TableCell }

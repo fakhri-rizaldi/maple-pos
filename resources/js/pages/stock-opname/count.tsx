@@ -5,7 +5,7 @@ import { FormattedInput } from '@/components/maple/formatted-input';
 import { SearchBar } from '@/components/maple/search-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { clock, qty, STATUS, type OpnameHead } from '@/lib/opname';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,8 @@ import { cn } from '@/lib/utils';
 type Line = { id: number; ingredient: string; unit: string; hint: string | null; counted: number | null; note: string | null };
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
+
+const COLS = [undefined, 170, 80, 190, 240, 56];
 
 /** Blind count: the server sends no system quantity, so nothing here can show one. */
 export default function Count({ opname, lines, editable }: { opname: OpnameHead; lines: Line[]; editable: boolean }) {
@@ -87,9 +89,9 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                     {errors.lines && <p className="text-body-sm text-destructive">{errors.lines}</p>}
                     {errors.opname && <p className="text-body-sm text-destructive">{errors.opname}</p>}
                     <div className="overflow-hidden rounded-md border border-border">
-                        <Table className="table-fixed border-separate border-spacing-0">
+                        <Table style={minTableWidth(COLS, 160)} className="table-fixed border-separate border-spacing-0">
                             <colgroup>
-                                {[undefined, 170, 80, 190, 240, 56].map((w, k) => (
+                                {COLS.map((w, k) => (
                                     <col key={k} style={w ? { width: w } : undefined} />
                                 ))}
                             </colgroup>
