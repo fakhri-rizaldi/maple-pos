@@ -92,7 +92,7 @@ class DemoHistorySeeder extends Seeder
     /** Opening a cash shift clocks the cashier in; the fake shifts must leave no attendance behind. */
     private function dropAttendance(): void
     {
-        DB::delete("delete from attendances a using shifts s where s.idempotency_key::text like ? and a.user_id = s.opened_by and a.clock_in_at = s.opened_at", [self::TAG.'%']);
+        DB::delete('delete from attendances a using shifts s where s.idempotency_key::text like ? and a.user_id = s.opened_by and a.clock_in_at = s.opened_at', [self::TAG.'%']);
     }
 
     /** What a guest can order now, straight from the menu in this database. */
@@ -122,12 +122,13 @@ class DemoHistorySeeder extends Seeder
      * Stock, menu, customers, attendance, staff and other days stay exactly as they are: the fake sales leave no stock movement,
      * and the stock taken by the deleted orders goes back.
      *
+     * @param  ?string  $until  "16:00": fill the day up to then instead of up to now, so a demo in the morning shows a full day
      * @return array{orders: int, total: int}
      */
-    public function today(): array
+    public function today(?string $until = null): array
     {
-        $now = Carbon::now('Asia/Jakarta');
         $date = BusinessDay::date()->toDateString();
+        $now = $until === null ? Carbon::now('Asia/Jakarta') : Carbon::parse("{$date} {$until}", 'Asia/Jakarta');
         $minutes = (int) Carbon::parse($date, 'Asia/Jakarta')->diffInMinutes($now);
         $open = collect(OpeningHours::hours([]))->map(fn ($h) => $h < 4 ? $h + 24 : $h);
         $first = (int) $open->min() * 60;

@@ -22,7 +22,11 @@ Catatan: pembayaran hanya **Cash** (QRIS/Debit ditunda ke fase berikutnya). Jang
   3. Kembalikan `MAPLE_DEMO_DATA=false`, Redeploy lagi.
 - [ ] Isi penjualan **hari ini** (dashboard, Order History, Sales Report), pada hari demo, minimal 1,5 jam setelah jam buka. Di terminal container web:
   `su-exec www-data php artisan maple:demo-today`
+  Kalau demonya pagi, tambahkan `--until=16:00` supaya harinya terisi sampai jam itu walaupun belum lewat.
   Perintah ini menghapus semua order, bill, pembayaran, dan shift **hari ini** (termasuk yang diketik manual), lalu mengisinya dengan data contoh dari menu yang ada. Data lain tidak berubah. Tambahkan `--check` untuk melihat dulu apa yang akan dihapus.
+- [ ] (Opsional) Tambah bahan bumbu dapur (garam, micin, kaldu, dst.) beserta stok awalnya:
+  `su-exec www-data php artisan maple:demo-ingredients`
+  Nama yang sudah ada dilewati. Bahan baru berkurang setelah dimasukkan ke resep.
 - [ ] Isi absensi bulan ini (Reports > Attendance), di terminal container web:
   `su-exec www-data php artisan maple:demo-attendance`
   Hanya mengisi hari yang masih kosong, untuk semua staff aktif kecuali Owner; staff tanpa jadwal diberi jadwal contoh. Absensi dan jadwal yang sudah ada tidak diubah. Batalkan dengan `--remove`.
