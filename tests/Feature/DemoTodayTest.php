@@ -164,3 +164,15 @@ it('fills the day up to a later time when asked', function () {
     ShiftService::open($this->tazrin, 0, (string) Str::uuid());
     expect(($this->sell)('T1')->exists)->toBeTrue();
 });
+
+it('runs on the next day too, keeping the demo sales of the day before', function () {
+    Carbon::setTestNow(Carbon::parse('2026-12-16 22:20', 'Asia/Jakarta'));
+    ($this->run)()->assertSuccessful();
+    $yesterday = Bill::where('business_date', '2026-12-16')->count();
+
+    Carbon::setTestNow(Carbon::parse('2026-12-17 10:30', 'Asia/Jakarta'));
+    $this->artisan('maple:demo-today', ['--until' => '16:00'])->expectsQuestion("Type {$this->host} to delete them and fill today with demo sales", $this->host)->assertSuccessful();
+
+    expect(Bill::where('business_date', '2026-12-16')->count())->toBe($yesterday)
+        ->and(Bill::where('business_date', '2026-12-17')->count())->toBeGreaterThan(10);
+});
