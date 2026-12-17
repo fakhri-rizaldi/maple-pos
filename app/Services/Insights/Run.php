@@ -36,9 +36,7 @@ class Run
         try {
             $forecast = new Forecast($params, $today);
             $items = $forecast->items();
-            $cards = Cards::build($forecast, $items);
-            // Phase 4 task 5: the narrator goes here. It may replace title and body (and set source to gemini) per card, and is called outside the transaction below.
-            $cards = array_map(fn ($c) => $c + ['source' => 'template'], $cards);
+            $cards = Narrator::write(Cards::build($forecast, $items), $params); // a slow call: outside the transaction below
             $result = [
                 'missing' => $forecast->missing(),
                 'history_weeks' => $forecast->weeks,
@@ -46,6 +44,7 @@ class Run
                 'confidence' => $forecast->confidence(),
                 'heatmap' => Heatmap::grid($forecast),
                 'staffing' => Staffing::rows($forecast),
+                'gemini_asked' => Narrator::on($params),
             ];
             $rows = self::forecasts($run, $forecast, $items);
 

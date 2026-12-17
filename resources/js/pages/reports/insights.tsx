@@ -23,6 +23,7 @@ type Props = {
         weeks: number;
         accuracy_weeks: number;
         gemini: boolean;
+        gemini_missing: number;
         stale: boolean;
         missing: Missing;
         cards: InsightCard[];
@@ -212,8 +213,9 @@ export default function Insights({ run, overview, refresh, schedule, can }: Prop
                 ) : (
                     <>
                         <section aria-label="This week's summary" className="flex flex-col gap-3.5 rounded-xl bg-card p-5 shadow-e1">
-                            <div className="flex items-center gap-2">
-                                <h2 className="flex-1 text-h4 text-foreground">This week's summary · {weekOf(run.date)}</h2>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="min-w-0 flex-1 text-h4 text-foreground">This week's summary · {weekOf(run.date)}</h2>
+                                {run.gemini_missing > 0 && <span className="text-caption text-muted-foreground">AI explanation not available yet{run.gemini && ` for ${run.gemini_missing} ${run.gemini_missing === 1 ? 'card' : 'cards'}`}</span>}
                                 {run.gemini && <Badge tone="info">Gemini</Badge>}
                             </div>
                             {run.cards.length ? (

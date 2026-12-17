@@ -21,6 +21,8 @@ return [
     // Insights & Forecast texts (App\Services\Insights\Narrator). No key = template texts.
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
+        // Free tier, stable, no shutdown date: https://aistudio.google.com/docs/pricing and /docs/deprecations, read on 2026-12-17.
+        'model' => env('GEMINI_MODEL') ?: 'gemini-4-hydrogen',
     ],
 
     'resend' => [

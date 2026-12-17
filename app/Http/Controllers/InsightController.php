@@ -55,6 +55,8 @@ class InsightController extends Controller
                 'weeks' => min($run->result['history_weeks'], $run->params['forecast']['history_weeks']),
                 'accuracy_weeks' => $run->params['forecast']['accuracy_weeks'],
                 'gemini' => $run->text_source === 'gemini',
+                // Gemini was asked and some cards still have the template text.
+                'gemini_missing' => ($run->result['gemini_asked'] ?? false) ? $run->cards->where('source', 'template')->count() : 0,
                 'stale' => $run->finished_at < now()->subDays(self::STALE_DAYS),
                 'missing' => $run->result['missing'],
                 'cards' => $run->cards->map(fn (InsightCard $c) => $c->only('id', 'type', 'title', 'body', 'confidence') + ['orders' => $c->payload['numbers']['orders_a'] ?? null, 'action' => self::action($user, $c->payload['template'])])->all(),

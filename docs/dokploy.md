@@ -195,6 +195,44 @@ Cara memastikan jalan:
 - Terminal service itu: `su-exec www-data php artisan schedule:list` menampilkan ketujuh tugas beserta "Next Due"; `ps` menunjukkan proses `php artisan schedule:work`.
 - Kalau service terus restart, lihat log: biasanya `.env`/variabel database tidak sama dengan `maple-web`.
 
+## 6c. Insights & Forecast dan Gemini (opsional)
+
+Semua angka di *Reports → Insights & Forecast* dihitung Maple sendiri. Gemini hanya menulis kalimat di kartu ringkasan; **tanpa key halaman tetap jalan** dengan teks template, tanpa error.
+
+Yang dikirim ke Gemini: nama menu dan bahan, hari, dan persen. Tidak pernah: rupiah, harga, HPP, nama outlet, nama staf, nama atau no. HP tamu. Di paket gratis Google boleh memakai isi permintaan untuk meningkatkan produknya; di paket berbayar tidak.
+
+**Membuat key (gratis):**
+
+1. Buka <https://aistudio.google.com/apikey> dan login dengan akun Google milik outlet.
+2. *Create API key* → pilih project (akun baru otomatis punya satu) → salin key-nya. Simpan di password manager; jangan dikirim lewat chat atau di-commit.
+3. Kalau key-nya belum dibatasi: *Add restrictions → Restrict to Gemini API only*. Google menolak key tanpa batasan.
+
+**Memasang di Dokploy:**
+
+1. Tambahkan di *Environment* **`maple-web` dan `maple-queue`**, dengan nilai yang sama. `maple-queue` yang menghubungi Gemini; `maple-web` hanya menampilkan status "Connected".
+   ```
+   GEMINI_API_KEY=<key dari AI Studio>
+   GEMINI_MODEL=gemini-4-hydrogen
+   ```
+   `GEMINI_MODEL` boleh dihilangkan (itu nilai bawaannya). Ganti hanya kalau Google menghentikan model ini; cek <https://aistudio.google.com/docs/pricing> (kolom *Free Tier*) dan <https://aistudio.google.com/docs/deprecations>. Pilih model Gemini 3 ke atas.
+2. *Redeploy* **kedua** service. Mengubah env tanpa redeploy tidak berpengaruh.
+3. Cek: *Settings → Insights*, bagian Gemini, tertulis **Connected**. Lalu *Reports → Insights & Forecast → Refresh*: setelah selesai ada tanda **Gemini** di kartu ringkasan.
+
+| Yang terlihat | Artinya |
+|---|---|
+| "No key: template texts are used" | `GEMINI_API_KEY` belum ada di `maple-web`, atau belum di-redeploy |
+| "Connected", tapi tidak ada tanda Gemini dan tidak ada catatan apa pun | key belum ada di `maple-queue`, Gemini dimatikan di Settings, atau belum ada run baru |
+| "AI explanation not available yet" | Gemini ditanya tapi gagal atau teksnya ditolak. Alasannya di log `maple-queue` (cari `Insights:`): `HTTP 400/401/403` = key salah, `HTTP 404` = nama model salah, `HTTP 429` = jatah gratis habis, coba lagi nanti |
+| "Nothing has started this for over a minute" | `maple-queue` mati |
+
+**Jadwal:** run mingguan (Senin 05:00, bisa diubah di Settings) butuh `maple-scheduler` **dan** `maple-queue`. Tombol *Refresh* hanya butuh `maple-queue`, jadi tetap jalan tanpa scheduler.
+
+**Data untuk demo:** prediksi baru muncul setelah 4 minggu penjualan. Di staging/demo, `maple:demo-history` sudah membuat riwayat yang cukup (butuh `MAPLE_DEMO_DATA=true`, semua bill dan shift tertutup). **Jangan di production.** Di terminal `maple-web`:
+```sh
+su-exec www-data php artisan maple:demo-history --days=35     # sekitar 3 detik per hari riwayat, jadi ± 2 menit
+```
+Kalau riwayat demo yang lebih pendek sudah ada, tambahkan `--fresh` (hanya menghapus data demo). Setelah itu klik *Refresh* di halaman Insights.
+
 ## 7. Urutan deploy & update
 
 - Urutan: **maple-db → maple-web → maple-reverb → maple-queue → maple-scheduler**.

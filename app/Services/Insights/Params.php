@@ -116,7 +116,7 @@ class Params
         $rules = array_map(fn ($r) => ['required', ...explode('|', $r[1])], self::KEYS);
         $names = collect(self::KEYS)->map(fn ($r, $key) => str_replace('_', ' ', explode('.', $key)[1]))->all();
         Validator::make($new, $rules, [], $names)
-            ->after(fn ($v) => $v->errors()->isEmpty() && ($error = self::bands($new['forecast']['weight_bands'], (int) $new['forecast']['history_weeks'])) && $v->errors()->add('forecast.weight_bands', $error))
+            ->after(fn ($v) => ! $v->errors()->hasAny(['forecast.history_weeks', 'forecast.weight_bands']) && ($error = self::bands($new['forecast']['weight_bands'], (int) $new['forecast']['history_weeks'])) && $v->errors()->add('forecast.weight_bands', $error))
             ->validate();
 
         $changed = [];
