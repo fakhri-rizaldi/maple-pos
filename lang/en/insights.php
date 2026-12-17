@@ -10,6 +10,10 @@ return [
         'title' => ':ingredient runs out :when',
         'body' => 'About :daily_usage :unit a day is expected to be used and :stock :unit is left. Order it :order_by at the latest.',
     ],
+    'warning_out' => [
+        'title' => ':ingredient is :when',
+        'body' => 'About :daily_usage :unit a day is expected to be used and none is left. Order it :order_by at the latest.',
+    ],
     'risk_cost' => [
         'title' => 'Margin on :menu fell from :margin_before_pct% to :margin_after_pct%',
         'body' => ':cause costs :cause_pct% more than :days days ago, so a portion now costs :cost_after instead of :cost_before. Look at the price (:price_after) or the recipe.',

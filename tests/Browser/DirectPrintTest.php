@@ -174,6 +174,15 @@ it('prints a kitchen ticket when this device sends a dine-in order, accepts a QR
     expect($jobs())->toHaveCount(1); // navigation reset the page's list: only this ticket
     expect($jobs()[0]['text'])->toContain('2x Cheese Burger')->toContain('Extra cheese')->toContain('NOTE: No onion')->toContain($qr->number);
 
+    // Accepted from the notification popup, with the panel closed.
+    $page->navigate('/pos')->assertSee('All menu');
+    $page->script(FAKE_QZ);
+    $popup = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Sari', 'lines' => [['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+    $page->script("window.dispatchEvent(new Event('notifications:poll'))");
+    $page->click('[data-test=popup]:has-text("New QR order") button:has-text("Accept")')->assertSee("Order {$popup->number} sent to the kitchen");
+    $page->script('new Promise((r) => setTimeout(r, 1000))');
+    expect($jobs())->toHaveCount(1)->and($jobs()[0]['text'])->toContain($popup->number)->toContain('Sari');
+
     // A takeaway ticket comes with the payment: one receipt and one ticket.
     $page->navigate('/pos');
     $page->script(FAKE_QZ);
@@ -210,4 +219,39 @@ it('shows the kitchen ticket switch in Settings, off, saved on this device only'
         ->click('#connection')->click('[role=option]:has-text("QZ Tray")')->assertSee('Office Laser · connected')
         ->click('internal:role=switch[name="Print a kitchen ticket when an order is accepted"i]');
     expect($page->script("JSON.parse(localStorage.getItem('maple.printer')).kitchenTicket"))->toBeTrue();
+});
+
+it('waits for the feedback QR before the browser prints by itself, never for ever, and not at all without a QR', function () {
+    $this->seed(DemoSeeder::class);
+    $user = actingAsDemo('tazrin');
+    openShift($user);
+    Setting::put('receipt_qr', true);
+    // Keeps, per print, whether the QR image was there and how long after the visit it came.
+    $spy = <<<'JS'
+        void (window.prints = [], window.print = () => {
+            const img = document.querySelector('article img[alt="QR code"]');
+            window.prints.push({ qr: !!img && img.complete && img.naturalWidth > 0, ms: Math.round(performance.now() - window.clicked) });
+        })
+    JS;
+    // Pay a takeaway at the cashier, then its Print receipt link (?print=1) opens the receipt without a page load, so the spy stays.
+    $receipt = function (string $setup = 'void 0') use ($spy) {
+        $page = visit('/pos')->resize(1024, 768);
+        $page->script($spy);
+        $page->script($setup);
+        $page->click('button:has-text("Takeaway")')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
+            ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
+        $page->script("document.addEventListener('click', () => { window.clicked = performance.now() }, true)");
+        $page->click('Print receipt')->assertSee('Back to POS');
+        $page->script('new Promise((r) => setTimeout(r, 3000))');
+
+        return $page->script('window.prints');
+    };
+
+    expect($receipt())->toHaveCount(1)->{0}->qr->toBeTrue();
+    // The image cannot be made: print without it, at once.
+    expect($receipt("void (HTMLCanvasElement.prototype.toDataURL = () => { throw new Error('no canvas') })"))->toHaveCount(1)->{0}->qr->toBeFalse()->{0}->ms->toBeLessThan(1900);
+    // It never gets ready: print after about 2 seconds.
+    expect($receipt('void (HTMLImageElement.prototype.decode = () => new Promise(() => {}))'))->toHaveCount(1)->{0}->ms->toBeGreaterThan(1900);
+    Setting::put('receipt_qr', false);
+    expect($receipt('void (HTMLImageElement.prototype.decode = () => new Promise(() => {}))'))->toHaveCount(1)->{0}->ms->toBeLessThan(1900);
 });

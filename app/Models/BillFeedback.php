@@ -38,10 +38,13 @@ class BillFeedback extends Model
         return url("/f/{$this->token}");
     }
 
-    /** Paid and not cancelled: only then can the guest rate. A refund turns the bill into 'cancelled'. */
+    /** How long after the bill was closed the guest can rate. */
+    private const OPEN_DAYS = 7;
+
+    /** Paid, not cancelled and closed less than 7 days ago: only then can the guest rate. A refund turns the bill into 'cancelled'. */
     public function ratable(): bool
     {
-        return $this->bill->status === 'paid';
+        return $this->bill->status === 'paid' && $this->bill->closed_at > now()->subDays(self::OPEN_DAYS);
     }
 
     /** Each item bought and still standing, once (bundle contents are ordinary lines of their items). */

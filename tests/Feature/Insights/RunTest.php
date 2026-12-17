@@ -101,6 +101,32 @@ it('queues one job whatever asked for it', function () {
     Queue::assertPushed(RunInsights::class, 1);
 });
 
+it('skips weekly jobs that piled up once this week has its run, never a Refresh', function () {
+    $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
+    $owner = tap(User::factory()->create())->assignRole('Owner');
+    soldOrder('2026-11-16 12:00', [dish('Tea', [])->id => 1]);
+    $notices = fn () => DB::table('notifications')->where('event', 'weekly_insights')->where('notifiable_id', $owner->id)->count();
+    pastRun('2026-12-14', [], 'failed'); // a failed run does not count
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 09:00', 'Asia/Jakarta')); // the worker is back on Wednesday
+    foreach (range(1, 3) as $i) {
+        (new RunInsights)->handle();
+    }
+    expect(InsightRun::where('status', 'success')->count())->toBe(1)->and($notices())->toBe(1);
+    (new RunInsights('manual'))->handle();
+    expect(InsightRun::where('status', 'success')->count())->toBe(2);
+
+    // A second weekly run in one week (the day was moved in Settings) is made, but not announced again.
+    Params::save(['schedule' => ['weekly_day' => 'wednesday', 'weekly_time' => '10:00']]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 10:00', 'Asia/Jakarta'));
+    (new RunInsights)->handle();
+    expect(InsightRun::where('kind', 'weekly')->where('status', 'success')->count())->toBe(2)->and($notices())->toBe(1);
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-23 10:00', 'Asia/Jakarta'));
+    (new RunInsights)->handle();
+    expect(InsightRun::where('kind', 'weekly')->where('status', 'success')->count())->toBe(3)->and($notices())->toBe(2);
+});
+
 it('is due once a week at the time of the parameters', function () {
     expect(Run::due())->toBeTrue();
     Run::execute('manual');

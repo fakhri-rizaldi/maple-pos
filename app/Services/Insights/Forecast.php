@@ -190,13 +190,13 @@ class Forecast
         };
     }
 
-    /** Actual and forecast net sales of the last 7 completed days that had a forecast; null when none had. @return array{actual: int, forecast: float}|null */
+    /** Actual and forecast net sales of the last 7 completed days; null unless every open day of them had a forecast. @return array{actual: int, forecast: float}|null */
     public function lastWeek(): ?array
     {
         $from = $this->today->subDays(7)->toDateString();
         $days = array_filter($this->compared($this->sales, 'sales:'), fn ($c) => $c[0] >= $from);
 
-        return $days ? ['actual' => array_sum(array_column($days, 1)), 'forecast' => array_sum(array_column($days, 2))] : null;
+        return $days && count($days) === count(array_filter($this->days, fn ($d) => $d['week'] === 1)) ? ['actual' => array_sum(array_column($days, 1)), 'forecast' => array_sum(array_column($days, 2))] : null;
     }
 
     /**

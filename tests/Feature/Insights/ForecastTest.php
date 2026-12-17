@@ -130,10 +130,15 @@ it('measures itself against what was stored, from the latest run made before eac
 
     // Used: 8.000, 12.500, 10.000 and, only in the old run, 5.000. MAPE = (20 + 25 + 0 + 50) ÷ 4 = 23.75%.
     expect($f->accuracy())->toEqualWithDelta(23.75, 1e-6)->and($f->confidence())->toBe('low')
-        ->and($f->lastWeek())->toBe(['actual' => 40000, 'forecast' => 35500.0]);
+        ->and($f->lastWeek())->toBeNull(); // 3 of the last 7 days had no forecast
     // Errors (actual − forecast) ÷ forecast: +25%, −20%, 0, +100%. Fewer than 4 per weekday, so all together: p10 = −20 + 0.3×20 = −14%, p90 = 25 + 0.7×75 = 77.5%.
     $on = Forecast::on($f->model($f->sales, 'sales:'), $this->today->addDay());
     expect($on['low'])->toEqualWithDelta(8600, 1e-6)->and($on['high'])->toEqualWithDelta(17750, 1e-6);
+
+    pastRun('2026-12-06', ['2026-12-11' => 10000, '2026-12-12' => 10000]);
+    expect(forecast()->lastWeek())->toBeNull();
+    Setting::put('open_days', [1, 2, 3, 4, 5, 6]); // closed on Sunday the 13th: that day needs none
+    expect(forecast()->lastWeek())->toBe(['actual' => 60000, 'forecast' => 55500.0]);
 });
 
 it('grades confidence by history and error', function (int $weeks, int $forecast, string $grade) {

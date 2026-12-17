@@ -26,6 +26,10 @@ class RunInsights implements ShouldBeUnique, ShouldQueue
 
     public function handle(): void
     {
+        // Jobs queued while the worker was down all run when it returns: one good weekly run a week is enough.
+        if ($this->kind === 'weekly' && Run::doneThisWeek()) {
+            return;
+        }
         Run::execute($this->kind);
     }
 

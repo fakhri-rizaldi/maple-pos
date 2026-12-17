@@ -70,15 +70,25 @@ export function sendToPrinter(commands: string): Promise<void> {
 const reason = (e: unknown) => (e instanceof Error ? e.message : 'QZ Tray did not answer');
 const commandsOf = (p: ReceiptProps) => receiptCommands({ outlet: p.outlet, paperWidth: p.paper_width, footer: p.footer, receipt: p.receipt, options: p.options });
 
+/** The browser's print dialog, once the receipt's QR image is there: it is made after the first render. Without a QR at once; at the latest after 2 seconds. */
+async function printPage(): Promise<void> {
+    const end = Date.now() + 2000;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    while (document.querySelector('article [data-qr-pending]') && Date.now() < end) await sleep(30);
+    const img = document.querySelector<HTMLImageElement>('article img[alt="QR code"]');
+    if (img) await Promise.race([img.decode().catch(() => {}), sleep(end - Date.now())]);
+    window.print();
+}
+
 /** Prints from the receipt page. If QZ Tray fails the browser's print dialog opens, so a receipt can always be printed. */
 export async function printReceipt(props: ReceiptProps, { paper = true, drawer = false } = {}): Promise<void> {
-    if (printerPrefs().connection === 'browser') return paper ? window.print() : undefined;
+    if (printerPrefs().connection === 'browser') return paper ? printPage() : undefined;
     if (!paper && !drawer) return;
     try {
         await sendToPrinter((drawer ? DRAWER : '') + (paper ? commandsOf(props) : ''));
     } catch (e) {
         toast.error(`Direct printing failed: ${reason(e)}`);
-        paper && window.print();
+        if (paper) await printPage();
     }
 }
 

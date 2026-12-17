@@ -5,6 +5,7 @@ import { BellIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { advanceTrack, announce, dismissPopup, getBellCounts, pollTrack, setBellCounts, usePopups, type NotificationItem, type PopupAction } from '@/lib/notifications';
+import { printKitchenTickets } from '@/lib/printer';
 import { cn } from '@/lib/utils';
 import { NotificationIcon, toneBox, toneRing } from './parts';
 
@@ -137,7 +138,7 @@ function Popup({ item, ms }: { item: NotificationItem; ms: number }) {
         // HTTP errors (session expired, 403/409) get their toast from the app-wide httpException handler.
         const failed = (errors: Record<string, string>) => toast.error(Object.values(errors)[0] || 'That could not be done. It may already be handled.');
         a.method === 'post'
-            ? router.post(a.url, a.data as Record<string, string>, { preserveScroll: true, preserveState: true, onError: failed, onNetworkError: () => { toast.error('No connection. Try again.'); } })
+            ? router.post(a.url, a.data as Record<string, string>, { preserveScroll: true, preserveState: true, onSuccess: (page) => void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []), onError: failed, onNetworkError: () => { toast.error('No connection. Try again.'); } })
             : openPage(a.url);
     };
 

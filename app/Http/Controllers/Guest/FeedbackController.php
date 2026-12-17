@@ -21,8 +21,13 @@ class FeedbackController extends Controller
     public function show(string $token): Response
     {
         $fb = BillFeedback::with('bill')->where('token', $token)->first();
-        // Unknown and refunded look the same: no detail for someone holding a wrong link.
-        $state = ! $fb || $fb->bill->status === 'cancelled' ? 'closed' : ($fb->sent_at ? 'sent' : ($fb->ratable() ? 'open' : 'unpaid'));
+        // Unknown, refunded and too old look the same: no detail for someone holding a wrong link.
+        $state = match (true) {
+            ! $fb || $fb->bill->status === 'cancelled' => 'closed',
+            $fb->sent_at !== null => 'sent',
+            $fb->ratable() => 'open',
+            default => $fb->bill->status === 'paid' ? 'closed' : 'unpaid',
+        };
         $logo = Setting::get('logo_path');
 
         return Inertia::render('guest/feedback', [

@@ -13,6 +13,7 @@ use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
 use App\Services\Bundles;
+use App\Services\BusinessDay;
 use App\Services\OpeningHours;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
@@ -104,8 +105,8 @@ class GuestOrderController extends Controller
                 'number' => $order->number,
                 'status' => $order->status,
                 'reject_reason' => $order->reject_reason,
-                // The link to rate the food, once the bill is paid (a refund makes it 'cancelled').
-                'feedback_url' => $order->bill->status === 'paid' ? BillFeedback::forBill($order->bill)->url() : null,
+                // The link to rate the food, once the bill is paid (a refund makes it 'cancelled'). Today's bills only: order ids can be guessed by anyone with the table's QR.
+                'feedback_url' => $order->bill->status === 'paid' && $order->bill->business_date->toDateString() === BusinessDay::date()->toDateString() ? BillFeedback::forBill($order->bill)->url() : null,
                 'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
         ]);

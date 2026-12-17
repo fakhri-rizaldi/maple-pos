@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\ShiftService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -139,6 +140,32 @@ it('links to the feedback page from the guest status page once the bill is paid'
     expect(BillFeedback::count())->toBe(0);
     PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
     $status()->assertInertia(fn ($p) => $p->where('order.feedback_url', url('/f/'.BillFeedback::sole()->token))); // made on first need
+});
+
+it('keeps the link of an earlier business day off the guest status page', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 20:00', 'Asia/Jakarta'));
+    $fb = feedbackBill();
+    $url = "/t/{$this->table->qr_token}/orders/{$fb->bill->orders()->value('id')}";
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-15 03:59', 'Asia/Jakarta')); // still the same business day
+    $this->get($url)->assertInertia(fn ($p) => $p->where('order.feedback_url', $fb->url()));
+    $this->travelTo(CarbonImmutable::parse('2026-12-15 04:00', 'Asia/Jakarta'));
+    $this->get($url)->assertOk()->assertInertia(fn ($p) => $p->where('order.feedback_url', null));
+});
+
+it('takes no new ratings 7 days after the bill was closed', function () {
+    $this->freezeTime();
+    [$late, $sent] = [feedbackBill(), feedbackBill()];
+    $row = [['menu_item_id' => $this->burger->id, 'stars' => 5]];
+    rate($sent->token, $row)->assertRedirect();
+
+    $this->travel(7 * 86400 - 1)->seconds();
+    $this->get("/f/{$late->token}")->assertInertia(fn ($p) => $p->where('state', 'open'));
+    $this->travel(1)->seconds();
+    $this->get("/f/{$late->token}")->assertOk()->assertInertia(fn ($p) => $p->where('state', 'closed')->has('items', 0));
+    rate($late->token, $row)->assertJsonValidationErrors('ratings');
+    $this->get("/f/{$sent->token}")->assertInertia(fn ($p) => $p->where('state', 'sent'));
+    expect(ItemRating::count())->toBe(1);
 });
 
 it('shows an average on the POS card from 3 ratings and lists comments for master.menu only', function () {

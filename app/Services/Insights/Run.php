@@ -59,7 +59,7 @@ class Run
             });
             // Refresh is watched on the page itself; a first week without enough history has nothing to read yet.
             $kind === 'weekly' && $forecast->enough() && Notify::event('weekly_insights', ['title' => 'Weekly insights are ready', 'detail' => "This week's summary · ".$today->startOfWeek()->format('j M').' – '.$today->endOfWeek()->format('j M'),
-                'action' => ['label' => 'Open', 'url' => '/reports/insights']], "run:{$run->id}");
+                'action' => ['label' => 'Open', 'url' => '/reports/insights']], 'week:'.self::weeklyAt()->startOfWeek()->toDateString());
         } catch (Throwable $e) {
             report($e);
             self::fail($e->getMessage());
@@ -77,12 +77,25 @@ class Run
     /** Whether this week's run is due: its moment (parameters, Asia/Jakarta) has passed and no weekly run started since. */
     public static function due(): bool
     {
+        $at = self::weeklyAt();
+
+        return now() < $at->addHours(self::LOOKBACK_HOURS) && ! InsightRun::where('kind', 'weekly')->where('started_at', '>=', $at)->exists();
+    }
+
+    /** Whether a weekly run succeeded since this week's moment. */
+    public static function doneThisWeek(): bool
+    {
+        return InsightRun::where('kind', 'weekly')->where('status', 'success')->where('started_at', '>=', self::weeklyAt())->exists();
+    }
+
+    /** The latest moment a weekly run was due (parameters, Asia/Jakarta). */
+    private static function weeklyAt(): CarbonImmutable
+    {
         $now = CarbonImmutable::now('Asia/Jakarta');
         $p = Params::current();
         $at = $now->startOfWeek()->addDays(array_search($p->get('schedule.weekly_day'), Params::DAYS, true))->setTimeFromTimeString($p->get('schedule.weekly_time'));
-        $at = $at > $now ? $at->subWeek() : $at;
 
-        return $now < $at->addHours(self::LOOKBACK_HOURS) && ! InsightRun::where('kind', 'weekly')->where('started_at', '>=', $at)->exists();
+        return $at > $now ? $at->subWeek() : $at;
     }
 
     /** Rows for insight_forecasts, from tomorrow on: every stored forecast was made before its day. Closed days have no row. */

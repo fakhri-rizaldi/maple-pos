@@ -6,6 +6,7 @@ use App\Services\SalesFigures;
 use App\Services\StockLedger;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The summary cards (INSIGHTS-FORMULAS §10): candidates with a score in rupiah a week, of which the best are kept.
@@ -21,6 +22,9 @@ class Cards
 {
     /** Scores are per week, so is what they look ahead. */
     private const WEEK = 7;
+
+    /** Longest name in a title, in characters: two of them and the words around fit the column of 255. */
+    private const TITLE_NAME = 80;
 
     /** Movements that carry the average cost of their moment (voids repeat the cost of their sale, receipts carry the purchase price). */
     private const COST_TYPES = ['sale', 'adjustment', 'waste_spoiled'];
@@ -58,7 +62,9 @@ class Cards
     {
         $values = $payload['facts'] + self::placeholders($payload);
 
-        return ['title' => __("insights.{$payload['template']}.title", $values), 'body' => __("insights.{$payload['template']}.body", $values)];
+        $short = array_map(fn ($v) => is_string($v) && Str::length($v) > self::TITLE_NAME ? Str::substr($v, 0, self::TITLE_NAME - 1).'…' : $v, $values);
+
+        return ['title' => __("insights.{$payload['template']}.title", $short), 'body' => __("insights.{$payload['template']}.body", $values)];
     }
 
     /** The values that stay in Maple, as they are shown: placeholder name => "Rp 35.000" or "1.250,5". @return array<string, string> */
@@ -123,9 +129,10 @@ class Cards
     private static function warnings(Forecast $f, array $items, array $portions, string $confidence): array
     {
         // shortcut: the plain recipe only, options such as extra cheese are not in it; add them when their share of the usage matters.
+        // Usage as the stock ledger and the restock list take it: the recipe's quantity, not divided by the yield (that is for costs).
         $recipes = DB::table('recipe_lines as r')->join('ingredients as i', 'i.id', '=', 'r.ingredient_id')->join('units as u', 'u.id', '=', 'i.base_unit_id')->leftJoin('suppliers as s', 's.id', '=', 'i.supplier_id')
             ->where('i.is_active', true)->whereIn('r.menu_item_id', array_keys($items))->groupBy('r.menu_item_id', 'i.id', 'u.symbol', 's.lead_time_days')->orderBy('i.id')
-            ->selectRaw('r.menu_item_id, i.id, i.name, i.stock_qty, u.symbol, coalesce(i.lead_time_days, s.lead_time_days, 1) as lead, sum(r.base_qty) / (i.yield_pct / 100.0) as need')->get()->groupBy('id');
+            ->selectRaw('r.menu_item_id, i.id, i.name, i.stock_qty, u.symbol, coalesce(i.lead_time_days, s.lead_time_days, 1) as lead, sum(r.base_qty) as need')->get()->groupBy('id');
 
         $cards = [];
         foreach ($recipes as $lines) {
@@ -149,9 +156,10 @@ class Cards
             }
             $out = $f->today->addDays((int) floor($left));
             $order = $f->today->addDays((int) floor(max(0, $left - $i->lead))); // the same rule as Restock
-            $cards[] = self::card('warning', $lost, $confidence, 'warning',
-                ['ingredient' => $i->name, 'unit' => $i->symbol, 'when' => self::when($f->today, $out), 'runs_out_on' => $out->toDateString(), 'days_left' => round($left, 1), 'order_by' => self::when($f->today, $order), 'order_by_date' => $order->toDateString()],
-                [], ['daily_usage' => round(array_sum(array_slice($usage, 1, self::WEEK)) / self::WEEK, 1), 'stock' => round((float) $i->stock_qty, 1)], ['ingredient' => $i->id]);
+            $stock = round((float) $i->stock_qty, 1);
+            $cards[] = self::card('warning', $lost, $confidence, $stock > 0 ? 'warning' : 'warning_out',
+                ['ingredient' => $i->name, 'unit' => $i->symbol, 'when' => $stock > 0 ? self::when($f->today, $out) : 'already used up', 'runs_out_on' => $out->toDateString(), 'days_left' => round($left, 1), 'order_by' => self::when($f->today, $order), 'order_by_date' => $order->toDateString()],
+                [], ['daily_usage' => round(array_sum(array_slice($usage, 1, self::WEEK)) / self::WEEK, 1)] + ($stock > 0 ? ['stock' => $stock] : []), ['ingredient' => $i->id]);
         }
 
         return $cards;

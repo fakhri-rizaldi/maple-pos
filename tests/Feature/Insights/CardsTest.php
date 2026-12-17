@@ -92,17 +92,35 @@ it('warns about an ingredient that runs out, not about one nobody uses', functio
     stocked('Saffron', 0);
     $burger = tap(dish('Burger', [$cheese->id => 2, $plenty->id => 1]))->update(['price' => 10000]);
     Ingredient::whereKey($cheese->id)->update(['yield_pct' => 80, 'lead_time_days' => 1]);
-    daily(28, [$burger->id => 4]);
+    daily(28, [$burger->id => 5]);
 
     $card = cards('warning')->sole();
-    // 4 burgers × 2 ÷ 80% = 10 a day; 15 lasts 1.5 days. This week (7 days from today) sells 4 × 10.000 a day: half of Tuesday and the 5 days after are lost = 5.5 × 40.000.
-    expect($card['score'])->toBe(220000)->and($card['payload']['facts'])->toMatchArray(['ingredient' => 'Cheese', 'when' => 'tomorrow', 'runs_out_on' => '2026-12-15', 'days_left' => 1.5, 'order_by_date' => '2026-12-14'])
+    // 5 burgers × 2 = 10 a day, as the stock ledger takes it (the yield of 80% counts in costs only); 15 lasts 1.5 days. This week (7 days from today) sells 5 × 10.000 a day: half of Tuesday and the 5 days after are lost = 5.5 × 50.000.
+    expect($card['score'])->toBe(275000)->and($card['payload']['facts'])->toMatchArray(['ingredient' => 'Cheese', 'when' => 'tomorrow', 'runs_out_on' => '2026-12-15', 'days_left' => 1.5, 'order_by_date' => '2026-12-14'])
         ->and($card['payload']['numbers'])->toEqual(['daily_usage' => 10, 'stock' => 15])->and($card['confidence'])->toBe('low')->and($card['title'])->toBe('Cheese runs out tomorrow')
         ->and(cards('warning', ['stock' => ['danger_days' => 1]]))->toBeEmpty();
 
-    // Four burgers already sold today: nothing more is expected today, so the stock starts with tomorrow.
-    soldOrder('2026-12-14 04:30', [$burger->id => 4]);
+    // Five burgers already sold today: nothing more is expected today, so the stock starts with tomorrow.
+    soldOrder('2026-12-14 04:30', [$burger->id => 5]);
     expect(cards('warning', ['stock' => ['danger_days' => 3]])->sole()['payload']['facts']['days_left'])->toBe(2.5);
+});
+
+it('says an ingredient is used up instead of printing a negative stock', function (float $stock) {
+    $burger = dish('Burger', [stocked('Cheese', $stock)->id => 1]);
+    daily(28, [$burger->id => 5]);
+
+    $card = cards('warning')->sole();
+    expect($card['title'])->toBe('Cheese is already used up')->and($card['body'])->toContain('About 5 pcs a day')->not->toContain('pcs is left')->not->toContain('-')->not->toContain(':')
+        ->and($card['payload']['numbers'])->not->toHaveKey('stock'); // nor can Gemini ask for it
+})->with([-5, 0]);
+
+it('cuts very long names in the title only, so it fits its column', function () {
+    [$a, $b] = [dish(str_repeat('é', 255), []), dish(str_repeat('b', 255), [])];
+    daily(30, [$a->id => 1, $b->id => 1]);
+
+    $card = cards('opportunity')->sole();
+    expect(mb_strlen($card['title']))->toBeLessThanOrEqual(255)->and($card['title'])->toContain('…')->and(mb_check_encoding($card['title'], 'UTF-8'))->toBeTrue()
+        ->and(mb_strlen($card['payload']['facts']['menu_a']))->toBe(255);
 });
 
 it('warns when a margin fell, from the cost and price of 30 days ago', function () {
@@ -153,12 +171,14 @@ it('tells the busiest day and a week far from its forecast', function () {
         $day = $this->today->subDays($i);
         soldOrder($day->toDateString().' 12:00', [$tea->id => $day->dayOfWeekIso === 6 ? 24 : 10]);
     }
-    pastRun('2026-12-06', array_fill_keys(['2026-12-08', '2026-12-09'], 8000));
-    [$week, $deviation] = cards('info')->sortByDesc('score')->values();
+    pastRun('2026-12-06', array_fill_keys(array_map(fn ($d) => sprintf('2026-12-%02d', $d), range(7, 12)), 9600));
+    expect(cards('info'))->toHaveCount(1); // the 13th had no forecast: the card would not be about 7 days
+    pastRun('2026-12-12', ['2026-12-13' => 9600]);
+    [$deviation, $week] = cards('info')->sortByDesc('score')->values();
 
-    // Average (6×10 + 24) ÷ 7 = 12.000; Saturday 24.000 is 100% above, Rp 12.000 more. Last week: 20.000 against 16.000 = +25%.
+    // Average (6×10 + 24) ÷ 7 = 12.000; Saturday 24.000 is 100% above, Rp 12.000 more. Last week: 84.000 against 7 × 9.600 = 67.200 = +25%.
     expect($week['payload']['facts'])->toBe(['day' => 'Saturday', 'date' => '2026-12-19', 'above_pct' => 100])->and($week['score'])->toBe(12000)->and($week['body'])->toContain('Rp 24.000')
-        ->and($deviation['payload'])->toMatchArray(['template' => 'above', 'facts' => ['diff_pct' => 25], 'money' => ['actual' => 20000, 'forecast' => 16000]])->and($deviation['score'])->toBe(4000)
+        ->and($deviation['payload'])->toMatchArray(['template' => 'above', 'facts' => ['diff_pct' => 25], 'money' => ['actual' => 84000, 'forecast' => 67200]])->and($deviation['score'])->toBe(16800)
         ->and(cards('info', ['cards' => ['deviation_pct' => 25]]))->toHaveCount(1);
 });
 
