@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\Event;
  */
 class DemoHistorySeeder extends Seeder
 {
-    private const TAG = 'de00de00-';
+    public const TAG = 'de00de00-';
 
     private const GR_PREFIX = 'GRD-';
 
@@ -53,7 +53,11 @@ class DemoHistorySeeder extends Seeder
     /** Start of the last block: the date for today(), so one day's demo never reuses the keys of the day before. */
     private string $stamp = '00000000';
 
-    public function run(int $days = 14): void
+    /** @var ?array{int, int} [item a, item b]: most guests who order a add b, for the Opportunity card of Insights */
+    public ?array $pair = null;
+
+    /** @param  ?\Closure(int): void  $progress  told the days still to do */
+    public function run(int $days = 14, ?\Closure $progress = null): void
     {
         $this->call([PermissionSeeder::class]); // roles for the demo users, idempotent
         $cashiers = collect([['Tazrin Nahar', 'tazrin'], ['Rafi Ahmed', 'rafi'], ['Nadia Islam', 'nadia']])->map(function ($u) {
@@ -72,11 +76,12 @@ class DemoHistorySeeder extends Seeder
         $this->keys = 0;
         $today = BusinessDay::date();
         // The clock is faked per simulated moment; no broadcasts, so the kitchen screens and queue TV stay quiet.
-        Event::fake([OrderUpdated::class]);
         try {
             // The real services would tell the bell about voids, stock and cash of this fake history.
-            Notify::muted(function () use ($days, $today, $cashiers, $owner, $items, $tables) {
+            Notify::muted(function () use ($days, $progress, $today, $cashiers, $owner, $items, $tables) {
                 for ($d = $days; $d >= 1; $d--) {
+                    Event::fake([OrderUpdated::class]); // a new one each day: the fake keeps every event, and twelve weeks of them do not fit in memory
+                    $progress && $progress($d);
                     $this->day($today->subDays($d)->toDateString(), $d, $cashiers, $owner, $items, $tables);
                 }
             });
@@ -99,7 +104,7 @@ class DemoHistorySeeder extends Seeder
     }
 
     /** What a guest can order now, straight from the menu in this database. */
-    private function items()
+    public function items()
     {
         return MenuItem::with(['optionGroups.choices' => fn ($q) => $q->where('is_active', true)])->where('is_available', true)->whereNull('archived_at')
             ->whereHas('category', fn ($q) => $q->where('is_active', true))->orderBy('id')->get()
@@ -323,7 +328,11 @@ class DemoHistorySeeder extends Seeder
         $type = $roll <= 3 ? 'dine_in' : ($roll <= 5 ? 'takeaway' : (mt_rand(1, 100) <= 60 ? 'dine_in' : 'takeaway'));
 
         $lines = [];
-        foreach ($items->sortBy(fn () => mt_rand())->take(mt_rand(1, 4)) as $item) {
+        $picked = $items->sortBy(fn () => mt_rand())->take(mt_rand(1, 4));
+        if ($this->pair && $picked->contains('id', $this->pair[0]) && ! $picked->contains('id', $this->pair[1]) && mt_rand(1, 100) <= 70) {
+            $picked->push($items->firstWhere('id', $this->pair[1]));
+        }
+        foreach ($picked as $item) {
             $choices = $item->optionGroups->filter->isRequired()->flatMap(fn ($g) => $g->choices->take(max(1, (int) $g->min_select))->pluck('id'))->values()->all();
             $lines[] = ['menu_item_id' => $item->id, 'qty' => mt_rand(1, 10) <= 7 ? 1 : 2, 'choice_ids' => $choices];
         }
