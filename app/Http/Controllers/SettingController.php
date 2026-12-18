@@ -10,6 +10,7 @@ use App\Services\Insights\Params;
 use App\Services\ReceiptOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ class SettingController extends Controller
         $mark = Setting::get('mark_path');
 
         return Inertia::render('settings/index', [
-            'settings' => [...collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all(), ...($outlet ? ['outlet_whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '', 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'mark_url' => $mark ? Storage::disk('public')->url($mark) : null,
+            'settings' => [...collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all(), ...($outlet ? ['outlet_whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '', 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'mark_url' => $mark ? Storage::disk('public')->url($mark) : null, 'qris_url' => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
                 'queue_display_token' => Setting::get('queue_display_token')] : [])],
             'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications, 'banner' => $banner],
             'banner' => $banner ? Banner::forSettings() : null,
@@ -62,7 +63,7 @@ class SettingController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_if(($request->hasAny([...self::OUTLET, ...self::WIFI]) || $request->hasFile('logo') || $request->hasFile('mark_logo')) && $user->cannot('settings.outlet'), 403);
+        abort_if(($request->hasAny([...self::OUTLET, ...self::WIFI]) || $request->hasFile('logo') || $request->hasFile('mark_logo') || $request->hasFile('qris_image') || $request->boolean('remove_qris')) && $user->cannot('settings.outlet'), 403);
         abort_if($request->hasAny(self::PRINTER) && $user->cannot('settings.printer'), 403);
 
         $data = $request->validate([
@@ -93,6 +94,8 @@ class SettingController extends Controller
             // SVG is rejected on purpose: it can carry scripts and there is no sanitiser installed.
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
             'mark_logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'qris_image' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'remove_qris' => ['sometimes', 'boolean'],
         ]);
         isset($data['outlet_whatsapp']) && $data['outlet_whatsapp'] = Customers::normalizePhone($data['outlet_whatsapp']) ?? '';
         // No network name, no password (the tent prints neither).
@@ -110,13 +113,23 @@ class SettingController extends Controller
         if (isset($data['open_days'])) {
             $data['open_days'] = collect($data['open_days'])->map(fn ($d) => (int) $d)->sort()->values()->all();
         }
-        foreach (['logo' => 'logo_path', 'mark_logo' => 'mark_path'] as $field => $key) {
+        foreach (['logo' => 'logo_path', 'mark_logo' => 'mark_path', 'qris_image' => 'qris_image_path'] as $field => $key) {
             if ($request->hasFile($field)) {
-                $data[$key] = $request->file($field)->store('logos', 'public');
+                $data[$key] = $request->file($field)->store($field === 'qris_image' ? 'qris' : 'logos', 'public');
                 $old = Setting::get($key);
                 $old && Storage::disk('public')->delete($old);
             }
             unset($data[$field]);
+        }
+        // The QRIS method is on exactly while the shop's image is saved.
+        if ($request->boolean('remove_qris') && ! $request->hasFile('qris_image')) {
+            $old = Setting::get('qris_image_path');
+            $old && Storage::disk('public')->delete($old);
+            $data['qris_image_path'] = '';
+        }
+        unset($data['remove_qris']);
+        if (isset($data['qris_image_path'])) {
+            DB::table('payment_methods')->where('name', 'QRIS')->update(['is_active' => $data['qris_image_path'] !== '']);
         }
 
         $changed = [];

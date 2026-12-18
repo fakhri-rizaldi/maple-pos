@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowRightIcon, BanknoteIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, PrinterIcon } from '@/components/icons';
@@ -6,7 +6,7 @@ import { IconButton } from '@/components/maple/icon-button';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
-import { SoonTile } from '@/components/pos/soon-method';
+import { QrisPanel, SoonTile } from '@/components/pos/soon-method';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,8 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const [paying, setPaying] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
     const [receivedText, setReceivedText] = useState('');
+    const qrisUrl = usePage<{ qris_url?: string | null }>().props.qris_url;
+    const [method, setMethod] = useState<'cash' | 'qris'>('cash');
     const key = useRef<string | null>(null);
     const locked = mode === 'equal'; // an equal split fixes the guests; by item, guests can be added (never removed below those already counted) for lines ordered later
 
@@ -71,7 +73,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const touch = () => (key.current = null);
 
     const confirm = (g: number, mine: Unit[], due: number) => {
-        if (received < due) return setErrors(['Cash received is less than the total']);
+        if (method === 'cash' && received < due) return setErrors(['Cash received is less than the total']);
         key.current ??= uuid();
         setPaying(true);
         setErrors([]);
@@ -79,7 +81,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         mine.forEach((u) => (counts[u.line.id] = (counts[u.line.id] ?? 0) + 1));
         const body = mode === 'equal'
             ? { idempotency_key: key.current, parts, received }
-            : { idempotency_key: key.current, line_ids: Object.keys(counts).map(Number), line_discounts: [], bill_discount: null, received, split: { guest: g, parts, units: counts } };
+            : { idempotency_key: key.current, line_ids: Object.keys(counts).map(Number), line_discounts: [], bill_discount: null, received, split: { guest: g, parts, units: counts }, method, ...(method === 'qris' && { received: due }) };
         router.post(mode === 'equal' ? `/bills/${bill.id}/shares` : `/bills/${bill.id}/payments`, body, {
             preserveScroll: true, preserveState: true,
             onSuccess: (page) => {
@@ -159,15 +161,16 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
                         <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
-                            <SoonTile label="QRIS" />
-                            <button role="radio" aria-checked className="relative flex flex-col items-start gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                            <SoonTile label="QRIS" onSelect={qrisUrl && mode === 'item' ? () => { touch(); setMethod('qris'); } : undefined} selected={method === 'qris'} />
+                            <button role="radio" aria-checked={method === 'cash'} onClick={() => { touch(); setMethod('cash'); }} className={cn('relative flex flex-col items-start gap-2 rounded-lg p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30', method === 'cash' ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>
                                 <span className="text-body-strong">Cash</span>
                                 <span className="text-caption text-muted-foreground">Count change</span>
-                                <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>
+                                {method === 'cash' && <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>}
                             </button>
                             <SoonTile label="Debit" />
                         </div>
+                        {method === 'qris' && qrisUrl ? <QrisPanel url={qrisUrl} total={due} /> : <>
                         <Input size="lg" label="Amount received" inputMode="numeric" value={receivedText ? formatRupiah(received) : ''} placeholder="Rp 0"
                             error={receivedText !== '' && received < due ? 'Less than the total' : undefined}
                             onChange={(e) => { touch(); setReceivedText(e.target.value.replace(/\D/g, '').replace(/^0+/, '')); }} />
@@ -180,18 +183,20 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                             <span className="text-body-strong">Change</span>
                             <Money amount={Math.max(0, received - due)} className="text-h2" />
                         </div>
+                        </>}
                     </div>
                 </div>
                 {errors.length > 0 && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body-sm text-destructive">{errors.map((e) => <p key={e}>{e}</p>)}</div>}
                 <div className="flex justify-end gap-2.5">
                     <Button variant="secondary" onClick={() => { setView('split'); setErrors([]); }}><ChevronLeftIcon /> Back to split</Button>
-                    <Button disabled={paying || received < due} loading={paying} onClick={() => confirm(g, mine, due)}><CheckIcon /> Confirm · Guest {g} paid</Button>
+                    {method === 'qris' && <Button variant="secondary" onClick={() => { touch(); setMethod('cash'); }}>Cancel</Button>}
+                    <Button disabled={paying || (method === 'cash' && received < due)} loading={paying} onClick={() => confirm(g, mine, due)}><CheckIcon /> {method === 'qris' ? 'Payment received' : `Confirm · Guest ${g} paid`}</Button>
                 </div>
             </PosDialog>
         );
     }
 
-    const openPay = (g: number) => { touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
+    const openPay = (g: number) => { setMethod('cash'); touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
     const action = (g: number) => paid[g]
         ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · Cash</Badge>
         : <Button size="sm" variant={g === next ? 'primary' : 'outline'} disabled={g !== next && mode === 'equal'} aria-label={`Pay Guest ${g}`} onClick={() => openPay(g)}>Pay</Button>;

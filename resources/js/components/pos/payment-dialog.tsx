@@ -4,7 +4,7 @@ import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Money } from '@/components/maple/money';
 import type { PaidTakeaway } from '@/components/pos/pickup-dialog';
-import { SoonRow, SoonTile } from '@/components/pos/soon-method';
+import { QrisPanel, SoonRow, SoonTile } from '@/components/pos/soon-method';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +24,7 @@ const HINT = 'Pick Rp or % in each field. Max 100% or the price; nothing goes be
 
 /** Payment of an open bill. Cashiers who can give discounts get the item-by-item table; the others get the recap. Cash is the only method switched on; QRIS and Debit show as coming soon. */
 export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void; onSplit: () => void }) {
+    const qrisUrl = usePage<{ qris_url?: string | null }>().props.qris_url;
     const canDiscount = usePage().props.auth.user.permissions.includes('pos.discount');
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
     const canSplit = bill.type === 'dine_in' && lines.reduce((n, l) => n + l.qty, 0) > 1;
@@ -31,7 +32,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
     const [billDisc, setBillDisc] = useState<Disc>(NONE);
     const billText = asText(billDisc);
     const [receivedText, setReceivedText] = useState('');
-    const [method, setMethod] = useState<'cash' | null>('cash');
+    const [method, setMethod] = useState<'cash' | 'qris' | null>('cash');
     const [paying, setPaying] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
     const key = useRef<string | null>(null);
@@ -52,9 +53,10 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
     const bad = rows.some((r) => r.discount === null) || billBad;
     const items = lines.reduce((n, l) => n + l.qty, 0);
 
+    const qris = method === 'qris';
     const pay = () => {
         if (method === null) return setErrors(['Choose a payment method']);
-        if (received < q.total) return setErrors(['Cash received is less than the total']);
+        if (method === 'cash' && received < q.total) return setErrors(['Cash received is less than the total']);
         key.current ??= uuid();
         setPaying(true);
         setErrors([]);
@@ -65,7 +67,8 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                 line_ids: lines.map((l) => l.id),
                 line_discounts: paid.filter((r) => r.d).map((r) => ({ line_id: r.line.id, ...r.d })),
                 bill_discount: billD,
-                received,
+                received: qris ? q.total : received,
+                method,
             },
             { preserveScroll: true, onSuccess: (page) => { onClose(); const t = page.flash.paid_takeaway as PaidTakeaway | undefined; if (t) { onPaidTakeaway(t); void printAfterPayment(t.payment_id); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); } }, onError: (e) => setErrors(Object.values(e)), onFinish: () => setPaying(false) },
         );
@@ -164,40 +167,39 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                 {canDiscount ? (
                     <div role="radiogroup" aria-label="Payment method" className="flex w-[220px] shrink-0 flex-col gap-2.5">
                         <span className="text-body-strong">Payment method</span>
-                        <SoonRow label="QRIS" />
+                        <SoonRow label="QRIS" onSelect={qrisUrl ? () => setMethod('qris') : undefined} selected={qris} />
                         <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')}
                             className={cn('flex h-[50px] items-center gap-2.5 rounded-md p-3.5 text-left text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/30', cash ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                             <span className={cn('size-5 shrink-0 rounded-full bg-card', cash ? 'border-[6px] border-primary' : 'border-[1.5px] border-input')} /> Cash
                         </button>
                         <SoonRow label="Debit" />
                         {cash && <>{amount}{quickButtons}{change}</>}
+                        {qris && qrisUrl && <QrisPanel url={qrisUrl} total={q.total} />}
                         {splitRow}
                     </div>
                 ) : (
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
                         <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
-                            <SoonTile label="QRIS" />
-                            <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')} className="relative flex flex-col items-start gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                            <SoonTile label="QRIS" onSelect={qrisUrl ? () => setMethod('qris') : undefined} selected={qris} />
+                            <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')} className={cn('relative flex flex-col items-start gap-2 rounded-lg p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30', cash ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>
                                 <span className="text-body-strong">Cash</span>
                                 <span className="text-caption text-muted-foreground">Count change</span>
-                                <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>
+                                {cash && <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>}
                             </button>
                             <SoonTile label="Debit" />
                         </div>
-                        {amount}
-                        {quickButtons}
-                        {change}
+                        {qris && qrisUrl ? <QrisPanel url={qrisUrl} total={q.total} /> : <>{amount}{quickButtons}{change}</>}
                         {splitRow}
                     </div>
                 )}
             </div>
             {errors.length > 0 && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body-sm text-destructive">{errors.map((e) => <p key={e}>{e}</p>)}</div>}
             <div className="flex justify-end gap-2.5">
-                <Button variant="secondary" onClick={onClose}>Cancel</Button>
+                <Button variant="secondary" onClick={qris ? () => { setMethod('cash'); touch(); } : onClose}>Cancel</Button>
                 <Button disabled={paying || paid.length === 0 || bad} loading={paying} onClick={pay}>
-                    <CheckIcon /> {canDiscount ? `Pay ${formatRupiah(q.total)}` : 'Confirm cash payment'}
+                    <CheckIcon /> {qris ? 'Payment received' : canDiscount ? `Pay ${formatRupiah(q.total)}` : 'Confirm cash payment'}
                 </Button>
             </div>
         </PosDialog>

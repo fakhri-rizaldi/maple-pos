@@ -80,6 +80,7 @@ class DashboardController extends Controller
                 'opened_at' => $shift->opened_at->toIso8601String(),
                 ...array_combine(['cash_sales', 'cash_refunds'], array_values(ShiftService::cashTotals($shift))),
                 'expected_cash' => ShiftService::expectedCash($shift),
+                'qris_sales' => (int) DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->where('payment_methods.name', 'QRIS')->where('payments.shift_id', $shift->id)->whereNull('payments.refunded_at')->sum('payments.total'), // not in the drawer
             ] : null,
         ]);
     }

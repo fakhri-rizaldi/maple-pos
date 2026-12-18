@@ -19,7 +19,7 @@ class PaymentController extends Controller
     public function store(PayRequest $request, Bill $bill): RedirectResponse
     {
         $p = PaymentService::pay($bill, array_map('intval', $request->validated('line_ids')), $request->lineDiscounts(), $request->billDiscount(),
-            (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user(), $request->split());
+            (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user(), $request->split(), $request->validated('method') ?? 'cash');
 
         if ($request->split()) {
             return $this->staysInSplit($bill, $p);

@@ -32,7 +32,7 @@ class PaymentService
      *
      * @throws AuthorizationException
      */
-    public static function pay(Bill $bill, array $lineIds, array $lineDiscounts, ?array $billDiscount, int $received, string $key, User $by, ?array $split = null): Payment
+    public static function pay(Bill $bill, array $lineIds, array $lineDiscounts, ?array $billDiscount, int $received, string $key, User $by, ?array $split = null, string $method = 'cash'): Payment
     {
         if (! $by->can('pos.order')) {
             throw new AuthorizationException('You cannot take payments');
@@ -42,7 +42,7 @@ class PaymentService
             throw new AuthorizationException('You cannot give discounts');
         }
 
-        return self::idempotent($bill, $key, function (Bill $bill) use ($lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted, $split) {
+        return self::idempotent($bill, $key, function (Bill $bill) use ($lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted, $split, $method) {
             if ($bill->status !== 'open') {
                 throw ValidationException::withMessages(['bill' => 'This bill is already closed']);
             }
@@ -81,6 +81,11 @@ class PaymentService
             } catch (InvalidArgumentException $e) {
                 throw ValidationException::withMessages(['discount' => $e->getMessage()]);
             }
+            // QRIS is paid to the penny from the guest's phone: nothing to count, no change.
+            $qris = $method === 'qris';
+            $qris && $received = $q['total'];
+            $methodId = DB::table('payment_methods')->where('is_active', true)->when($qris, fn ($m) => $m->where('name', 'QRIS'), fn ($m) => $m->where('is_cash', true))->value('id')
+                ?? throw ValidationException::withMessages(['payment_method' => $qris ? 'QRIS is not set up.' : 'No active cash payment method']);
             if ($received < $q['total']) {
                 throw ValidationException::withMessages(['received' => 'Cash received is less than the total']);
             }
@@ -93,12 +98,10 @@ class PaymentService
                 OrderService::release($waiting, $by);
             }
 
-            $cash = DB::table('payment_methods')->where('is_cash', true)->where('is_active', true)->value('id')
-                ?? throw ValidationException::withMessages(['payment_method' => 'No active cash payment method']);
             $payment = Payment::forceCreate([
                 'bill_id' => $bill->id,
                 'shift_id' => $shift->id,
-                'payment_method_id' => $cash,
+                'payment_method_id' => $methodId,
                 'user_id' => $by->id,
                 'idempotency_key' => $key,
                 'guest_no' => $split['guest'] ?? null,

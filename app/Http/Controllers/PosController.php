@@ -48,6 +48,7 @@ class PosController extends Controller
                 ])->values(),
             'ratings' => fn () => ItemRating::summary(), // one aggregate for every card
             'bundles' => fn () => Bundles::sellable('pos'),
+            'qris_url' => fn () => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => function () {
