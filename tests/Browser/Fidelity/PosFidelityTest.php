@@ -37,7 +37,10 @@ it('matches the design: incoming orders', function () {
 });
 
 it('matches the design: open bills', function () {
-    Fidelity::assertMatches(posWithCart('pos-open-bills')->click('button:has-text("Open bills")'), 'pos-open-bills');
+    $page = posWithCart('pos-open-bills')->click('button:has-text("Open bills")');
+    // R1 #3c: Open bills search added at the user's request; not in the design — hidden so the list is compared as designed
+    $page->script("document.querySelector('input[aria-label=\"Search name or table…\"]').closest('form').style.display = 'none'");
+    Fidelity::assertMatches($page, 'pos-open-bills');
 });
 
 it('matches the design: ready to serve panel', function () {

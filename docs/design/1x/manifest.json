@@ -589,12 +589,6 @@
     28,
     42,
     42
-   ],
-   [
-    1030,
-    95,
-    380,
-    445
    ]
   ],
   "threshold": 0.01,
@@ -608,8 +602,7 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| header avatar photo: no avatar feature",
-   "R1 #3c: Open bills search added (user request); list sits one row lower"
+   "pos| header avatar photo: no avatar feature"
   ]
  },
  "pos-ready-panel": {
