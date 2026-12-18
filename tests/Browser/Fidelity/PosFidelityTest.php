@@ -131,10 +131,15 @@ it('matches the design: all shares paid and the bill closed', function () {
 });
 
 it('matches the design: split bill equally, two of three paid', function () {
-    $page = splitOpen('pos-split-equally', assign: false)->click('internal:role=dialog >> text="Split equally"');
-    foreach ([1, 2] as $guest) {
-        splitPayGuest($page, $guest, '100000')->click('button:has-text("Confirm")')->assertSee("Paid $guest of 3");
+    // R4 #6: equal splits can no longer be started, so the design's state is a legacy bill already split equally, two shares paid.
+    $page = posWithCart('pos-split-equally');
+    // The page polls every 5 s, so it learns of the split after the wait below.
+    $bill = \App\Models\Bill::where('table_id', \App\Models\Table::firstWhere('name', 'Table 4')->id)->where('status', 'open')->firstOrFail();
+    $bill->forceFill(['split_mode' => 'equal', 'split_parts' => 3, 'split_total' => 162800])->save();
+    foreach ([1, 2] as $i) {
+        \App\Services\PaymentService::payShare($bill, 3, 100000, (string) \Illuminate\Support\Str::uuid(), User::firstWhere('username', 'tazrin.nahar'));
     }
+    $page->wait(6)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0'); // a bill already being split opens the split dialog straight away
     $page->assertSee('Pay remaining')->hover('h2:has-text("Split bill")');
     Fidelity::assertMatches($page, 'pos-split-equally');
 });

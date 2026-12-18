@@ -96,7 +96,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
             <SplitIcon size={20} className="shrink-0 text-subtle-foreground" />
             <div className="flex-1">
                 <p className="text-body-strong">Split bill</p>
-                {!canDiscount && <p className="text-caption text-muted-foreground">Pay in parts: equally or by item</p>} {/* no room in the narrow column */}
+                {!canDiscount && <p className="text-caption text-muted-foreground">Pay in parts: by item</p>} {/* no room in the narrow column */}
             </div>
             <Switch aria-label="Split bill" checked={false} onCheckedChange={onSplit} />
         </div>

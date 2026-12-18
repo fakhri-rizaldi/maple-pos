@@ -138,8 +138,9 @@ class PaymentService
             if ($bill->status !== 'open' || $bill->type !== 'dine_in') {
                 throw ValidationException::withMessages(['bill' => $bill->status !== 'open' ? 'This bill is already closed' : 'Only a dine-in bill can be split']);
             }
-            if ($bill->split_mode === 'guest') {
-                throw ValidationException::withMessages(['bill' => 'This bill is split by item']);
+            // Equal splits are retired (split by item only); a bill already split equally can still be finished.
+            if ($bill->split_mode !== 'equal') {
+                throw ValidationException::withMessages(['bill' => 'Split by item instead.']);
             }
             $parts = $bill->split_parts ?? $parts;
             if ($parts < 2 || $parts > 10) {

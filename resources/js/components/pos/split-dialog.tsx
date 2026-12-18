@@ -12,7 +12,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah, quote } from '@/lib/money';
 import { printAfterPayment } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
@@ -24,12 +23,11 @@ type Unit = { line: OrderCardLine; i: number };
 type View = 'split' | 'done' | { pay: number };
 
 /**
- * Split a dine-in bill between guests, cash only. By item: every unit of a line goes to one guest. Equally: total ÷ guests, the last guest takes the
- * remainder. Each guest pays in turn (a normal payment each) and the dialog stays open; the server fixes the mode and number of guests with the first
+ * Split a dine-in bill between guests, cash only. Every unit of a line goes to one guest (a legacy bill already split equally, total ÷ guests, can still be finished). Each guest pays in turn (a normal payment each) and the dialog stays open; the server fixes the mode and number of guests with the first
  * payment, rejects discounts from then on, and never takes more than the balance. `bill` is the live bill, or the last copy of it once it has closed.
  */
 export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; rates: Rates; photos: Record<number, { src: string | null; category: string }>; onClose: () => void }) {
-    const [mode, setMode] = useState<'item' | 'equal'>(bill.split?.mode === 'equal' ? 'equal' : 'item');
+    const mode = bill.split?.mode === 'equal' ? 'equal' : 'item'; // equal only finishes a legacy equal split: new splits are by item
     const [parts, setParts] = useState(bill.split?.parts ?? 2);
     const [assign, setAssign] = useState<Record<number, (number | undefined)[]>>({}); // line id → the guest of each unpaid unit
     const [paid, setPaid] = useState<Record<number, Part>>(Object.fromEntries((bill.split?.paid ?? []).map((p) => [p.guest, p])));
@@ -204,10 +202,6 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             <QuantityStepper size="md" value={parts} min={2} max={10} itemLabel="guest" disabled={locked} onChange={changeParts} />
         </div>
     );
-    const tabs = (
-        <Tabs variant="segmented" label="Split by" value={mode} onValueChange={(v) => setMode(v as 'item' | 'equal')}
-            items={[{ value: 'equal', label: 'Split equally', disabled: locked && mode !== 'equal' }, { value: 'item', label: 'By item', disabled: locked && mode !== 'item' }]} />
-    );
     const footer = (
         <div className="flex items-center justify-end gap-2.5">
             {mode === 'item' && rates.rounding > 1 && <p className="mr-auto text-caption text-muted-foreground">Each guest&apos;s total is rounded separately.</p>}
@@ -221,7 +215,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     if (mode === 'equal') {
         return (
             <PosDialog onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
-                <div className="flex items-center gap-4">{tabs}<span className="flex-1" />{stepper}</div>
+                <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
                 {guests.map((g) => (
                     <div key={g} className="flex items-center gap-3.5 rounded-[20px] border bg-card p-4">
                         <GuestDot n={g} size={42} soft />
@@ -244,7 +238,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     return (
         <PosDialog onOpenChange={(o) => !o && onClose()} width={900} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
-            <div className="flex items-center gap-4">{tabs}<span className="flex-1" />{stepper}</div>
+            <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
             <div className="flex items-start gap-5">
                 <div className="flex min-w-0 flex-1 flex-col rounded-[20px] border bg-card px-4 py-1">
                     <div className="flex items-center gap-3 py-2.5 text-overline font-medium text-muted-foreground"><span className="flex-1">Item</span><span>Assign to guest</span></div>

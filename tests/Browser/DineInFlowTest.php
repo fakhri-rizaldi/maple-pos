@@ -91,7 +91,7 @@ it('pays a table bill from the recap when the cashier cannot give discounts', fu
     expect(Payment::sum('total'))->toBe(24_200);
 });
 
-it('splits a table bill equally: each guest pays a share, the last share closes the bill', function () {
+it('splits a table bill by item: each guest pays their own items, the last guest closes the bill', function () {
     $this->seed(DemoSeeder::class);
     alwaysOpen();
     ShiftService::open($tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
@@ -100,13 +100,14 @@ it('splits a table bill equally: each guest pays a share, the last share closes 
 
     visit('/pos')->resize(1440, 960)
         ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
-        ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=tab[name="Split equally"i]')
+        ->click('internal:role=switch[name="Split bill"i]')
+        ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
         ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
-        ->assertSee('Paid 1 of 2')
+        ->assertSee('Paid · Cash')
         ->click('internal:role=button[name="Pay Guest 2"s]')->click('Exact')->click('button:has-text("Confirm")')
         ->assertSee('bill is paid')->assertNoJavaScriptErrors();
 
-    expect(Payment::pluck('total')->all())->toBe([29_700, 29_700])->and(Bill::firstWhere('type', 'dine_in')->status)->toBe('paid');
+    expect(Payment::pluck('total')->all())->toBe([24_200, 35_200])->and(Bill::firstWhere('type', 'dine_in')->status)->toBe('paid');
 });
 
 it('makes the cashier start a shift on the POS before an order can go to the kitchen', function () {
