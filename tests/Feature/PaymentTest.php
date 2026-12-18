@@ -275,7 +275,7 @@ it('keeps the table in use after an early payment until every order is served, a
     payPost($order)->assertRedirect();
 
     // Paid while pending: POS still shows the guest, the tables page says in use, and the table cannot be deactivated.
-    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('tables', fn ($t) => collect($t)->firstWhere('name', 'T4')['guest'] === 'Dimas'));
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('tables', fn ($t) => collect($t)->firstWhere('name', 'T4')['guest'] === 'Dimas' && collect($t)->firstWhere('name', 'T4')['paid'] === true));
     $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
     $this->actingAs($owner)->get('/tables')->assertInertia(fn ($p) => $p->where('tables', fn ($t) => collect($t)->firstWhere('name', 'T4')['in_use'] === true));
     $this->putJson("/tables/{$this->table->id}", ['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => false])

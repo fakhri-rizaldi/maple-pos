@@ -53,11 +53,12 @@ class PosController extends Controller
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => function () {
                 // An open bill wins over one paid early that is still waiting on the kitchen.
-                $open = Bill::holdingTable()->get(['table_id', 'guest_name', 'guest_phone'])->unique('table_id')->keyBy('table_id');
+                $open = Bill::holdingTable()->get(['table_id', 'status', 'guest_name', 'guest_phone'])->unique('table_id')->keyBy('table_id');
 
                 return Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area'])->map(fn (Table $t) => $t->only('id', 'name', 'area') + [
                     'guest' => $open[$t->id]?->guest_name ?? null,
                     'phone' => Customers::visiblePhone($open[$t->id]?->guest_phone ?? null, request()->user()),
+                    'paid' => ($open[$t->id]?->status ?? null) === 'paid', // held by a bill paid early: a new order starts a new bill
                 ]);
             },
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
@@ -73,6 +74,7 @@ class PosController extends Controller
                     'id' => $b->id,
                     'type' => $b->type,
                     'table' => $b->diningTable?->name,
+                    'table_id' => $b->table_id,
                     'guest_name' => $b->guest_name,
                     'opened_at' => $b->opened_at->toIso8601String(),
                     'orders' => $orders = $b->orders->map($this->card(...)),

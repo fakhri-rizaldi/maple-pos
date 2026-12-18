@@ -52,18 +52,18 @@ it('matches the design: ready to serve panel', function () {
 });
 
 it('matches the design: payment with cash', function () {
-    $page = posWithCart('pos-payment-cash')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')->click('Take payment')
+    $page = posWithCart('pos-payment-cash')->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "] >> nth=0')->click('internal:role=button[name=/^Pay (bill|now)/]')->click('Take payment')
         ->fill('internal:label="Amount received"i', '200000');
     Fidelity::assertMatches($page, 'pos-payment-cash');
 });
 
 it('shows the amount field as soon as the payment dialog opens (Cash preselected)', function () {
-    posWithCart('pos-payment-with-discount')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+    posWithCart('pos-payment-with-discount')->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "] >> nth=0')->click('internal:role=button[name=/^Pay (bill|now)/]')
         ->assertVisible('internal:label="Amount received"i');
 });
 
 it('matches the design: payment with discount', function () {
-    $page = posWithCart('pos-payment-with-discount')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+    $page = posWithCart('pos-payment-with-discount')->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "] >> nth=0')->click('internal:role=button[name=/^Pay (bill|now)/]')
         ->click('[aria-label="Discount for Cheese Burger type"] [role=radio]:has-text("%")')->fill('[aria-label="Discount for Cheese Burger"]', '10')
         ->click('[aria-label="Discount for the whole bill type"] [role=radio]:has-text("%")')->fill('[aria-label="Discount for the whole bill"]', '10');
     Fidelity::assertMatches($page, 'pos-payment-with-discount');
@@ -84,7 +84,7 @@ it('matches the design: toast when the kitchen marks an order ready', function (
 });
 
 it('matches the design: takeaway paid with its pickup number', function () {
-    $page = posWithCart('pos-takeaway-paid')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+    $page = posWithCart('pos-takeaway-paid')->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "] >> nth=0')->click('internal:role=button[name=/^Pay (bill|now)/]')
         ->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('Amount received'); // the payment dialog has finished closing
     Fidelity::assertMatches($page, 'pos-takeaway-paid');
 });
@@ -92,7 +92,7 @@ it('matches the design: takeaway paid with its pickup number', function () {
 /** Table 4 (Tazrin Nahar): the design's split, units to guests 1 2 1 3 3 (Rp 66.000 / 38.500 / 58.300), guest 1 paid in cash. */
 function splitOpen(string $key, bool $assign = true)
 {
-    $page = posWithCart($key)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+    $page = posWithCart($key)->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "] >> nth=0')->click('internal:role=button[name=/^Pay (bill|now)/]')
         ->click('internal:role=switch[name="Split bill"i]')->click('internal:role=button[name="Add one guest"i]');
     if (! $assign) {
         return $page;
@@ -139,7 +139,7 @@ it('matches the design: split bill equally, two of three paid', function () {
     foreach ([1, 2] as $i) {
         \App\Services\PaymentService::payShare($bill, 3, 100000, (string) \Illuminate\Support\Str::uuid(), User::firstWhere('username', 'tazrin.nahar'));
     }
-    $page->wait(6)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0'); // a bill already being split opens the split dialog straight away
+    $page->wait(6)->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "] >> nth=0')->click('internal:role=button[name=/^Pay (bill|now)/]'); // a bill already being split opens the split dialog straight away
     $page->assertSee('Pay remaining')->hover('h2:has-text("Split bill")');
     Fidelity::assertMatches($page, 'pos-split-equally');
 });

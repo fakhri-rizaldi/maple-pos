@@ -18,7 +18,7 @@ function discountDialog()
     OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
         'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $tazrin, (string) Str::uuid());
 
-    return visit('/pos')->resize(1280, 800)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('Take payment');
+    return visit('/pos')->resize(1280, 800)->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment');
 }
 
 const LINE = '[aria-label="Discount for French Fries"]';

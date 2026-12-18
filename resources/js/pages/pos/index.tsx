@@ -63,7 +63,17 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const [justPaid, setJustPaid] = useState<JustPaid | null>(null);
     // Every payment entry goes through startPayment(billId): a dine-in bill with food not served yet asks first.
     const [starting, setStarting] = useState<number | null>(null);
-    const startPayment = setStarting;
+    // Bill mode: an open bill loaded into the Order Summary, kept fresh from open_bills on every live reload.
+    const [billId, setBillId] = useState<number | null>(null);
+    const bill = open_bills.find((b) => b.id === billId) ?? null;
+    const paidHere = useRef<number | null>(null); // the bill this device is paying: its leaving open_bills is no surprise
+    const startPayment = (id: number) => { paidHere.current = id; setStarting(id); };
+    const loadBill = (b: OpenBill | null) => { setCart([]); setBillId(b?.id ?? null); paidHere.current = null; };
+    useEffect(() => {
+        if (billId === null || bill) return;
+        setBillId(null);
+        if (paidHere.current !== billId) toast('This bill was closed on another device.');
+    }, [billId, bill]);
     const startingBill = open_bills.find((b) => b.id === starting);
     const paying = open_bills.find((b) => b.id === payingId);
     // A split keeps its last copy of the bill: the bill leaves open_bills the moment the last guest pays, and the dialog still shows the summary.
@@ -132,6 +142,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const startCategory = link.get('category') === null ? null : Number(link.get('category'));
 
     const add = (item: Item) => {
+        if (bill?.type === 'takeaway') return; // a held takeaway is paid as it is (the summary shows why)
         if (item.bundle ? !isPlain(item.bundle) : item.option_groups.length > 0) return setPicked(item);
         const i = cart.findIndex((l) => l.item.id === item.id && l.choiceIds.length === 0 && !l.note);
         setCart(i < 0 ? [...cart, { item, choiceIds: [], note: '', qty: 1 }] : cart.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l)));
@@ -161,12 +172,12 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
             <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
                 <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
-                <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} />
+                <OrderSummary key={billId ?? 'new'} cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} bill={bill} onExit={() => loadBill(null)} />
             </div>
 
             {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
             <IncomingOrders orders={incoming} reasons={reject_reasons} shiftOpen={shift_open} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
-            <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); startPayment(b.id); }} />
+            <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onLoad={(b) => { setPanel(null); loadBill(b); }} />
             {startingBill && unserved(startingBill).n > 0 && <ConfirmUnserved bill={startingBill} onCancel={() => setStarting(null)} onConfirm={() => proceed(startingBill)} />}
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}
             {splitBill && <SplitDialog key={splitBill.id} bill={splitBill} rates={rates} photos={photos} onClose={() => setSplitting(null)} />}
