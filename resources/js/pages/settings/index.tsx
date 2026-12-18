@@ -1,4 +1,3 @@
-import { blankZero, orDefault } from '@/lib/numeric';
 import { Head, router, useForm } from '@inertiajs/react';
 import { RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -9,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { blankZero, orDefault } from '@/lib/numeric';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
@@ -44,9 +44,9 @@ type S = {
 } & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
 type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
 
-/** The receipt content checks, in the design's two columns (top to bottom, left then right). */
 /** Saved 0 shows empty with a 0 placeholder; empty is sent as 0. */
-const RATES = ['tax_rate', 'service_rate'];
+const RATES = ['service_rate'] as string[];
+/** The receipt content checks, in the design's two columns (top to bottom, left then right). */
 const CHECKS = [['logo', 'Logo'], ['address', 'Address'], ['contact', 'Phone and Instagram'], ['cashier', 'Cashier name'], ['table', 'Table and guest name'], ['tax', 'Tax breakdown'], ['wifi', 'Wi-Fi name and password'], ['qr', 'QR for feedback']] as const;
 
 const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
@@ -198,6 +198,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                     {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : active === 'banner' && banner ? <BannerSection data={banner} /> : active === 'insights' && insights ? <InsightsSection data={insights} /> : <form
                         onSubmit={(e) => {
                             e.preventDefault();
+                            if ('tax_rate' in form.data && form.data.tax_rate === '') return form.setError('tax_rate', 'Enter the tax rate, or 0');
                             form.transform((d) => ({ ...d, ...Object.fromEntries(RATES.filter((k) => k in d).map((k) => [k, orDefault(d[k] as number | string, 0)])) }));
                             form.post('/settings', {
                                 forceFormData: true,

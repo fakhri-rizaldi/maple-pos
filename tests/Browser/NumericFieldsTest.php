@@ -84,3 +84,24 @@ it('saves an Insights number left empty as its default', function () {
 
     expect(\App\Services\Insights\Params::current()->get('forecast.history_weeks'))->toBe(12);
 });
+
+it('shows a tax of 0 as 0, refuses an empty tax, and saves an empty service charge as 0', function () {
+    actingAsDemo('hendra');
+    \App\Models\Setting::put('tax_rate', 0);
+    \App\Models\Setting::put('service_rate', 5);
+
+    $page = visit('/settings')->resize(1440, 960)
+        ->click('button:has-text("Tax & service")')
+        ->assertValue('internal:label="Tax rate (%)"i', '0')
+        ->fill('internal:label="Tax rate (%)"i', '')
+        ->click('button:has-text("Save changes")')
+        ->assertSee('Enter the tax rate, or 0');
+    expect(\App\Models\Setting::get('tax_rate'))->toBe(0);
+
+    $page->fill('internal:label="Tax rate (%)"i', '11')
+        ->fill('internal:label="Service charge (%)"i', '')
+        ->assertAttribute('internal:label="Service charge (%)"i', 'placeholder', '0')
+        ->click('button:has-text("Save changes")')->wait(1)
+        ->assertNoJavaScriptErrors();
+    expect(\App\Models\Setting::get('tax_rate'))->toBe(11)->and(\App\Models\Setting::get('service_rate'))->toBe(0);
+});
