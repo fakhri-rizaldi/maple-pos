@@ -15,7 +15,7 @@ function menuPage()
 }
 
 it('adds an option-less item when its card is tapped anywhere', function () {
-    menuPage()->click('p:has-text("French Fries")')
+    menuPage()->click('.shadow-e1:has(p:has-text("French Fries")) > :first-child') // the card photo
         ->assertSeeIn('[aria-label="Quantity of French Fries"]', '1')
         ->assertNoJavaScriptErrors();
 });
