@@ -113,7 +113,9 @@ it('makes the cashier start a shift on the POS before an order can go to the kit
     $this->seed(DemoSeeder::class);
     actingAsDemo('tazrin');
 
+    // The prompt opens on entry; closing it leaves the banner, whose button is the path under test.
     $page = visit('/pos')->resize(1440, 900)
+        ->keys('[role=dialog]', 'Escape')
         ->assertSee('No shift is open. Start one to take orders.')
         ->click('button:has-text("Start shift")')
         ->fill('internal:label="Opening cash in the drawer"i', '500000')
