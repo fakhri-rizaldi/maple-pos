@@ -22,6 +22,7 @@ import { Tabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import type { Bundle } from '@/lib/bundles';
 import { formatRupiah } from '@/lib/money';
+import { blankZero, orDefault } from '@/lib/numeric';
 
 type Line = { ingredient_id: number | null; qty: number | string; unit_id: number | null };
 type Choice = { id?: number; name: string; price_delta: number | string; is_active: boolean; recipe: Line[] };
@@ -282,7 +283,13 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
         photo: null as File | null,
         remove_photo: false,
         recipe: item?.recipe ?? ([] as Line[]),
-        option_groups: item?.option_groups ?? ([] as Group[]),
+        // Min 0 / Max 1 / price 0 are the defaults: shown empty with a placeholder, restored on submit.
+        option_groups: (item?.option_groups ?? ([] as Group[])).map((g): Group => ({
+            ...g,
+            min_select: blankZero(g.min_select),
+            max_select: g.max_select === 1 ? '' : g.max_select,
+            choices: g.choices.map((c) => ({ ...c, price_delta: blankZero(c.price_delta) })),
+        })),
     });
     const err = form.errors as Record<string, string>;
     const preview = useMemo(() => (form.data.photo ? URL.createObjectURL(form.data.photo) : form.data.remove_photo ? undefined : item?.photo_url ?? undefined), [form.data.photo, form.data.remove_photo, item]);
@@ -305,7 +312,12 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
             ...(item && { _method: 'put' }),
             recipe: d.recipe.length ? d.recipe : '',
             option_groups: d.option_groups.length
-                ? d.option_groups.map((g) => ({ ...g, choices: g.choices.map((c) => ({ ...c, recipe: c.recipe.length ? c.recipe : '' })) }))
+                ? d.option_groups.map((g) => ({
+                      ...g,
+                      min_select: orDefault(g.min_select, 0),
+                      max_select: orDefault(g.max_select, 1),
+                      choices: g.choices.map((c) => ({ ...c, price_delta: orDefault(c.price_delta, 0), recipe: c.recipe.length ? c.recipe : '' })),
+                  }))
                 : '',
         }));
         form.post(item ? `/menu/${item.id}` : '/menu', { ...options, forceFormData: !!form.data.photo });
@@ -416,22 +428,22 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                             <div key={g.id ?? `new-${gi}`} className="flex flex-col gap-3 rounded-xl border border-border p-3">
                                                 <div className="grid grid-cols-[1fr_5rem_5rem_auto] items-end gap-2">
                                                     <Input label="Group name" placeholder="e.g. Extras" value={g.name} onChange={(e) => setGroup(gi, { name: e.target.value })} error={err[`option_groups.${gi}.name`]} />
-                                                    <Input label="Min" type="number" min={0} value={g.min_select} onChange={(e) => setGroup(gi, { min_select: e.target.value })} error={err[`option_groups.${gi}.min_select`]} />
-                                                    <Input label="Max" type="number" min={1} value={g.max_select} onChange={(e) => setGroup(gi, { max_select: e.target.value })} error={err[`option_groups.${gi}.max_select`]} />
+                                                    <Input label="Min" type="number" min={0} placeholder="0" value={g.min_select} onChange={(e) => setGroup(gi, { min_select: e.target.value })} error={err[`option_groups.${gi}.min_select`]} />
+                                                    <Input label="Max" type="number" min={1} placeholder="1" value={g.max_select} onChange={(e) => setGroup(gi, { max_select: e.target.value })} error={err[`option_groups.${gi}.max_select`]} />
                                                     <Button type="button" variant="ghost" size="icon" aria-label="Remove group" onClick={() => form.setData('option_groups', form.data.option_groups.filter((_, k) => k !== gi))}>
                                                         <TrashIcon />
                                                     </Button>
                                                 </div>
                                                 <div className="flex items-center gap-2 text-caption text-muted-foreground">
                                                     <Badge tone={Number(g.min_select) >= 1 ? 'primary' : 'neutral'}>{Number(g.min_select) >= 1 ? 'Required' : 'Optional'}</Badge>
-                                                    Guests pick {g.min_select}–{g.max_select} of {g.choices.length}
+                                                    Guests pick {orDefault(g.min_select, 0)}–{orDefault(g.max_select, 1)} of {g.choices.length}
                                                 </div>
                                                 {err[`option_groups.${gi}.choices`] && <span className="text-caption text-destructive">{err[`option_groups.${gi}.choices`]}</span>}
                                                 {g.choices.map((c, ci) => (
                                                     <div key={c.id ?? `new-${ci}`} className="flex flex-col gap-2 rounded-lg bg-secondary/60 p-3">
                                                         <div className="grid grid-cols-[1fr_7rem_auto] items-end gap-2">
                                                             <Input aria-label="Choice name" placeholder="Choice, e.g. Extra cheese" value={c.name} onChange={(e) => setChoice(gi, ci, { name: e.target.value })} error={err[`option_groups.${gi}.choices.${ci}.name`]} />
-                                                            <Input aria-label="Price change" type="number" step={500} placeholder="+ Rp" value={c.price_delta} onChange={(e) => setChoice(gi, ci, { price_delta: e.target.value })} error={err[`option_groups.${gi}.choices.${ci}.price_delta`]} />
+                                                            <Input aria-label="Price change" type="number" step={500} placeholder="Rp 0" value={c.price_delta} onChange={(e) => setChoice(gi, ci, { price_delta: e.target.value })} error={err[`option_groups.${gi}.choices.${ci}.price_delta`]} />
                                                             <Button type="button" variant="ghost" size="icon" aria-label="Remove choice" onClick={() => setGroup(gi, { choices: g.choices.filter((_, k) => k !== ci) })}>
                                                                 <TrashIcon />
                                                             </Button>
@@ -452,7 +464,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                     variant="outline"
                                                     size="sm"
                                                     className="self-start"
-                                                    onClick={() => setGroup(gi, { choices: [...g.choices, { name: '', price_delta: 0, is_active: true, recipe: [] }] })}
+                                                    onClick={() => setGroup(gi, { choices: [...g.choices, { name: '', price_delta: '', is_active: true, recipe: [] }] })}
                                                 >
                                                     <PlusIcon /> Add choice
                                                 </Button>
@@ -466,7 +478,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                             onClick={() =>
                                                 form.setData('option_groups', [
                                                     ...form.data.option_groups,
-                                                    { name: '', min_select: 0, max_select: 1, choices: [{ name: '', price_delta: 0, is_active: true, recipe: [] }] },
+                                                    { name: '', min_select: '', max_select: '', choices: [{ name: '', price_delta: '', is_active: true, recipe: [] }] },
                                                 ])
                                             }
                                         >

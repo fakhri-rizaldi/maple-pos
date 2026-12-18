@@ -185,3 +185,11 @@ it('toggles availability from the list without touching the recipe or options', 
         ->and($item->recipeLines()->count())->toBe(7)
         ->and($item->optionGroups()->count())->toBe(1);
 });
+
+it('stores 0 / 1 / 0 for an option group and choice sent with the defaults the form fills in', function () {
+    $this->post('/menu', itemPayload(['option_groups' => [group(['min_select' => 0, 'max_select' => 1, 'choices' => [['name' => 'Plain', 'price_delta' => 0, 'recipe' => []]]])]]))
+        ->assertSessionHasNoErrors();
+    $g = MenuItem::firstOrFail()->optionGroups->first();
+
+    expect($g->min_select)->toBe(0)->and($g->max_select)->toBe(1)->and($g->choices->first()->price_delta)->toBe(0);
+});

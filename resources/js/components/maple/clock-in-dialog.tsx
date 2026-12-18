@@ -45,6 +45,7 @@ export function ClockInDialog({ onClose }: { onClose: () => void }) {
     const key = useRef<string | null>(null); // a retry of the same count reuses its key
 
     const submit = () => {
+        if (cash === null) return setError("Enter the cash in the drawer, or 0");
         key.current ??= uuid();
         setSending(true);
         setError(undefined);
@@ -62,6 +63,7 @@ export function ClockInDialog({ onClose }: { onClose: () => void }) {
     };
     const pick = (n: number | null) => {
         key.current = null;
+        setError(undefined);
         setCash(n);
     };
 
@@ -104,7 +106,7 @@ export function ClockInDialog({ onClose }: { onClose: () => void }) {
                     </Button>
                     <Button
                         onClick={submit}
-                        disabled={sending || cash === null}
+                        disabled={sending}
                     >
                         <ClockIcon /> Start shift
                     </Button>

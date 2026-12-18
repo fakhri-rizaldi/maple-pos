@@ -1,3 +1,4 @@
+import { blankZero, orDefault } from '@/lib/numeric';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { CheckIcon, EditIcon, InfoIcon, PlusIcon, TrashIcon } from '@/components/icons';
@@ -200,7 +201,7 @@ function ValueDialog({ group, title, add, row, onClose }: { group: string; title
         symbol: u?.symbol ?? '',
         type: u?.type ?? 'weight',
         factor: u ? decimal(u.factor) : '',
-        sort: (row as CategoryRow | null)?.sort ?? 0,
+        sort: blankZero((row as CategoryRow | null)?.sort) as number | string,
         is_active: row?.is_active ?? true,
         photo: null as File | null,
         remove_photo: false,
@@ -213,7 +214,7 @@ function ValueDialog({ group, title, add, row, onClose }: { group: string; title
     const valid = factor > 0;
     const locked = !!u && u.used > 0;
     // The server wants plain numbers; the field shows the Indonesian comma.
-    const body = (d: typeof form.data) => (units ? { name: d.name, symbol: d.symbol, type: d.type, factor, is_active: d.is_active } : group === 'menu_categories' ? { name: d.name, sort: d.sort, is_active: d.is_active, photo: d.photo, remove_photo: d.remove_photo, ...(row && { _method: 'put' }) } : { name: d.name, is_active: d.is_active });
+    const body = (d: typeof form.data) => (units ? { name: d.name, symbol: d.symbol, type: d.type, factor, is_active: d.is_active } : group === 'menu_categories' ? { name: d.name, sort: orDefault(d.sort, 0), is_active: d.is_active, photo: d.photo, remove_photo: d.remove_photo, ...(row && { _method: 'put' }) } : { name: d.name, is_active: d.is_active });
 
     const save = (e: React.FormEvent) => {
         e.preventDefault();
@@ -248,7 +249,7 @@ function ValueDialog({ group, title, add, row, onClose }: { group: string; title
                     )}
                     {group === 'menu_categories' && (
                         <div className="w-[110px] shrink-0">
-                            <Input label="Order" type="number" min={0} value={form.data.sort} onChange={(e) => form.setData('sort', e.target.value as unknown as number)} error={err.sort} />
+                            <Input label="Order" type="number" min={0} placeholder="0" value={form.data.sort} onChange={(e) => form.setData('sort', e.target.value as unknown as number)} error={err.sort} />
                         </div>
                     )}
                 </div>
