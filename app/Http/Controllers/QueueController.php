@@ -24,8 +24,10 @@ class QueueController extends Controller
                     ->when($all, fn ($q) => $q->orWhere(fn ($q) => $q->where('type', 'dine_in')->whereNotNull('table_id')))))
             ->with('bill.diningTable');
         // A takeaway shows its pickup number; a dine-in (scope "all") its table name.
-        $label = fn (Order $o) => $o->bill->type === 'takeaway' ? $o->bill->pickup_number : $o->bill->diningTable?->name;
-        $numbers = fn (array $status) => fn () => $orders($status)->orderBy('id')->get()->map($label)->filter()->unique()->values();
+        $label = fn (Order $o) => ['label' => $o->bill->type === 'takeaway' ? $o->bill->pickup_number : $o->bill->diningTable?->name, 'kind' => $o->bill->type === 'takeaway' ? 'takeaway' : 'table'];
+        // Dedupe by kind + label, so table "5" and pickup 5 stay apart.
+        $entries = fn ($orders) => $orders->map($label)->filter(fn ($e) => $e['label'] !== null)->unique(fn ($e) => $e['kind'].':'.$e['label'])->values();
+        $numbers = fn (array $status) => fn () => $entries($orders($status)->orderBy('id')->get());
         // Ready: the newest first, so the number that just turned ready leads and gets the highlight for a minute.
         $ready = fn () => $orders(['ready'])->orderByDesc('ready_at')->orderByDesc('id')->get();
         $logo = Setting::get('logo_path');
@@ -33,7 +35,7 @@ class QueueController extends Controller
         return Inertia::render('queue/index', [
             'outlet' => ['name' => Setting::get('outlet_name'), 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null],
             'preparing' => $numbers(['pending', 'cooking']),
-            'ready' => fn () => $ready()->map($label)->filter()->unique()->values(),
+            'ready' => fn () => $entries($ready()),
             'just_ready' => fn () => (($o = $ready()->first(fn (Order $o) => $o->ready_at?->gt(now()->subMinute()))) ? $label($o) : null),
             'now' => now()->toIso8601String(), // the server clock leads: the TV's date and time follow the outlet, not the screen
         ]);

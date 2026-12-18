@@ -378,7 +378,8 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                         {active === 'kitchen' && <div className="max-w-xl">{number('kitchen_late_minutes', 'Mark an order late after (minutes)', { min: 1, max: 240 })}</div>}
                         {active === 'queue' && (
                             <div className="flex max-w-xl flex-col gap-4">
-                                <Field id="queue_display_scope" label="Show on the TV" error={form.errors.queue_display_scope}>
+                                <Field id="queue_display_scope" error={form.errors.queue_display_scope}>
+                                    <span className="text-body-strong text-foreground">Show on the TV</span>
                                     <SegmentedToggle
                                         aria-label="Show on the TV"
                                         value={(form.data.queue_display_scope as 'takeaway' | 'all') ?? 'takeaway'}
@@ -386,7 +387,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                         options={[{ value: 'takeaway', label: 'Takeaway only' }, { value: 'all', label: 'All orders' }]}
                                     />
                                 </Field>
-                                <Input label="TV display link" readOnly value={queueUrl} helper="Open on the TV. Anyone with the link can see pickup numbers." />
+                                <Input label="TV display link" readOnly value={queueUrl} helper="Open on the TV. Anyone with the link can see pickup numbers and, in All orders mode, table names." />
                                 <Button
                                     type="button"
                                     variant="secondary"

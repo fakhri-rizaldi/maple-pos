@@ -12,6 +12,7 @@ use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Broadcasting\Channel;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -83,24 +84,25 @@ it('shows the queue only with the right token and only pickup numbers', function
     $this->get('/queue?token=wrong')->assertNotFound();
     $this->get("/queue?token=$token")->assertOk()->assertInertia(fn ($p) => $p
         ->component('queue/index')
-        ->where('preparing', ['T-001'])
-        ->where('ready', ['T-002'])
+        ->where('preparing', [['label' => 'T-001', 'kind' => 'takeaway']])
+        ->where('ready', [['label' => 'T-002', 'kind' => 'takeaway']])
         ->missing('orders'));
     expect($this->get("/queue?token=$token")->getContent())->not->toContain('Budi')->not->toContain('Cheese Burger');
 });
 
 it('lists ready pickup numbers newest first and flags the one that turned ready in the last minute', function () {
     $token = Setting::get('queue_display_token');
+    $tk = fn (array $l) => array_map(fn ($x) => ['label' => $x, 'kind' => 'takeaway'], $l);
     foreach (['T-001' => 5, 'T-002' => 3, 'T-003' => 0.5] as $pickup => $minutesAgo) {
         $o = kitchenOrder('takeaway', 'ready');
         $o->forceFill(['ready_at' => now()->subSeconds((int) ($minutesAgo * 60))])->save();
         Bill::whereKey($o->bill_id)->update(['pickup_number' => $pickup]);
     }
 
-    $this->get("/queue?token=$token")->assertInertia(fn ($p) => $p->where('ready', ['T-003', 'T-002', 'T-001'])->where('just_ready', 'T-003')->has('now'));
+    $this->get("/queue?token=$token")->assertInertia(fn ($p) => $p->where('ready', $tk(['T-003', 'T-002', 'T-001']))->where('just_ready', ['label' => 'T-003', 'kind' => 'takeaway'])->has('now'));
 
     $this->travel(2)->minutes();
-    $this->get("/queue?token=$token")->assertInertia(fn ($p) => $p->where('ready', ['T-003', 'T-002', 'T-001'])->where('just_ready', null));
+    $this->get("/queue?token=$token")->assertInertia(fn ($p) => $p->where('ready', $tk(['T-003', 'T-002', 'T-001']))->where('just_ready', null));
 });
 
 it('keeps the takeaway queue broadcast back until the order has a pickup number', function () {
@@ -124,12 +126,26 @@ it('shows dine-in orders by table name on the TV only when the scope is "all"', 
     $dine = kitchenOrder('dine_in', 'cooking');
     $tv = fn () => $this->get("/queue?token=$token");
 
-    $tv()->assertInertia(fn ($p) => $p->where('preparing', ['T-001'])->where('ready', []));
+    $tk = ['label' => 'T-001', 'kind' => 'takeaway'];
+    $t4 = ['label' => 'T4', 'kind' => 'table'];
+    $tv()->assertInertia(fn ($p) => $p->where('preparing', [$tk])->where('ready', []));
 
     Setting::put('queue_display_scope', 'all');
-    $tv()->assertInertia(fn ($p) => $p->where('preparing', ['T-001', 'T4'])->where('ready', []));
+    $tv()->assertInertia(fn ($p) => $p->where('preparing', [$tk, $t4])->where('ready', []));
 
     $dine->forceFill(['status' => 'ready', 'ready_at' => now()])->save();
-    $tv()->assertInertia(fn ($p) => $p->where('preparing', ['T-001'])->where('ready', ['T4'])->where('just_ready', 'T4'));
+    $tv()->assertInertia(fn ($p) => $p->where('preparing', [$tk])->where('ready', [$t4])->where('just_ready', $t4));
     expect($tv()->getContent())->not->toContain('Budi')->not->toContain('Cheese Burger');
+});
+
+it('sends the public queue broadcast for dine-in only when the TV shows all orders', function () {
+    $dine = kitchenOrder('dine_in', 'cooking');
+    Event::fake([OrderUpdated::class]);
+
+    OrderUpdated::send($dine);
+    Event::assertDispatchedTimes(OrderUpdated::class, 1);
+
+    Setting::put('queue_display_scope', 'all');
+    OrderUpdated::send($dine);
+    Event::assertDispatched(OrderUpdated::class, fn ($e) => $e->forQueue && collect($e->broadcastOn())->contains(fn ($c) => $c->name === 'queue') && array_keys($e->broadcastWith()) === ['pickup_number', 'status']);
 });

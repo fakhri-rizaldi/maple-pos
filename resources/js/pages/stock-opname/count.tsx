@@ -29,7 +29,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
     const shown = lines.filter((l) => (tab === 'all' || (tab === 'counted') === done(l.id)) && l.ingredient.toLowerCase().includes(query.toLowerCase()));
     const diff = (l: Line) => {
         const c = editable ? state(l.id).counted_qty : l.counted === null ? '' : String(l.counted);
-        return c === '' ? 0 : Math.round((Number(c) - l.system) * 1000) / 1000;
+        return c === '' || !Number.isFinite(Number(c)) ? 0 : Math.round((Number(c) - l.system) * 1000) / 1000;
     };
     const [label, tone] = STATUS[opname.status];
     const errors = form.errors as Record<string, string>;
@@ -44,7 +44,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                             {opname.number} · {opname.title}
                         </h1>
                         <p className="text-body text-muted-foreground">
-                            Count what&apos;s on the shelf. Leave a row empty if it matches the system. · started {clock(opname.started_at)} by {opname.by}
+                            {editable ? "Count what's on the shelf. Leave a row empty if it matches the system. · " : ''}started {clock(opname.started_at)} by {opname.by}
                         </p>
                     </div>
                     {editable && (

@@ -42,7 +42,7 @@ function TableRow({
       tabIndex={onOpen ? 0 : undefined}
       onClick={(e) => {
         onClick?.(e)
-        if (onOpen && !(e.target as Element).closest(ROW_IGNORE)) onOpen()
+        if (onOpen && e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest(ROW_IGNORE)) onOpen() // portal clicks bubble through React, not the DOM
       }}
       onKeyDown={(e) => {
         onKeyDown?.(e)
@@ -53,7 +53,7 @@ function TableRow({
       }}
       className={cn(
         "h-14 border-t border-border text-foreground transition-colors first:border-t-0 hover:bg-muted [&>*]:px-3 [&>*:first-child]:pl-4 [&>*:last-child]:pr-4",
-        onOpen && "cursor-pointer",
+        onOpen && "cursor-pointer outline-none focus-visible:bg-secondary focus-visible:[&>*:first-child]:shadow-[inset_2px_0_0_var(--ring)]",
         selected && "bg-primary-soft [&>*:first-child]:shadow-[inset_2px_0_0_var(--primary)]",
         className
       )}

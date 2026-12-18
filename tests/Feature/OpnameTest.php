@@ -337,3 +337,10 @@ it('lets a counter cancel only their own running count', function () {
     $this->actingAs($this->dapur)->post("/stock-opname/{$o->id}/cancel")->assertRedirect();
     expect($o->fresh()->status)->toBe('cancelled');
 });
+
+it('does not let a counter cancel a submitted count', function () {
+    $o = startCount();
+    fillCount($o, ['Beef patty' => 236]);
+    $this->actingAs($this->dapur)->post("/stock-opname/{$o->id}/cancel")->assertForbidden();
+    expect($o->fresh()->status)->not->toBe('cancelled');
+});
