@@ -26,6 +26,7 @@ it('leaves option Min, Max and Price change empty with placeholders, and stores 
         ->click('button:has-text("Save changes")')->wait(1)
         ->click('[aria-label="Edit Cheese Burger"]')->click('role=tab[name="Options"]')
         ->assertValue('internal:label="Min"i >> nth=-1', '')->assertValue('[aria-label="Price change"] >> nth=-1', '')
+        ->assertValue('internal:label="Max"i >> nth=-1', '1')
         ->assertNoJavaScriptErrors();
 
     $g = $item->fresh()->optionGroups->firstWhere('name', 'Zero defaults');
@@ -56,4 +57,30 @@ it('shows a min stock of 0 empty with the placeholder and keeps 0 on save', func
         ->assertNoJavaScriptErrors();
 
     expect((float) $i->fresh()->min_stock)->toBe(0.0);
+});
+
+it('saves a new supplier with an empty lead time as 1', function () {
+    actingAsDemo('hendra');
+
+    visit('/suppliers')->resize(1440, 960)
+        ->click('button:has-text("Add supplier")')
+        ->assertValue('internal:label="Lead time"i', '')->assertAttribute('internal:label="Lead time"i', 'placeholder', '1')
+        ->fill('internal:label="Supplier name"i', 'Empty Lead Co')
+        ->click('[role=dialog] button:has-text("Add supplier")')->wait(1)
+        ->assertNoJavaScriptErrors();
+
+    expect(\App\Models\Supplier::firstWhere('name', 'Empty Lead Co')->lead_time_days)->toBe(1);
+});
+
+it('saves an Insights number left empty as its default', function () {
+    actingAsDemo('hendra');
+    \App\Services\Insights\Params::save(['forecast' => ['history_weeks' => 20, 'weight_bands' => [[1, 20, 1]]]]);
+
+    visit('/settings?section=insights')->resize(1440, 960)
+        ->fill('internal:label="Weeks of history"i >> nth=0', '')
+        ->assertAttribute('internal:label="Weeks of history"i >> nth=0', 'placeholder', '12')
+        ->click('button:has-text("Save changes")')->wait(1)
+        ->assertNoJavaScriptErrors();
+
+    expect(\App\Services\Insights\Params::current()->get('forecast.history_weeks'))->toBe(12);
 });

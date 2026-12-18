@@ -287,7 +287,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
         option_groups: (item?.option_groups ?? ([] as Group[])).map((g): Group => ({
             ...g,
             min_select: blankZero(g.min_select),
-            max_select: g.max_select === 1 ? '' : g.max_select,
+            max_select: blankZero(g.max_select),
             choices: g.choices.map((c) => ({ ...c, price_delta: blankZero(c.price_delta) })),
         })),
     });
