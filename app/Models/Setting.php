@@ -28,6 +28,7 @@ class Setting extends Model
         'closes' => '23:00',
         'timezone' => 'Asia/Jakarta',
         'open_days' => [1, 2, 3, 4, 5, 6, 7], // ISO weekdays, Monday = 1
+        'queue_display_scope' => 'takeaway', // the pickup TV: takeaway numbers only, or every order (dine-in by table name)
         'paper_width' => 80,
         'kitchen_late_minutes' => 12,
         'attendance_late_minutes' => 5, // Late = more than this many minutes after the scheduled start

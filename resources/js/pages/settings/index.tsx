@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { blankZero, orDefault } from '@/lib/numeric';
+import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
@@ -39,10 +40,11 @@ type S = {
     open_days?: number[];
     kitchen_late_minutes?: number;
     queue_display_token?: string;
+    queue_display_scope?: 'takeaway' | 'all';
     paper_width?: number;
     receipt_footer?: string;
 } & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
-type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
+type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
 
 /** Saved 0 shows empty with a 0 placeholder; empty is sent as 0. */
 const RATES = ['service_rate'] as string[];
@@ -376,6 +378,14 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                         {active === 'kitchen' && <div className="max-w-xl">{number('kitchen_late_minutes', 'Mark an order late after (minutes)', { min: 1, max: 240 })}</div>}
                         {active === 'queue' && (
                             <div className="flex max-w-xl flex-col gap-4">
+                                <Field id="queue_display_scope" label="Show on the TV" error={form.errors.queue_display_scope}>
+                                    <SegmentedToggle
+                                        aria-label="Show on the TV"
+                                        value={(form.data.queue_display_scope as 'takeaway' | 'all') ?? 'takeaway'}
+                                        onValueChange={(v) => form.setData('queue_display_scope', v)}
+                                        options={[{ value: 'takeaway', label: 'Takeaway only' }, { value: 'all', label: 'All orders' }]}
+                                    />
+                                </Field>
                                 <Input label="TV display link" readOnly value={queueUrl} helper="Open on the TV. Anyone with the link can see pickup numbers." />
                                 <Button
                                     type="button"

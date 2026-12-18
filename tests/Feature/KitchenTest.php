@@ -116,3 +116,20 @@ it('lets staff with settings.outlet reach the TV link with the token in the side
     $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
     $this->actingAs($owner)->get('/dashboard')->assertInertia(fn ($p) => $p->where('nav.1.children.2.href', '/queue?token='.Setting::get('queue_display_token')));
 });
+
+it('shows dine-in orders by table name on the TV only when the scope is "all"', function () {
+    $token = Setting::get('queue_display_token');
+    $take = kitchenOrder('takeaway', 'cooking');
+    Bill::whereKey($take->bill_id)->update(['pickup_number' => 'T-001']);
+    $dine = kitchenOrder('dine_in', 'cooking');
+    $tv = fn () => $this->get("/queue?token=$token");
+
+    $tv()->assertInertia(fn ($p) => $p->where('preparing', ['T-001'])->where('ready', []));
+
+    Setting::put('queue_display_scope', 'all');
+    $tv()->assertInertia(fn ($p) => $p->where('preparing', ['T-001', 'T4'])->where('ready', []));
+
+    $dine->forceFill(['status' => 'ready', 'ready_at' => now()])->save();
+    $tv()->assertInertia(fn ($p) => $p->where('preparing', ['T-001'])->where('ready', ['T4'])->where('just_ready', 'T4'));
+    expect($tv()->getContent())->not->toContain('Budi')->not->toContain('Cheese Burger');
+});
