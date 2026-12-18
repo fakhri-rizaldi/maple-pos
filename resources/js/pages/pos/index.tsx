@@ -10,6 +10,7 @@ import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
 import { OpenBills } from '@/components/pos/open-bills';
 import { OrderSummary } from '@/components/pos/order-summary';
+import { ConfirmUnserved, unserved } from '@/components/pos/confirm-unserved';
 import { PickupDialog, type PaidTakeaway as JustPaid } from '@/components/pos/pickup-dialog';
 import { PaymentDialog } from '@/components/pos/payment-dialog';
 import { SplitDialog } from '@/components/pos/split-dialog';
@@ -60,6 +61,10 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const [panel, setPanel] = useState<Panel>(null);
     const [payingId, setPayingId] = useState<number | null>(null);
     const [justPaid, setJustPaid] = useState<JustPaid | null>(null);
+    // Every payment entry goes through startPayment(billId): a dine-in bill with food not served yet asks first.
+    const [starting, setStarting] = useState<number | null>(null);
+    const startPayment = setStarting;
+    const startingBill = open_bills.find((b) => b.id === starting);
     const paying = open_bills.find((b) => b.id === payingId);
     // A split keeps its last copy of the bill: the bill leaves open_bills the moment the last guest pays, and the dialog still shows the summary.
     const [splitting, setSplitting] = useState<OpenBill | null>(null);
@@ -71,6 +76,9 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const canShift = page.props.auth.user.permissions.includes('pos.shift');
     const [prompt, setPrompt] = useState(!shift_open && canShift);
     useEffect(() => { if (shift_open) setPrompt(false); }, [shift_open]);
+    const proceed = (b: OpenBill) => { setStarting(null); b.split ? setSplitting(b) : setPayingId(b.id); };
+    // The bill reaches open_bills after the order that created it: wait for it, then ask or go on.
+    useEffect(() => { startingBill && !unserved(startingBill).n && proceed(startingBill); }, [startingBill]); // eslint-disable-line react-hooks/exhaustive-deps
     const receives = (event: string) => !!page.props.notifications?.receives.includes(event);
     // A popup's "View" link (/pos?panel=incoming) opens that panel, from this page or another.
     useEffect(() => {
@@ -153,12 +161,13 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
             <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
                 <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
-                <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={setPayingId} />
+                <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} />
             </div>
 
             {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setCart([...cart, l]); setPicked(null); }} />}
             <IncomingOrders orders={incoming} reasons={reject_reasons} shiftOpen={shift_open} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
-            <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); b.split ? setSplitting(b) : setPayingId(b.id); }} />
+            <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); startPayment(b.id); }} />
+            {startingBill && unserved(startingBill).n > 0 && <ConfirmUnserved bill={startingBill} onCancel={() => setStarting(null)} onConfirm={() => proceed(startingBill)} />}
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}
             {splitBill && <SplitDialog key={splitBill.id} bill={splitBill} rates={rates} photos={photos} onClose={() => setSplitting(null)} />}
             {prompt && <ClockInDialog onClose={() => setPrompt(false)} />}

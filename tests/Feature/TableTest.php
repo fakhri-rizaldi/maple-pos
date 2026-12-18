@@ -54,8 +54,8 @@ it('refuses to deactivate or delete a table with an open bill', function () {
     openBill($table);
 
     $this->putJson("/tables/{$table->id}", ['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => false])
-        ->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 has an open bill']);
-    $this->deleteJson("/tables/{$table->id}")->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 has an open bill']);
+        ->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 is in use']);
+    $this->deleteJson("/tables/{$table->id}")->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 is in use']);
     expect($table->fresh())->is_active->toBeTrue();
 
     // Paid history still blocks delete: deactivate instead.
@@ -75,7 +75,7 @@ it('reads a form-encoded is_active=false as false and refuses it with an open bi
 
     // Form-encoded (not JSON): the string "false" must not count as truthy.
     $this->put("/tables/{$table->id}", ['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => 'false'], ['Accept' => 'application/json'])
-        ->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 has an open bill']);
+        ->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 is in use']);
     expect($table->fresh()->is_active)->toBeTrue();
 });
 

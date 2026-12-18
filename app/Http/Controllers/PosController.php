@@ -52,7 +52,8 @@ class PosController extends Controller
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => function () {
-                $open = Bill::where('status', 'open')->whereNotNull('table_id')->get(['table_id', 'guest_name', 'guest_phone'])->keyBy('table_id');
+                // An open bill wins over one paid early that is still waiting on the kitchen.
+                $open = Bill::holdingTable()->get(['table_id', 'guest_name', 'guest_phone'])->unique('table_id')->keyBy('table_id');
 
                 return Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area'])->map(fn (Table $t) => $t->only('id', 'name', 'area') + [
                     'guest' => $open[$t->id]?->guest_name ?? null,

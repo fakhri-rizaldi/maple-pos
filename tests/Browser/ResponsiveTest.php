@@ -39,7 +39,7 @@ it('lays out the staff screens without sideways scrolling', function (int $width
         $page->navigate("/$path")->assertSee($text)->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(true, "$name-$size");
     }
 
-    $page->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+    $page->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('Take payment')
         ->assertSee('Discount (whole bill)')->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(false, "payment-$size")
         ->assertNoJavaScriptErrors();
 })->with([[1024, 768], [768, 1024], [1440, 900]]);

@@ -32,4 +32,10 @@ class Table extends Model
     {
         return Bill::where('table_id', $this->id)->where('status', 'open')->exists();
     }
+
+    /** In use: an open bill, or a bill paid early whose food is not all served yet. */
+    public function isOccupied(): bool
+    {
+        return Bill::holdingTable()->where('table_id', $this->id)->exists();
+    }
 }

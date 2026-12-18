@@ -52,7 +52,7 @@ it('matches the design: ready to serve panel', function () {
 });
 
 it('matches the design: payment with cash', function () {
-    $page = posWithCart('pos-payment-cash')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')
+    $page = posWithCart('pos-payment-cash')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s] >> nth=0')->click('Take payment')
         ->fill('internal:label="Amount received"i', '200000');
     Fidelity::assertMatches($page, 'pos-payment-cash');
 });

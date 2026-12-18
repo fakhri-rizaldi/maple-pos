@@ -439,8 +439,11 @@ class OrderService
         // An equal split fixes what the guests owe, so nothing may join it; a split by item takes new lines (unassigned) until every line is paid.
         $bill?->split_mode === 'equal' && throw ValidationException::withMessages(['table_id' => self::SPLIT_REFUSAL]);
 
+        // Paid early and not served yet: the same guest may order more, on a new bill.
         if (! $bill) {
-            return self::newBill($data, $table);
+            $early = Bill::holdingTable()->where('table_id', $table->id)->first();
+
+            return self::newBill($early ? [...$data, 'guest_name' => $early->guest_name, 'guest_phone' => $data['guest_phone'] ?? $early->guest_phone] : $data, $table);
         }
         // A phone given later still makes the bill's guest a customer. Only under the same name: a friend at the table may order with their own phone.
         if (! $bill->guest_phone && ($data['guest_phone'] ?? null) && mb_strtolower(trim($data['guest_name'])) === mb_strtolower(trim($bill->guest_name))) {

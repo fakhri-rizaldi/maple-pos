@@ -22,7 +22,7 @@ import { downloadTent } from '@/lib/tent';
 import { cn } from '@/lib/utils';
 
 type Wifi = { name: string; has_password: boolean; can_edit: boolean; password?: string };
-type Row = { id: number; name: string; area: string; seats: number; is_active: boolean; has_open_bill: boolean; open_total: number; qr_url: string };
+type Row = { id: number; name: string; area: string; seats: number; is_active: boolean; has_open_bill: boolean; in_use: boolean; open_total: number; qr_url: string };
 
 export default function Tables({ tables, area_options, qr_orders_today, qr_share, wifi }: { tables: Row[]; area_options: string[]; qr_orders_today: number; qr_share: number; wifi: Wifi }) {
     const canAreas = usePage().props.auth.user.permissions.includes('master.parameters');
@@ -98,8 +98,8 @@ export default function Tables({ tables, area_options, qr_orders_today, qr_share
                                 >
                                     <div className="flex items-center gap-2">
                                         <h3 className="flex-1 text-h3">{t.name}</h3>
-                                        <Badge size="sm" tone={!t.is_active ? 'neutral' : t.has_open_bill ? 'warning' : 'success'}>
-                                            {!t.is_active ? 'Inactive' : t.has_open_bill ? 'Open bill' : 'Free'}
+                                        <Badge size="sm" tone={!t.is_active ? 'neutral' : t.has_open_bill || t.in_use ? 'warning' : 'success'}>
+                                            {!t.is_active ? 'Inactive' : t.has_open_bill ? 'Open bill' : t.in_use ? 'In use' : 'Free'}
                                         </Badge>
                                     </div>
                                     <QrCode value={t.qr_url} size={64} />
@@ -107,7 +107,7 @@ export default function Tables({ tables, area_options, qr_orders_today, qr_share
                                         <span className="text-body">
                                             {t.seats} seats · {t.area}
                                         </span>
-                                        <span className="text-caption text-muted-foreground">{!t.is_active ? 'Under repair' : t.has_open_bill ? formatRupiah(t.open_total) : 'No open bill'}</span>
+                                        <span className="text-caption text-muted-foreground">{!t.is_active ? 'Under repair' : t.has_open_bill ? formatRupiah(t.open_total) : t.in_use ? 'Paid, not served yet' : 'No open bill'}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                         <Button variant="ghost" size="sm" onClick={() => setPrinting(t)}>

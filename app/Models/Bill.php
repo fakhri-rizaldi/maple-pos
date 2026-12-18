@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\BusinessDay;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,5 +27,13 @@ class Bill extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /** Bills that hold their table: open, or paid early today with food still pending/cooking/ready (Ruling R4-1). Open ones sort first. */
+    public function scopeHoldingTable(Builder $q): Builder
+    {
+        return $q->whereNotNull('table_id')->where(fn ($q) => $q->where('status', 'open')
+            ->orWhere(fn ($q) => $q->where('status', 'paid')->where('type', 'dine_in')->whereDate('business_date', BusinessDay::date())
+                ->whereHas('orders', fn ($o) => $o->whereIn('status', ['pending', 'cooking', 'ready']))))->orderBy('status');
     }
 }

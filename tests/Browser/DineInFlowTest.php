@@ -55,7 +55,7 @@ it('takes a guest QR order through the kitchen to a split cash payment', functio
     $assign = fn (string $line, int $guest) => "internal:role=button[name=\"Assign $line (1 of 1) to Guest $guest\"s]";
     $rina = BillMath::quote([['amount' => 25_000, 'discount' => 0], ['amount' => 40_000, 'discount' => 0]], null, 0, 10, 0, 100);
     $andi = BillMath::quote([['amount' => 22_000, 'discount' => 0]], null, 0, 10, 0, 100);
-    $pos->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+    $pos->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('Take payment')
         ->click('internal:role=switch[name="Split bill"i]')
         ->click($assign('Iced Orange', 1))->click($assign('Cheese Burger', 1))->click($assign('French Fries', 2))
         ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
@@ -79,7 +79,7 @@ it('pays a table bill from the recap when the cashier cannot give discounts', fu
         'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $tazrin, (string) Str::uuid());
 
     visit('/pos')->resize(1440, 960)
-        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('Take payment')
         ->assertSee('Total due')->assertDontSee('Discount (whole bill)')
         // Split bill: the fries go to Guest 1 and the salad to Guest 2; Guest 1 pays Rp 22.000 + 10% = Rp 24.200 and the dialog stays open.
         ->click('internal:role=switch[name="Split bill"i]')
@@ -99,7 +99,7 @@ it('splits a table bill by item: each guest pays their own items, the last guest
         'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $tazrin, (string) Str::uuid());
 
     visit('/pos')->resize(1440, 960)
-        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('Take payment')
         ->click('internal:role=switch[name="Split bill"i]')
         ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
         ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
@@ -133,7 +133,7 @@ it('shows QRIS and Debit as disabled methods next to Cash, with and without disc
     ShiftService::open($tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
     OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2, 'choice_ids' => []], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1, 'choice_ids' => []]]], $tazrin, (string) Str::uuid());
 
-    $page = visit('/pos')->resize(1024, 768)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->assertSee('Payment method');
+    $page = visit('/pos')->resize(1024, 768)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('Take payment')->assertSee('Payment method');
     $radios = "[...document.querySelectorAll('[role=dialog] [aria-label=\\'Payment method\\'] [role=radio]')]"; // R2 #16: the discount fields hold Rp / % radios too
     $page->assertScript("$radios.map((r) => r.textContent.trim().match(/QRIS|Cash|Debit/)[0] + (r.disabled ? ' off' : ' on')).join() === 'QRIS off,Cash on,Debit off'")
         // The pay button stays reachable without scrolling on a landscape tablet.
@@ -204,4 +204,20 @@ it('counts the open bills on the Open bills button', function () {
     }
 
     visit('/pos')->resize(1024, 768)->assertPresent('[aria-label="2 open bills"]')->assertNoJavaScriptErrors();
+});
+
+it('asks before taking payment on a bill whose food is not served yet', function () {
+    $this->seed(DemoSeeder::class);
+    alwaysOpen();
+    ShiftService::open($tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    $o = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $tazrin, (string) Str::uuid());
+    $o->forceFill(['status' => 'cooking'])->save();
+
+    visit('/pos')->resize(1440, 960)
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+        ->assertSee('Not served yet')->assertSee('2 items not served yet (2 Cooking). Take payment now?')
+        ->click('Cancel')->assertDontSee('Not served yet')->assertDontSee('Payment method')
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')
+        ->click('Take payment')->assertSee('Payment method')->assertNoJavaScriptErrors();
 });
