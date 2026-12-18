@@ -69,6 +69,14 @@ class ShiftService
         ];
     }
 
+    /** QRIS sales of the shift, net of QRIS refunds it paid out (by refund_shift_id, as cash). Not in the drawer. */
+    public static function qrisSales(Shift $s): int
+    {
+        $qris = DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->where('payment_methods.name', 'QRIS');
+
+        return (int) (clone $qris)->where('payments.shift_id', $s->id)->sum('payments.total') - (int) (clone $qris)->where('payments.refund_shift_id', $s->id)->sum('payments.total');
+    }
+
     public static function expectedCash(Shift $s): int
     {
         ['sales' => $sales, 'refunds' => $refunds] = self::cashTotals($s);

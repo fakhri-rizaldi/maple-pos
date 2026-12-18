@@ -17,7 +17,7 @@ import { printAfterPayment } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
 
-type Part = { payment_id: number; total: number };
+type Part = { payment_id: number; total: number; method?: string };
 /** One unit of a line; `i` counts the units of that line. */
 type Unit = { line: OrderCardLine; i: number };
 type View = 'split' | 'done' | { pay: number };
@@ -85,10 +85,10 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         router.post(mode === 'equal' ? `/bills/${bill.id}/shares` : `/bills/${bill.id}/payments`, body, {
             preserveScroll: true, preserveState: true,
             onSuccess: (page) => {
-                const p = page.flash.split_paid as { payment_id: number; guest: number; total: number; closed: boolean; closed_at: string | null } | undefined;
+                const p = page.flash.split_paid as { payment_id: number; guest: number; total: number; method: string; closed: boolean; closed_at: string | null } | undefined;
                 if (!p) return;
                 void printAfterPayment(p.payment_id);
-                setPaid((x) => ({ ...x, [p.guest]: { payment_id: p.payment_id, total: p.total } }));
+                setPaid((x) => ({ ...x, [p.guest]: { payment_id: p.payment_id, total: p.total, method: p.method } }));
                 setAssign((x) => Object.fromEntries(Object.entries(x).map(([id, gs]) => [id, Array.from(gs).filter((y) => y !== p.guest)]))); // those units left the line
                 setReceivedText('');
                 key.current = null;
@@ -120,7 +120,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                 <GuestDot n={p.guest} />
                                 <span className="flex-1 text-body-strong">Guest {p.guest}</span>
                                 <Money amount={p.total} className="text-body" />
-                                <Link href={`/payments/${p.payment_id}/receipt`} aria-label={`Receipt of Guest ${p.guest}`}><Badge tone="success" size="sm">Paid · Cash</Badge></Link>
+                                <Link href={`/payments/${p.payment_id}/receipt`} aria-label={`Receipt of Guest ${p.guest}`}><Badge tone="success" size="sm">Paid · {p.method ?? 'Cash'}</Badge></Link>
                             </div>
                         ))}
                     </div>
@@ -198,7 +198,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     const openPay = (g: number) => { setMethod('cash'); touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
     const action = (g: number) => paid[g]
-        ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · Cash</Badge>
+        ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · {paid[g].method ?? 'Cash'}</Badge>
         : <Button size="sm" variant={g === next ? 'primary' : 'outline'} disabled={g !== next && mode === 'equal'} aria-label={`Pay Guest ${g}`} onClick={() => openPay(g)}>Pay</Button>;
 
     const stepper = (
@@ -226,7 +226,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                         <GuestDot n={g} size={42} soft />
                         <div className="flex-1">
                             <p className="text-body-strong">Guest {g}</p>
-                            <p className="text-caption text-muted-foreground">{paid[g] ? 'Paid with Cash' : 'Not paid yet'}</p>
+                            <p className="text-caption text-muted-foreground">{paid[g] ? `Paid with ${paid[g].method ?? 'Cash'}` : 'Not paid yet'}</p>
                         </div>
                         <Money amount={amountOf(g)} className="text-price" />
                         {action(g)}

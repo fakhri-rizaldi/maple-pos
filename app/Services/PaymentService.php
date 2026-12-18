@@ -295,7 +295,7 @@ class PaymentService
     }
 
     /**
-     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), pay the cash back from the open shift, bill → cancelled.
+     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), refund it (a cash refund comes out of the open shift's drawer; a QRIS refund is not taken from expected cash), bill → cancelled.
      * Lock order as pay(): bill → payment → orders → lines → open shift → ingredients (in voidLocked).
      * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
      *

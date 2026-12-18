@@ -78,7 +78,7 @@ class PosController extends Controller
                     'total' => $orders->sum('total'),
                     // A split bill the cashier can resume: who has paid so far.
                     'split' => $b->split_mode ? ['mode' => $b->split_mode, 'parts' => $b->split_parts, 'total' => $b->split_total,
-                        'paid' => $b->payments->whereNull('refunded_at')->whereNotNull('guest_no')->map(fn (Payment $p) => ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total])->values()] : null,
+                        'paid' => $b->payments->whereNull('refunded_at')->whereNotNull('guest_no')->map(fn (Payment $p) => ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name')])->values()] : null,
                 ]),
             'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding')],
             // Today's paid takeaways still in the kitchen or at the counter; each links to its receipt (cancel lives there).

@@ -10,6 +10,7 @@ use App\Services\Customers;
 use App\Services\ReceiptOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,6 +56,7 @@ class ReceiptController extends Controller
                 ...$payment->only('subtotal', 'service', 'tax', 'rounding', 'total', 'received', 'change'),
                 'bill_discount' => $payment->bill_discount_amount,
                 'refunded' => $payment->refunded_at !== null,
+                'method' => DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('name'),
             ],
             // Same rule as PaymentService::cancelTakeaway; the server checks again on submit.
             'can_cancel' => $bill->type === 'takeaway' && $payment->refunded_at === null && $bill->status === 'paid'

@@ -10,6 +10,7 @@ export type ReceiptData = {
     orders: string[];
     date: string;
     cashier: string | null;
+    method?: string;
     table: string | null;
     guest_name: string;
     pickup_number: string | null;

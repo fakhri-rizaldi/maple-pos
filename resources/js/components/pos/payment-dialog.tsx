@@ -54,6 +54,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
     const items = lines.reduce((n, l) => n + l.qty, 0);
 
     const qris = method === 'qris';
+    const choose = (m: 'cash' | 'qris') => { touch(); setMethod(m); }; // a different method is a different payment: new idempotency key
     const pay = () => {
         if (method === null) return setErrors(['Choose a payment method']);
         if (method === 'cash' && received < q.total) return setErrors(['Cash received is less than the total']);
@@ -167,8 +168,8 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                 {canDiscount ? (
                     <div role="radiogroup" aria-label="Payment method" className="flex w-[220px] shrink-0 flex-col gap-2.5">
                         <span className="text-body-strong">Payment method</span>
-                        <SoonRow label="QRIS" onSelect={qrisUrl ? () => setMethod('qris') : undefined} selected={qris} />
-                        <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')}
+                        <SoonRow label="QRIS" onSelect={qrisUrl ? () => choose('qris') : undefined} selected={qris} />
+                        <button role="radio" aria-checked={cash} onClick={() => choose('cash')}
                             className={cn('flex h-[50px] items-center gap-2.5 rounded-md p-3.5 text-left text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/30', cash ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                             <span className={cn('size-5 shrink-0 rounded-full bg-card', cash ? 'border-[6px] border-primary' : 'border-[1.5px] border-input')} /> Cash
                         </button>
@@ -181,8 +182,8 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
                         <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
-                            <SoonTile label="QRIS" onSelect={qrisUrl ? () => setMethod('qris') : undefined} selected={qris} />
-                            <button role="radio" aria-checked={cash} onClick={() => setMethod('cash')} className={cn('relative flex flex-col items-start gap-2 rounded-lg p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30', cash ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
+                            <SoonTile label="QRIS" onSelect={qrisUrl ? () => choose('qris') : undefined} selected={qris} />
+                            <button role="radio" aria-checked={cash} onClick={() => choose('cash')} className={cn('relative flex flex-col items-start gap-2 rounded-lg p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30', cash ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>
                                 <span className="text-body-strong">Cash</span>
                                 <span className="text-caption text-muted-foreground">Count change</span>
@@ -197,7 +198,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
             </div>
             {errors.length > 0 && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body-sm text-destructive">{errors.map((e) => <p key={e}>{e}</p>)}</div>}
             <div className="flex justify-end gap-2.5">
-                <Button variant="secondary" onClick={qris ? () => { setMethod('cash'); touch(); } : onClose}>Cancel</Button>
+                <Button variant="secondary" onClick={qris ? () => choose('cash') : onClose}>Cancel</Button>
                 <Button disabled={paying || paid.length === 0 || bad} loading={paying} onClick={pay}>
                     <CheckIcon /> {qris ? 'Payment received' : canDiscount ? `Pay ${formatRupiah(q.total)}` : 'Confirm cash payment'}
                 </Button>

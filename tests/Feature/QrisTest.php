@@ -61,3 +61,15 @@ it('records a QRIS payment at the exact total with no change, outside the drawer
     $this->get('/reports/sales?range=today')->assertInertia(fn ($a) => $a->where('methods.0.name', 'QRIS')->where('methods.0.total', $p->total));
     $this->get('/dashboard')->assertInertia(fn ($a) => $a->where('shift.qris_sales', $p->total)->where('shift.cash_sales', 0));
 });
+
+it('shows QRIS on the receipt, and nets a QRIS refund out of the QRIS total, not the drawer', function () {
+    $this->actingAs($this->owner)->put('/settings', ['qris_image' => UploadedFile::fake()->image('q.png')]);
+    qrisPay($o = qrisOrder())->assertRedirect();
+    $p = Payment::firstOrFail();
+
+    $this->getJson("/payments/{$p->id}/receipt")->assertOk()->assertJsonPath('receipt.method', 'QRIS');
+    expect(ShiftService::qrisSales($this->shift))->toBe($p->total);
+
+    \App\Services\PaymentService::cancelTakeaway($p, 'Changed mind', $this->owner, $this->owner);
+    expect(ShiftService::qrisSales($this->shift))->toBe(0)->and(ShiftService::expectedCash($this->shift))->toBe(0);
+});

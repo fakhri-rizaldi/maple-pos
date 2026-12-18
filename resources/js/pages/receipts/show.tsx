@@ -58,7 +58,7 @@ export default function ReceiptShow(props: Props) {
                 )}
             </div>
             <div className="flex justify-center">
-                <ReceiptPaper outlet={outlet} paperWidth={paper_width} footer={footer} receipt={r} options={options} />
+                <ReceiptPaper outlet={outlet} paperWidth={paper_width} footer={footer} receipt={r} options={options} method={r.method} />
             </div>
             {cancelling && <CancelDialog receipt={r} onClose={() => setCancelling(false)} />}
         </>
