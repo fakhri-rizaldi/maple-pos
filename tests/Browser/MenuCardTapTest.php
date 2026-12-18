@@ -16,15 +16,14 @@ function menuPage()
 
 it('adds an option-less item when its card is tapped anywhere', function () {
     menuPage()->click('p:has-text("French Fries")')
-        ->assertDontSee('Add menu items to start an order.')
+        ->assertSeeIn('[aria-label="Quantity of French Fries"]', '1')
         ->assertNoJavaScriptErrors();
 });
 
 it('adds exactly one line from the Add button', function () {
-    $page = menuPage()->click('[aria-label="Add French Fries"]');
-    $page->assertDontSee('Add menu items to start an order.');
-    expect($page->script('document.querySelectorAll("[aria-label=\'Add French Fries\']").length'))->toBe(1);
-    $page->assertNoJavaScriptErrors();
+    menuPage()->click('[aria-label="Add French Fries"]')
+        ->assertSeeIn('[aria-label="Quantity of French Fries"]', '1')
+        ->assertNoJavaScriptErrors();
 });
 
 it('toggles favourite from the heart without adding', function () {
