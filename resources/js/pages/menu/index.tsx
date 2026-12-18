@@ -594,7 +594,7 @@ function LineRows({
                                     }}
                                 >
                                     <SelectTrigger aria-label="Ingredient" className="rounded-sm data-[size=default]:h-8">
-                                        <SelectValue placeholder="Ingredient" />
+                                        <SelectValue placeholder="Pick ingredient" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {catalog.ingredients.map((i) => (
