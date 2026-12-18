@@ -14,6 +14,7 @@ import { PickupDialog, type PaidTakeaway as JustPaid } from '@/components/pos/pi
 import { PaymentDialog } from '@/components/pos/payment-dialog';
 import { SplitDialog } from '@/components/pos/split-dialog';
 import { ReadyToServe } from '@/components/pos/ready-to-serve';
+import { ClockInDialog } from '@/components/maple/clock-in-dialog';
 import { Toast } from '@/components/maple/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,10 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const photos = Object.fromEntries(categories.flatMap((c) => c.items.map((i) => [i.id, { src: i.photo_url, category: c.name }])));
     const page = usePage();
     const url = page.url;
+    // A cashier who enters POS with no shift is asked to start one; closing the dialog leaves the NoShift banner.
+    const canShift = page.props.auth.user.permissions.includes('pos.shift');
+    const [prompt, setPrompt] = useState(!shift_open && canShift);
+    useEffect(() => { if (shift_open) setPrompt(false); }, [shift_open]);
     const receives = (event: string) => !!page.props.notifications?.receives.includes(event);
     // A popup's "View" link (/pos?panel=incoming) opens that panel, from this page or another.
     useEffect(() => {
@@ -155,6 +160,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
             <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onPay={(b) => { setPanel(null); b.split ? setSplitting(b) : setPayingId(b.id); }} />
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}
             {splitBill && <SplitDialog key={splitBill.id} bill={splitBill} rates={rates} photos={photos} onClose={() => setSplitting(null)} />}
+            {prompt && <ClockInDialog onClose={() => setPrompt(false)} />}
             {justPaid && <PickupDialog paid={justPaid} onClose={() => setJustPaid(null)} />}
             {readyToast && (
                 <div className="fixed bottom-6 left-[calc(var(--sidebar-width)+42px)] z-40 max-md:left-4"><Toast tone="success">{readyToast}</Toast></div>

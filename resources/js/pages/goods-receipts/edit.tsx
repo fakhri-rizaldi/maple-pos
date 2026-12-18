@@ -330,7 +330,7 @@ export default function GoodsReceiptEdit({
                                                             }}
                                                         >
                                                             <SelectTrigger aria-label={`Line ${n + 1} ingredient`} aria-invalid={err("ingredient_id") ? true : undefined}>
-                                                                <SelectValue placeholder="Ingredient" />
+                                                                <SelectValue placeholder="Pick ingredient" />
                                                             </SelectTrigger>
                                                             <SelectContent>
                                                                 {ingredients.map((i) => (

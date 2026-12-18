@@ -50,10 +50,11 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
             ) : (
                 <div className="flex flex-wrap gap-5">
                     {items.map((i) => (
-                        <div key={i.id} className="relative flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1">
+                        <div key={i.id} onClick={() => !i.sold_out && onAdd(i)}
+                            className={cn('relative flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-transform active:scale-[0.98] motion-reduce:active:scale-100')}>
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {!i.bundle && (
-                                <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={() => onFavourite(i, !favourites.includes(i.id))}
+                                <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={(e) => { e.stopPropagation(); onFavourite(i, !favourites.includes(i.id)); }}
                                     className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
                                     <HeartIcon size={14} filled={favourites.includes(i.id)} className={favourites.includes(i.id) ? 'text-crimson-600' : 'text-foreground'} />
                                 </button>
@@ -72,7 +73,7 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                                     {i.sold_out ? (
                                         <Badge aria-label={`${i.name} is sold out`}>Sold out</Badge>
                                     ) : (
-                                        <Button size="sm" onClick={() => onAdd(i)} aria-label={`Add ${i.name}`}>
+                                        <Button size="sm" aria-label={`Add ${i.name}`}>
                                             Add <PlusIcon />
                                         </Button>
                                     )}

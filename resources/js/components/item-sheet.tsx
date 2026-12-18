@@ -30,18 +30,22 @@ export function OptionGroups({ groups, value, onChange }: { groups: Group[]; val
         if (value.filter((x) => ids.includes(x)).length < g.max_select) onChange([...value, c.id]);
     };
 
-    return groups.map((g) => (
+    return groups.map((g) => {
+        const picked = value.filter((x) => g.choices.some((c) => c.id === x)).length;
+        const full = g.max_select > 1 && picked >= g.max_select;
+        return (
         <fieldset key={g.id} className="flex flex-col gap-2">
-            <legend className="mb-1 text-body-strong">{g.name} <span className="text-body-sm font-normal text-muted-foreground">{g.min_select > 0 ? 'Required' : 'Optional'}{g.max_select > 1 ? ` · up to ${g.max_select}` : ''}</span></legend>
+            <legend className="mb-1 text-body-strong">{g.name} <span className="text-body-sm font-normal text-muted-foreground">{g.min_select > 0 ? 'Required' : 'Optional'}{g.max_select > 1 ? ` · ${picked} of ${g.max_select} selected` : ''}</span></legend>
             {g.choices.map((c) => (
-                <button key={c.id} type="button" disabled={c.disabled} aria-pressed={value.includes(c.id)} onClick={() => toggle(g, c)}
+                <button key={c.id} type="button" disabled={c.disabled || (full && !value.includes(c.id))} aria-pressed={value.includes(c.id)} onClick={() => toggle(g, c)}
                     className={cn('flex items-center justify-between rounded-xl border px-3 py-2 text-left text-body disabled:opacity-40', value.includes(c.id) ? 'border-primary bg-primary-soft' : 'bg-card')}>
                     <span>{c.name}{c.disabled && ' · unavailable'}</span>
                     {c.price_delta !== 0 && <span className="text-body-sm text-muted-foreground">{c.price_delta > 0 ? '+' : '-'}<Money amount={Math.abs(c.price_delta)} /></span>}
                 </button>
             ))}
         </fieldset>
-    ));
+        );
+    });
 }
 
 /** Option, note and quantity picker shared by the guest menu and the POS. */
