@@ -219,7 +219,7 @@ it('shows an open split bill as open, with who has paid, until the last guest', 
     guestPay($o, 1, [$o->lines[0]->id])->assertRedirect();
 
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn (Assert $p) => $p
-        ->where('open_bills.0.split', ['mode' => 'guest', 'parts' => 3, 'total' => null, 'paid' => [['payment_id' => Payment::sole()->id, 'guest' => 1, 'total' => 38500]]]));
+        ->where('open_bills.0.split', ['mode' => 'guest', 'parts' => 3, 'total' => null, 'paid' => [['payment_id' => Payment::sole()->id, 'guest' => 1, 'total' => 38500, 'method' => 'Cash']]]));
     $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p->where('tabs.open', 1)->where('tabs.completed', 0));
     expect(Bill::sole()->status)->toBe('open');
 });
