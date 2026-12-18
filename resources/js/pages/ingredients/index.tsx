@@ -187,6 +187,7 @@ export default function Ingredients({
                                         return (
                                             <TableRow
                                                 key={i.id}
+                                                onOpen={i.archived ? undefined : () => setEditing(i)}
                                                 className={`h-14 border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border ${i.is_active ? '' : 'opacity-60'} ${editing !== 'new' && editing?.id === i.id ? 'bg-secondary' : ''}`}
                                             >
                                                 <TableCell className={cell}>

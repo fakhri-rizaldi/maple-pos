@@ -147,7 +147,7 @@ export default function Users({ users, roles, shifts, today, edit, on_shift }: {
                             </TableHeader>
                             <TableBody>
                                 {shown.map((u) => (
-                                    <TableRow key={u.id} className={cn('h-[60px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', !u.is_active && 'opacity-60')}>
+                                    <TableRow key={u.id} onOpen={() => setEditing(u)} className={cn('h-[60px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', !u.is_active && 'opacity-60')}>
                                         <TableCell className={cell}>
                                             <div className="flex items-center gap-2.5">
                                                 <Avatar>

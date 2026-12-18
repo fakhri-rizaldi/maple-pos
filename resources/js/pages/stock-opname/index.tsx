@@ -125,7 +125,7 @@ export default function StockOpname({ opnames, stats, can_start, ingredients, ca
                                 </TableHeader>
                                 <TableBody>
                                     {shown.map((o) => (
-                                        <TableRow key={o.id} className="h-[60px] cursor-pointer border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border" onClick={() => router.visit(`/stock-opname/${o.id}`)}>
+                                        <TableRow key={o.id} className="h-[60px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border" onOpen={() => router.visit(`/stock-opname/${o.id}`)}>
                                             <TableCell className={cell}>
                                                 <Link href={`/stock-opname/${o.id}`} className="flex flex-col">
                                                     <span className="text-body-strong">{o.number}</span>

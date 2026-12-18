@@ -195,7 +195,7 @@ function Items({ now, items, categories, ingredients, units, views }: Omit<Props
                                 </TableHeader>
                                 <TableBody>
                                     {rows.map((i) => (
-                                        <TableRow key={i.id} className="h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border">
+                                        <TableRow key={i.id} onOpen={i.archived ? undefined : () => setEditing(i)} className="h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border">
                                             <TableCell className={cell}>
                                                 <div className="flex items-center gap-3 pr-3">
                                                     <MenuPhoto src={i.photo_url} category={i.category} className={`size-12 rounded-md ${i.is_available ? '' : 'opacity-50'}`} />

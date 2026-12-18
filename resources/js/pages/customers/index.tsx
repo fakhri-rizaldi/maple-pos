@@ -147,8 +147,8 @@ export default function Customers({ customers, filters, summary }: { customers: 
                                         <TableRow
                                             key={c.id}
                                             data-selected={c.id === openId || c.id === removingId || undefined}
-                                            onClick={() => setOpenId(c.id)}
-                                            className="h-[60px] cursor-pointer border-t-0 hover:bg-secondary data-[selected]:bg-secondary [&>td]:border-b [&>td]:border-border"
+                                            onOpen={() => setOpenId(c.id)}
+                                            className="h-[60px] border-t-0 hover:bg-secondary data-[selected]:bg-secondary [&>td]:border-b [&>td]:border-border"
                                         >
                                             <TableCell className={cell}>
                                                 <div className="flex items-center gap-2.5">
@@ -182,10 +182,7 @@ export default function Customers({ customers, filters, summary }: { customers: 
                                                     className="text-muted-foreground"
                                                     aria-label={`Open ${c.name}`}
                                                     icon={<ArrowRightIcon />}
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setOpenId(c.id);
-                                                    }}
+                                                    onClick={() => setOpenId(c.id)}
                                                 />
                                             </TableCell>
                                         </TableRow>

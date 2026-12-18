@@ -152,7 +152,7 @@ function ValueTable({ group, rows, onEdit }: { group: string; rows: Row[]; onEdi
                             </TableCell>
                         );
                         return (
-                            <TableRow key={r.id} className={cn('h-[52px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', !r.is_active && 'opacity-60')}>
+                            <TableRow key={r.id} onOpen={() => onEdit(r)} className={cn('h-[52px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', !r.is_active && 'opacity-60')}>
                                 {unit ? (
                                     <>
                                         <TableCell className={cell}>

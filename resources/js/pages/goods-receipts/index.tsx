@@ -202,8 +202,8 @@ export default function GoodsReceipts({
                                         {shown.map((r) => (
                                             <TableRow
                                                 key={r.id}
-                                                className="h-14 cursor-pointer border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border"
-                                                onClick={() => router.visit(`/goods-receipts/${r.id}`)}
+                                                className="h-14 border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border"
+                                                onOpen={() => router.visit(`/goods-receipts/${r.id}`)}
                                             >
                                                 <TableCell className={`${cell} text-body-strong`}>
                                                     <Link href={`/goods-receipts/${r.id}`}>{r.number}</Link>
