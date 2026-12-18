@@ -37,7 +37,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const [errors, setErrors] = useState<string[]>([]);
     const [receivedText, setReceivedText] = useState('');
     const key = useRef<string | null>(null);
-    const locked = (bill.split !== null) || Object.keys(paid).length > 0; // the first payment fixes the mode and the guests
+    const locked = mode === 'equal'; // an equal split fixes the guests; by item, guests can be added (never removed below those already counted) for lines ordered later
 
     const lines = bill.orders.flatMap((o) => o.lines);
     const guestOfPayment = Object.fromEntries(Object.entries(paid).map(([g, p]) => [p.payment_id, Number(g)]));
@@ -199,7 +199,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const stepper = (
         <div className="flex items-center gap-3">
             <span className="text-body-strong">{mode === 'equal' ? 'Parts' : 'Guests'}</span>
-            <QuantityStepper size="md" value={parts} min={2} max={10} itemLabel="guest" disabled={locked} onChange={changeParts} />
+            <QuantityStepper size="md" value={parts} min={Math.max(2, bill.split?.parts ?? 2)} max={10} itemLabel="guest" disabled={locked} onChange={changeParts} />
         </div>
     );
     const footer = (

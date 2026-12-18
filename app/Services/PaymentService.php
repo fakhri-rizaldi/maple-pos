@@ -251,7 +251,7 @@ class PaymentService
 
             return;
         }
-        $parts = $bill->split_parts ?? $split['parts'];
+        $parts = max($bill->split_parts ?? 0, $split['parts']); // guests can be added after the split started (lines ordered later), never removed
         if ($bill->type !== 'dine_in' || $bill->split_mode === 'equal') {
             throw ValidationException::withMessages(['bill' => $bill->type !== 'dine_in' ? 'Only a dine-in bill can be split' : 'This bill is split equally']);
         }

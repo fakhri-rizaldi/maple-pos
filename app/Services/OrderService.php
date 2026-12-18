@@ -126,7 +126,7 @@ class OrderService
             if ($order->status !== 'waiting') {
                 return $order;
             }
-            $bill->split_mode && throw ValidationException::withMessages(['order' => self::SPLIT_REFUSAL]);
+            $bill->split_mode === 'equal' && throw ValidationException::withMessages(['order' => self::SPLIT_REFUSAL]);
             ShiftService::assertOpen();
             $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
             // No stock check: an accept may push stock negative (race for the last portion); the kitchen is never blocked.
@@ -436,8 +436,8 @@ class OrderService
 
         // Locked so an order cannot land on a bill a payment is closing (that payment holds the bill row).
         $bill = Bill::where('table_id', $table->id)->where('status', 'open')->lockForUpdate()->first();
-        // A split fixes what the guests owe; nothing may join the bill until it is paid (new orders would strand it open or change an equal share).
-        $bill?->split_mode && throw ValidationException::withMessages(['table_id' => self::SPLIT_REFUSAL]);
+        // An equal split fixes what the guests owe, so nothing may join it; a split by item takes new lines (unassigned) until every line is paid.
+        $bill?->split_mode === 'equal' && throw ValidationException::withMessages(['table_id' => self::SPLIT_REFUSAL]);
 
         if (! $bill) {
             return self::newBill($data, $table);

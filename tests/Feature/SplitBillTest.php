@@ -242,34 +242,52 @@ function orderOn(Order $o, ?User $by = null): Order
     return OrderService::place(['type' => 'dine_in', 'table_id' => $o->bill->table_id, 'guest_name' => 'Late', 'lines' => [['menu_item_id' => test()->cupcake->id, 'qty' => 1, 'choice_ids' => []]]], $by, (string) Str::uuid());
 }
 
-it('splits by item when the table ordered more before the split: guest A pays their items, guest B the rest (the later lines too), the bill closes', function () {
+it('keeps a split by item open for new orders: guest A pays and leaves, the table orders more (unassigned), guest B pays the rest, the bill closes and the table is free', function () {
     $o = splitOrder();
-    $late = orderOn($o, $this->kasir)->lines->first(); // a later order on the same open bill; unassigned until a guest takes it
-
     guestPay($o, 1, [$o->lines[0]->id, $o->lines[2]->id], 2)->assertRedirect()->assertInertiaFlash('split_paid.closed', false);
-    guestPay($o, 2, [$o->lines[1]->id, $o->lines[3]->id, $o->lines[4]->id, $late->id], 2)->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
 
+    $late = orderOn($o, $this->kasir); // B's table orders more once the split has started
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn (Assert $p) => $p
+        ->where('open_bills.0.split.mode', 'guest')->where('open_bills.0.orders', fn ($os) => collect($os)->pluck('id')->contains($late->id)));
+    expect($late->bill_id)->toBe($o->bill_id)->and($late->lines[0]->payment_id)->toBeNull();
+
+    guestPay($o, 2, [$o->lines[1]->id, $o->lines[3]->id, $o->lines[4]->id, $late->lines[0]->id], 2)->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
     expect($o->bill->fresh()->status)->toBe('paid')->and(Payment::count())->toBe(2)->and(OrderLine::whereNull('payment_id')->count())->toBe(0);
+    $table = $o->bill->table_id;
+    expect(Bill::where('table_id', $table)->where('status', 'open')->exists())->toBeFalse();
 });
 
-it('refuses new orders on a table whose bill is being split (cashier and QR), in guest and equal mode', function (string $mode) {
+it('adds a guest after the split started when the later lines have nobody to pay them', function () {
     $o = splitOrder();
-    $mode === 'guest' ? guestPay($o, 1, [$o->lines[0]->id])->assertRedirect() : sharePay(legacyEqual($o, 2), 2)->assertRedirect();
+    guestPay($o, 1, [$o->lines[0]->id, $o->lines[1]->id, $o->lines[2]->id, $o->lines[3]->id], 2)->assertRedirect();
+    $late = orderOn($o, $this->kasir)->lines[0]; // guest 1 took four lines and left; the table orders one more
+
+    guestPay($o, 3, [$late->id], 3)->assertRedirect();
+    expect($o->bill->fresh()->split_parts)->toBe(3)->and($o->bill->fresh()->status)->toBe('open');
+    guestPay($o, 2, [$o->lines[4]->id], 2)->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
+});
+
+it('refuses new orders on a table whose bill is split equally (legacy; cashier and QR)', function () {
+    $o = legacyEqual(splitOrder(), 2);
+    sharePay($o, 2)->assertRedirect();
 
     foreach ([$this->kasir, null] as $by) {
         expect(fn () => orderOn($o, $by))->toThrow(ValidationException::class, 'being split');
     }
     expect(Order::count())->toBe(1);
-})->with(['guest' => 'guest', 'equal' => 'equal']);
+});
 
-it('refuses to accept a waiting order onto a bill that is being split', function () {
+it('refuses to accept a waiting order onto a legacy equal split, and accepts one onto a split by item', function () {
     $o = splitOrder();
     $waiting = orderOn($o); // QR-less cashier order on an unsplit bill is pending; make one waiting by hand
     $waiting->forceFill(['status' => 'waiting', 'source' => 'qr', 'accepted_by' => null, 'accepted_at' => null])->save();
-    $o->bill->forceFill(['split_mode' => 'guest', 'split_parts' => 2])->save();
+    $o->bill->forceFill(['split_mode' => 'equal', 'split_parts' => 2, 'split_total' => 1])->save();
 
     expect(fn () => OrderService::accept($waiting, $this->kasir))->toThrow(ValidationException::class, 'being split');
     expect($waiting->fresh()->status)->toBe('waiting');
+
+    $o->bill->forceFill(['split_mode' => 'guest', 'split_total' => null])->save();
+    expect(OrderService::accept($waiting, $this->kasir)->status)->toBe('pending');
 });
 
 it('refuses to start a split while a QR order waits on the bill', function () {
