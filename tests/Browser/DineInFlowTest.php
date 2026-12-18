@@ -191,3 +191,16 @@ it('keeps every menu card in line, and shows the category icon for items without
     ksort($seen);
     expect($seen)->toBe($expected);
 });
+
+it('counts the open bills on the Open bills button', function () {
+    $this->seed(DemoSeeder::class);
+    alwaysOpen();
+    $kasir = actingAsDemo('tazrin');
+    ShiftService::open($kasir, 500_000, (string) Str::uuid());
+    $item = MenuItem::firstWhere('name', 'French Fries');
+    foreach (['T1', 'T2'] as $t) {
+        OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', $t)->id, 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => $item->id, 'qty' => 1, 'choice_ids' => []]]], $kasir, (string) Str::uuid());
+    }
+
+    visit('/pos')->resize(1024, 768)->assertPresent('[aria-label="2 open bills"]')->assertNoJavaScriptErrors();
+});

@@ -137,6 +137,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const toolbar = (
         <>
             <Button variant="outline" onClick={() => setPanel('bills')}><ReceiptIcon /> Open bills</Button>
+            {open_bills.length > 0 && <Badge appearance="solid" tone="info" size="md" aria-label={`${open_bills.length} open bills`}>{open_bills.length}</Badge>}
             <Button variant="outline" onClick={() => setPanel('ready')}><CheckCircleIcon /> Ready</Button>
             <Badge appearance="solid" tone="success" size="md" aria-label={`${ready.length} ready`}>{ready.length}</Badge>
             <Button onClick={() => setPanel('incoming')}><QrIcon /> Incoming</Button>

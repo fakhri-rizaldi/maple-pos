@@ -92,7 +92,10 @@ class OrderService
                     self::deduct($order);
                 }
                 OrderUpdated::send($order);
-                self::announce($order, $cashierDineIn ? 'cook' : 'qr');
+                // A QR order only waits (it joins the bill when accepted); a cashier's takeaway Hold announces just its bill.
+                $by || self::announce($order, 'qr');
+                $cashierDineIn && self::announce($order, 'cook');
+                $by && self::announce($order, 'bill');
 
                 return $order;
             });
@@ -130,6 +133,7 @@ class OrderService
             self::deduct($order);
             OrderUpdated::send($order);
             self::announce($order, 'cook');
+            self::announce($order, 'bill');
 
             return $order;
         });
@@ -307,7 +311,14 @@ class OrderService
         $where = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway'.($bill->pickup_number ? " {$bill->pickup_number}" : '');
         $items = $order->lines->whereNull('voided_at')->sum('qty');
         $subject = ['subject' => "order:{$order->id}"];
+        // k = this order's place among the bill's orders on it (a held takeaway is not on it yet but counts as its own first).
+        $k = $what === 'bill' ? $bill->orders()->where(fn ($q) => $q->whereIn('status', ['pending', 'cooking', 'ready', 'served', 'picked_up'])->orWhere('id', $order->id))->where('id', '<=', $order->id)->count() : 0;
+        $guest = $bill->guest_name;
+        $table = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway';
         match ($what) {
+            'bill' => $k <= 1
+                ? Notify::event('bill_opened', [...$subject, 'title' => "Open bill · $table · $guest", 'detail' => "$items items"], "order:{$order->id}:bill")
+                : Notify::event('bill_items_added', [...$subject, 'title' => "Items added · $table · $guest", 'detail' => "+$items items (order $k)"], "order:{$order->id}:bill"),
             'qr' => Notify::event('qr_order_waiting', [...$subject, 'title' => "New QR order · $where", 'detail' => "{$bill->guest_name} · $items items · just now",
                 'popup_actions' => [['label' => 'View', 'url' => '/pos?panel=incoming', 'variant' => 'ghost', 'can' => 'pos.order'], ['label' => 'Accept', 'url' => "/orders/{$order->id}/accept", 'method' => 'post', 'can' => 'pos.accept_qr']]],
                 "order:{$order->id}:qr"),

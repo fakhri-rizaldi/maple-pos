@@ -267,7 +267,7 @@ it('fires the QR, ready and new-order events through the matrix', function () {
     expect(($this->rows)($this->dapur, 'order_ready'))->toHaveCount(0);
 
     // Unticked: nobody is told any more.
-    $this->actingAs($this->owner)->put('/settings/notifications', matrixPayload(['qr_order_waiting' => [], 'new_order_to_cook' => [], 'order_ready' => []]))->assertRedirect();
+    $this->actingAs($this->owner)->put('/settings/notifications', matrixPayload(['qr_order_waiting' => [], 'new_order_to_cook' => [], 'order_ready' => [], 'bill_opened' => [], 'bill_items_added' => []]))->assertRedirect();
     DB::table('notifications')->delete();
     $again = OrderService::place(['type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => 'Rina', 'lines' => [$line]], null, (string) Str::uuid());
     OrderService::accept($again, $this->kasir);
@@ -302,7 +302,7 @@ it('saves the matrix and limits in one request, validated against the registry a
     // The settings page hands the matrix, every role (custom too) and the limits to permitted users only.
     Role::create(['name' => 'Barista']);
     $this->get('/settings')->assertInertia(fn ($p) => $p->where('can.notifications', true)->where('notifications.roles', ['Owner', 'Kasir', 'Dapur', 'Barista'])->where('notifications.limits.kitchen_late_minutes', 15)
-        ->has('notifications.events', 18)->where('notifications.matrix.order_late', ['Kasir', 'Dapur']));
+        ->has('notifications.events', 20)->where('notifications.matrix.order_late', ['Kasir', 'Dapur']));
     $this->actingAs($this->kasir)->get('/settings')->assertInertia(fn ($p) => $p->where('can.notifications', false)->where('notifications', null));
 });
 
