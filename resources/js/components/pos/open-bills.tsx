@@ -3,6 +3,7 @@ import { BagIcon, ChevronDownIcon, QrIcon, ReceiptIcon } from '@/components/icon
 import { useState } from 'react';
 import { EmptyState } from '@/components/maple/empty-state';
 import { Money } from '@/components/maple/money';
+import { SearchBar } from '@/components/maple/search-bar';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { VoidDialog } from '@/components/pos/void-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -18,13 +19,18 @@ const STATUS: Record<OrderCard['status'], string> = { waiting: 'Waiting', pendin
 export function OpenBills({ bills, takeaways, open, onOpenChange, onPay }: { bills: OpenBill[]; takeaways: PaidTakeaway[]; open: boolean; onOpenChange: (open: boolean) => void; onPay: (bill: OpenBill) => void }) {
     const [expanded, setExpanded] = useState<number | null>(null);
     const [voiding, setVoiding] = useState<OrderCard | null>(null);
+    const [query, setQuery] = useState('');
     const n = bills.length;
+    const q = query.trim().toLowerCase();
+    const shown = q ? bills.filter((b) => [b.guest_name, b.table, ...b.orders.map((o) => o.pickup_number)].some((v) => v?.toLowerCase().includes(q))) : bills;
 
     return (
         <PosSheet open={open} onOpenChange={onOpenChange} width={440} title="Open bills"
             subtitle={bills.every((b) => b.type === 'dine_in') ? `${n} ${n === 1 ? 'table' : 'tables'} with an open bill` : `${n} open ${n === 1 ? 'bill' : 'bills'}`}>
+            {bills.length > 0 && <SearchBar value={query} onValueChange={setQuery} placeholder="Search name or table…" className="shrink-0" />}
             {bills.length === 0 && <EmptyState title="No open bills" description="A table gets a bill when its first order is accepted." />}
-            {bills.map((b) => (
+            {bills.length > 0 && shown.length === 0 && <EmptyState title="No open bills match" />}
+            {shown.map((b) => (
                 <div key={b.id} className="rounded-lg border bg-card">
                     <div className="flex items-center gap-3 p-3.5">
                         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-info-soft text-info">{b.type === 'takeaway' ? <BagIcon size={20} /> : <QrIcon size={20} />}</span>
