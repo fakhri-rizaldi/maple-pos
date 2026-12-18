@@ -45,7 +45,7 @@ it('records a percent bill discount applied after the item discounts', function 
     discountDialog()->click(LINE_TYPE.' [role=radio]:has-text("Rp")')->fill(LINE, '10000')
         ->click(BILL_TYPE.' [role=radio]:has-text("%")')->fill(BILL, '10')
         ->assertSeeIn('main, body', '−Rp 4.000') // 10% of the Rp 40.000 left after the item discount
-        ->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Open bills')->assertNoJavaScriptErrors();
+        ->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
 
     $payment = Payment::firstOrFail();
     expect($payment->bill_discount_type)->toBe('percent')->and($payment->bill_discount_value)->toBe(10)->and($payment->bill_discount_amount)->toBe(4_000);
