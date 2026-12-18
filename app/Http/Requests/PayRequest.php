@@ -35,6 +35,17 @@ class PayRequest extends FormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return [
+            'line_ids.*' => 'Item :position: reload the bill and try again.',
+            'line_discounts.*.line_id' => 'Discount :position: reload the bill and try again.',
+            'line_discounts.*.type' => 'Discount :position: pick percent or an amount.',
+            'line_discounts.*.value' => 'Discount :position: enter a whole number, 0 or more.',
+            'split.units.*' => 'Split item :position: enter a whole number of 1 or more.',
+        ];
+    }
+
     /** Percent ≤ 100 and a type for any non-zero value; "≤ the amount" needs the lines, so PaymentService checks it. */
     public function after(): array
     {

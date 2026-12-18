@@ -85,7 +85,7 @@ class OpnameController extends Controller
             'category' => ['required_if:scope,category', 'nullable', 'string', 'max:100'],
             'ingredient_ids' => ['required_if:scope,items', 'array', 'max:500'],
             'ingredient_ids.*' => ['integer', Rule::exists('ingredients', 'id')->where('is_active', true)],
-        ]);
+        ], ['ingredient_ids.*' => 'Ingredient :position: pick an active ingredient.']);
         $query = Ingredient::where('is_active', true);
         [$label, $ids] = match ($data['scope']) {
             'all' => ['All ingredients', $query->pluck('id')],
@@ -240,6 +240,10 @@ class OpnameController extends Controller
             'lines.*.id' => ['required', 'integer'],
             'lines.*.counted_qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'lines.*.note' => ['nullable', 'string', 'max:255'],
+        ], [
+            'lines.*.id' => 'Line :position: reload the page and try again.',
+            'lines.*.counted_qty' => 'Line :position: enter the counted quantity, 0 or more.',
+            'lines.*.note' => 'Line :position: the note is too long.',
         ]);
 
         return collect($data['lines'])->mapWithKeys(fn ($l) => [(int) $l['id'] => ['counted_qty' => $l['counted_qty'] ?? null, 'note' => $l['note'] ?? null]])->all();

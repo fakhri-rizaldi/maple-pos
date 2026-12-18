@@ -150,7 +150,7 @@ it('rejects a line whose quantity rounds to nothing in the base unit', function 
             ['ingredient_id' => $this->beef->id, 'purchase_unit_id' => $this->kg->id, 'qty' => 0.0004, 'price' => 145000],
             ['ingredient_id' => $this->beef->id, 'purchase_unit_id' => $pinch->id, 'qty' => 0.001, 'price' => 1000],
         ],
-    ]))->assertSessionHasErrors(['lines.0.qty' => 'Quantity is too small.', 'lines.1.qty' => 'Quantity is too small.']);
+    ]))->assertSessionHasErrors(['lines.0.qty' => 'Line 1: quantity is too small.', 'lines.1.qty' => 'Line 2: quantity is too small.']);
 
     expect(StockMovement::count())->toBe(0)->and($gr->fresh()->status)->toBe('draft')
         ->and($this->beef->fresh())->stock_qty->toBe(2050.0)->avg_cost->toBe(130.0);

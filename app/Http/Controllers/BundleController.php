@@ -92,6 +92,15 @@ class BundleController extends Controller
             'groups.*.options' => ['required', 'array', 'min:1', 'max:30'],
             'groups.*.options.*.menu_item_id' => $item,
             'groups.*.options.*.upcharge' => ['required', 'integer', 'min:0', 'max:100000000'],
+        ], [
+            'items.*.menu_item_id' => 'Item row :position: pick a menu item.',
+            'items.*.qty' => 'Item row :position: enter a quantity from 1 to 20.',
+            'groups.*.name' => 'Choice group :position needs a name.',
+            'groups.*.pick' => 'Choice group :position: enter how many to pick, from 1 to 10.',
+            'groups.*.options' => 'Choice group :position needs at least one option.',
+            'groups.*.options.*.menu_item_id' => 'Option :second-position in choice group :first-position: pick a menu item.',
+            'groups.*.options.*.upcharge' => 'Option :second-position in choice group :first-position: enter a whole rupiah amount.',
+            'days.*' => 'Day :position: pick a valid, unrepeated day.',
         ]);
         $validator->after(fn ($v) => ($v->getData()['items'] ?? []) === [] && ($v->getData()['groups'] ?? []) === [] && $v->errors()->add('items', 'Add at least one item or choice group.'));
 
