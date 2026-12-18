@@ -195,6 +195,20 @@ class MenuItemController extends Controller
             // A negative adjustment removes an ingredient ("No cheese"); zero would do nothing.
             'option_groups.*.choices.*.recipe.*.qty' => ['required', 'numeric', 'not_in:0', 'between:-99999999,99999999'],
             'option_groups.*.choices.*.recipe.*.unit_id' => $line('')['unit_id'],
+        ], [
+            'recipe.*.ingredient_id.distinct' => 'Recipe row :position: this ingredient is already in the recipe.',
+            'recipe.*.ingredient_id' => 'Recipe row :position: pick an ingredient.',
+            'recipe.*.qty' => 'Recipe row :position: enter a quantity above 0.',
+            'recipe.*.unit_id' => 'Recipe row :position: pick a unit.',
+            'option_groups.*.name' => 'Option :position needs a name, like "Temperature".',
+            'option_groups.*.min_select' => 'Option :position: enter a Min of 0 or more.',
+            'option_groups.*.max_select' => 'Option :position: enter a Max of 1 or more.',
+            'option_groups.*.choices' => 'Option :position needs at least one choice.',
+            'option_groups.*.choices.*.name' => 'Choice :second-position in option :first-position needs a name.',
+            'option_groups.*.choices.*.price_delta' => 'Choice :second-position in option :first-position: enter a whole rupiah amount.',
+            'option_groups.*.choices.*.recipe.*.ingredient_id' => 'Choice :second-position in option :first-position, row :third-position: pick an ingredient.',
+            'option_groups.*.choices.*.recipe.*.qty' => 'Choice :second-position in option :first-position, row :third-position: enter a quantity other than 0.',
+            'option_groups.*.choices.*.recipe.*.unit_id' => 'Choice :second-position in option :first-position, row :third-position: pick a unit.',
         ]);
 
         $validator->after(function (Validator $v) {
@@ -203,10 +217,10 @@ class MenuItemController extends Controller
             foreach ($data['option_groups'] ?? [] as $g => $group) {
                 $count = count($group['choices'] ?? []);
                 if (is_numeric($group['min_select'] ?? null) && is_numeric($group['max_select'] ?? null) && $group['min_select'] > $group['max_select']) {
-                    $v->errors()->add("option_groups.$g.min_select", 'Minimum cannot be more than the maximum.');
+                    $v->errors()->add("option_groups.$g.min_select", 'Option '.($g + 1).": Max can't be smaller than Min.");
                 }
                 if (is_numeric($group['max_select'] ?? null) && $group['max_select'] > $count) {
-                    $v->errors()->add("option_groups.$g.max_select", 'Maximum cannot be more than the number of choices.');
+                    $v->errors()->add("option_groups.$g.max_select", 'Option '.($g + 1).": Max can't be more than the number of choices.");
                 }
                 foreach ($group['choices'] ?? [] as $c => $choice) {
                     $this->checkUnits($v, $choice['recipe'] ?? [], "option_groups.$g.choices.$c.recipe");

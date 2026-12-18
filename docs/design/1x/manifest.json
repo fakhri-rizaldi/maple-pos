@@ -972,6 +972,42 @@
     245,
     220,
     322
+   ],
+   [
+    564,
+    172,
+    166,
+    44
+   ],
+   [
+    564,
+    218,
+    166,
+    44
+   ],
+   [
+    564,
+    264,
+    166,
+    44
+   ],
+   [
+    564,
+    350,
+    166,
+    44
+   ],
+   [
+    560,
+    150,
+    170,
+    20
+   ],
+   [
+    356,
+    530,
+    484,
+    34
    ]
   ],
   "threshold": 0.01,
@@ -988,7 +1024,13 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature",
-   "pos| Cash tile and the amount/change block it reveals: user-approved deviation: Cash preselected (2026-12-13)"
+   "pos| Cash tile and the amount/change block it reveals: user-approved deviation: Cash preselected (2026-12-13)",
+   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
+   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
+   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
+   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
+   "R2 #16: Rp/% toggle (CEO request): wider Discount column header",
+   "R2 #16: Rp/% toggle (CEO request): hint no longer tells to type %"
   ]
  },
  "pos-split-by-item": {

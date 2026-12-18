@@ -187,6 +187,10 @@ class GoodsReceiptController extends Controller
             'lines.*.price' => ['required', 'integer', 'min:0', 'max:'.self::MAX_MONEY],
         ] + ($posting ? ['idempotency_key' => ['required', 'uuid', Rule::unique('goods_receipts')->ignore($gr->id)]] : []), [
             'lines.required' => 'Add at least one line.',
+            'lines.*.ingredient_id' => 'Line :position: pick an ingredient.',
+            'lines.*.purchase_unit_id' => 'Line :position: pick a purchase unit.',
+            'lines.*.qty' => 'Line :position: enter a quantity above 0.',
+            'lines.*.price' => 'Line :position: enter the price.',
         ]);
 
         $validator->after(function (Validator $v) {
@@ -199,12 +203,12 @@ class GoodsReceiptController extends Controller
             foreach ($lines as $n => $line) {
                 $unit = $units[$line['purchase_unit_id']] ?? null;
                 if (! $unit || $unit->ingredient_id !== (int) $line['ingredient_id']) {
-                    $v->errors()->add("lines.$n.purchase_unit_id", 'Pick a purchase unit of this ingredient.');
+                    $v->errors()->add("lines.$n.purchase_unit_id", 'Line '.($n + 1).': pick a purchase unit of this ingredient.');
                 } elseif (round($line['qty'] * $line['price']) > self::MAX_MONEY || $line['qty'] * $unit->contains_qty >= 1e11) {
-                    $v->errors()->add("lines.$n.qty", 'Quantity is too large.');
+                    $v->errors()->add("lines.$n.qty", 'Line '.($n + 1).': quantity is too large.');
                 } elseif (round(round((float) $line['qty'], 3) * $unit->contains_qty, 3) < 0.001) {
                     // Same rounding as save(): a line that adds nothing would break the average cost.
-                    $v->errors()->add("lines.$n.qty", 'Quantity is too small.');
+                    $v->errors()->add("lines.$n.qty", 'Line '.($n + 1).': quantity is too small.');
                 }
                 $total += round(round((float) $line['qty'], 3) * $line['price']);
             }

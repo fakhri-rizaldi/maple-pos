@@ -78,7 +78,9 @@ const GROUPS: [string, string, [string, string, string][]][] = [
 
 /** Settings › Insights: the parameters of the calculations. One Save sends them all; the server checks every limit. */
 export function InsightsSection({ data }: { data: InsightsSettings }) {
-    const form = useForm<Values>(data.values);
+    const form = useForm<Values>(
+        Object.fromEntries(Object.entries(data.values).map(([g, v]) => [g, Object.fromEntries(Object.entries(v).map(([n, x]) => [n, x === 0 && data.fields[`${g}.${n}`].default === 0 ? '' : x]))])),
+    );
     const errors = form.errors as Record<string, string | undefined>;
     const put = (key: string, value: Value) => {
         const [group, name] = key.split('.');
@@ -123,6 +125,7 @@ export function InsightsSection({ data }: { data: InsightsSettings }) {
                 label={label}
                 helper={`${helper} (${min === null ? `up to ${max}` : `${min}\u2060–\u2060${max}`})`}
                 error={errors[key]}
+                placeholder={String(data.fields[key].default)}
                 value={String(value)}
                 onChange={(e) => put(key, e.target.value)}
             />
@@ -134,6 +137,8 @@ export function InsightsSection({ data }: { data: InsightsSettings }) {
             noValidate // the limits are checked by the server, which words them per field
             onSubmit={(e) => {
                 e.preventDefault();
+                // An empty number field means its default; the server still checks every limit.
+                form.transform((d) => Object.fromEntries(Object.entries(d).map(([g, v]) => [g, Object.fromEntries(Object.entries(v).map(([n, x]) => [n, x === '' && typeof data.fields[`${g}.${n}`].default === 'number' ? data.fields[`${g}.${n}`].default : x]))])));
                 form.put('/settings/insights', { preserveScroll: true, onError: () => toast.error('Not saved: check the fields in red') });
             }}
             className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl bg-card p-6 shadow-e1"

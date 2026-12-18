@@ -1,3 +1,4 @@
+import { blankZero, orDefault } from '@/lib/numeric';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, CheckIcon, DatabaseIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { useEffect, useState } from 'react';
@@ -276,7 +277,7 @@ function IngredientSheet({
         category: ingredient?.category ?? '',
         base_unit_id: ingredient?.base_unit_id ?? bases[0]?.id,
         yield_pct: ingredient?.yield_pct ?? 100,
-        min_stock: ingredient?.min_stock ?? 0,
+        min_stock: blankZero(ingredient?.min_stock) as number | string,
         supplier_id: ingredient?.supplier_id ?? (null as number | null),
         lead_time_days: ingredient?.lead_time_days ?? (null as number | null),
         buy_every_days: ingredient?.buy_every_days ?? (7 as number | string),
@@ -310,6 +311,7 @@ function IngredientSheet({
                 onSubmit={(e) => {
                     e.preventDefault();
                     const options = { preserveScroll: true, onSuccess: onClose };
+                    form.transform((d) => ({ ...d, min_stock: orDefault(d.min_stock, 0) }));
                     if (ingredient) form.put(`/ingredients/${ingredient.id}`, options);
                     else form.post('/ingredients', options);
                 }}
@@ -354,7 +356,8 @@ function IngredientSheet({
                                 label="Min stock"
                                 value={form.data.min_stock}
                                 format={(v) => `${num(v)} ${unit}`}
-                                onValue={(v) => form.setData('min_stock', v as unknown as number)}
+                                placeholder="0"
+                                onValue={(v) => form.setData('min_stock', v)}
                                 error={form.errors.min_stock}
                             />
                         </div>

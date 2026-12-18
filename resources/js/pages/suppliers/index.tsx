@@ -1,3 +1,4 @@
+import { orDefault } from '@/lib/numeric';
 import { Head, router, useForm } from '@inertiajs/react';
 import { ArrowRightIcon, CheckIcon, ChatIcon, EditIcon, InfoIcon, PlusIcon } from '@/components/icons';
 import { useState } from 'react';
@@ -220,7 +221,7 @@ function SupplierSheet({ supplier, today, terms, onClose }: { supplier: Row | nu
         contact_name: supplier?.contact_name ?? '',
         phone: supplier?.phone ?? '',
         payment_terms: supplier?.payment_terms ?? '',
-        lead_time_days: supplier?.lead_time_days ?? (1 as number | string),
+        lead_time_days: (supplier?.lead_time_days ?? '') as number | string,
         delivery_days: supplier?.delivery_days ?? ([] as string[]),
         note: supplier?.note ?? '',
         is_active: supplier?.is_active ?? true,
@@ -240,6 +241,7 @@ function SupplierSheet({ supplier, today, terms, onClose }: { supplier: Row | nu
                 onSubmit={(e) => {
                     e.preventDefault();
                     const options = { preserveScroll: true, onSuccess: onClose };
+                    form.transform((d) => ({ ...d, lead_time_days: orDefault(d.lead_time_days, 1) }));
                     if (supplier) form.put(`/suppliers/${supplier.id}`, options);
                     else form.post('/suppliers', options);
                 }}
@@ -261,7 +263,7 @@ function SupplierSheet({ supplier, today, terms, onClose }: { supplier: Row | nu
                             <ParameterSelect id="supplier-payment" label="Payment" optional value={form.data.payment_terms} options={terms} onChange={(v) => form.setData('payment_terms', v)} error={form.errors.payment_terms} />
                         </div>
                         <div className="w-[100px] shrink-0">
-                            <FormattedInput label="Lead time" value={form.data.lead_time_days} format={days} onValue={(v) => form.setData('lead_time_days', v)} error={form.errors.lead_time_days} />
+                            <FormattedInput label="Lead time" value={form.data.lead_time_days} format={days} placeholder="1" onValue={(v) => form.setData('lead_time_days', v)} error={form.errors.lead_time_days} />
                         </div>
                     </div>
                     <div className="flex flex-col gap-1.5">

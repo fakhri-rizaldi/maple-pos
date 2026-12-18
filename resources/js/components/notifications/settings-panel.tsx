@@ -1,3 +1,4 @@
+import { blankZero, orDefault } from '@/lib/numeric';
 import { useForm } from '@inertiajs/react';
 import { CheckIcon } from '@/components/icons';
 import { FormattedInput } from '@/components/maple/formatted-input';
@@ -23,7 +24,10 @@ const LIMITS = [
 
 /** Settings › Notifications (design p.32): who gets what, the fixed How, and the limits. One Save sends the whole matrix. */
 export function NotificationsPanel({ data }: { data: NotificationSettings }) {
-    const form = useForm({ matrix: data.matrix, ...data.limits });
+    const form = useForm<{ matrix: typeof data.matrix } & { [K in keyof typeof data.limits]: number | string }>({
+        matrix: data.matrix,
+        ...(Object.fromEntries(Object.entries(data.limits).map(([k, v]) => [k, blankZero(v)])) as { [K in keyof typeof data.limits]: string }),
+    });
     const groups = [...new Set(data.events.map((e) => e.group))];
     const toggle = (event: string, role: string, on: boolean) =>
         form.setData('matrix', { ...form.data.matrix, [event]: on ? [...form.data.matrix[event], role] : form.data.matrix[event].filter((r) => r !== role) });
@@ -33,6 +37,7 @@ export function NotificationsPanel({ data }: { data: NotificationSettings }) {
         <form
             onSubmit={(e) => {
                 e.preventDefault();
+                form.transform((d) => ({ ...d, ...Object.fromEntries(LIMITS.map(([k]) => [k, orDefault(d[k], 0)])) }));
                 form.put('/settings/notifications', { preserveScroll: true });
             }}
             className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl bg-card p-6 shadow-e1"
@@ -93,7 +98,7 @@ export function NotificationsPanel({ data }: { data: NotificationSettings }) {
                 <h3 className="text-body-strong">Limits</h3>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {LIMITS.map(([key, label, format]) => (
-                        <FormattedInput key={key} label={label} value={form.data[key]} format={format} error={errors[key]} onValue={(raw) => form.setData(key, raw === '' ? ('' as unknown as number) : Number(raw.replace(/\D/g, '')))} />
+                        <FormattedInput key={key} label={label} value={form.data[key]} format={format} placeholder="0" error={errors[key]} onValue={(raw) => form.setData(key, raw === '' ? ('' as unknown as number) : Number(raw.replace(/\D/g, '')))} />
                     ))}
                 </div>
             </section>

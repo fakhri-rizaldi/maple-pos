@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { blankZero, orDefault } from '@/lib/numeric';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
@@ -43,6 +44,8 @@ type S = {
 } & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
 type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
 
+/** Saved 0 shows empty with a 0 placeholder; empty is sent as 0. */
+const RATES = ['service_rate'] as string[];
 /** The receipt content checks, in the design's two columns (top to bottom, left then right). */
 const CHECKS = [['logo', 'Logo'], ['address', 'Address'], ['contact', 'Phone and Instagram'], ['cashier', 'Cashier name'], ['table', 'Table and guest name'], ['tax', 'Tax breakdown'], ['wifi', 'Wi-Fi name and password'], ['qr', 'QR for feedback']] as const;
 
@@ -124,14 +127,14 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
     const [active, setActive] = useState(() => sections.find((s) => s.id === new URLSearchParams(window.location.search).get('section'))?.id ?? sections[0].id);
     const { logo_url, mark_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
-    const form = useForm<Record<string, string | number | boolean | number[] | File | null>>({ ...values, logo: null, mark_logo: null, _method: 'put' } as Record<string, string | number | boolean | number[] | File | null>);
+    const form = useForm<Record<string, string | number | boolean | number[] | File | null>>({ ...values, ...(Object.fromEntries(RATES.filter((k) => k in values).map((k) => [k, blankZero(values[k as 'tax_rate'])]))), logo: null, mark_logo: null, _method: 'put' } as Record<string, string | number | boolean | number[] | File | null>);
     const [previews, setPreviews] = useState<{ logo?: string; mark_logo?: string }>({});
     const section = sections.find((s) => s.id === active);
     const text = (key: Key, label: string, props: React.ComponentProps<typeof Input> = {}) => (
         <Input label={label} value={String(form.data[key] ?? '')} onChange={(e) => form.setData(key, e.target.value)} error={form.errors[key]} {...props} />
     );
     const number = (key: Key, label: string, props: React.ComponentProps<typeof Input> = {}) =>
-        text(key, label, { type: 'number', inputMode: 'decimal', onChange: (e) => form.setData(key, e.target.value === '' ? '' : Number(e.target.value)), ...props });
+        text(key, label, { type: 'number', inputMode: 'decimal', ...(RATES.includes(key) && { placeholder: '0' }), onChange: (e) => { form.clearErrors(key); form.setData(key, e.target.value === '' ? '' : Number(e.target.value)); }, ...props });
     const choice = (key: Key, label: string, options: number[], unit: string) => (
         <Field id={key} label={label} error={form.errors[key]}>
             <Select value={String(form.data[key])} onValueChange={(v) => form.setData(key, Number(v))}>
@@ -195,6 +198,8 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                     {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : active === 'banner' && banner ? <BannerSection data={banner} /> : active === 'insights' && insights ? <InsightsSection data={insights} /> : <form
                         onSubmit={(e) => {
                             e.preventDefault();
+                            if ('tax_rate' in form.data && form.data.tax_rate === '') return form.setError('tax_rate', 'Enter the tax rate, or 0');
+                            form.transform((d) => ({ ...d, ...Object.fromEntries(RATES.filter((k) => k in d).map((k) => [k, orDefault(d[k] as number | string, 0)])) }));
                             form.post('/settings', {
                                 forceFormData: true,
                                 preserveScroll: true,

@@ -133,7 +133,7 @@ it('shows QRIS and Debit as disabled methods next to Cash, with and without disc
     OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2, 'choice_ids' => []], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1, 'choice_ids' => []]]], $tazrin, (string) Str::uuid());
 
     $page = visit('/pos')->resize(1024, 768)->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->assertSee('Payment method');
-    $radios = "[...document.querySelectorAll('[role=dialog] [role=radio]')]";
+    $radios = "[...document.querySelectorAll('[role=dialog] [aria-label=\\'Payment method\\'] [role=radio]')]"; // R2 #16: the discount fields hold Rp / % radios too
     $page->assertScript("$radios.map((r) => r.textContent.trim().match(/QRIS|Cash|Debit/)[0] + (r.disabled ? ' off' : ' on')).join() === 'QRIS off,Cash on,Debit off'")
         // The pay button stays reachable without scrolling on a landscape tablet.
         ->assertScript("(() => { const d = document.querySelector('[role=dialog]'); return d.scrollHeight <= d.clientHeight + 1; })()");
