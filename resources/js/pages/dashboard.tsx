@@ -1,11 +1,10 @@
 import { Head, router, usePage } from "@inertiajs/react";
-import { ArrowDownIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CartIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
 import { BannerCarousel, fallbackSlide, type BannerOptions, type SlideView } from "@/components/banner/banner-view";
 import { CashInput, ClockInDialog } from "@/components/maple/clock-in-dialog";
 import { Money } from "@/components/maple/money";
-import { StatCard } from "@/components/maple/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,18 +67,6 @@ const clock = (iso: string) =>
 /** Rupiah text box: digits only, shown with dot grouping; the value stays an integer. */
 const AGO_TONE = { served: "success", picked_up: "success", ready: "success", cooking: "warning", pending: "info", waiting: "neutral", rejected: "danger", voided: "danger" } as const;
 const AGO_LABEL: Record<string, string> = { served: "Completed", picked_up: "Completed", ready: "Ready", cooking: "Cooking", pending: "Pending", waiting: "Waiting", rejected: "Cancelled", voided: "Cancelled" };
-
-/** Vs-yesterday trend next to a figure; null (no sales yesterday) draws nothing. */
-function Trend({ pct }: { pct: number | null }) {
-    if (pct === null) return null;
-    const tone = pct > 0 ? "text-success" : pct < 0 ? "text-destructive" : "text-muted-foreground";
-    return (
-        <span className={cn("inline-flex items-center gap-0.5 text-overline font-medium", tone)} aria-label={`${pct}% vs yesterday`}>
-            {pct !== 0 && (pct > 0 ? <ArrowUpIcon size={12} className="stroke-[2.4]" /> : <ArrowDownIcon size={12} className="stroke-[2.4]" />)}
-            {Math.abs(pct)}%
-        </span>
-    );
-}
 
 /** "Rp 8,4 jt" for millions (the design's short form), full rupiah below 100 rb. */
 const jt = (n: number) => (n >= 100_000 ? `Rp ${(n / 1e6).toFixed(1).replace(".", ",")} jt` : formatRupiah(n));
@@ -292,8 +279,6 @@ export default function Dashboard({ now: serverNow, banner, stats, kitchen, sale
                 </div>
 
                 <div className="flex flex-col gap-4 xl:flex-row">
-                    <StatCard className="xl:w-[280px]" label="Total Orders" value={stats.orders.value} tone="maple" icon={<CartIcon />} helper={<Trend pct={stats.orders.change_pct} />} />
-                    {stats.revenue && <StatCard className="xl:w-[280px]" label="Total Revenue" value={<Money amount={stats.revenue.value} />} tone="orange" icon={<WalletIcon />} helper={<Trend pct={stats.revenue.change_pct} />} />}
                     <KitchenStrip kitchen={kitchen} />
                 </div>
             </div>

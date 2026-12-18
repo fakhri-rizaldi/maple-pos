@@ -138,6 +138,12 @@
     177,
     466,
     253
+   ],
+   [
+    274,
+    850,
+    1136,
+    95
    ]
   ],
   "threshold": 0.01,
@@ -151,7 +157,8 @@
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
    "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
    "cash shift status and button (user-approved revision 2026-12-16: \"Start shift\" instead of \"Clock In\", which is the attendance button)",
-   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared"
+   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared",
+   "R1 #1: bottom cards removed by CEO decision; the kitchen strip alone fills the row"
   ]
  },
  "dashboard-shift-active": {
@@ -224,6 +231,12 @@
     177,
     466,
     253
+   ],
+   [
+    274,
+    850,
+    1136,
+    95
    ]
   ],
   "threshold": 0.01,
@@ -237,7 +250,8 @@
    "user avatar photo (no avatar feature; initials shown)",
    "Today's Overview line chart plot (user-approved revision: shadcn charts (2026-12-15))",
    "Sales by hour bar chart plot (user-approved revision: shadcn charts (2026-12-15); fills card height, track per hour)",
-   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared"
+   "banner art (owner's revision 2026-12-17): a drawn graphic instead of the biryani photo; the words, button and their place stay compared",
+   "R1 #1: bottom cards removed by CEO decision; the kitchen strip alone fills the row"
   ]
  },
  "pos-order-at-cashier": {
@@ -6119,6 +6133,12 @@
     177,
     414,
     253
+   ],
+   [
+    274,
+    850,
+    1136,
+    95
    ]
   ],
   "threshold": 0.01,
@@ -6155,7 +6175,8 @@
    "Total Orders figure: the design frame shows a busy day's 12.5K, the seeded dashboard shows its sample",
    "Total Revenue figure: the design frame shows Rp 152 jt, the seeded dashboard shows its sample",
    "Sales by hour bars and hour labels spilling below the card: the test harness's 76px header offset (Fidelity::assertMatches) pushes the chart past its fixed-height card; once the bars are filled they show",
-   "banner art left of the bell panel (owner's revision 2026-12-17), as dashboard-shift-active"
+   "banner art left of the bell panel (owner's revision 2026-12-17), as dashboard-shift-active",
+   "R1 #1: bottom cards removed by CEO decision; the kitchen strip alone fills the row (behind the panel, as dashboard-shift-active)"
   ]
  },
  "notifications-cashier-popups": {
