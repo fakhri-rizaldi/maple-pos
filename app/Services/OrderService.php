@@ -311,8 +311,8 @@ class OrderService
         $where = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway'.($bill->pickup_number ? " {$bill->pickup_number}" : '');
         $items = $order->lines->whereNull('voided_at')->sum('qty');
         $subject = ['subject' => "order:{$order->id}"];
-        // k = this order's place among the bill's orders on it (a held takeaway is not on it yet but counts as its own first).
-        $k = $what === 'bill' ? $bill->orders()->where(fn ($q) => $q->whereIn('status', ['pending', 'cooking', 'ready', 'served', 'picked_up'])->orWhere('id', $order->id))->where('id', '<=', $order->id)->count() : 0;
+        // k = this order's place among the bill's orders on it, in the order they joined (a held takeaway is not on it yet, so it is its own first).
+        $k = $what === 'bill' ? $bill->orders()->whereIn('status', ['pending', 'cooking', 'ready', 'served', 'picked_up'])->where('id', '!=', $order->id)->count() + 1 : 0;
         $guest = $bill->guest_name;
         $table = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway';
         match ($what) {

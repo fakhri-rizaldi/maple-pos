@@ -56,3 +56,15 @@ it('announces a takeaway Hold as an open bill and not as a QR order', function (
     expect(($this->rows)('bill_opened'))->not->toBeEmpty()->and(($this->rows)('qr_order_waiting'))->toHaveCount(0)
         ->and(($this->data)(($this->rows)('bill_opened')->first())['title'])->toBe('Open bill · Takeaway · Rina');
 });
+
+it('numbers QR orders by the order they are accepted in, not by id', function () {
+    $this->actingAs($this->kasir);
+    $a = ($this->place)('dine_in', null);
+    $b = ($this->place)('dine_in', null);
+    OrderService::accept($b, $this->kasir);
+    expect(($this->rows)('bill_opened'))->not->toBeEmpty();
+
+    OrderService::accept($a, $this->kasir);
+    expect(($this->rows)('bill_opened')->pluck('data')->unique())->toHaveCount(1)
+        ->and(($this->data)(($this->rows)('bill_items_added')->first())['detail'])->toBe('+2 items (order 2)');
+});
