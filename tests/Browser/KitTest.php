@@ -35,3 +35,13 @@ it('clears a filled PIN cell when the key press is not reported as Backspace', f
         ->assertSee('PIN value: 12456')
         ->assertNoJavascriptErrors();
 });
+
+it('slides the segmented toggle by click and arrow keys', function () {
+    visit('/dev/kit')
+        ->assertAttribute('[aria-label="Discount unit"] [role=radio]:first-of-type', 'aria-checked', 'true')
+        ->click('[aria-label="Discount unit"] [role=radio]:last-of-type')
+        ->assertAttribute('[aria-label="Discount unit"] [role=radio]:last-of-type', 'aria-checked', 'true')
+        ->keys('[aria-label="Discount unit"] [role=radio]:last-of-type', 'ArrowLeft')
+        ->assertAttribute('[aria-label="Discount unit"] [role=radio]:first-of-type', 'aria-checked', 'true')
+        ->assertNoJavascriptErrors();
+});

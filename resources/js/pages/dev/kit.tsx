@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { RadioGroup } from '@/components/ui/radio-group';
+import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
@@ -59,6 +60,7 @@ export default function Kit() {
     const [page, setPage] = React.useState(3);
     const [photo, setPhoto] = React.useState<string>();
     const [radio, setRadio] = React.useState('dine-in');
+    const [unit, setUnit] = React.useState<'rp' | '%'>('rp');
 
     if (KitSet) return <KitSet />;
 
@@ -191,6 +193,18 @@ export default function Kit() {
                     <Section title="Stat card">
                         <StatCard label="Total orders" value="128" helper="+12%" icon={<BagIcon />} className="w-64" />
                         <StatCard label="Revenue" value={formatRupiah(2480000)} tone="orange" icon={<SoupIcon />} className="w-72" />
+                    </Section>
+
+                    <Section title="Segmented toggle">
+                        <SegmentedToggle
+                            aria-label="Discount unit"
+                            value={unit}
+                            onValueChange={setUnit}
+                            options={[
+                                { value: 'rp', label: 'Rp' },
+                                { value: '%', label: '%' },
+                            ]}
+                        />
                     </Section>
 
                     <Section title="Tabs">
