@@ -7,16 +7,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
-import { clock, qty, STATUS, type OpnameHead } from '@/lib/opname';
+import { clock, qty, signed, STATUS, type OpnameHead } from '@/lib/opname';
 import { cn } from '@/lib/utils';
 
-type Line = { id: number; ingredient: string; unit: string; hint: string | null; counted: number | null; note: string | null };
+type Line = { id: number; ingredient: string; unit: string; hint: string | null; system: number; counted: number | null; note: string | null };
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
-const COLS = [undefined, 170, 80, 190, 240, 56];
+const COLS = [undefined, 80, 130, 170, 140, 240];
 
-/** Blind count: the server sends no system quantity, so nothing here can show one. */
 export default function Count({ opname, lines, editable }: { opname: OpnameHead; lines: Line[]; editable: boolean }) {
     const form = useForm({ lines: lines.map((l) => ({ id: l.id, counted_qty: l.counted === null ? '' : String(l.counted), note: l.note ?? '' })) });
     const [tab, setTab] = useState('all');
@@ -28,6 +27,10 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
     const done = (id: number) => state(id).counted_qty !== '';
     const counted = lines.filter((l) => done(l.id)).length;
     const shown = lines.filter((l) => (tab === 'all' || (tab === 'counted') === done(l.id)) && l.ingredient.toLowerCase().includes(query.toLowerCase()));
+    const diff = (l: Line) => {
+        const c = editable ? state(l.id).counted_qty : l.counted === null ? '' : String(l.counted);
+        return c === '' || !Number.isFinite(Number(c)) ? 0 : Math.round((Number(c) - l.system) * 1000) / 1000;
+    };
     const [label, tone] = STATUS[opname.status];
     const errors = form.errors as Record<string, string>;
 
@@ -41,7 +44,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                             {opname.number} · {opname.title}
                         </h1>
                         <p className="text-body text-muted-foreground">
-                            {editable ? 'Blind count: system quantities stay hidden until you submit' : 'Counted values only: system quantities are for the approver'} · started {clock(opname.started_at)} by {opname.by}
+                            {editable ? "Count what's on the shelf. Leave a row empty if it matches the system. · " : ''}started {clock(opname.started_at)} by {opname.by}
                         </p>
                     </div>
                     {editable && (
@@ -97,26 +100,30 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                             </colgroup>
                             <TableHeader>
                                 <TableRow>
-                                    {['Ingredient', 'Counted', 'Unit', 'Purchase unit', 'Note'].map((h) => (
+                                    {['Ingredient', 'Unit', 'System', 'Counted', 'Difference', 'Note'].map((h) => (
                                         <TableHead key={h} className={cell}>
                                             {h}
                                         </TableHead>
                                     ))}
-                                    <TableHead className={cell}>
-                                        <span className="sr-only">Done</span>
-                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {shown.map((l) => (
                                     <TableRow key={l.id} className={cn('h-14 border-t-0 [&>td]:border-b [&>td]:border-border', active === l.id ? 'bg-accent' : 'hover:bg-secondary')}>
-                                        <TableCell className={`${cell} text-body-strong`}>{l.ingredient}</TableCell>
+                                        <TableCell className={cell}>
+                                            <div className="flex flex-col">
+                                                <span className="text-body-strong">{l.ingredient}</span>
+                                                {l.hint && <span className="text-caption text-muted-foreground">{l.hint}</span>}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className={`${cell} text-subtle-foreground`}>{l.unit}</TableCell>
+                                        <TableCell className={`${cell} text-subtle-foreground`}>{qty(l.system)}</TableCell>
                                         <TableCell className={cell}>
                                             {editable ? (
                                                 <FormattedInput
                                                     aria-label={`Counted ${l.ingredient}`}
                                                     className="h-9 w-[150px] text-body-strong placeholder:font-normal"
-                                                    placeholder="Count"
+                                                    placeholder={qty(l.system)}
                                                     value={state(l.id).counted_qty}
                                                     format={qty}
                                                     onValue={(v) => set(l.id, { counted_qty: v })}
@@ -128,8 +135,9 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                                 <span className="text-body-strong">{l.counted === null ? '—' : qty(l.counted)}</span>
                                             )}
                                         </TableCell>
-                                        <TableCell className={`${cell} text-subtle-foreground`}>{l.unit}</TableCell>
-                                        <TableCell className={`${cell} text-caption text-muted-foreground`}>{l.hint ?? ''}</TableCell>
+                                        <TableCell className={`${cell} text-body-strong ${diff(l) > 0 ? 'text-success' : diff(l) < 0 ? 'text-destructive' : 'text-subtle-foreground'}`}>
+                                            {diff(l) === 0 ? '0' : signed(diff(l), qty)}
+                                        </TableCell>
                                         <TableCell className={cell}>
                                             {editable ? (
                                                 <input
@@ -146,7 +154,6 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                                 <span className="text-caption text-muted-foreground">{l.note || '—'}</span>
                                             )}
                                         </TableCell>
-                                        <TableCell className={`${cell} text-right`}>{done(l.id) && <CheckIcon size={16} className="ml-auto text-success" aria-label="Counted" />}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

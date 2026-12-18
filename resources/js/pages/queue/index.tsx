@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { outletBrand } from '@/lib/outlet';
 import { cn } from '@/lib/utils';
 
-type Props = { outlet: { name: string; logo_url: string | null }; preparing: string[]; ready: string[]; just_ready: string | null; now: string };
+type Entry = { label: string; kind: 'table' | 'takeaway' };
+type Props = { outlet: { name: string; logo_url: string | null }; preparing: Entry[]; ready: Entry[]; just_ready: Entry | null; now: string };
 const reload = () => router.reload({ only: ['preparing', 'ready', 'just_ready'] });
 const zone = 'Asia/Jakarta';
 
@@ -71,7 +72,7 @@ export default function Queue({ outlet, preparing, ready, just_ready, now: serve
 
 const TONE = { warning: { icon: ClockIcon, tile: 'bg-warning-soft text-warning' }, success: { icon: CheckCircleIcon, tile: 'bg-success-soft text-success' } };
 
-function Board({ title, subtitle, tone, numbers, justReady }: { title: string; subtitle: string; tone: keyof typeof TONE; numbers: string[]; justReady?: string | null }) {
+function Board({ title, subtitle, tone, numbers, justReady }: { title: string; subtitle: string; tone: keyof typeof TONE; numbers: Entry[]; justReady?: Entry | null }) {
     const Icon = TONE[tone].icon;
 
     return (
@@ -87,12 +88,12 @@ function Board({ title, subtitle, tone, numbers, justReady }: { title: string; s
             <hr className="border-border" />
             <ul className="flex flex-wrap gap-5">
                 {numbers.map((n) => {
-                    const hot = n === justReady;
+                    const hot = n.kind === justReady?.kind && n.label === justReady.label;
 
                     return (
-                        <li key={n} className={cn('flex h-[120px] w-64 flex-col items-center justify-center gap-1 rounded-[20px]', hot ? 'bg-success text-primary-foreground shadow-e2' : TONE[tone].tile)}>
-                            <span className="text-[44px] leading-[1.5] font-bold tracking-[-0.02em]">{n}</span>
-                            <span className={cn('text-[16px] font-medium', hot ? 'text-primary-foreground' : 'text-subtle-foreground')}>{hot ? 'Just ready' : 'Takeaway'}</span>
+                        <li key={`${n.kind}:${n.label}`} className={cn('flex h-[120px] w-64 flex-col items-center justify-center gap-1 rounded-[20px]', hot ? 'bg-success text-primary-foreground shadow-e2' : TONE[tone].tile)}>
+                            <span className="text-[44px] leading-[1.5] font-bold tracking-[-0.02em]">{n.label}</span>
+                            <span className={cn('text-[16px] font-medium', hot ? 'text-primary-foreground' : 'text-subtle-foreground')}>{hot ? 'Just ready' : n.kind === 'table' ? 'Table' : 'Takeaway'}</span>
                         </li>
                     );
                 })}

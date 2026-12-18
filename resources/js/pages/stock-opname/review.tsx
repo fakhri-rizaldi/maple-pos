@@ -10,8 +10,8 @@ import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
 import { qty, signed, STATUS, type OpnameHead } from '@/lib/opname';
 
-type Line = { id: number; ingredient: string; unit: string; system: number; counted: number | null; difference: number; value: number; reason: string | null; note: string | null };
-type Stats = { items: number; differences: number; net: number; stock_value: number; accuracy: number };
+type Line = { id: number; ingredient: string; unit: string; system: number; counted: number | null; difference: number; value: number; left_empty: boolean; reason: string | null; note: string | null };
+type Stats = { items: number; left_empty: number; differences: number; net: number; stock_value: number; accuracy: number };
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
 const ZONE = 'Asia/Jakarta';
@@ -66,15 +66,20 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                 </div>
 
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
-                    <Tabs
-                        label="Filter"
-                        value={tab}
-                        onValueChange={setTab}
-                        items={[
-                            { value: 'diff', label: `With difference ${stats.differences}` },
-                            { value: 'all', label: `All ${stats.items}` },
-                        ]}
-                    />
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Tabs
+                            label="Filter"
+                            value={tab}
+                            onValueChange={setTab}
+                            items={[
+                                { value: 'diff', label: `With difference ${stats.differences}` },
+                                { value: 'all', label: `All ${stats.items}` },
+                            ]}
+                        />
+                        <p className="ml-auto text-body-sm text-muted-foreground">
+                            {stats.items - stats.left_empty} counted, {stats.left_empty} left empty (taken as system)
+                        </p>
+                    </div>
                     {Object.values(errors).length > 0 && <p className="text-body-sm text-destructive">{errors.opname ?? 'Pick a reason for every difference.'}</p>}
                     <div className="overflow-hidden rounded-md border border-border">
                         <Table style={minTableWidth(COLS, 160)} className="table-fixed border-separate border-spacing-0">
@@ -101,6 +106,11 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                                         </TableCell>
                                         <TableCell className={`${cell} text-body-strong`}>
                                             {l.counted === null ? '—' : `${qty(l.counted)} ${l.unit}`}
+                                            {l.left_empty && (
+                                                <Badge tone="neutral" className="ml-2 align-middle">
+                                                    Left empty
+                                                </Badge>
+                                            )}
                                         </TableCell>
                                         <TableCell className={`${cell} text-body-strong ${l.difference === 0 ? 'text-subtle-foreground' : tone(l.difference)}`}>
                                             {l.difference === 0 ? '—' : `${signed(l.difference, qty)} ${l.unit}`}

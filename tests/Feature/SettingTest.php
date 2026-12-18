@@ -150,3 +150,10 @@ it('keeps Attendance and an ordinary page to a handful of settings queries', fun
         ->and($count('/reports/attendance'))->toBeLessThanOrEqual(3)
         ->and($count('/dashboard'))->toBeLessThanOrEqual(3);
 });
+
+it('only accepts takeaway or all as the TV scope', function () {
+    ($this->as)('Owner');
+    $this->put('/settings', ['queue_display_scope' => 'foo'])->assertSessionHasErrors('queue_display_scope');
+    $this->put('/settings', ['queue_display_scope' => 'all'])->assertSessionHasNoErrors();
+    expect(Setting::get('queue_display_scope'))->toBe('all');
+});

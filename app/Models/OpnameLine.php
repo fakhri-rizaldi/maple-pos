@@ -9,10 +9,10 @@ class OpnameLine extends Model
 {
     public $timestamps = false;
 
-    // snapshot_*, submit_movement_id, expected_qty, difference and unit_cost are written by OpnameService only.
+    // snapshot_*, submit_movement_id, left_empty, expected_qty, difference and unit_cost are written by OpnameService only.
     protected $fillable = ['opname_id', 'ingredient_id', 'counted_qty', 'note', 'reason'];
 
-    protected $casts = ['snapshot_qty' => 'float', 'counted_qty' => 'float', 'expected_qty' => 'float', 'difference' => 'float', 'unit_cost' => 'float'];
+    protected $casts = ['snapshot_qty' => 'float', 'counted_qty' => 'float', 'expected_qty' => 'float', 'difference' => 'float', 'unit_cost' => 'float', 'left_empty' => 'boolean'];
 
     public function opname(): BelongsTo
     {

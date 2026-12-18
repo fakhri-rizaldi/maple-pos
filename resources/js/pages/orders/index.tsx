@@ -204,11 +204,11 @@ export default function OrderHistory({
                                         <TableRow
                                             key={o.id}
                                             data-selected={o.id === openId || undefined}
-                                            onClick={() => setOpenId(o.id)}
-                                            className="h-14 cursor-pointer border-t-0 hover:bg-secondary data-[selected]:bg-secondary [&>td]:border-b [&>td]:border-border"
+                                            onOpen={() => setOpenId(o.id)}
+                                            className="h-14 border-t-0 hover:bg-secondary data-[selected]:bg-secondary [&>td]:border-b [&>td]:border-border"
                                         >
                                             <TableCell className={`${cell} text-body-strong`}>
-                                                <button type="button" className="text-left outline-none focus-visible:underline" aria-label={`Open order ${o.number}`}>
+                                                <button type="button" className="text-left outline-none focus-visible:underline" onClick={() => setOpenId(o.id)} aria-label={`Open order ${o.number}`}>
                                                     {o.number}
                                                 </button>
                                             </TableCell>

@@ -19,7 +19,7 @@ use Inertia\Response;
 class SettingController extends Controller
 {
     /** Field groups by the permission that edits them. */
-    private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days'];
+    private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days', 'queue_display_scope'];
 
     /** Wi-Fi of the table tents (settings.outlet too), edited on Tables; never sent to the Settings page or any shared prop. The one exception is the receipt's Wi-Fi check: with it on, the name and password go with receipts and the printer preview (see ReceiptOptions), to nobody else. */
     private const WIFI = ['wifi_name', 'wifi_password'];
@@ -86,6 +86,7 @@ class SettingController extends Controller
             'timezone' => ['sometimes', 'required', Rule::in(['Asia/Jakarta'])], // the only zone the app runs in
             'open_days' => ['sometimes', 'required', 'array', 'min:1'],
             'open_days.*' => ['integer', 'between:1,7', 'distinct'],
+            'queue_display_scope' => ['sometimes', 'required', Rule::in(['takeaway', 'all'])],
             'paper_width' => ['sometimes', 'required', Rule::in([58, 80])],
             'receipt_footer' => ['sometimes', 'nullable', 'string', 'max:200'],
             ...collect(ReceiptOptions::CHECKS)->mapWithKeys(fn ($c) => ["receipt_$c" => ['sometimes', 'boolean']])->all(),

@@ -24,17 +24,36 @@ function TableBody(props: React.ComponentProps<"tbody">) {
   return <tbody data-slot="table-body" {...props} />
 }
 
+/** Clicks on these inside a row keep their own action instead of opening the row. */
+const ROW_IGNORE = "button, a, input, select, textarea, label, [role=switch], [role=checkbox], [role=menuitem], [data-row-ignore]"
+
 function TableRow({
   className,
   selected,
+  onOpen,
+  onClick,
+  onKeyDown,
   ...props
-}: React.ComponentProps<"tr"> & { selected?: boolean }) {
+}: React.ComponentProps<"tr"> & { selected?: boolean; onOpen?: () => void }) {
   return (
     <tr
       data-slot="table-row"
       aria-selected={selected || undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={(e) => {
+        onClick?.(e)
+        if (onOpen && e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest(ROW_IGNORE)) onOpen() // portal clicks bubble through React, not the DOM
+      }}
+      onKeyDown={(e) => {
+        onKeyDown?.(e)
+        if (onOpen && e.key === "Enter" && e.target === e.currentTarget) {
+          e.preventDefault() // else the Enter keypress lands on the button the opened sheet focuses
+          onOpen()
+        }
+      }}
       className={cn(
         "h-14 border-t border-border text-foreground transition-colors first:border-t-0 hover:bg-muted [&>*]:px-3 [&>*:first-child]:pl-4 [&>*:last-child]:pr-4",
+        onOpen && "cursor-pointer outline-none focus-visible:bg-secondary focus-visible:[&>*:first-child]:shadow-[inset_2px_0_0_var(--ring)]",
         selected && "bg-primary-soft [&>*:first-child]:shadow-[inset_2px_0_0_var(--primary)]",
         className
       )}

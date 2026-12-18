@@ -158,6 +158,7 @@ export default function Suppliers({
                                     {shown.map((s) => (
                                         <TableRow
                                             key={s.id}
+                                            onOpen={() => setEditing(s)}
                                             className={cn('h-[60px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', current !== 'new' && current?.id === s.id && 'bg-secondary')}
                                         >
                                             <TableCell className={cell}>

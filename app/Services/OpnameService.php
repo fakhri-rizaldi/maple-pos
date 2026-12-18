@@ -44,8 +44,14 @@ class OpnameService
         });
     }
 
+    /** The count in progress (counting or waiting for approval), if any. */
+    public static function open(): ?Opname
+    {
+        return Opname::whereIn('status', Opname::OPEN)->latest('id')->first();
+    }
+
     /**
-     * Counted quantities and notes. $submit also moves the count to review, which needs every line counted.
+     * Counted quantities and notes. $submit also moves the count to review; a line left empty is taken as the system quantity.
      *
      * @param  array<int, array{counted_qty: mixed, note: ?string}>  $lines  by line id
      */
@@ -59,16 +65,16 @@ class OpnameService
                 $own[$id]->forceFill(['counted_qty' => $data['counted_qty'] === null || $data['counted_qty'] === '' ? null : round((float) $data['counted_qty'], 3), 'note' => $data['note'] ?? null])->save();
             }
             if ($submit) {
-                $missing = $own->filter(fn ($l) => $l->counted_qty === null)->count();
-                if ($missing) {
-                    throw ValidationException::withMessages(['lines' => "$missing ".($missing === 1 ? 'item is' : 'items are').' not counted yet.']);
-                }
                 // Movements after this point are not part of the count: lock the ingredients and note the last ledger movement each one has now.
                 $ids = $own->pluck('ingredient_id')->sort()->values();
                 Ingredient::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
                 $mark = StockMovement::whereIn('ingredient_id', $ids)->groupBy('ingredient_id')->selectRaw('ingredient_id, max(id) as last')->pluck('last', 'ingredient_id');
                 foreach ($own as $line) {
                     $line->forceFill(['submit_movement_id' => (int) ($mark[$line->ingredient_id] ?? 0)])->save();
+                }
+                $expected = self::expected($o); // bounded by the marks just saved
+                foreach ($own->whereNull('counted_qty') as $line) {
+                    $line->forceFill(['counted_qty' => $expected[$line->id], 'left_empty' => true])->save();
                 }
                 $o->forceFill(['status' => 'submitted', 'submitted_at' => now()])->save();
                 Audit::log('opname.submitted', $o, ['number' => $o->number]);
@@ -78,12 +84,14 @@ class OpnameService
         });
     }
 
-    /** Sends a submitted count back to the counter (Recount items); the counted values stay. */
+    /** Sends a submitted count back to the counter (Recount items); typed values stay, lines that were left empty are empty again. */
     public static function reject(Opname $opname): void
     {
         DB::transaction(function () use ($opname) {
             $o = self::lock($opname, ['submitted']);
             $o->forceFill(['status' => 'counting', 'submitted_at' => null])->save();
+            $o->lines()->where('left_empty', true)->update(['counted_qty' => null, 'left_empty' => false]);
+            $o->lines()->update(['submit_movement_id' => null]); // System is live again while recounting
             Audit::log('opname.rejected', $o, ['number' => $o->number]);
             Notify::done("opname:{$o->id}");
         });

@@ -20,7 +20,7 @@ it('matches the design: all counts', function () {
     Fidelity::assertMatches(opnamePage('opname-list')->hover('h1:has-text("Stock Opname")'), 'opname-list');
 });
 
-it('matches the design: blind count', function () {
+it('matches the design: count sheet', function () {
     // Fresh milk is the row being counted: its field has the focus ring.
     Fidelity::assertMatches(opnamePage('opname-count', 'SO-0013')->click('[aria-label="Counted Fresh milk"]'), 'opname-count');
 });
