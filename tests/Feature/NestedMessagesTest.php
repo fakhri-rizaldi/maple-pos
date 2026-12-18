@@ -51,6 +51,16 @@ it('says which recipe row of which choice lacks an ingredient', function () {
     expect($errors)->toContain('Choice 1 in option 1, row 1: pick an ingredient.');
 });
 
+it('names the purchase unit position in the ingredient sheet', function () {
+    $this->postJson('/ingredients', ['name' => 'Beef', 'base_unit_id' => Unit::value('id'), 'yield_pct' => 100, 'min_stock' => 0, 'is_active' => true,
+        'purchase_units' => [['name' => 'Bag', 'contains_qty' => 1, 'unit_id' => Unit::value('id')], ['name' => '', 'contains_qty' => 0]]])
+        ->assertJsonValidationErrors([
+            'purchase_units.1.name' => 'Purchase unit 2 needs a name.',
+            'purchase_units.1.contains_qty' => 'Purchase unit 2: enter how much it holds, above 0.',
+            'purchase_units.1.unit_id' => 'Purchase unit 2: pick a unit.',
+        ]);
+});
+
 it('keeps raw keys out of every nested validation message', function () {
     $bad = [
         ['/menu', menuPayload(['recipe' => [['qty' => 0], ['ingredient_id' => 99999, 'qty' => 'y']], 'option_groups' => [

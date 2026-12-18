@@ -150,6 +150,10 @@ class IngredientController extends Controller
             'purchase_units.*.name' => ['required', 'string', 'max:100'],
             'purchase_units.*.contains_qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'purchase_units.*.unit_id' => ['required', Rule::exists('units', 'id')],
+        ], [
+            'purchase_units.*.name' => 'Purchase unit :position needs a name.',
+            'purchase_units.*.contains_qty' => 'Purchase unit :position: enter how much it holds, above 0.',
+            'purchase_units.*.unit_id' => 'Purchase unit :position: pick a unit.',
         ]);
 
         // A purchase unit is counted in units of the base unit's type (weight never turns into volume).
