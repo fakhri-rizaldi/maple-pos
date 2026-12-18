@@ -4820,8 +4820,14 @@
    [
     274,
     137,
-    591,
+    720,
     20
+   ],
+   [
+    290,
+    350,
+    1112,
+    545
    ]
   ],
   "threshold": 0.01,
@@ -4829,7 +4835,8 @@
    "sidebar nav list (band; later-module items shift the rest) (428333)",
    "header bell (428469)",
    "user avatar photo (no avatar feature) (428475)",
-   "clock/date \"Blind count: system quan\" (428485)"
+   "clock/date \"Blind count: system quan\" (428485)",
+   "R3 #12: blind count removed (CEO request): new subtitle, and the table now has System and Difference columns"
   ],
   "keep_focus": true
  },
@@ -4867,6 +4874,12 @@
     137,
     454,
     20
+   ],
+   [
+    1130,
+    320,
+    272,
+    20
    ]
   ],
   "threshold": 0.01,
@@ -4874,7 +4887,8 @@
    "sidebar nav list (band; later-module items shift the rest) (428670)",
    "header bell (428806)",
    "user avatar photo (no avatar feature) (428812)",
-   "clock/date \"Counted by Budi Santoso \" (428822)"
+   "clock/date \"Counted by Budi Santoso \" (428822)",
+   "R3 #12: left-empty summary text above the table (new element)"
   ]
  },
  "parameters": {

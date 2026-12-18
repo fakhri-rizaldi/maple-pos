@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Stock Opname: count blind (stock.opname), review and post (stock.opname_approve). */
+/** Stock Opname: count against the system quantity (stock.opname), review and post (stock.opname_approve). */
 class OpnameController extends Controller
 {
     public function index(Request $request): Response
@@ -33,7 +33,7 @@ class OpnameController extends Controller
             if ($o->status === 'posted') {
                 $diffs = (int) $posted[$o->id]->diffs;
                 $net = (int) round($posted[$o->id]->net);
-            } elseif ($o->status === 'submitted' && $approver) { // a counter must not learn the system quantity from a pending count
+            } elseif ($o->status === 'submitted' && $approver) { // differences of a pending count stay with the approver
                 $diffs = (int) $pending[$o->id]->diffs;
                 $net = (int) round($pending[$o->id]->net);
             }
@@ -72,8 +72,7 @@ class OpnameController extends Controller
                 'missed' => $missed ? ['name' => $missed->name, 'qty' => round($missed->qty, 3), 'unit' => $missed->unit, 'reason' => $missed->reason] : null,
             ],
             'can_start' => $request->user()->can('stock.opname'),
-            'ingredients' => $request->user()->can('stock.opname') ? Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'category']) : [],
-            'categories' => $request->user()->can('stock.opname') ? Ingredient::where('is_active', true)->whereNotNull('category')->distinct()->orderBy('category')->pluck('category') : [],
+            'open_id' => OpnameService::open()?->id,
         ]);
     }
 
@@ -81,18 +80,24 @@ class OpnameController extends Controller
     {
         $data = $request->validate([
             'title' => ['nullable', 'string', 'max:100'],
-            'scope' => ['required', 'in:all,category,items'],
+            'scope' => ['nullable', 'in:all,category,items'],
             'category' => ['required_if:scope,category', 'nullable', 'string', 'max:100'],
             'ingredient_ids' => ['required_if:scope,items', 'array', 'max:500'],
             'ingredient_ids.*' => ['integer', Rule::exists('ingredients', 'id')->where('is_active', true)],
         ], ['ingredient_ids.*' => 'Ingredient :position: pick an active ingredient.']);
+        if ($open = OpnameService::open()) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => 'A count is already open.']);
+
+            return to_route('stock-opname.show', $open);
+        }
+        $scope = $data['scope'] ?? 'all';
         $query = Ingredient::where('is_active', true);
-        [$label, $ids] = match ($data['scope']) {
+        [$label, $ids] = match ($scope) {
             'all' => ['All ingredients', $query->pluck('id')],
             'category' => [$data['category'], $query->where('category', $data['category'])->pluck('id')],
             'items' => ['Chosen', collect($data['ingredient_ids'])],
         };
-        $title = trim($data['title'] ?? '') ?: ($data['scope'] === 'all' ? 'Full count' : "$label count");
+        $title = trim($data['title'] ?? '') ?: ($scope === 'all' ? 'Opname '.now('Asia/Jakarta')->locale('id')->translatedFormat('j M Y') : "$label count");
 
         $opname = OpnameService::start($request->user(), $title, $label, $ids->all());
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$opname->number} started"]);
@@ -122,7 +127,8 @@ class OpnameController extends Controller
             return $this->review($opname, $head, $lines);
         }
 
-        // Blind count: only what the counter typed and the unit hints. No stock_qty, snapshot or expected quantity may be put in these props.
+        $expected = OpnameService::expected($opname);
+
         return Inertia::render('stock-opname/count', [
             'opname' => $head,
             'lines' => $lines->map(fn (OpnameLine $l) => [
@@ -130,6 +136,7 @@ class OpnameController extends Controller
                 'ingredient' => $l->ingredient->name,
                 'unit' => $l->ingredient->baseUnit->symbol,
                 'hint' => ($pu = $l->ingredient->purchaseUnits->sortBy('id')->firstWhere('contains_qty', '!=', 1)) ? "{$pu->name} = ".number_format($pu->contains_qty, 0, ',', '.')." {$l->ingredient->baseUnit->symbol}" : null,
+                'system' => $expected[$l->id] ?? 0.0,
                 'counted' => $l->counted_qty,
                 'note' => $l->note,
             ])->all(),
@@ -201,6 +208,7 @@ class OpnameController extends Controller
                 'difference' => $diff,
                 'value' => (int) round($diff * $cost),
                 'stock_value' => max($exp, 0) * $cost,
+                'left_empty' => $l->left_empty,
                 'reason' => $l->reason,
                 'note' => $l->note,
             ];
@@ -214,6 +222,7 @@ class OpnameController extends Controller
             'lines' => $rows->map(fn ($r) => collect($r)->except('stock_value'))->all(),
             'stats' => [
                 'items' => $rows->count(),
+                'left_empty' => $rows->where('left_empty', true)->count(),
                 'differences' => $diffs->count(),
                 'net' => (int) $diffs->sum('value'),
                 'stock_value' => $stockValue,
