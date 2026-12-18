@@ -21,7 +21,7 @@ it('leaves option Min, Max and Price change empty with placeholders, and stores 
         ->assertValue('internal:label="Min"i >> nth=-1', '')->assertAttribute('internal:label="Min"i >> nth=-1', 'placeholder', '0')
         ->assertValue('internal:label="Max"i >> nth=-1', '')->assertAttribute('internal:label="Max"i >> nth=-1', 'placeholder', '1')
         ->assertValue('[aria-label="Price change"] >> nth=-1', '')->assertAttribute('[aria-label="Price change"] >> nth=-1', 'placeholder', 'Rp 0')
-        ->fill('[aria-label="Price change"] >> nth=-1', '5000')->assertValue('[aria-label="Price change"] >> nth=-1', '5000')
+        ->type('[aria-label="Price change"] >> nth=-1', '5000')->assertValue('[aria-label="Price change"] >> nth=-1', '5000')
         ->fill('[aria-label="Price change"] >> nth=-1', '')
         ->click('button:has-text("Save changes")')->wait(1)
         ->click('[aria-label="Edit Cheese Burger"]')->click('role=tab[name="Options"]')

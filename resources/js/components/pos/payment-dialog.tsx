@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { BanknoteIcon, CheckIcon, SplitIcon } from '@/components/icons';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Money } from '@/components/maple/money';
 import type { PaidTakeaway } from '@/components/pos/pickup-dialog';
@@ -206,18 +206,20 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
 
 /** Discount field of the table: digits-only text on the left, Rp / % toggle on the right, inside one border. Switching mode clears the text. */
 function Cell({ value, onChange, error, 'aria-label': label }: { value: Disc; onChange: (v: Disc) => void; error?: boolean; 'aria-label': string }) {
+    const capId = useId();
+    const tooBig = value.mode === 'percent' && Number(value.text) > 100;
     const shown = value.mode === 'amount' ? value.text.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : value.text;
     return (
         <div className="flex w-[160px] shrink-0 flex-col gap-0.5">
-            <div aria-invalid={error || undefined}
-                className={cn('flex h-9 items-center gap-1 rounded-sm bg-card pr-1 pl-3 focus-within:ring-3 focus-within:ring-ring/30 aria-invalid:border-destructive', value.text ? 'border-2 border-primary' : 'border border-input')}>
-                <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} aria-invalid={error || undefined}
+            <div data-invalid={error || undefined}
+                className={cn('flex h-9 items-center gap-1 rounded-sm bg-card pr-1 pl-3 focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive', value.text ? 'border-2 border-primary' : 'border border-input')}>
+                <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} aria-invalid={error || undefined} aria-describedby={tooBig ? capId : undefined}
                     onChange={(e) => onChange({ ...value, text: e.target.value.replace(/\D/g, '').replace(/^0+/, '') })}
                     className={cn('min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle-foreground', value.text && 'text-body-strong')} />
                 <SegmentedToggle size="sm" aria-label={`${label} type`} value={value.mode} onValueChange={(mode) => mode !== value.mode && onChange({ text: '', mode })}
                     options={[{ value: 'amount', label: 'Rp' }, { value: 'percent', label: '%' }]} className="[&>button]:px-2" />
             </div>
-            {value.mode === 'percent' && Number(value.text) > 100 && <span className="text-caption text-destructive">Max 100%</span>}
+            {tooBig && <span id={capId} className="text-caption text-destructive">Max 100%</span>}
         </div>
     );
 }

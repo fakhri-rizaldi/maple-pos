@@ -134,7 +134,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
         <Input label={label} value={String(form.data[key] ?? '')} onChange={(e) => form.setData(key, e.target.value)} error={form.errors[key]} {...props} />
     );
     const number = (key: Key, label: string, props: React.ComponentProps<typeof Input> = {}) =>
-        text(key, label, { type: 'number', inputMode: 'decimal', ...(RATES.includes(key) && { placeholder: '0' }), onChange: (e) => form.setData(key, e.target.value === '' ? '' : Number(e.target.value)), ...props });
+        text(key, label, { type: 'number', inputMode: 'decimal', ...(RATES.includes(key) && { placeholder: '0' }), onChange: (e) => { form.clearErrors(key); form.setData(key, e.target.value === '' ? '' : Number(e.target.value)); }, ...props });
     const choice = (key: Key, label: string, options: number[], unit: string) => (
         <Field id={key} label={label} error={form.errors[key]}>
             <Select value={String(form.data[key])} onValueChange={(v) => form.setData(key, Number(v))}>
