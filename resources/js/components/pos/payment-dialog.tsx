@@ -15,12 +15,9 @@ import { printAfterPayment, printKitchenTickets } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, Rates } from '@/types/pos';
 
-type Disc = { text: string; mode: 'amount' | 'percent' };
-const NONE: Disc = { text: '', mode: 'amount' };
-/** Digits-only field plus its Rp / % mode, as the "10%" / "7000" string parseDiscount reads. */
-const asText = (d: Disc) => (d.mode === 'percent' && d.text ? `${d.text}%` : d.text);
+type Mode = 'amount' | 'percent';
 
-const HINT = 'Pick Rp or % in each field. Max 100% or the price; nothing goes below Rp 0 (checked on screen and on the server).';
+const HINT = 'Pick Rp or % in the Discount header. Max 100% or the price; nothing goes below Rp 0 (checked on screen and on the server).';
 
 /** Payment of an open bill. Cashiers who can give discounts get the item-by-item table; the others get the recap. Cash is the only method switched on; QRIS and Debit show as coming soon. */
 export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void; onSplit: () => void }) {
@@ -28,8 +25,10 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
     const canDiscount = usePage().props.auth.user.permissions.includes('pos.discount');
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
     const canSplit = bill.type === 'dine_in' && lines.reduce((n, l) => n + l.qty, 0) > 1;
-    const [lineText, setLineText] = useState<Record<number, Disc>>({});
-    const [billDisc, setBillDisc] = useState<Disc>(NONE);
+    const [mode, setMode] = useState<Mode>('amount'); // one Rp / % mode for every discount field
+    const [lineText, setLineText] = useState<Record<number, string>>({});
+    const [billDisc, setBillDisc] = useState('');
+    const asText = (t: string) => (mode === 'percent' && t ? `${t}%` : t); // the "10%" / "7000" string parseDiscount reads
     const billText = asText(billDisc);
     const [receivedText, setReceivedText] = useState('');
     const [method, setMethod] = useState<'cash' | 'qris' | null>('cash');
@@ -40,7 +39,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
 
     const rows = lines.map((l) => {
         const amount = l.qty * l.unit_price;
-        const text = asText(lineText[l.id] ?? NONE);
+        const text = asText(lineText[l.id] ?? '');
         const d = text === '' || text === '0' ? null : parseDiscount(text);
         const discount = text === '' || text === '0' ? 0 : d ? lineDiscount(amount, d) : null;
         return { line: l, amount, d, discount };
@@ -113,7 +112,10 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                 {canDiscount ? (
                     <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                         <div className="flex items-center gap-3 text-overline font-medium text-muted-foreground">
-                            <span className="flex-1">Item</span><span className="w-[160px]">Discount</span><span className="w-[100px] text-right">Total</span>
+                            <span className="flex-1">Item</span><span className="flex w-[160px] items-center justify-between">Discount
+                                <SegmentedToggle size="sm" aria-label="Discount type" value={mode}
+                                    onValueChange={(m) => { if (m === mode) return; touch(); setMode(m); setLineText({}); setBillDisc(''); }}
+                                    options={[{ value: 'amount', label: 'Rp' }, { value: 'percent', label: '%' }]} className="-my-2 [&>button]:px-2" /></span><span className="w-[100px] text-right">Total</span>
                         </div>
                         {rows.map((r) => (
                             <div key={r.line.id} className="flex items-center gap-3">
@@ -121,7 +123,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                                     <p className="text-body-strong">{r.line.name}</p>
                                     <p className="text-caption text-muted-foreground">{r.line.qty} × {formatRupiah(r.line.unit_price)}{r.line.bundle_name && ` · ${r.line.bundle_name}`}</p>
                                 </div>
-                                <Cell aria-label={`Discount for ${r.line.name}`} value={lineText[r.line.id] ?? NONE} error={r.discount === null}
+                                <Cell aria-label={`Discount for ${r.line.name}`} value={lineText[r.line.id] ?? ''} mode={mode} error={r.discount === null}
                                     onChange={(v) => { touch(); setLineText({ ...lineText, [r.line.id]: v }); }} />
                                 <div className="flex w-[100px] flex-col items-end">
                                     <Money amount={r.amount - (r.discount ?? 0)} className="text-body-strong" />
@@ -136,7 +138,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                                 <p className="text-body-strong">Discount (whole bill)</p>
                                 <p className="text-caption text-muted-foreground">Applied after item discounts</p>
                             </div>
-                            <Cell aria-label="Discount for the whole bill" value={billDisc} error={billBad} onChange={(v) => { touch(); setBillDisc(v); }} />
+                            <Cell aria-label="Discount for the whole bill" value={billDisc} mode={mode} error={billBad} onChange={(v) => { touch(); setBillDisc(v); }} />
                             <span className="w-[100px] text-right text-body-strong text-success tabular-nums">−{formatRupiah(q.billDiscount ?? 0)}</span>
                         </div>
                         <hr className="border-border" />
@@ -207,20 +209,18 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
     );
 }
 
-/** Discount field of the table: digits-only text on the left, Rp / % toggle on the right, inside one border. Switching mode clears the text. */
-function Cell({ value, onChange, error, 'aria-label': label }: { value: Disc; onChange: (v: Disc) => void; error?: boolean; 'aria-label': string }) {
+/** Discount field of the table: digits-only text; the Rp / % mode comes from the column header. */
+function Cell({ value, mode, onChange, error, 'aria-label': label }: { value: string; mode: Mode; onChange: (v: string) => void; error?: boolean; 'aria-label': string }) {
     const capId = useId();
-    const tooBig = value.mode === 'percent' && Number(value.text) > 100;
-    const shown = value.mode === 'amount' ? value.text.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : value.text;
+    const tooBig = mode === 'percent' && Number(value) > 100;
+    const shown = mode === 'amount' ? value.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : value;
     return (
         <div className="flex w-[160px] shrink-0 flex-col gap-0.5">
             <div data-invalid={error || undefined}
-                className={cn('flex h-9 items-center gap-1 rounded-sm bg-card pr-1 pl-3 focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive', value.text ? 'border-2 border-primary' : 'border border-input')}>
+                className={cn('flex h-9 items-center rounded-sm bg-card px-3 focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive', value ? 'border-2 border-primary' : 'border border-input')}>
                 <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} aria-invalid={error || undefined} aria-describedby={tooBig ? capId : undefined}
-                    onChange={(e) => onChange({ ...value, text: e.target.value.replace(/\D/g, '').replace(/^0+/, '') })}
-                    className={cn('min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle-foreground', value.text && 'text-body-strong')} />
-                <SegmentedToggle size="sm" aria-label={`${label} type`} value={value.mode} onValueChange={(mode) => mode !== value.mode && onChange({ text: '', mode })}
-                    options={[{ value: 'amount', label: 'Rp' }, { value: 'percent', label: '%' }]} className="[&>button]:px-2" />
+                    onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
+                    className={cn('min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle-foreground', value && 'text-body-strong')} />
             </div>
             {tooBig && <span id={capId} className="text-caption text-destructive">Max 100%</span>}
         </div>

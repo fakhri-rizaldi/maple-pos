@@ -22,32 +22,33 @@ function discountDialog()
 }
 
 const LINE = '[aria-label="Discount for French Fries"]';
-const LINE_TYPE = '[aria-label="Discount for French Fries type"]';
 const BILL = '[aria-label="Discount for the whole bill"]';
-const BILL_TYPE = '[aria-label="Discount for the whole bill type"]';
+const TYPE = '[aria-label="Discount type"]';
+const PERCENT = TYPE.' [role=radio]:has-text("%")';
 
 it('applies a line discount in percent', function () {
-    discountDialog()->click(LINE_TYPE.' [role=radio]:has-text("%")')->fill(LINE, '10')
+    discountDialog()->click(PERCENT)->fill(LINE, '10')
         ->assertSee('Rp 45.000')->assertSee('Rp 50.000')->assertNoJavaScriptErrors();
 });
 
 it('blocks payment above 100%', function () {
-    discountDialog()->click(LINE_TYPE.' [role=radio]:has-text("%")')->fill(LINE, '150')
+    discountDialog()->click(PERCENT)->fill(LINE, '150')
         ->assertSee('Max 100%')->assertDisabled('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
 });
 
-it('groups an amount with dots and clears the text when the mode switches', function () {
-    discountDialog()->fill(LINE, '5000')->assertValue(LINE, '5.000')
-        ->click(LINE_TYPE.' [role=radio]:has-text("%")')->assertValue(LINE, '')->assertNoJavaScriptErrors();
+it('one toggle sets the mode of every field and switching clears them all', function () {
+    discountDialog()->fill(LINE, '5000')->assertValue(LINE, '5.000')->fill(BILL, '2000')
+        ->click(PERCENT)->assertValue(LINE, '')->assertValue(BILL, '')
+        ->fill(LINE, '10')->assertSee('Rp 45.000')->fill(BILL, '10')->assertSeeIn('main, body', '−Rp 4.500') // bill % reads as % too: 10% of Rp 45.000
+        ->click(TYPE.' [role=radio]:has-text("Rp")')->assertValue(LINE, '')->assertValue(BILL, '')->assertNoJavaScriptErrors();
 });
 
-it('records a percent bill discount applied after the item discounts', function () {
-    discountDialog()->click(LINE_TYPE.' [role=radio]:has-text("Rp")')->fill(LINE, '10000')
-        ->click(BILL_TYPE.' [role=radio]:has-text("%")')->fill(BILL, '10')
-        ->assertSeeIn('main, body', '−Rp 4.000') // 10% of the Rp 40.000 left after the item discount
+it('records percent line and bill discounts', function () {
+    discountDialog()->click(PERCENT)->fill(LINE, '10')->fill(BILL, '10')
         ->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
 
     $payment = Payment::firstOrFail();
-    expect($payment->bill_discount_type)->toBe('percent')->and($payment->bill_discount_value)->toBe(10)->and($payment->bill_discount_amount)->toBe(4_000);
-    expect(OrderLine::firstWhere('discount_type', 'amount')?->discount_value)->toBe(10_000);
+    expect($payment->bill_discount_type)->toBe('percent')->and($payment->bill_discount_value)->toBe(10)->and($payment->bill_discount_amount)->toBe(4_500);
+    $line = OrderLine::firstOrFail();
+    expect($line->discount_type)->toBe('percent')->and($line->discount_value)->toBe(10);
 });

@@ -64,8 +64,8 @@ it('shows the amount field as soon as the payment dialog opens (Cash preselected
 
 it('matches the design: payment with discount', function () {
     $page = posWithCart('pos-payment-with-discount')->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "] >> nth=0')->click('internal:role=button[name=/^Pay (bill|now)/]')
-        ->click('[aria-label="Discount for Cheese Burger type"] [role=radio]:has-text("%")')->fill('[aria-label="Discount for Cheese Burger"]', '10')
-        ->click('[aria-label="Discount for the whole bill type"] [role=radio]:has-text("%")')->fill('[aria-label="Discount for the whole bill"]', '10');
+        ->click('[aria-label="Discount type"] [role=radio]:has-text("%")')->fill('[aria-label="Discount for Cheese Burger"]', '10')
+        ->fill('[aria-label="Discount for the whole bill"]', '10');
     Fidelity::assertMatches($page, 'pos-payment-with-discount');
 });
 

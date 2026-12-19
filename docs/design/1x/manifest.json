@@ -988,40 +988,40 @@
     322
    ],
    [
-    564,
-    172,
-    166,
-    44
-   ],
-   [
-    564,
-    218,
-    166,
-    44
-   ],
-   [
-    564,
-    264,
-    166,
-    44
-   ],
-   [
-    564,
-    350,
-    166,
-    44
-   ],
-   [
-    560,
-    150,
-    170,
-    20
-   ],
-   [
     356,
     530,
     484,
     34
+   ],
+   [
+    560,
+    152,
+    170,
+    28
+   ],
+   [
+    564,
+    353,
+    164,
+    38
+   ],
+   [
+    564,
+    267,
+    164,
+    38
+   ],
+   [
+    564,
+    221,
+    164,
+    38
+   ],
+   [
+    564,
+    175,
+    164,
+    38
    ],
    [
     1110,
@@ -1051,12 +1051,12 @@
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature",
    "pos| Cash tile and the amount/change block it reveals: user-approved deviation: Cash preselected (2026-12-13)",
-   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
-   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
-   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
-   "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
-   "R2 #16: Rp/% toggle (CEO request): wider Discount column header",
    "R2 #16: Rp/% toggle (CEO request): hint no longer tells to type %",
+   "R5: one discount toggle (replaces R2 #16's per-field toggles): Discount header with the Rp/% toggle",
+   "R5: one discount toggle: discount input is full-width (no toggle inside), the design's is narrower",
+   "R5: one discount toggle: discount input is full-width (no toggle inside), the design's is narrower",
+   "R5: one discount toggle: discount input is full-width (no toggle inside), the design's is narrower",
+   "R5: one discount toggle: discount input is full-width (no toggle inside), the design's is narrower",
    "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog",
    "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
