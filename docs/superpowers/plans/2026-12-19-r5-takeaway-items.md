@@ -44,6 +44,7 @@
   - All lines non-takeaway → identical to today's numbers.
 - Pass `takeaway` from order lines wherever quote lines are built (PaymentService pay/split/payShare; POS order-summary, payment-dialog, split-dialog). Lines without the field behave as before.
 - Tests: fixtures — (a) all dine-in (unchanged totals vs before), (b) 50.000 dine + 30.000 takeaway, service 5%, tax 10% → service 2.500, tax 8.250, (c) same with a 10% bill discount → serviceBase = intdiv(72.000×50.000, 80.000)=45.000 → service 2.250, (d) only takeaway → service 0. Same fixtures asserted for the TS `quote` (browser test reading the payment dialog numbers, or a tiny node script run in the test if one exists).
+- **Setting (user decision 2026-12-19, not hard-coded):** `service_on_takeaway` (bool, default false) in Settings next to the service rate — Switch "Charge service on takeaway items", hint "Off: takeaway items in a dine-in bill have no service charge." ON → every line is charged service (today's numbers). Client receives it via `rates`.
 - Commit `feat(money): no service charge on takeaway lines`.
 
 ### Task 2: Takeaway flag on lines + toggle endpoint + KDS/ticket/receipt (reviewed)
