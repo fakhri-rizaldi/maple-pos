@@ -77,7 +77,7 @@ it('shows a takeaway pickup number, offers the cancel while pending and marks a 
 
     $get()->assertInertia(fn ($page) => $page->where('receipt.table', null)->where('receipt.pickup_number', 'T-001')->where('can_cancel', true));
 
-    PaymentService::cancelTakeaway($p, 'Wrong order', $this->kasir, $approver);
+    PaymentService::cancelTakeaway($p, 'Wrong order', $this->kasir, $approver, true);
     $get()->assertInertia(fn ($page) => $page->where('receipt.refunded', true)->where('can_cancel', false));
 });
 

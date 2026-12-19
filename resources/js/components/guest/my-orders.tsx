@@ -48,7 +48,7 @@ export function MyOrders({ orders }: { orders: MyOrder[] }) {
                 <span>Your total</span>
                 <Money amount={orders.reduce((n, o) => n + o.total, 0)} />
             </div>
-            <p className="text-body-sm text-muted-foreground">Before tax. Pay at the cashier.</p>
+            <p className="text-body-sm text-muted-foreground">Before tax and service. Pay at the cashier.</p>
         </section>
     );
 }

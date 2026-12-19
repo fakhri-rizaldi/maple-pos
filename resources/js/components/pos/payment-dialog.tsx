@@ -212,15 +212,17 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
 /** Discount field of the table: digits-only text; the Rp / % mode comes from the column header. */
 function Cell({ value, mode, onChange, error, 'aria-label': label }: { value: string; mode: Mode; onChange: (v: string) => void; error?: boolean; 'aria-label': string }) {
     const capId = useId();
+    const modeId = useId();
     const tooBig = mode === 'percent' && Number(value) > 100;
     const shown = mode === 'amount' ? value.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : value;
     return (
         <div className="flex w-[160px] shrink-0 flex-col gap-0.5">
             <div data-invalid={error || undefined}
                 className={cn('flex h-9 items-center rounded-sm bg-card px-3 focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive', value ? 'border-2 border-primary' : 'border border-input')}>
-                <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} aria-invalid={error || undefined} aria-describedby={tooBig ? capId : undefined}
+                <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} aria-invalid={error || undefined} aria-describedby={tooBig ? `${modeId} ${capId}` : modeId}
                     onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
                     className={cn('min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle-foreground', value && 'text-body-strong')} />
+                <span id={modeId} className="sr-only">{mode === 'amount' ? 'in Rp' : 'in %'}</span>
             </div>
             {tooBig && <span id={capId} className="text-caption text-destructive">Max 100%</span>}
         </div>

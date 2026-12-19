@@ -57,6 +57,7 @@ class ReceiptController extends Controller
                 'bill_discount' => $payment->bill_discount_amount,
                 'refunded' => $payment->refunded_at !== null,
                 'method' => DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('name'),
+                'is_cash' => (bool) DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('is_cash'),
             ],
             // Same rule as PaymentService::cancelTakeaway; the server checks again on submit.
             'can_cancel' => $bill->type === 'takeaway' && $payment->refunded_at === null && $bill->status === 'paid'

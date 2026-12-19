@@ -35,6 +35,7 @@ class BillMath
         $after = $subtotal - $billDiscount;
         // Takeaway lines carry no service (setting service_on_takeaway off); the bill discount is spread pro rata over the service base.
         $dineSub = array_sum(array_map(fn ($l) => $serviceOnTakeaway || empty($l['takeaway']) ? $l['amount'] - $l['discount'] : 0, $lines));
+        // shortcut: $after * $dineSub overflows int64 above ~Rp 3 billion per bill, upgrade to bcmath if bills ever get that large.
         $serviceBase = $subtotal > 0 ? intdiv($after * $dineSub, $subtotal) : 0;
         $service = intdiv($serviceBase * $serviceRate, 100);
         $tax = intdiv(($after + $service) * $taxRate, 100);

@@ -57,11 +57,13 @@ class ShiftLogController extends Controller
     /** Payments per shift and method: [shift id => [method name => amount]]. */
     private function sales($ids): array
     {
-        $by = fn (string $col, int $sign) => DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->whereIn("payments.$col", $ids)
-            ->groupBy("payments.$col", 'payment_methods.name')->selectRaw("payments.$col as shift_id, payment_methods.name, $sign * sum(payments.total) as total")->get();
-        // Net of refunds, which come out of the shift that paid them (refund_shift_id), like ShiftService.
+        $by = fn (string $col, int $sign, string $name) => DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->whereIn("payments.$col", $ids)
+            ->groupByRaw("payments.$col, $name")->selectRaw("payments.$col as shift_id, $name as name, $sign * sum(payments.total) as total")->get();
+        // Net of refunds, which come out of the shift that paid them (refund_shift_id), in the bucket they were paid back in, like ShiftService:
+        // a QRIS payment refunded in cash leaves the Cash bucket. refund_cash null = old row: cash when the method is cash.
+        $refundName = 'case when coalesce(payments.refund_cash, payment_methods.is_cash) then (select c.name from payment_methods c where c.is_cash order by c.id limit 1) else payment_methods.name end';
         $out = [];
-        foreach ($by('shift_id', 1)->concat($by('refund_shift_id', -1)) as $r) {
+        foreach ($by('shift_id', 1, 'payment_methods.name')->concat($by('refund_shift_id', -1, $refundName)) as $r) {
             $out[$r->shift_id][$r->name] = ($out[$r->shift_id][$r->name] ?? 0) + (int) $r->total;
         }
 

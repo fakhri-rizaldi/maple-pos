@@ -55,7 +55,7 @@ class PaymentController extends Controller
         return back();
     }
 
-    /** Cancel a paid takeaway before the kitchen starts; the cash goes back out of the open shift. */
+    /** Cancel a paid takeaway before the kitchen starts; the money goes back in cash (out of the open shift) or by transfer. */
     public function refund(Request $request, Payment $payment): RedirectResponse
     {
         $data = $request->validate([
@@ -71,7 +71,7 @@ class PaymentController extends Controller
         // PIN first (counted and locked like sign in), then the permission: cancelTakeaway trusts the approver it gets.
         $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect', approver: true);
         abort_unless($approver->is_active && $approver->can('pos.approve_refund'), 403, 'This user cannot approve refunds');
-        PaymentService::cancelTakeaway($payment, $data['reason'], $request->user(), $approver, ($data['refund_method'] ?? 'cash') === 'cash');
+        PaymentService::cancelTakeaway($payment, $data['reason'], $request->user(), $approver, ($data['refund_method'] ?? 'cash') === 'cash'); // a cash payment always pays back in cash
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Order cancelled · refund Rp '.number_format($payment->total, 0, ',', '.')]);
 

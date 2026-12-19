@@ -274,7 +274,7 @@ class OrderHistoryController extends Controller
 
         return [
             'reprint' => $first && $user->can('pos.order') ? route('payments.receipt', $first, absolute: false) : null,
-            'refund' => $canRefund ? ['payment_id' => $first->id, 'total' => $first->total, 'pickup_number' => $bill->pickup_number, 'method' => DB::table('payment_methods')->where('id', $first->payment_method_id)->value('name')] : null,
+            'refund' => $canRefund ? ['payment_id' => $first->id, 'total' => $first->total, 'pickup_number' => $bill->pickup_number, 'is_cash' => (bool) DB::table('payment_methods')->where('id', $first->payment_method_id)->value('is_cash')] : null,
             'void' => $canVoid ? [
                 'after_kitchen' => ! in_array($order->status, ['waiting', 'pending'], true),
                 'status' => ucfirst(str_replace('_', ' ', $order->status)),

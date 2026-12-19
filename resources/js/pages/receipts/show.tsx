@@ -11,7 +11,7 @@ import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { formatRupiah } from '@/lib/money';
 import { printerPrefs, printReceipt } from '@/lib/printer';
 
-type Receipt = ReceiptData & { id: number };
+type Receipt = ReceiptData & { id: number; is_cash: boolean };
 type Props = {
     outlet: ReceiptOutlet;
     paper_width: 58 | 80;
@@ -66,10 +66,10 @@ export default function ReceiptShow(props: Props) {
     );
 }
 
-/** Before the kitchen starts, a paid takeaway can be cancelled with a PIN from a user who can approve refunds: stock returns, cash goes back. */
-export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id' | 'total' | 'pickup_number'> & { method?: string | null }; onClose: () => void }) {
+/** Before the kitchen starts, a paid takeaway can be cancelled with a PIN from a user who can approve refunds: stock returns, the money goes back in cash or by transfer. */
+export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id' | 'total' | 'pickup_number'> & { is_cash: boolean }; onClose: () => void }) {
     const form = useForm({ reason: '', approver_username: '', approver_pin: '', refund_method: '' });
-    const choose = receipt.method === 'QRIS';
+    const choose = !receipt.is_cash; // a non-cash payment is paid back by transfer or from the drawer
     const ready = (!choose || form.data.refund_method !== '') && form.data.reason.trim() !== '' && form.data.approver_username.trim() !== '' && form.data.approver_pin.length === 6;
 
     return (
@@ -87,6 +87,7 @@ export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id'
                             <SegmentedToggle aria-label="Pay back by" value={form.data.refund_method} onValueChange={(v) => form.setData('refund_method', v)}
                                 options={[{ value: 'transfer', label: 'Transfer' }, { value: 'cash', label: 'Cash from the drawer' }]} />
                             {form.data.refund_method === 'transfer' && <p className="text-body-sm text-muted-foreground">Send the money back to the guest's account.</p>}
+                            {form.errors.refund_method && <p role="alert" className="text-body-sm text-destructive">{form.errors.refund_method}</p>}
                         </div>
                     )}
                     <div className="grid gap-3 rounded-lg bg-secondary/60 p-3">
@@ -96,7 +97,7 @@ export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id'
                             onChange={(v) => form.setData('approver_pin', v)} />
                     </div>
                     {/* Service errors (payment, order, shift) arrive under keys this form does not have. */}
-                    {Object.entries(form.errors).filter(([k]) => !['reason', 'approver_username', 'approver_pin'].includes(k)).map(([k, e]) => (
+                    {Object.entries(form.errors).filter(([k]) => !['reason', 'approver_username', 'approver_pin', ...(choose ? ['refund_method'] : [])].includes(k)).map(([k, e]) => (
                         <p key={k} role="alert" className="text-body-sm text-destructive">{e}</p>
                     ))}
                 </form>

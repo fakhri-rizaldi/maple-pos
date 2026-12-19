@@ -140,7 +140,7 @@ it('needs a correct PIN from a user who can approve refunds', function () {
     expect($p->fresh()->refunded_at)->toBeNull()->and(AuditLog::where('action', 'payment.refunded')->count())->toBe(0);
 
     // The service checks the approver too.
-    expect(fn () => PaymentService::cancelTakeaway($p, 'x', $this->kasir, $this->kasir))->toThrow(AuthorizationException::class);
+    expect(fn () => PaymentService::cancelTakeaway($p, 'x', $this->kasir, $this->kasir, true))->toThrow(AuthorizationException::class);
 });
 
 it('cancels only a takeaway', function () {

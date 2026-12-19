@@ -301,7 +301,7 @@ class PaymentService
      *
      * @throws AuthorizationException
      */
-    public static function cancelTakeaway(Payment $p, string $reason, User $by, User $approver, bool $cash = true): void
+    public static function cancelTakeaway(Payment $p, string $reason, User $by, User $approver, bool $cash): void
     {
         if (! $by->can('pos.order') || ! $approver->can('pos.approve_refund')) {
             throw new AuthorizationException('A PIN from a user who can approve refunds is needed');

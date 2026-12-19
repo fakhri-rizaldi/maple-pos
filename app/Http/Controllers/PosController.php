@@ -69,7 +69,7 @@ class PosController extends Controller
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
-                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->with('bill.diningTable', 'lines')])->get()
+                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->orderBy('id')->with('bill.diningTable', 'lines')])->get()
                 ->map(fn (Bill $b) => [
                     'id' => $b->id,
                     'type' => $b->type,

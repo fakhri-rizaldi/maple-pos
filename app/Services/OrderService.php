@@ -193,9 +193,11 @@ class OrderService
      */
     public static function setTakeaway(Order $order, array $lineIds, bool $on, User $by): void
     {
-        DB::transaction(function () use ($order, $lineIds, $on) {
+        DB::transaction(function () use ($order, $lineIds, $on, $by) {
             $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
+            // An equal split fixed each share's amount (service included); a takeaway flip would change it mid-split.
+            $bill->split_mode === 'equal' && throw ValidationException::withMessages(['lines' => self::SPLIT_REFUSAL]);
             $refuse = fn () => throw ValidationException::withMessages(['lines' => "This item can't change any more."]);
             $bill->type === 'dine_in' && ! in_array($order->status, ['served', 'picked_up', 'voided', 'rejected'], true) || $refuse();
             $lines = $order->lines()->whereKey($lineIds)->whereNull('voided_at')->lockForUpdate()->get();
@@ -204,7 +206,7 @@ class OrderService
             $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get())->unique('id');
             $lines->whereNotNull('payment_id')->isEmpty() || $refuse();
             OrderLine::whereKey($lines->modelKeys())->update(['takeaway' => $on]);
-            Audit::log('order.takeaway', $order, ['lines' => $lines->modelKeys(), 'takeaway' => $on]);
+            Audit::log('order.takeaway', $order, ['lines' => $lines->modelKeys(), 'takeaway' => $on, 'by' => $by->id]);
             OrderUpdated::send($order);
         });
     }
@@ -278,6 +280,14 @@ class OrderService
         // (what the group still holds out) × (units voided) / (units of the group not yet voided, paid or not): paid units keep
         // their share out, and the group's last void returns exactly what is left. In ingredient-id order to avoid deadlocks.
         $root = fn (OrderLine $l) => $l->split_from_id ?? $l->id;
+        if ($part) {
+            // The voided units move to a copy of the line, as a split payment moves the units it pays (PaymentService::takeUnits).
+            // Made before the stock moves so they point at the voided copy (still in its root's group).
+            $copy = $part->replicate()->forceFill(['qty' => $units, 'split_from_id' => $root($part)]);
+            $copy->save();
+            $part->forceFill(['qty' => $part->qty - $units])->save();
+            $lines = $lines->make([$copy]);
+        }
         $roots = $lines->map($root)->unique()->values();
         $group = OrderLine::whereIn('id', $roots)->orWhereIn('split_from_id', $roots)->get();
         $moves = StockMovement::whereIn('type', ['sale', 'return_void'])->where('reference_type', (new OrderLine)->getMorphClass())
@@ -286,7 +296,7 @@ class OrderService
         foreach ($roots as $r) {
             $mine = $group->filter(fn (OrderLine $l) => $root($l) === $r)->modelKeys();
             $at = $lines->first(fn (OrderLine $l) => $root($l) === $r);
-            $n = $part ? $units : $lines->filter(fn (OrderLine $l) => $root($l) === $r)->sum('qty');
+            $n = $lines->filter(fn (OrderLine $l) => $root($l) === $r)->sum('qty');
             $holding = $group->whereIn('id', $mine)->whereNull('voided_at')->sum('qty');
             $what = "{$n} × {$at->name}";
             foreach ($moves->whereIn('reference_id', $mine)->groupBy('ingredient_id') as $id => $ms) {
@@ -296,14 +306,6 @@ class OrderService
                     : StockLedger::move($ingredients[$id], 0, 'waste_void', $at, "Waste (void) · {$what}", $sale->unit_cost);
             }
         }
-        if ($part) {
-            // The voided units move to a copy of the line, as a split payment moves the units it pays (PaymentService::takeUnits).
-            $copy = $part->replicate()->forceFill(['qty' => $units, 'split_from_id' => $root($part)]);
-            $copy->save();
-            $part->forceFill(['qty' => $part->qty - $units])->save();
-            $lines = $lines->make([$copy]);
-        }
-
         OrderLine::whereKey($lines->modelKeys())->update([
             'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $approver?->id,
         ]);

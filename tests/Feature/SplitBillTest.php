@@ -190,7 +190,7 @@ it('cannot refund a split payment: refunds are for paid takeaways only, the bill
     $o = splitOrder();
     $p = PaymentService::pay($o->bill, [$o->lines[0]->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2]);
 
-    expect(fn () => PaymentService::cancelTakeaway($p, 'No', $this->kasir, $this->manager))->toThrow(ValidationException::class);
+    expect(fn () => PaymentService::cancelTakeaway($p, 'No', $this->kasir, $this->manager, true))->toThrow(ValidationException::class);
     expect($p->fresh()->refunded_at)->toBeNull()->and($o->bill->fresh()->status)->toBe('open')->and(ShiftService::expectedCash($this->shift))->toBe(38500);
 });
 

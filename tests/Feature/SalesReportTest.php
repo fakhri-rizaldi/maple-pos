@@ -64,7 +64,7 @@ it('computes gross, discounts, tax and net from the stored payments, not from me
     salesPay($a, [], [$lineId => ['type' => 'percent', 'value' => 10]], ['type' => 'amount', 'value' => 5000]); // 95.000 - 7.000 line - 5.000 bill = 83.000 + 10% tax = 91.300
     $b = salesOrder();
     $paid = salesPay($b);                                                                                        // 95.000 + 9.500 = 104.500
-    PaymentService::cancelTakeaway($paid, 'Changed mind', $this->kasir, $this->manager);                         // refunded today
+    PaymentService::cancelTakeaway($paid, 'Changed mind', $this->kasir, $this->manager, true);                         // refunded today
     salesOrder();                                                                                                 // unpaid: not a sale
     $this->burger->update(['price' => 1]);                                                                        // later price edits change nothing
 
@@ -139,7 +139,7 @@ it('ranks the top 5 items by quantity and by revenue, skipping voided lines and 
         salesPay($o);
     }
     $refunded = salesOrder();
-    PaymentService::cancelTakeaway(salesPay($refunded), 'x', $this->kasir, $this->manager); // its 2 burgers and orange must not count
+    PaymentService::cancelTakeaway(salesPay($refunded), 'x', $this->kasir, $this->manager, true); // its 2 burgers and orange must not count
     $voided = OrderService::place(['type' => 'takeaway', 'table_id' => null, 'guest_name' => 'G', 'lines' => [['menu_item_id' => $items['A']->id, 'qty' => 50, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
     OrderService::voidLines($voided, $voided->lines->modelKeys(), 'Left', $this->kasir);
 

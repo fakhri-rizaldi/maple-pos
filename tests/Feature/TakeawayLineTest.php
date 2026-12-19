@@ -62,6 +62,15 @@ it('refuses to change a served order or a paid line', function () {
     expect($b->fresh()->takeaway)->toBeTrue();
 });
 
+it('refuses a takeaway change once an equal split started, since it would change the fixed shares', function () {
+    $order = takeawayOrder([false, false]);
+    $order->bill->forceFill(['split_mode' => 'equal', 'split_parts' => 2, 'split_total' => 1])->save();
+
+    $this->actingAs($this->kasir)->postJson("/orders/{$order->id}/takeaway", ['line_ids' => [$order->lines[0]->id], 'takeaway' => true])
+        ->assertUnprocessable()->assertJsonValidationErrors(['lines' => OrderService::SPLIT_REFUSAL]);
+    expect($order->lines()->where('takeaway', true)->exists())->toBeFalse();
+});
+
 it('needs pos.order', function () {
     $order = takeawayOrder([false]);
 

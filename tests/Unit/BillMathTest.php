@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\BillMath;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 it('follows the design example', function () {
@@ -61,6 +62,7 @@ it('charges service on dine-in lines only, unless the setting charges takeaway t
 })->with($takeaway);
 
 it('gives the same numbers in the client quote (money.ts)', function (bool $serviceOnTakeaway) use ($takeaway) {
+    (new ExecutableFinder)->find('node') ?? test()->markTestSkipped('node is not on PATH: the client parity check needs it to run money.ts');
     $cases = array_values(array_map(fn ($c) => ['lines' => $c[0], 'bill' => $c[1] ? ['type' => $c[1], 'value' => $c[2]] : null], $takeaway));
     // Node strips the TS types itself; money.ts has no imports.
     $js = 'const {quote} = await import(process.argv[1]); const [cases, st] = JSON.parse(process.argv[2]);'

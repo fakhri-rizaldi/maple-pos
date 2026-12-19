@@ -151,3 +151,14 @@ it('nets refunds out of sales so opening + net cash sales = expected', function 
         ->where('shifts.data.0.expected_cash', 160_000) // 100.000 + 60.000
         ->where('summary.sales', 60_000));
 });
+
+it('nets a QRIS payment refunded in cash out of the Cash bucket, like expected cash', function () {
+    $s = ShiftService::open($this->nadia, 100_000, (string) Str::uuid());
+    shiftPayment($s, 60_000);
+    shiftPayment($s, 50_000, 'QRIS');
+    DB::table('payments')->where('total', 50_000)->update(['refunded_at' => now(), 'refund_shift_id' => $s->id, 'refund_cash' => true]);
+
+    shiftLogs($this->owner)->assertInertia(fn (Assert $p) => $p
+        ->where('shifts.data.0.methods', ['Cash' => 10_000, 'QRIS' => 50_000])
+        ->where('shifts.data.0.expected_cash', 110_000)); // 100.000 + 60.000 − 50.000 paid back from the drawer
+});

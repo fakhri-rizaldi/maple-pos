@@ -82,8 +82,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     };
 
     const takeaway = type === 'takeaway';
-    // Dine-in only: ordered rows the kitchen has not served and nobody paid for can still change; the server checks it again.
-    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price).filter((r) => !r.child).map((r) => ({ o, r, locked: ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some((l) => l.paid || l.payment_id) ? 'Paid' : null })));
+    // Dine-in only: ordered rows the kitchen has not served and nobody paid for can still change, unless an equal split fixed the shares; the server checks it again.
+    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some((l) => l.paid || l.payment_id) ? 'Paid' : null })));
     const open = rows.filter((x) => !x.locked);
     const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
     const allOn = (cart.length > 0 || open.length > 0) && cart.every((l) => l.takeaway) && open.every(on);

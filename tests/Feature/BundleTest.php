@@ -277,7 +277,7 @@ it('lets the kitchen and PIN rules stand for a bundle', function () {
 it('cancels a paid takeaway bundle as a whole', function () {
     $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'bundles' => [comboReq(qty: 2)]], $this->kasir, (string) Str::uuid());
     $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
-    PaymentService::cancelTakeaway($payment, 'Changed mind', $this->kasir, $this->owner);
+    PaymentService::cancelTakeaway($payment, 'Changed mind', $this->kasir, $this->owner, true);
 
     expect(OrderLine::whereNull('voided_at')->count())->toBe(0)->and(stockLeft($this->bun))->toBe(10.0);
 });
