@@ -108,7 +108,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         const when = closedAt ? new Date(closedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
         return (
             <Dialog open onOpenChange={(o) => !o && onClose()}>
-                <DialogContent close={false} style={{ maxWidth: 520 }} className="top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7">
+                <DialogContent close={false} style={{ maxWidth: 'min(520px, calc(100% - 2rem))' }} className="top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7">
                     <div className="flex flex-col items-center gap-2 text-center">
                         <span className="grid size-16 place-items-center rounded-full bg-success-soft text-success"><CheckCircleIcon size={24} /></span>
                         <DialogTitle className="text-h3">{place} bill is paid</DialogTitle>

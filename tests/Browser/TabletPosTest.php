@@ -91,3 +91,19 @@ it('keeps Send in view when the summary is at its tallest', function (int $width
         ->screenshot(false, "tablet-tallest-{$width}x{$height}")
         ->assertNoJavaScriptErrors();
 })->with([[1024, 768, true], [744, 1133, true], [1024, 600, true], [800, 600, true]]);
+
+// The open dialog keeps at least 16px to both viewport edges.
+const DIALOG_MARGIN = "(() => { const r = document.querySelector('[role=dialog]').getBoundingClientRect(); return r.left >= 16 && innerWidth - r.right >= 16; })()";
+
+it('keeps a margin around the payment and split dialogs on a tablet', function (int $width, int $height) {
+    ($this->shift)();
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'lines' => [
+        ['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2, 'choice_ids' => []],
+        ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1, 'choice_ids' => []]]], $this->tazrin, (string) Str::uuid());
+
+    visit('/pos')->resize($width, $height)->assertScript(SETTLED)
+        ->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment')
+        ->assertSee('Payment method')->assertScript(DIALOG_MARGIN)->screenshot(false, "tablet-payment-{$width}x{$height}")
+        ->click('internal:role=switch[name="Split bill"i]')->assertSee('Assign to guest')->assertScript(DIALOG_MARGIN)->screenshot(false, "tablet-split-{$width}x{$height}")
+        ->assertNoJavaScriptErrors();
+})->with([[744, 1133], [800, 1280], [1024, 768]]);

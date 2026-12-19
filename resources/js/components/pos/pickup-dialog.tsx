@@ -10,7 +10,7 @@ export type PaidTakeaway = { payment_id: number; pickup: string; name: string; i
 export function PickupDialog({ paid, onClose }: { paid: PaidTakeaway; onClose: () => void }) {
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
-            <DialogContent close={false} style={{ maxWidth: 480 }} className="top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7">
+            <DialogContent close={false} style={{ maxWidth: 'min(480px, calc(100% - 2rem))' }} className="top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7">
                 <div className="flex flex-col items-center gap-2 text-center">
                     <span className="grid size-14 place-items-center rounded-full bg-success-soft text-success"><CheckCircleIcon size={24} /></span>
                     <DialogTitle className="text-h3">Paid · {formatRupiah(paid.total)}</DialogTitle>

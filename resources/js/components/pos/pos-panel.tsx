@@ -25,7 +25,7 @@ function Head({ title, subtitle, Title, Description, Close, back }: { title: str
 export function PosDialog({ open = true, onOpenChange, title, subtitle, width, back, className, children }: { open?: boolean; onOpenChange: (open: boolean) => void; title: string; subtitle?: ReactNode; width: number; back?: ReactNode; className?: string; children: ReactNode }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent close={false} style={{ maxWidth: width }} className={cn('top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7', className)}>
+            <DialogContent close={false} style={{ maxWidth: `min(${width}px, calc(100% - 2rem))` }} className={cn('top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7', className)}>
                 <Head title={title} subtitle={subtitle} Title={DialogTitle} Description={DialogDescription} Close={DialogClose} back={back} />
                 {children}
             </DialogContent>
