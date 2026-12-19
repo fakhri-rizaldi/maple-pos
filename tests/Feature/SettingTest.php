@@ -171,3 +171,17 @@ it('only accepts takeaway or all as the TV scope', function () {
     $this->put('/settings', ['queue_display_scope' => 'all'])->assertSessionHasNoErrors();
     expect(Setting::get('queue_display_scope'))->toBe('all');
 });
+
+it('saves service on takeaway orders as a boolean, on by default', function () {
+    ($this->as)('Owner');
+    expect(Setting::get('service_on_takeaway_orders'))->toBeTrue();
+
+    $this->put('/settings', ['service_on_takeaway_orders' => 'yes'])->assertSessionHasErrors('service_on_takeaway_orders');
+    $this->put('/settings', ['service_on_takeaway_orders' => '0'])->assertSessionHasNoErrors();
+    expect(Setting::get('service_on_takeaway_orders'))->toBeFalse();
+    $this->put('/settings', ['service_on_takeaway_orders' => '1'])->assertSessionHasNoErrors();
+    expect(Setting::get('service_on_takeaway_orders'))->toBeTrue();
+
+    ($this->as)('Kasir');
+    $this->put('/settings', ['service_on_takeaway_orders' => '0'])->assertForbidden();
+});

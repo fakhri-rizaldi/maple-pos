@@ -20,7 +20,7 @@ use Inertia\Response;
 class SettingController extends Controller
 {
     /** Field groups by the permission that edits them. */
-    private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'service_on_takeaway', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days', 'queue_display_scope'];
+    private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'service_on_takeaway', 'service_on_takeaway_orders', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days', 'queue_display_scope'];
 
     /** Wi-Fi of the table tents (settings.outlet too), edited on Tables; never sent to the Settings page or any shared prop. The one exception is the receipt's Wi-Fi check: with it on, the name and password go with receipts and the printer preview (see ReceiptOptions), to nobody else. */
     private const WIFI = ['wifi_name', 'wifi_password'];
@@ -81,6 +81,7 @@ class SettingController extends Controller
             'rounding' => ['sometimes', 'required', Rule::in([1, 100, 500, 1000])],
             'service_rate' => ['sometimes', 'required', 'integer', 'between:0,100'],
             'service_on_takeaway' => ['sometimes', 'boolean'],
+            'service_on_takeaway_orders' => ['sometimes', 'boolean'],
             'business_day_start' => ['sometimes', 'required', 'date_format:H:i'],
             'kitchen_late_minutes' => ['sometimes', 'required', 'integer', 'between:1,240'],
             'opens' => ['sometimes', 'required', 'date_format:H:i'],
@@ -106,6 +107,7 @@ class SettingController extends Controller
             isset($data["receipt_$c"]) && $data["receipt_$c"] = $request->boolean("receipt_$c"); // multipart carries 1/0
         }
         isset($data['service_on_takeaway']) && $data['service_on_takeaway'] = $request->boolean('service_on_takeaway'); // multipart carries 1/0
+        isset($data['service_on_takeaway_orders']) && $data['service_on_takeaway_orders'] = $request->boolean('service_on_takeaway_orders');
         foreach (['rounding', 'paper_width', 'kitchen_late_minutes'] as $k) {
             isset($data[$k]) && $data[$k] = (int) $data[$k];
         }

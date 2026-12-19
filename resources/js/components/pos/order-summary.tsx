@@ -49,7 +49,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const knownPhone = table?.phone ?? null; // already on the bill: shown, not sent again
     const guest = bill?.guest_name ?? seated ?? name.trim();
     const ordered = bill?.orders.flatMap((o) => o.lines) ?? [];
-    const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: 0, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0, takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, rates);
+    const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: 0, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0, takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
     const phoneBad = knownPhone === null && phone !== '' && !PHONE.test(phone);
     const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));

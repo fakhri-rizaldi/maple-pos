@@ -46,7 +46,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
     });
     const paid = rows;
     const billD = billText.trim() === '' || billText.trim() === '0' ? null : parseDiscount(billText);
-    const q = quote(paid.map((r) => ({ amount: r.amount, discount: r.discount ?? 0, takeaway: r.line.takeaway ?? false })), billD, rates);
+    const q = quote(paid.map((r) => ({ amount: r.amount, discount: r.discount ?? 0, takeaway: r.line.takeaway ?? false })), billD, bill.type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
     const billBad = (billText.trim() !== '' && billText.trim() !== '0' && !billD) || q.billDiscount === null;
     const received = Number(receivedText || 0);
     const bad = rows.some((r) => r.discount === null) || billBad;

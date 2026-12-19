@@ -77,7 +77,7 @@ class PaymentService
                 })->all();
                 $billType = ($billDiscount['value'] ?? 0) !== 0 ? ($billDiscount['type'] ?? null) : null;
                 $q = BillMath::quote($quoteLines, $billDiscount['type'] ?? null, $billDiscount['value'] ?? 0,
-                    (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
+                    (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
             } catch (InvalidArgumentException $e) {
                 throw ValidationException::withMessages(['discount' => $e->getMessage()]);
             }
@@ -156,7 +156,7 @@ class PaymentService
             if ($open->isEmpty() || ($bill->split_mode === null && $lines->whereNotNull('payment_id')->isNotEmpty())) {
                 throw ValidationException::withMessages(['lines' => 'Nothing left to split equally']);
             }
-            $q = self::quote($open);
+            $q = self::quote($open, $bill);
             if ($bill->split_mode === 'equal' && $q['total'] !== $bill->split_total) {
                 throw ValidationException::withMessages(['bill' => 'The bill changed after the split started']);
             }
@@ -238,10 +238,16 @@ class PaymentService
     }
 
     /** Tax, service and rounding applied once to these lines (no discounts: they are priced at their stored discount). */
-    private static function quote($lines): array
+    private static function quote($lines, Bill $bill): array
     {
         return BillMath::quote($lines->map(fn (OrderLine $l) => ['amount' => $l->qty * $l->unit_price, 'discount' => (int) $l->discount_amount, 'takeaway' => (bool) ($l->takeaway ?? false)])->all(), null, 0,
-            (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
+            (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
+    }
+
+    /** A whole takeaway order is charged service only while service_on_takeaway_orders is on. */
+    private static function serviceRate(Bill $bill): int
+    {
+        return $bill->type === 'takeaway' && ! Setting::get('service_on_takeaway_orders') ? 0 : (int) Setting::get('service_rate');
     }
 
     /** Rules of paying lines as a guest of a split bill; the first guest payment fixes the mode and number of guests. Caller holds the bill lock. */

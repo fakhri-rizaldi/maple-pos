@@ -26,7 +26,7 @@ export type BillSplit = { mode: 'guest' | 'equal'; parts: number; total: number 
 
 export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; table_id: number | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number; split: BillSplit | null };
 
-export type Rates = { tax: number; service: number; rounding: number; service_takeaway: boolean };
+export type Rates = { tax: number; service: number; rounding: number; service_takeaway: boolean; service_takeaway_orders: boolean };
 
 /** `guest` and `phone`: from the bill holding the table, null when the table is free or no phone was given (last four digits only without master.customers). `paid`: that bill was paid early, so a new order starts a new bill. */
 export type PosTable = { id: number; name: string; area: string; guest: string | null; phone: string | null; paid: boolean };

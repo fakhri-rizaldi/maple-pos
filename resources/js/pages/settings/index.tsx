@@ -36,6 +36,7 @@ type S = {
     rounding?: number;
     service_rate?: number;
     service_on_takeaway?: boolean;
+    service_on_takeaway_orders?: boolean;
     business_day_start?: string;
     opens?: string;
     closes?: string;
@@ -47,7 +48,7 @@ type S = {
     paper_width?: number;
     receipt_footer?: string;
 } & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
-type Key = Exclude<keyof S, 'service_on_takeaway' | 'logo_url' | 'mark_url' | 'qris_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
+type Key = Exclude<keyof S, 'service_on_takeaway' | 'service_on_takeaway_orders' | 'logo_url' | 'mark_url' | 'qris_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
 
 /** Saved 0 shows empty with a 0 placeholder; empty is sent as 0. */
 const RATES = ['service_rate'] as string[];
@@ -363,6 +364,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                 <div className="flex max-w-xl flex-col gap-4">
                                     {number('tax_rate', 'Tax rate (%)', { min: 0, max: 100, step: 1, helper: 'Applied on the discounted amount; prices exclude tax' })}
                                     {number('service_rate', 'Service charge (%)', { min: 0, max: 100, step: 1 })}
+                                    <Switch label={<span className="text-body-strong">Charge service on takeaway orders</span>} description="On: takeaway orders pay the service charge. Off: no service charge on takeaway orders." checked={!!form.data.service_on_takeaway_orders} onCheckedChange={(v) => form.setData('service_on_takeaway_orders', v)} />
                                     <Switch label={<span className="text-body-strong">Charge service on takeaway items</span>} description="Off: takeaway items in a dine-in bill have no service charge." checked={!!form.data.service_on_takeaway} onCheckedChange={(v) => form.setData('service_on_takeaway', v)} />
                                     {choice('rounding', 'Round bill to nearest (Rp)', [1, 100, 500, 1000], '')}
                                     {text('business_day_start', 'Business day starts at', { type: 'time', helper: 'Orders before this time belong to the previous day' })}

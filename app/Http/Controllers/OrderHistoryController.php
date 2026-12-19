@@ -168,7 +168,7 @@ class OrderHistoryController extends Controller
             'payments' => $payments,
             'users' => User::whereIn('id', $ids)->pluck('name', 'id'),
             'methods' => DB::table('payment_methods')->pluck('name', 'id'),
-            'rates' => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway')],
+            'rates' => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders')],
         ];
     }
 
@@ -180,7 +180,7 @@ class OrderHistoryController extends Controller
         $lines = $order->lines;
         $paymentList = $lines->pluck('payment_id')->filter()->unique()->map(fn ($id) => $ctx['payments'][$id])->values();
         $name = fn (?int $id) => $id ? ($ctx['users'][$id] ?? null) : null;
-        $quote = fn (Collection $l) => BillMath::quote($l->map(fn (OrderLine $x) => ['amount' => $x->qty * $x->unit_price, 'discount' => (int) $x->discount_amount, 'takeaway' => (bool) ($x->takeaway ?? false)])->all(), null, 0, $ctx['rates']['tax'], $ctx['rates']['service'], $ctx['rates']['rounding'], $ctx['rates']['service_takeaway']);
+        $quote = fn (Collection $l) => BillMath::quote($l->map(fn (OrderLine $x) => ['amount' => $x->qty * $x->unit_price, 'discount' => (int) $x->discount_amount, 'takeaway' => (bool) ($x->takeaway ?? false)])->all(), null, 0, $ctx['rates']['tax'], $bill->type === 'takeaway' && ! $ctx['rates']['service_takeaway_orders'] ? 0 : $ctx['rates']['service'], $ctx['rates']['rounding'], $ctx['rates']['service_takeaway']);
 
         // Own figures: the stored payment when it paid this order alone, else priced from the order's lines.
         $only = $bill->split_mode !== 'equal' && $paymentList->count() === 1 && $bill->orders->flatMap->lines->where('payment_id', $paymentList[0]->id)->every(fn (OrderLine $l) => $l->order_id === $order->id) ? $paymentList[0] : null;

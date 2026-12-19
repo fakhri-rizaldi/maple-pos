@@ -34,3 +34,20 @@ it('pays a takeaway and follows its pickup number on the TV until it is picked u
 
     $tv->refresh()->assertDontSee('T-001')->assertNoJavaScriptErrors();
 });
+
+it('shows no Service row on a takeaway order when service on takeaway orders is off, and one when on', function (bool $on) {
+    $this->seed(DemoSeeder::class);
+    Setting::put('service_rate', 5);
+    Setting::put('service_on_takeaway_orders', $on);
+    actingAsDemo('tazrin');
+
+    $page = visit('/dashboard')->resize(1024, 768)
+        ->click('button:has-text("Start shift")')->click('Rp 500.000')->click('[role=dialog] button:has-text("Start shift")')->assertSee('Shift active');
+    $page->navigate('/pos')
+        ->click('internal:role=button[name="Takeaway"s]')
+        ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")');
+    $on ? $page->assertSee('Service 5%') : $page->assertDontSee('Service 5%');
+    $page->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")');
+    $on ? $page->assertSee('Service 5%') : $page->assertDontSee('Service 5%');
+    $page->assertNoJavaScriptErrors();
+})->with([true, false]);
