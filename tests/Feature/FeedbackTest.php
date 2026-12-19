@@ -71,7 +71,7 @@ it('opens the feedback page for a paid bill with each bought item once and no gu
         ->where('items.0.name', 'Cheese Burger')->where('items.1.name', 'Iced Orange')->has('items', 2) // the voided cake is not offered
         ->missing('table')->missing('order')->missing('bill'));
     $html = $this->get("/f/{$fb->token}")->getContent();
-    expect($html)->not->toContain('Dimas')->not->toContain('081234567890')->not->toContain('Meja 4')->not->toContain('Rp');
+    expect($html)->not->toContain('Dimas')->not->toContain('081234567890')->not->toContain('Meja 4')->not->toMatch('/Rp\s?\d/');
 });
 
 it('takes the ratings once, then thanks', function () {

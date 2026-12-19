@@ -3,6 +3,15 @@
 
 @source '../views';
 
+/* Below md a wide scroller fades its right edge only while more content is hidden (scroll-driven; no fade when nothing overflows). */
+@property --fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes scroll-cue { from { --fade: 24px } to { --fade: 0px } }
+@utility scroll-cue {
+  mask-image: linear-gradient(to right, black calc(100% - var(--fade)), transparent);
+  animation: scroll-cue linear both;
+  animation-timeline: scroll(self inline);
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* The pseudo-class variants also match an element (or anything inside it) marked data-force="hover" etc.

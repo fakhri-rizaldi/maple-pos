@@ -60,12 +60,12 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                     </div>
                     {pending ? (
                         // Below md the actions are a fixed bottom bar; from md they flow into the header row as before.
-                        <div className="flex gap-3 max-md:gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:bg-card max-md:p-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:shadow-e3 md:contents">
+                        <div className="flex gap-3 max-md:gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:bg-card max-md:p-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:border-t max-md:border-border md:contents">
                             <Button className="max-md:min-w-0 max-md:flex-1 max-md:px-3" variant="outline" onClick={() => confirm(`Send ${opname.number} back to the counter for a recount?`) && router.post(`/stock-opname/${opname.id}/reject`)}>
-                                <LoaderIcon /> Recount items
+                                <LoaderIcon className="max-md:hidden" /> Recount items
                             </Button>
                             <Button className="max-md:min-w-0 max-md:flex-1 max-md:px-3" loading={form.processing} onClick={() => form.post(`/stock-opname/${opname.id}/approve`, { preserveScroll: true })}>
-                                <CheckIcon /> Approve and post
+                                <CheckIcon className="max-md:hidden" /> Approve and post
                             </Button>
                         </div>
                     ) : (

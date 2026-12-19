@@ -215,9 +215,9 @@ export default function Attendance(p: Props) {
 
                 <div className="flex flex-1 flex-col gap-4 rounded-[20px] bg-card p-5 shadow-e1">
                     <div className="flex items-center gap-3">
-                        <IconButton variant="outline" size="md" className="size-6 max-md:size-10 [&_svg]:size-4" aria-label="Previous week" disabled={weekIndex <= 0} icon={<ChevronLeftIcon />} onClick={() => go({ week: p.weeks[weekIndex - 1].n })} />
+                        <IconButton variant="outline" size="md" className="size-6 [&_svg]:size-4" aria-label="Previous week" disabled={weekIndex <= 0} icon={<ChevronLeftIcon />} onClick={() => go({ week: p.weeks[weekIndex - 1].n })} />
                         <Tabs label="Weeks" value={String(p.week)} onValueChange={(w) => go({ week: Number(w), open: null, dweek: null })} items={p.weeks.map((w) => ({ value: String(w.n), label: w.label, disabled: w.upcoming }))} />
-                        <IconButton variant="outline" size="md" className="size-6 max-md:size-10 [&_svg]:size-4" aria-label="Next week" disabled={weekIndex >= p.weeks.length - 1 || p.weeks[weekIndex + 1].upcoming} icon={<ArrowRightIcon />} onClick={() => go({ week: p.weeks[weekIndex + 1].n })} />
+                        <IconButton variant="outline" size="md" className="size-6 [&_svg]:size-4" aria-label="Next week" disabled={weekIndex >= p.weeks.length - 1 || p.weeks[weekIndex + 1].upcoming} icon={<ArrowRightIcon />} onClick={() => go({ week: p.weeks[weekIndex + 1].n })} />
                         <span className="flex-1" />
                         <Select value={p.filter ? String(p.filter) : 'all'} onValueChange={(v) => go({ staff: v === 'all' ? null : Number(v) })}>
                             <SelectTrigger className="w-auto" aria-label="Staff">

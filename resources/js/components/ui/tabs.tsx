@@ -5,7 +5,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 // Below md a long row scrolls sideways; the right-edge fade hints at the hidden tabs.
-const listVariants = cva("inline-flex items-center max-md:max-w-full max-md:overflow-x-auto max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]", {
+const listVariants = cva("inline-flex items-center max-md:max-w-full max-md:overflow-x-auto max-md:p-1 max-md:scroll-cue", {
   variants: {
     variant: {
       pill: "w-fit gap-2",

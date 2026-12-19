@@ -91,7 +91,8 @@ it('lets the Owner review and approve a stock count on a phone', function () {
     visit("/stock-opname/{$o->id}")->resize(375, 812)
         ->assertSee('System')->assertSee('Counted')->assertSee('Difference')->assertScript(NO_SIDEWAYS_SCROLL)
         ->assertScript("(b => b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight)([...document.querySelectorAll('button')].find(e => e.textContent.includes('Approve and post')).getBoundingClientRect())")
-        ->assertScript("document.querySelector('ul [aria-label=\"Reason for {$ing->name}\"]').getBoundingClientRect().height >= 39.5")
+        ->resize(360, 800)->assertScript("[...document.querySelectorAll('button')].filter(e => /Recount items|Approve and post/.test(e.textContent)).length === 2 && [...document.querySelectorAll('button')].filter(e => /Recount items|Approve and post/.test(e.textContent)).every(e => e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth && e.scrollWidth <= e.clientWidth)")
+        ->resize(375, 812)->assertScript("document.querySelector('ul [aria-label=\"Reason for {$ing->name}\"]').getBoundingClientRect().height >= 39.5")
         ->click("ul [aria-label=\"Reason for {$ing->name}\"]")->click('internal:role=option[name="Counting error"s]')
         ->click('Approve and post')->assertSee('Posted')->screenshot(false, 'opname-review-375')->assertNoJavaScriptErrors();
 

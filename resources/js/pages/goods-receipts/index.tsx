@@ -182,7 +182,7 @@ export default function GoodsReceipts({
                                 }
                             />
                         ) : (
-                            <div className="overflow-hidden rounded-md border border-border max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
+                            <div className="overflow-hidden rounded-md border border-border">
                                 <Table style={minTableWidth(COLS, 150)} className="table-fixed border-separate border-spacing-0">
                                     <colgroup>
                                         {COLS.map((w, n) => (
