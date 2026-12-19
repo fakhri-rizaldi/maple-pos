@@ -1,0 +1,71 @@
+<?php
+
+use App\Models\MenuItem;
+use App\Models\Table;
+use App\Services\OrderService;
+use App\Services\ShiftService;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Support\Str;
+
+/** True when the element is wholly inside the viewport. */
+function inView(string $selector): string
+{
+    return "(() => { const r = document.querySelector('$selector').getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })()";
+}
+
+/** True when every summary button whose text matches $pattern (at least one) is wholly in view. */
+function buttonsInView(string $pattern): string
+{
+    return "(() => { const b = [...document.querySelectorAll('aside[aria-label=\"Order summary\"] button')].filter((b) => /$pattern/.test(b.textContent)); return b.length > 0 && b.every((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; }); })()";
+}
+
+// Menu and the shown summary (bill mode keeps the new order's one hidden) side by side: both in view, the summary to the right of the menu's cards.
+const SIDE_BY_SIDE = <<<'JS'
+(() => { const s = [...document.querySelectorAll('aside[aria-label="Order summary"]')].find((a) => a.getClientRects().length).getBoundingClientRect(), c = document.querySelector('[aria-label^="Add "]').closest('.shadow-e1').getBoundingClientRect();
+    return s.top >= 0 && s.bottom <= innerHeight && s.right <= innerWidth && c.right <= s.left && c.top < innerHeight; })()
+JS;
+// At least two cards on the first row of the grid.
+const TWO_PER_ROW = "(() => { const t = [...document.querySelectorAll('[aria-label^=\"Add \"]')].map((b) => Math.round(b.getBoundingClientRect().top)); return t.filter((y) => y === t[0]).length >= 2; })()";
+// The three panel buttons share one row.
+const TOOLBAR_ROW = "new Set(['Open bills', 'Ready', 'Incoming'].map((t) => Math.round([...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === t).getBoundingClientRect().top))).size === 1";
+
+beforeEach(function () {
+    $this->seed(DemoSeeder::class);
+    alwaysOpen();
+    ShiftService::open($this->tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+});
+
+it('shows menu and Order Summary side by side on a tablet', function (int $width, int $height) {
+    $size = "{$width}x{$height}";
+    visit('/pos')->resize($width, $height)->wait(0.5) // the rail's collapse animation
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')->assertScript(SIDE_BY_SIDE)->assertScript(TWO_PER_ROW)->assertScript(TOOLBAR_ROW)
+        ->click('[aria-label="Add French Fries"]')
+        // Wherever the tap scrolled the menu to, the sticky summary keeps the new line and Send in view.
+        ->assertScript(inView('[aria-label="Quantity of French Fries"]'))
+        ->assertScript(buttonsInView('Send to kitchen'))
+        ->screenshot(false, "tablet-pos-$size")
+        ->click('internal:role=button[name="Takeaway"s]')->assertSee('Pay now')
+        ->assertScript(buttonsInView('Hold|Pay now'))
+        ->assertNoJavaScriptErrors();
+})->with([[744, 1133], [800, 1280], [1024, 768]]);
+
+it('shows a loaded bill beside the menu on a tablet', function (int $width, int $height) {
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
+
+    visit('/pos')->resize($width, $height)->wait(0.5) // the rail's collapse animation
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
+        ->assertSee('Already ordered')->assertScript(inView('section[aria-label="Already ordered"] h3'))->assertScript(SIDE_BY_SIDE)
+        ->screenshot(false, "tablet-bill-{$width}x{$height}")
+        ->assertNoJavaScriptErrors();
+})->with([[744, 1133], [800, 1280], [1024, 768]]);
+
+it('scrolls a loaded bill into view on a phone', function () {
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
+
+    visit('/pos')->resize(390, 844)
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
+        ->assertSee('Already ordered')->assertScript("document.querySelector('section[aria-label=\"Already ordered\"] h3').getBoundingClientRect().top < innerHeight")
+        ->assertNoJavaScriptErrors();
+});

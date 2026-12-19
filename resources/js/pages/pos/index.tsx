@@ -157,16 +157,28 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
         wanted && !wanted.sold_out && add(wanted);
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // Below 1280 each count sits on its button's corner, so the three buttons keep one row and no badge wraps alone; below 1024 they drop the icon to fit beside the summary.
+    const corner = 'max-xl:pointer-events-none max-xl:absolute max-xl:-top-2 max-xl:-right-2';
+    const slim = 'max-lg:px-3 max-lg:[&_svg]:hidden';
     const toolbar = (
-        <>
-            <Button variant="outline" onClick={() => setPanel('bills')}><ReceiptIcon /> Open bills</Button>
-            {open_bills.length > 0 && <Badge appearance="solid" tone="info" size="md" aria-label={`${open_bills.length} open bills`}>{open_bills.length}</Badge>}
-            <Button variant="outline" onClick={() => setPanel('ready')}><CheckCircleIcon /> Ready</Button>
-            <Badge appearance="solid" tone="success" size="md" aria-label={`${ready.length} ready`}>{ready.length}</Badge>
-            <Button onClick={() => setPanel('incoming')}><QrIcon /> Incoming</Button>
-            <Badge appearance="solid" tone="danger" size="md" aria-label={`${incoming.length} incoming`}>{incoming.length}</Badge>
-        </>
+        <div className="flex flex-wrap items-center gap-3">
+            <span className="flex items-center gap-3 max-xl:relative">
+                <Button variant="outline" onClick={() => setPanel('bills')} className={slim}><ReceiptIcon /> Open bills</Button>
+                {open_bills.length > 0 && <Badge appearance="solid" tone="info" size="md" className={corner} aria-label={`${open_bills.length} open bills`}>{open_bills.length}</Badge>}
+            </span>
+            <span className="flex items-center gap-3 max-xl:relative">
+                <Button variant="outline" onClick={() => setPanel('ready')} className={slim}><CheckCircleIcon /> Ready</Button>
+                <Badge appearance="solid" tone="success" size="md" className={corner} aria-label={`${ready.length} ready`}>{ready.length}</Badge>
+            </span>
+            <span className="flex items-center gap-3 max-xl:relative">
+                <Button onClick={() => setPanel('incoming')} className={slim}><QrIcon /> Incoming</Button>
+                <Badge appearance="solid" tone="danger" size="md" className={corner} aria-label={`${incoming.length} incoming`}>{incoming.length}</Badge>
+            </span>
+        </div>
     );
+
+    // Phones stack the summary under the menu: a loaded bill would sit off-screen, so bring it into view.
+    useEffect(() => { billId !== null && !matchMedia('(min-width: 744px)').matches && [...document.querySelectorAll('aside[aria-label="Order summary"]')].pop()?.scrollIntoView(); }, [billId]);
 
     const PickSheet = picked?.bundle ? BundleSheet : ItemSheet;
 
@@ -174,7 +186,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
         <>
             <Head title="POS" />
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
-            <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start">
+            <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px min-[744px]:flex-row min-[744px]:items-start">
                 <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
                 <div className={bill ? 'hidden' : 'contents'}>
                     <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} />

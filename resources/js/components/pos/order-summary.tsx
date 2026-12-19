@@ -125,7 +125,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     );
 
     return (
-        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[380px]" aria-label="Order summary">
+        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 max-md:[--shell-header:76px] min-[744px]:sticky min-[744px]:top-[19px] min-[744px]:h-[calc(100dvh-35px-var(--shell-header,0px))] min-[744px]:w-[300px] lg:w-[380px]" aria-label="Order summary">
             {bill ? (
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-h4">{bill.table ?? 'Takeaway'} · {bill.guest_name} · Open bill</h2>
@@ -264,7 +264,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                     <Button size="lg" className="flex-1" disabled={!shiftOpen} onClick={() => onPay(bill.id)}>{takeaway ? `Pay now · ${formatRupiah(q.total)}` : 'Pay bill'} <ArrowRightIcon /></Button>
                 ) : takeaway ? (
                     <>
-                        <Button variant="secondary" size="lg" disabled={!canSend} onClick={() => send()}><PauseIcon /> Hold</Button>
+                        {/* Icon only beside the narrow tablet summary, so Pay now and its total fit. */}
+                        <Button variant="secondary" size="lg" className="max-lg:px-3" disabled={!canSend} onClick={() => send()}><PauseIcon /> <span className="max-lg:sr-only">Hold</span></Button>
                         <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send(true)}>Pay now · {formatRupiah(q.total)} <ArrowRightIcon /></Button>
                     </>
                 ) : (
