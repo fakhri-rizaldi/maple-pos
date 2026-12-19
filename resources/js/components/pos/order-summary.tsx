@@ -71,6 +71,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 table_id: type === 'dine_in' ? Number(tableId) : null,
                 guest_name: guest,
                 guest_phone: knownPhone === null && phone ? phone : null,
+                hold: !thenPay && type === 'takeaway', // a held takeaway is an open bill; Pay now closes it at once
                 ...orderPayload(cart),
             },
             { preserveScroll: true, onSuccess: (page) => { clear(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
@@ -158,7 +159,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                     </section>
                 )}
                 {bill && (cart.length > 0 || takeaway) && <h3 className="text-body-strong">New items</h3>}
-                {bill && takeaway && <p className="text-caption text-muted-foreground">Paid takeaways can&apos;t change; start a new order.</p>}
+                {bill && takeaway && <p className="text-caption text-muted-foreground">A held takeaway is paid as it is; start a new order to add items.</p>}
                 {!bill && cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
                 {cart.map((l, i) => (
                     <div key={i} className="flex flex-col gap-1.5">

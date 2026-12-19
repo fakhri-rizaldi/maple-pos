@@ -50,9 +50,12 @@ it('keeps a QR order to its own popup until accepted, then announces the bill', 
     expect(($this->data)(($this->rows)('bill_items_added')->first())['detail'])->toBe('+2 items (order 2)');
 });
 
-it('announces a takeaway Hold as an open bill and not as a QR order', function () {
+it('announces a takeaway Hold as an open bill and not as a QR order, but not a takeaway paid at once', function () {
     $this->actingAs($this->kasir);
-    ($this->place)('takeaway', $this->kasir);
+    $this->post('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => 'takeaway', 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 2, 'choice_ids' => []]]])->assertRedirect();
+    expect(($this->rows)('bill_opened'))->toHaveCount(0); // Pay now: the bill closes at once
+
+    $this->post('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => 'takeaway', 'guest_name' => 'Rina', 'hold' => true, 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 2, 'choice_ids' => []]]])->assertRedirect();
     expect(($this->rows)('bill_opened'))->not->toBeEmpty()->and(($this->rows)('qr_order_waiting'))->toHaveCount(0)
         ->and(($this->data)(($this->rows)('bill_opened')->first())['title'])->toBe('Open bill · Takeaway · Rina');
 });

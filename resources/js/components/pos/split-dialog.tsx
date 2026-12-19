@@ -256,7 +256,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                             </div>
                             <div className="flex gap-1.5">
                                 {guests.map((g) => (
-                                    <button key={g} type="button" aria-pressed={guestOf(u) === g} aria-label={`Assign ${u.line.name} (${nth(u)}) to Guest ${g}`} disabled={isPaid(u)}
+                                    <button key={g} type="button" aria-pressed={guestOf(u) === g} aria-label={`Assign ${u.line.name} (${nth(u)}) to Guest ${g}`} disabled={isPaid(u) || !!paid[g]}
                                         onClick={() => assignTo(u, g)}
                                         className={cn('grid size-8 place-items-center rounded-full text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default',
                                             guestOf(u) === g ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground')}>{g}</button>

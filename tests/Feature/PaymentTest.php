@@ -270,6 +270,16 @@ it('keeps a paid takeaway on the POS with the pickup details, and sends dine-in 
     expect($p2->headers->get('Location'))->toContain('/receipt?print=auto');
 });
 
+it('lets a QR guest at a table held by an early-paid bill keep the name and phone they typed, or none', function () {
+    payPost(designOrder())->assertRedirect();
+    $qr = fn (string $name, ?string $phone) => OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => $name, 'guest_phone' => $phone,
+        'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+
+    expect($qr('Sari', null)->bill->only('guest_name', 'guest_phone'))->toBe(['guest_name' => 'Sari', 'guest_phone' => null]);
+    Bill::where('status', 'open')->update(['status' => 'cancelled']); // that bill gone, the table is held by the early-paid bill again
+    expect($qr('Andi', '081234567890')->bill->only('guest_name', 'guest_phone'))->toBe(['guest_name' => 'Andi', 'guest_phone' => '081234567890']);
+});
+
 it('keeps the table in use after an early payment until every order is served, and the same guest can still order', function () {
     $order = designOrder();
     payPost($order)->assertRedirect();

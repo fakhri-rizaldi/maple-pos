@@ -68,6 +68,7 @@ export function sendToPrinter(commands: string): Promise<void> {
 }
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : 'QZ Tray did not answer');
+const kickOf = (p: ReceiptProps, drawer: boolean) => (drawer && p.receipt.method !== 'QRIS' ? DRAWER : ''); // QRIS: nothing to put in the drawer
 const commandsOf = (p: ReceiptProps) => receiptCommands({ outlet: p.outlet, paperWidth: p.paper_width, footer: p.footer, receipt: p.receipt, options: p.options, method: p.receipt.method });
 
 /** The browser's print dialog, once the receipt's QR image is there: it is made after the first render. Without a QR at once; at the latest after 2 seconds. */
@@ -85,7 +86,8 @@ export async function printReceipt(props: ReceiptProps, { paper = true, drawer =
     if (printerPrefs().connection === 'browser') return paper ? printPage() : undefined;
     if (!paper && !drawer) return;
     try {
-        await sendToPrinter((drawer ? DRAWER : '') + (paper ? commandsOf(props) : ''));
+        const commands = kickOf(props, drawer) + (paper ? commandsOf(props) : '');
+        if (commands) await sendToPrinter(commands);
     } catch (e) {
         toast.error(`Direct printing failed: ${reason(e)}`);
         if (paper) await printPage();
@@ -102,7 +104,7 @@ export async function printAfterPayment(paymentId: number): Promise<void> {
         const res = await fetch(`/payments/${paymentId}/receipt`, { headers: headers(), cache: 'no-store' });
         if (!res.ok) throw new Error('The receipt could not be loaded');
         const props: ReceiptProps = await res.json();
-        await sendToPrinter((drawer && props.receipt.method !== 'QRIS' ? DRAWER : '') + (autoPrint ? commandsOf(props) : '')); // QRIS: nothing to put in the drawer
+        await sendToPrinter(kickOf(props, drawer) + (autoPrint ? commandsOf(props) : ''));
     } catch (e) {
         toast.error(`Direct printing failed: ${reason(e)}. Use Print receipt instead.`);
     }

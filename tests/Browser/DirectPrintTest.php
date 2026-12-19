@@ -116,6 +116,28 @@ it('prints a bundle once with its items as names, and the part a guest paid on a
     expect($page->script("document.querySelector('[role=dialog] ul li').textContent"))->toBe('2xPizza SetRp 140.002');
 });
 
+it('opens the cash drawer with a cash dine-in receipt, never with a QRIS one', function (string $method) {
+    $this->seed(DemoSeeder::class);
+    Setting::put('qris_image_path', 'qris/test.png');
+    Illuminate\Support\Facades\DB::table('payment_methods')->where('name', 'QRIS')->update(['is_active' => true]);
+    openShift($user = actingAsDemo('tazrin'));
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]]], $user, (string) Str::uuid());
+    $page = visit('/pos')->resize(1280, 800);
+    $page->script(QZ_ON); // drawer and auto print are on by default
+    $page->script(FAKE_QZ);
+
+    $page->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment');
+    $method === 'qris'
+        ? $page->click('internal:role=radio[name="QRIS"i]')->click('button:has-text("Payment received")')
+        : $page->click('Exact')->click('button:has-text("Pay Rp")');
+    $page->assertSee('Back to POS'); // the receipt page prints itself (?print=auto)
+    $page->script('new Promise((r) => setTimeout(r, 1500))');
+
+    $text = $page->script('window.qzJobs')[0]['text'];
+    expect($text)->toContain('PAID')->and(str_starts_with($text, "\x1Bp\x00\x19\x78"))->toBe($method === 'cash');
+})->with(['cash', 'qris']);
+
 const KITCHEN_ON = "localStorage.setItem('maple.printer', JSON.stringify({ connection: 'qz', printer: 'iWare XS-80', kitchenTicket: true }))";
 
 it('prints the receipt with the checks: no tax line, Wi-Fi, and the feedback link as the printer QR, all below 0x80', function () {

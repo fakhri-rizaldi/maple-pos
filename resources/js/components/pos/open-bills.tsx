@@ -9,6 +9,7 @@ import { VoidDialog } from '@/components/pos/void-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { lineRows } from '@/lib/bundles';
+import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { OpenBill, OrderCard, PaidTakeaway } from '@/types/pos';
 import { timeOf } from '@/types/pos';
@@ -34,7 +35,7 @@ export function OpenBills({ bills, takeaways, open, onOpenChange, onLoad }: { bi
                 <div key={b.id} className="rounded-lg border bg-card">
                     {/* The card loads the bill into the Order Summary; the chevron (laid over the card's corner, not inside its button) only shows its orders, to void lines. */}
                     <div className="relative">
-                        <button className="flex w-full items-center gap-3 rounded-lg p-3.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`Open bill ${b.table ?? 'Takeaway'} ${b.guest_name}`} onClick={() => onLoad(b)}>
+                        <button className="flex w-full items-center gap-3 rounded-lg p-3.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`Open bill ${b.table ?? 'Takeaway'} ${b.guest_name}, ${b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}, ${formatRupiah(b.total)}`} onClick={() => onLoad(b)}>
                             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-info-soft text-info">{b.type === 'takeaway' ? <BagIcon size={20} /> : <QrIcon size={20} />}</span>
                             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <span className="flex items-center gap-2 text-body-strong">{b.table ?? 'Takeaway'} <Badge tone="info">{b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}</Badge></span>

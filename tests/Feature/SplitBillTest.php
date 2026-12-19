@@ -214,6 +214,17 @@ it('counts a split bill once in the shift cash, the sales report and the order h
         ->where('tabs', ['all' => 1, 'completed' => 1, 'open' => 0, 'voided' => 0, 'refunded' => 0])->where('summary.orders', 1)->where('summary.gross', $total));
 })->with(['by guest' => 'guest', 'equally' => 'equal']);
 
+it('lets a guest of a split by item pay their share by QRIS: exactly the share, no change', function () {
+    App\Models\Setting::put('qris_image_path', 'qris/test.png');
+    DB::table('payment_methods')->where('name', 'QRIS')->update(['is_active' => true]);
+    $o = splitOrder();
+    [$b1, $b2] = $o->lines;
+
+    guestPay($o, 1, [$b1->id, $b2->id], over: ['method' => 'qris'])->assertRedirect()->assertInertiaFlash('split_paid.method', 'QRIS')->assertInertiaFlash('split_paid.change', 0);
+    expect(Payment::sole())->total->toBe(77000)->received->toBe(77000)->change->toBe(0)->guest_no->toBe(1)
+        ->and(DB::table('payment_methods')->where('id', Payment::sole()->payment_method_id)->value('name'))->toBe('QRIS');
+});
+
 it('shows an open split bill as open, with who has paid, until the last guest', function () {
     $o = splitOrder();
     guestPay($o, 1, [$o->lines[0]->id])->assertRedirect();

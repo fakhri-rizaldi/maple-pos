@@ -104,6 +104,7 @@ it('splits a table bill by item: each guest pays their own items, the last guest
         ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
         ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
         ->assertSee('Paid · Cash')
+        ->assertPresent('[aria-label="Assign Garden Salad (1 of 1) to Guest 1"]:disabled') // a guest who paid takes no more items
         ->click('internal:role=button[name="Pay Guest 2"s]')->click('Exact')->click('button:has-text("Confirm")')
         ->assertSee('bill is paid')->assertNoJavaScriptErrors();
 
