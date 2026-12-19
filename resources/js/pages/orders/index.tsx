@@ -32,7 +32,7 @@ type Detail = {
     payments: { id: number; method: string; total: number; received: number; change: number; at: string; by: string | null; refunded: boolean }[];
     actions: {
         reprint: string | null;
-        refund: { payment_id: number; total: number; pickup_number: string | null } | null;
+        refund: { payment_id: number; total: number; pickup_number: string | null; method: string | null } | null;
         void: { after_kitchen: boolean; status: string; lines: (BundleTag & { id: number; qty: number; name: string; amount: number })[] } | null;
         go_to_bill: string | null;
     };
@@ -257,7 +257,7 @@ export default function OrderHistory({
             )}
             {voiding?.detail.actions.void && <VoidDialog key={voiding.id} order={voiding} onClose={() => setVoidingId(null)} />}
             {refunding?.detail.actions.refund && (
-                <CancelDialog receipt={{ id: refunding.detail.actions.refund.payment_id, total: refunding.detail.actions.refund.total, pickup_number: refunding.detail.actions.refund.pickup_number }} onClose={() => setRefundingId(null)} />
+                <CancelDialog receipt={{ id: refunding.detail.actions.refund.payment_id, total: refunding.detail.actions.refund.total, pickup_number: refunding.detail.actions.refund.pickup_number, method: refunding.detail.actions.refund.method }} onClose={() => setRefundingId(null)} />
             )}
         </>
     );

@@ -11,6 +11,7 @@ use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /** Payments; the rules (shift, discounts, idempotency, takeaway release) live in PaymentService. */
@@ -61,11 +62,16 @@ class PaymentController extends Controller
             'reason' => ['required', 'string', 'max:200'],
             'approver_username' => ['required', 'string'],
             'approver_pin' => ['required', 'digits:6'],
+            'refund_method' => ['nullable', 'in:cash,transfer'],
         ]);
+        // A non-cash payment needs the choice; a cash-paid one is always paid back in cash.
+        if (! DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('is_cash') && ! isset($data['refund_method'])) {
+            throw ValidationException::withMessages(['refund_method' => 'Choose how to pay it back']);
+        }
         // PIN first (counted and locked like sign in), then the permission: cancelTakeaway trusts the approver it gets.
         $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect', approver: true);
         abort_unless($approver->is_active && $approver->can('pos.approve_refund'), 403, 'This user cannot approve refunds');
-        PaymentService::cancelTakeaway($payment, $data['reason'], $request->user(), $approver);
+        PaymentService::cancelTakeaway($payment, $data['reason'], $request->user(), $approver, ($data['refund_method'] ?? 'cash') === 'cash');
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Order cancelled · refund Rp '.number_format($payment->total, 0, ',', '.')]);
 

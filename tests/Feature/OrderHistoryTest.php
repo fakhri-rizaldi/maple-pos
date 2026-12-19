@@ -207,7 +207,7 @@ it('offers reprint, refund and void only when the user may and the order is elig
     $dine = history();                                           // open dine-in: voidable, not reprintable
     $actions = fn (Order $o, ?User $as = null) => collect(ordersPage([], $as)->viewData('page')['props']['orders']['data'])->firstWhere('id', $o->id)['detail']['actions'];
 
-    expect($actions($take))->toMatchArray(['reprint' => "/payments/{$paid->id}/receipt", 'refund' => ['payment_id' => $paid->id, 'total' => 104500, 'pickup_number' => $take->bill->fresh()->pickup_number], 'go_to_bill' => null])
+    expect($actions($take))->toMatchArray(['reprint' => "/payments/{$paid->id}/receipt", 'refund' => ['payment_id' => $paid->id, 'total' => 104500, 'pickup_number' => $take->bill->fresh()->pickup_number, 'method' => 'Cash'], 'go_to_bill' => null])
         ->and($actions($take)['void'])->toBeNull() // paid lines cannot be voided
         ->and($actions($dine))->toMatchArray(['reprint' => null, 'refund' => null, 'go_to_bill' => '/pos'])
         ->and($actions($dine)['void']['lines'])->toHaveCount(2);

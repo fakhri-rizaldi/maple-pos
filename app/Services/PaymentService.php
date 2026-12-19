@@ -295,13 +295,13 @@ class PaymentService
     }
 
     /**
-     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), refund it (a cash refund comes out of the open shift's drawer; a QRIS refund is not taken from expected cash), bill → cancelled.
+     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), refund it (paid back in cash it comes out of the open shift's drawer, by transfer it does not; a cash-paid payment is always refunded in cash), bill → cancelled.
      * Lock order as pay(): bill → payment → orders → lines → open shift → ingredients (in voidLocked).
      * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
      *
      * @throws AuthorizationException
      */
-    public static function cancelTakeaway(Payment $p, string $reason, User $by, User $approver): void
+    public static function cancelTakeaway(Payment $p, string $reason, User $by, User $approver, bool $cash = true): void
     {
         if (! $by->can('pos.order') || ! $approver->can('pos.approve_refund')) {
             throw new AuthorizationException('A PIN from a user who can approve refunds is needed');
@@ -310,7 +310,7 @@ class PaymentService
             throw ValidationException::withMessages(['reason' => 'Give a reason']);
         }
 
-        DB::transaction(function () use ($p, $reason, $by, $approver) {
+        DB::transaction(function () use ($p, $reason, $by, $approver, $cash) {
             $bill = Bill::lockForUpdate()->findOrFail($p->bill_id);
             $p = Payment::lockForUpdate()->findOrFail($p->id);
             if ($p->refunded_at !== null) {
@@ -331,7 +331,8 @@ class PaymentService
                 $order->setRelation('bill', $bill);
                 OrderService::voidLocked($bill, $order, $lines->where('order_id', $order->id), $reason, $by, $approver);
             }
-            $p->forceFill(['refunded_at' => now(), 'refunded_by' => $by->id, 'refund_approved_by' => $approver->id, 'refund_reason' => $reason, 'refund_shift_id' => $shift->id])->save();
+            $p->forceFill(['refunded_at' => now(), 'refunded_by' => $by->id, 'refund_approved_by' => $approver->id, 'refund_reason' => $reason, 'refund_shift_id' => $shift->id,
+                'refund_cash' => $cash || (bool) DB::table('payment_methods')->where('id', $p->payment_method_id)->value('is_cash')])->save();
             $bill->forceFill(['status' => 'cancelled'])->save();
             Audit::log('payment.refunded', $p, ['bill' => $bill->number, 'total' => $p->total, 'reason' => $reason, 'approved_by' => $approver->id]);
             Notify::safely(fn () => Notify::event('refund_done', ['title' => "Refund · {$bill->number}", 'detail' => 'Rp '.number_format($p->total, 0, ',', '.')." · $reason · by {$by->name}",
