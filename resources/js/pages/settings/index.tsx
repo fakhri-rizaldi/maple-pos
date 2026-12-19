@@ -6,6 +6,7 @@ import { Logo } from '@/components/maple/logo';
 import { ReceiptPaper, type ReceiptData, type ReceiptOptions, type ReceiptOutlet } from '@/components/maple/receipt-paper';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { blankZero, orDefault } from '@/lib/numeric';
@@ -34,6 +35,7 @@ type S = {
     tax_rate?: number;
     rounding?: number;
     service_rate?: number;
+    service_on_takeaway?: boolean;
     business_day_start?: string;
     opens?: string;
     closes?: string;
@@ -45,7 +47,7 @@ type S = {
     paper_width?: number;
     receipt_footer?: string;
 } & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
-type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'qris_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
+type Key = Exclude<keyof S, 'service_on_takeaway' | 'logo_url' | 'mark_url' | 'qris_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
 
 /** Saved 0 shows empty with a 0 placeholder; empty is sent as 0. */
 const RATES = ['service_rate'] as string[];
@@ -361,6 +363,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                 <div className="flex max-w-xl flex-col gap-4">
                                     {number('tax_rate', 'Tax rate (%)', { min: 0, max: 100, step: 1, helper: 'Applied on the discounted amount; prices exclude tax' })}
                                     {number('service_rate', 'Service charge (%)', { min: 0, max: 100, step: 1 })}
+                                    <Switch label={<span className="text-body-strong">Charge service on takeaway items</span>} description="Off: takeaway items in a dine-in bill have no service charge." checked={!!form.data.service_on_takeaway} onCheckedChange={(v) => form.setData('service_on_takeaway', v)} />
                                     {choice('rounding', 'Round bill to nearest (Rp)', [1, 100, 500, 1000], '')}
                                     {text('business_day_start', 'Business day starts at', { type: 'time', helper: 'Orders before this time belong to the previous day' })}
                                 </div>

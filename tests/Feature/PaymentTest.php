@@ -227,7 +227,7 @@ it('lists an unpaid takeaway and part-paid lines in open bills, with the rates',
     $takeaway = designOrder('takeaway');
 
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
-        ->where('rates', ['tax' => 10, 'service' => 0, 'rounding' => 100])
+        ->where('rates', ['tax' => 10, 'service' => 0, 'rounding' => 100, 'service_takeaway' => false])
         ->where('open_bills.0.id', $order->bill_id)
         ->where('open_bills.0.orders.0.lines.0.paid', true)
         ->where('open_bills.0.orders.0.lines.1.paid', false)

@@ -55,7 +55,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         const all = units.filter((x) => same(x.line, u.line));
         return `${all.indexOf(u) + 1} of ${all.length}`;
     };
-    const quoteOf = (us: Unit[]) => quote(us.map((u) => ({ amount: u.line.unit_price, discount: 0 })), null, rates);
+    const quoteOf = (us: Unit[]) => quote(us.map((u) => ({ amount: u.line.unit_price, discount: 0, takeaway: u.line.takeaway ?? false })), null, rates);
     const guests = Array.from({ length: parts }, (_, i) => i + 1);
 
     const equalTotal = bill.split?.total ?? quoteOf(unpaid).total;

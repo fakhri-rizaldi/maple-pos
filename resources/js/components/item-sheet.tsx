@@ -12,7 +12,7 @@ export type Choice = { id: number; name: string; price_delta: number; disabled: 
 export type Group = { id: number; name: string; min_select: number; max_select: number; choices: Choice[] };
 export type Item = { id: number; name: string; description: string | null; price: number; photo_url: string | null; /** Category name, for the icon when there is no photo. */ category?: string; allow_notes: boolean; sold_out: boolean; /** Average and count from 3 ratings up (POS only). */ rating?: { avg: number; count: number } | null; option_groups: Group[]; /** Set on the entries of the Bundles category. */ bundle?: Bundle };
 export type Category = { id: number; name: string; photo_url?: string | null; items: Item[] };
-export type CartLine = { item: Item; choiceIds: number[]; note: string; qty: number; /** Of a bundle. */ picks?: Picks };
+export type CartLine = { item: Item; choiceIds: number[]; note: string; qty: number; /** Of a bundle. */ picks?: Picks; takeaway?: boolean };
 
 /** Unit price with chosen option deltas; the server recomputes it, this is only for display. */
 export const unit = (l: CartLine) => l.item.bundle ? bundleUnit(l.item.bundle, l.picks ?? noPicks) : Math.max(0, l.item.price + l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).reduce((n, c) => n + c.price_delta, 0));

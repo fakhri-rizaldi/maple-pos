@@ -99,6 +99,20 @@ it('rejects fractional tax and service rates', function () {
     expect(Setting::get('tax_rate'))->toBe(10);
 });
 
+it('saves service on takeaway as a boolean (multipart 1/0) and rejects anything else', function () {
+    ($this->as)('Owner');
+    expect(Setting::get('service_on_takeaway'))->toBeFalse();
+
+    $this->put('/settings', ['service_on_takeaway' => 'yes'])->assertSessionHasErrors('service_on_takeaway');
+    $this->put('/settings', ['service_on_takeaway' => '1'])->assertSessionHasNoErrors();
+    expect(Setting::get('service_on_takeaway'))->toBeTrue();
+    $this->put('/settings', ['service_on_takeaway' => '0'])->assertSessionHasNoErrors();
+    expect(Setting::get('service_on_takeaway'))->toBeFalse();
+
+    ($this->as)('Kasir');
+    $this->put('/settings', ['service_on_takeaway' => '1'])->assertForbidden();
+});
+
 // Staging runs CACHE_STORE=database, so every uncached Setting::get is a query.
 it('reads settings once per request on the database cache store, and sees a put at once', function () {
     app('cache')->setDefaultDriver('database');

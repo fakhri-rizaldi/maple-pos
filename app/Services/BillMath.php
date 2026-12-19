@@ -23,17 +23,20 @@ class BillMath
     }
 
     /**
-     * Σ(amount − discount) → − bill discount → + service → + tax on (that + service) → round half up to $rounding.
+     * Σ(amount − discount) → − bill discount → + service (not on takeaway lines unless $serviceOnTakeaway) → + tax on (that + service) → round half up to $rounding.
      *
-     * @param  list<array{amount: int, discount: int}>  $lines
+     * @param  list<array{amount: int, discount: int, takeaway?: bool}>  $lines
      * @return array{subtotal: int, bill_discount: int, service: int, tax: int, rounding: int, total: int}
      */
-    public static function quote(array $lines, ?string $billType, int $billValue, int $taxRate, int $serviceRate, int $rounding): array
+    public static function quote(array $lines, ?string $billType, int $billValue, int $taxRate, int $serviceRate, int $rounding, bool $serviceOnTakeaway = false): array
     {
         $subtotal = array_sum(array_map(fn ($l) => $l['amount'] - $l['discount'], $lines));
         $billDiscount = self::lineDiscount($subtotal, $billType, $billValue);
         $after = $subtotal - $billDiscount;
-        $service = intdiv($after * $serviceRate, 100);
+        // Takeaway lines carry no service (setting service_on_takeaway off); the bill discount is spread pro rata over the service base.
+        $dineSub = array_sum(array_map(fn ($l) => $serviceOnTakeaway || empty($l['takeaway']) ? $l['amount'] - $l['discount'] : 0, $lines));
+        $serviceBase = $subtotal > 0 ? intdiv($after * $dineSub, $subtotal) : 0;
+        $service = intdiv($serviceBase * $serviceRate, 100);
         $tax = intdiv(($after + $service) * $taxRate, 100);
         $raw = $after + $service + $tax;
         $total = max(0, $rounding > 1 ? intdiv($raw + intdiv($rounding, 2), $rounding) * $rounding : $raw);

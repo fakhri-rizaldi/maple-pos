@@ -73,11 +73,11 @@ class PaymentService
                     $amount = $l->qty * $l->unit_price;
                     $l->forceFill(['discount_type' => $type, 'discount_value' => $d['value'] ?? 0, 'discount_amount' => BillMath::lineDiscount($amount, $d['type'] ?? null, $d['value'] ?? 0)]);
 
-                    return ['amount' => $amount, 'discount' => $l->discount_amount];
+                    return ['amount' => $amount, 'discount' => $l->discount_amount, 'takeaway' => (bool) ($l->takeaway ?? false)];
                 })->all();
                 $billType = ($billDiscount['value'] ?? 0) !== 0 ? ($billDiscount['type'] ?? null) : null;
                 $q = BillMath::quote($quoteLines, $billDiscount['type'] ?? null, $billDiscount['value'] ?? 0,
-                    (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'));
+                    (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
             } catch (InvalidArgumentException $e) {
                 throw ValidationException::withMessages(['discount' => $e->getMessage()]);
             }
@@ -240,8 +240,8 @@ class PaymentService
     /** Tax, service and rounding applied once to these lines (no discounts: they are priced at their stored discount). */
     private static function quote($lines): array
     {
-        return BillMath::quote($lines->map(fn (OrderLine $l) => ['amount' => $l->qty * $l->unit_price, 'discount' => (int) $l->discount_amount])->all(), null, 0,
-            (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'));
+        return BillMath::quote($lines->map(fn (OrderLine $l) => ['amount' => $l->qty * $l->unit_price, 'discount' => (int) $l->discount_amount, 'takeaway' => (bool) ($l->takeaway ?? false)])->all(), null, 0,
+            (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
     }
 
     /** Rules of paying lines as a guest of a split bill; the first guest payment fixes the mode and number of guests. Caller holds the bill lock. */

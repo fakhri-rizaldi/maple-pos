@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\BillMath;
+use Symfony\Component\Process\Process;
 
 it('follows the design example', function () {
     $lines = [
@@ -38,3 +39,36 @@ it('rounds half up to the nearest 100', function () {
         ->and($total(12350))->toMatchArray(['total' => 12400, 'rounding' => 50])
         ->and(BillMath::quote([['amount' => 12345, 'discount' => 0]], null, 0, 0, 0, 1)['total'])->toBe(12345);
 });
+
+// R5: takeaway lines carry no service unless service_on_takeaway is on. Tax 10%, service 5%, rounding 100.
+// [lines, bill discount type, value, expected with the setting off, expected with it on (= every line charged, as before R5)]
+$dineIn = ['subtotal' => 80000, 'bill_discount' => 8000, 'service' => 3600, 'tax' => 7560, 'rounding' => 40, 'total' => 83200];
+$takeaway = [
+    'all dine-in (same as before)' => [[['amount' => 50000, 'discount' => 0], ['amount' => 30000, 'discount' => 0, 'takeaway' => false]], 'percent', 10, $dineIn, $dineIn],
+    'dine 50.000 + takeaway 30.000' => [[['amount' => 50000, 'discount' => 0], ['amount' => 30000, 'discount' => 0, 'takeaway' => true]], null, 0,
+        ['subtotal' => 80000, 'bill_discount' => 0, 'service' => 2500, 'tax' => 8250, 'rounding' => 50, 'total' => 90800],
+        ['subtotal' => 80000, 'bill_discount' => 0, 'service' => 4000, 'tax' => 8400, 'rounding' => 0, 'total' => 92400]],
+    'same with 10% bill discount' => [[['amount' => 50000, 'discount' => 0], ['amount' => 30000, 'discount' => 0, 'takeaway' => true]], 'percent', 10,
+        ['subtotal' => 80000, 'bill_discount' => 8000, 'service' => 2250, 'tax' => 7425, 'rounding' => 25, 'total' => 81700], $dineIn],
+    'only takeaway' => [[['amount' => 30000, 'discount' => 0, 'takeaway' => true]], null, 0,
+        ['subtotal' => 30000, 'bill_discount' => 0, 'service' => 0, 'tax' => 3000, 'rounding' => 0, 'total' => 33000],
+        ['subtotal' => 30000, 'bill_discount' => 0, 'service' => 1500, 'tax' => 3150, 'rounding' => 50, 'total' => 34700]],
+];
+
+it('charges service on dine-in lines only, unless the setting charges takeaway too', function (array $lines, ?string $type, int $value, array $off, array $on) {
+    expect(BillMath::quote($lines, $type, $value, 10, 5, 100))->toBe($off)
+        ->and(BillMath::quote($lines, $type, $value, 10, 5, 100, true))->toBe($on);
+})->with($takeaway);
+
+it('gives the same numbers in the client quote (money.ts)', function (bool $serviceOnTakeaway) use ($takeaway) {
+    $cases = array_values(array_map(fn ($c) => ['lines' => $c[0], 'bill' => $c[1] ? ['type' => $c[1], 'value' => $c[2]] : null], $takeaway));
+    // Node strips the TS types itself; money.ts has no imports.
+    $js = 'const {quote} = await import(process.argv[1]); const [cases, st] = JSON.parse(process.argv[2]);'
+        .' console.log(JSON.stringify(cases.map((c) => quote(c.lines, c.bill, {tax: 10, service: 5, rounding: 100, service_takeaway: st}))))';
+    $p = new Process(['node', '--input-type=module', '-e', $js, dirname(__DIR__, 2).'/resources/js/lib/money.ts', json_encode([$cases, $serviceOnTakeaway])]);
+    $p->mustRun();
+
+    $client = array_map(fn ($q) => ['subtotal' => $q['subtotal'], 'bill_discount' => $q['billDiscount'], 'service' => $q['service'], 'tax' => $q['tax'], 'rounding' => $q['rounding'], 'total' => $q['total']],
+        json_decode($p->getOutput(), true));
+    expect($client)->toBe(array_values(array_column($takeaway, $serviceOnTakeaway ? 4 : 3)));
+})->with([false, true]);
