@@ -40,7 +40,7 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
 
     return (
         <Sheet open onOpenChange={(o) => !o && onClose()}>
-            <SheetContent side="bottom" className="mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
+            <SheetContent side="bottom" className="pos-touch mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
                 <SheetHeader>
                     <SheetTitle>{bundle.name}</SheetTitle>
                     <SheetDescription><Money amount={bundle.price} /></SheetDescription>

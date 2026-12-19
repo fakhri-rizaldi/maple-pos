@@ -110,11 +110,11 @@ it('keeps a margin around the payment and split dialogs on a tablet', function (
 })->with([[744, 1133], [800, 1280], [1024, 768]]);
 
 // Visible buttons, tabs, radios and inputs on the POS surfaces (page content, dialogs, sheets) under 40px, listed as "label heightxwidth".
-// Switches keep their compact size (not in the R6 scope), as do checkboxes.
+// A switch is measured by its row (label + control), which is its hit area; checkboxes keep their size.
 const SMALL_TARGETS = <<<'JS'
 (() => [...document.querySelectorAll('main button, main [role=tab], main input:not([type=hidden]), [role=dialog] button, [role=dialog] [role=tab], [role=dialog] [role=radio], [role=dialog] input:not([type=hidden])')]
-    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true]') && !e.closest('[data-aria-hidden]') && !e.matches('[role=switch], [role=checkbox]'); })
-    .filter((e) => { const r = e.getBoundingClientRect(); return r.height < 39.5 || (!e.textContent.trim() && e.tagName === 'BUTTON' && r.width < 39.5); })
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true]') && !e.closest('[data-aria-hidden]') && !e.matches('[role=checkbox]'); })
+    .filter((e) => { const r = (e.matches('[role=switch]') ? e.parentElement : e).getBoundingClientRect(); return r.height < 39.5 || (!e.textContent.trim() && e.tagName === 'BUTTON' && !e.matches('[role=switch]') && r.width < 39.5); })
     .map((e) => (e.getAttribute('aria-label') || e.textContent.trim().slice(0, 20) || e.type) + ' ' + Math.round(e.getBoundingClientRect().height) + 'x' + Math.round(e.getBoundingClientRect().width)).join('|'))()
 JS;
 
@@ -135,6 +135,9 @@ it('gives every POS control a 40px touch target on a tablet', function (int $wid
 
     $page->navigate('/pos')->assertSee('Order Summary')->assertScript(SETTLED);
     $none($page)->click('[aria-label="Add French Fries"]')->click('[aria-label="Add Garden Salad"]')->assertScript(inView('[aria-label="Quantity of French Fries"]'));
+    // The pick sheet (options + quantity), then the takeaway cart.
+    $none($page)->click('[aria-label="Add Iced Orange"]')->assertSee('Quantity');
+    $none($page)->click('[role=dialog] button:has-text("Iced")')->click('[role=dialog] button:has-text("Add ·")');
     $none($page)->click('internal:role=button[name="Takeaway"s]')->assertSee('Pay now');
     $none($page)->click('button:has-text("Incoming")')->assertSee('Rina · first order');
     $none($page)->click('[role=dialog][data-state=open] [aria-label="Close"]')->assertScript(SETTLED)->click('button:has-text("Ready")')->assertSee('Mark as served');
@@ -145,7 +148,7 @@ it('gives every POS control a 40px touch target on a tablet', function (int $wid
     $none($page)->click('internal:role=button[name="Assign French Fries (1 of 2) to Guest 1"s]')->click('internal:role=button[name="Assign French Fries (2 of 2) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
         ->click('internal:role=button[name="Pay Guest 1"s]')->assertSee('Pay Guest 1');
     $none($page)->assertNoJavaScriptErrors();
-})->with([[800, 1280], [1024, 768]]);
+})->with([[744, 1133], [800, 1280], [1024, 768]]);
 
 it('gives the pickup dialog and the receipt a 40px touch target on a tablet', function (int $width, int $height) {
     ($this->shift)();
@@ -153,4 +156,4 @@ it('gives the pickup dialog and the receipt a 40px touch target on a tablet', fu
         ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
     $page->assertScript(SMALL_TARGETS, '');
     $page->navigate('/payments/'.Payment::firstOrFail()->id.'/receipt')->assertSee('Back to POS')->assertScript(SMALL_TARGETS, '')->assertNoJavaScriptErrors();
-})->with([[800, 1280], [1024, 768]]);
+})->with([[744, 1133], [800, 1280], [1024, 768]]);
