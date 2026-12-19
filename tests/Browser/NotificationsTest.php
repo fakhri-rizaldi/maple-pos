@@ -125,7 +125,7 @@ it('keeps the cashier\'s cart, typed name and dialogs when a QR popup is used: V
     $intact = fn ($page) => $page->script("Array.from(document.querySelectorAll('input')).some((i) => i.value === 'Dimas') && document.body.innerText.includes('Cheese Burger')");
 
     $page = visit('/pos')->resize(1280, 800)
-        ->click('button:has-text("Takeaway")')
+        ->click('internal:role=button[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas');
     expect($intact($page))->toBeTrue();

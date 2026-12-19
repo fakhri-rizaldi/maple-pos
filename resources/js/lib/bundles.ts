@@ -78,8 +78,8 @@ const sentPicks = ({ item, picks = noPicks }: CartLine): Picks => ({ ...picks, c
 export function orderPayload(cart: CartLine[]) {
     const note = (l: CartLine) => (l.item.allow_notes && l.note.trim() ? l.note.trim() : null);
     return {
-        lines: cart.filter((l) => !l.item.bundle).map((l) => ({ menu_item_id: l.item.id, qty: l.qty, choice_ids: l.choiceIds, note: note(l) })),
-        bundles: cart.filter((l) => l.item.bundle).map((l) => ({ bundle_id: l.item.bundle!.id, qty: l.qty, picks: sentPicks(l), note: note(l) })),
+        lines: cart.filter((l) => !l.item.bundle).map((l) => ({ menu_item_id: l.item.id, qty: l.qty, choice_ids: l.choiceIds, note: note(l), takeaway: l.takeaway ?? false })),
+        bundles: cart.filter((l) => l.item.bundle).map((l) => ({ bundle_id: l.item.bundle!.id, qty: l.qty, picks: sentPicks(l), note: note(l), takeaway: l.takeaway ?? false })),
     };
 }
 

@@ -59,7 +59,7 @@ it('prints a takeaway receipt through QZ Tray right after payment, once', functi
     $page->script(QZ_ON);
     $page->script(FAKE_QZ);
 
-    $page->click('button:has-text("Takeaway")')
+    $page->click('internal:role=button[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimás')
         ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')
@@ -79,7 +79,7 @@ it('falls back to the browser dialog when QZ Tray is not running', function () {
     $page->script(FAKE_QZ);
     $page->script('void (window.print = () => { window.printed = (window.printed ?? 0) + 1 })');
 
-    $page->click('button:has-text("Takeaway")')
+    $page->click('internal:role=button[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')
@@ -208,7 +208,7 @@ it('prints a kitchen ticket when this device sends a dine-in order, accepts a QR
     // A takeaway ticket comes with the payment: one receipt and one ticket.
     $page->navigate('/pos');
     $page->script(FAKE_QZ);
-    $page->click('button:has-text("Takeaway")')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
+    $page->click('internal:role=button[name="Takeaway"s]')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
     $page->script('new Promise((r) => setTimeout(r, 1500))');
     $texts = collect($jobs())->pluck('text');
@@ -260,7 +260,7 @@ it('waits for the feedback QR before the browser prints by itself, never for eve
         $page = visit('/pos')->resize(1024, 768);
         $page->script($spy);
         $page->script($setup);
-        $page->click('button:has-text("Takeaway")')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
+        $page->click('internal:role=button[name="Takeaway"s]')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
             ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
         $page->script("document.addEventListener('click', () => { window.clicked = performance.now() }, true)");
         $page->click('Print receipt')->assertSee('Back to POS');

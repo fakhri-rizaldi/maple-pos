@@ -11,7 +11,7 @@ it('pays a takeaway and follows its pickup number on the TV until it is picked u
         ->click('button:has-text("Start shift")')->click('Rp 500.000')->click('[role=dialog] button:has-text("Start shift")')->assertSee('Shift active');
 
     $page->navigate('/pos')
-        ->click('button:has-text("Takeaway")')
+        ->click('internal:role=button[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->click('button:has-text("Pay now")')
