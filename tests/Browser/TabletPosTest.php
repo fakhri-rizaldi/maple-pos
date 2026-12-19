@@ -1,9 +1,12 @@
 <?php
 
+use App\Models\BillFeedback;
+use App\Models\ItemRating;
 use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\Table;
 use App\Services\OrderService;
+use App\Services\PaymentService;
 use App\Services\ShiftService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Str;
@@ -157,3 +160,16 @@ it('gives the pickup dialog and the receipt a 40px touch target on a tablet', fu
     $page->assertScript(SMALL_TARGETS, '');
     $page->navigate('/payments/'.Payment::firstOrFail()->id.'/receipt')->assertSee('Back to POS')->assertScript(SMALL_TARGETS, '')->assertNoJavaScriptErrors();
 })->with([[744, 1133], [800, 1280], [1024, 768]]);
+
+it('keeps the 40px Add button and price inside a rated menu card', function (int $width, int $height) {
+    ($this->shift)();
+    $burger = MenuItem::firstWhere('name', 'Cheese Burger');
+    foreach ([4, 5, 5] as $stars) { // the card shows a rating from 3 ratings
+        $o = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => []]]], $this->tazrin, (string) Str::uuid());
+        PaymentService::pay($o->bill, $o->lines->modelKeys(), [], null, 200000, (string) Str::uuid(), $this->tazrin);
+        ItemRating::create(['bill_feedback_id' => BillFeedback::forBill($o->bill->fresh())->id, 'menu_item_id' => $burger->id, 'stars' => $stars]);
+    }
+    visit('/pos')->resize($width, $height)->assertScript(SETTLED)->assertSee('(3)')
+        ->assertScript("(() => { const b = document.querySelector('[aria-label=\"Add Cheese Burger\"]'), c = b.closest('.shadow-e1'), p = c.querySelector('.text-price'); return b.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom && p.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom && b.getBoundingClientRect().height >= 40; })()")
+        ->assertNoJavaScriptErrors();
+})->with([[800, 1280], [375, 812]]);

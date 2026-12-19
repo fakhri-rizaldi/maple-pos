@@ -74,7 +74,7 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
                                     ) : (
                                         <div key={o.id} className={box}>
                                             {label}
-                                            <QuantityStepper size="md" value={count} min={0} max={count + left} itemLabel={o.name} disabled={o.sold_out}
+                                            <QuantityStepper size="md" value={count} min={0} max={count + left} itemLabel={o.name} disabled={o.sold_out} className="max-xl:h-11 max-xl:[&_button]:size-10"
                                                 onChange={(n) => setEntries(g, n > count ? [...mine, { option_id: o.id, choice_ids: [] }] : mine.filter((_, i) => i !== mine.findLastIndex((e) => e.option_id === o.id)))} />
                                         </div>
                                     );
@@ -95,7 +95,7 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
                     {allowNotes && <Textarea label="Note (optional)" maxLength={140} value={note} onChange={(e) => setNote(e.target.value)} />}
                     <div className="flex items-center justify-between">
                         <span className="text-body-strong">Quantity</span>
-                        <QuantityStepper size="md" value={qty} min={1} max={20} itemLabel={bundle.name} onChange={setQty} />
+                        <QuantityStepper size="md" value={qty} min={1} max={20} itemLabel={bundle.name} className="max-xl:h-11 max-xl:[&_button]:size-10" onChange={setQty} />
                     </div>
                 </div>
                 <SheetFooter>

@@ -51,11 +51,11 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                 <div className="flex flex-wrap gap-3 lg:gap-5">
                     {items.map((i) => (
                         <div key={i.id} onClick={() => !i.sold_out && onAdd(i)}
-                            className={cn('relative flex h-[234px] w-[156px] flex-col lg:w-[182px] overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
+                            className={cn('relative flex h-[234px] max-xl:h-[246px] w-[156px] flex-col lg:w-[182px] overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {!i.bundle && (
                                 <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={(e) => { e.stopPropagation(); onFavourite(i, !favourites.includes(i.id)); }}
-                                    className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full outline-none max-[1279px]:top-0.5 max-[1279px]:right-px max-[1279px]:size-10 focus-visible:ring-3 focus-visible:ring-ring/30">
+                                    className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full outline-none max-xl:top-0.5 max-xl:right-px max-xl:size-10 focus-visible:ring-3 focus-visible:ring-ring/30">
                                     <span className="grid size-6 place-items-center rounded-full bg-card"><HeartIcon size={14} filled={favourites.includes(i.id)} className={favourites.includes(i.id) ? 'text-crimson-600' : 'text-foreground'} /></span>
                                 </button>
                             )}
