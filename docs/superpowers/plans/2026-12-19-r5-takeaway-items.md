@@ -1,0 +1,81 @@
+# R5 · Takeaway items in a dine-in bill + QRIS refund choice Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development.
+
+**Goal:** A dine-in line can be marked **Takeaway** (packed to go, no service charge, still on the table's bill), shown on the KDS, kitchen ticket and receipt (#7); and refunding a QRIS-paid takeaway offers **Transfer** or **Cash** (cash comes out of the drawer).
+
+**Architecture:** One additive column `order_lines.takeaway`. Service exemption lives in the two mirrored quote functions (`BillMath::quote` server, `lib/money.ts quote` client): each line may carry `takeaway`, and service is charged only on the non-takeaway share of the amount after discounts. A new `POST orders/{order}/takeaway` toggles lines that are not served and not paid. Refunds get `payments.refund_cash` (bool) that drives the drawer math.
+
+**Tech Stack:** Laravel 12 + Inertia React/TS, Pest 4 (+ browser), Reverb/Echo.
+
+**Spec:** docs/superpowers/specs/2026-12-18-revisi-mentor-design.md (R5) + user decisions 2026-12-19: **no packaging fee; no service charge on takeaway lines; tax as normal; QRIS refund = choice of transfer or cash at refund time.**
+
+## Global Constraints
+- Branch `rev/r5-takeaway-items` from `development`. No AI attribution lines in commits. Do not push.
+- UI copy English, exactly as quoted. The label is **Takeaway** / **TAKEAWAY** — never "Bungkus".
+- Tests serial: `php -d memory_limit=2G vendor/bin/pest <paths>`; never `--parallel`. `npx vite build` before browser tests.
+- Money only through `PaymentService`; client and server quotes must give identical numbers for the same input.
+- Fidelity ≤ 1%; intended layout changes get tight masks / hide only new elements, with reason. Never raise the limit.
+- Migrations additive; never migrate:fresh/refresh/reset, db:wipe, db:seed on the dev DB.
+- Keyboard works, accessible names, reduced motion respected.
+- Since R1–R4: `/pos` without a shift auto-opens Start shift; bill mode in Order Summary (drawer → card → Pay bill; `startPayment(billId)`); QRIS method exists; split by item only (legacy equal finish-only).
+
+## Review Focus
+1. Client and server service amounts must match to the rupiah for mixed bills, with item and bill discounts, rounding, and split-by-item shares. Pinned in Task 1.
+2. A paid line's takeaway flag must never change (its stored payment service would disagree). Pinned in Task 2.
+3. A bundle must be marked as a whole (all its lines), never half. Pinned in Task 2/3.
+4. A QRIS refund marked Cash must lower expected drawer cash exactly once and leave the shift's QRIS net unchanged; a Transfer refund must leave expected cash unchanged and lower the QRIS net. Pinned in Task 4.
+5. A cash-paid takeaway refund keeps today's behaviour (no choice shown, from the drawer). Pinned in Task 4.
+
+---
+
+### Task 1: Service-exempt lines in the quote (server + client) (reviewed)
+**Files:** `app/Services/BillMath.php` (`quote` :31-42), `resources/js/lib/money.ts` (`quote` :34-43), `app/Services/PaymentService.php` (where it builds quote lines :70-80, private `quote` :241-245, `payShare` allocation :182-188 keeps working), tests `tests/Unit/BillMathTest.php` (or the existing BillMath test), a JS-vs-PHP parity check (Feature test that runs the same fixtures through `BillMath::quote` and compares with expected numbers also asserted in a browser/vitest-free JS check — if the repo has no JS unit runner, assert the client numbers through a browser test on the payment dialog).
+
+**Interfaces — Produces:**
+- PHP: each `$lines` entry may include `'takeaway' => bool` (default false). `quote()` signature unchanged.
+- TS: `quote(lines: { amount: number; discount: number; takeaway?: boolean }[], bill, rates)` unchanged otherwise.
+
+- Rule (both sides, integer rupiah, same rounding as today):
+  - `subtotal = Σ(amount − discount)`; `after = subtotal − billDiscount` (as today).
+  - `dineSub = Σ(amount − discount)` over lines with `takeaway = false`.
+  - `serviceBase = subtotal > 0 ? intdiv(after * dineSub, subtotal) : 0` (bill discount spread pro rata).
+  - `service = intdiv(serviceBase * serviceRate, 100)`; tax and rounding unchanged (`tax = intdiv((after + service) * taxRate, 100)`).
+  - All lines non-takeaway → identical to today's numbers.
+- Pass `takeaway` from order lines wherever quote lines are built (PaymentService pay/split/payShare; POS order-summary, payment-dialog, split-dialog). Lines without the field behave as before.
+- Tests: fixtures — (a) all dine-in (unchanged totals vs before), (b) 50.000 dine + 30.000 takeaway, service 5%, tax 10% → service 2.500, tax 8.250, (c) same with a 10% bill discount → serviceBase = intdiv(72.000×50.000, 80.000)=45.000 → service 2.250, (d) only takeaway → service 0. Same fixtures asserted for the TS `quote` (browser test reading the payment dialog numbers, or a tiny node script run in the test if one exists).
+- Commit `feat(money): no service charge on takeaway lines`.
+
+### Task 2: Takeaway flag on lines + toggle endpoint + KDS/ticket/receipt (reviewed)
+**Files:** migration `add_takeaway_to_order_lines` (`boolean takeaway default false`), `app/Models/OrderLine.php` (cast), `app/Services/OrderService.php` (`place` rules :41-66, `priceLine` :380-413, `expandBundles` :345-368, new `setTakeaway`), `app/Http/Controllers/OrderController.php` + route `POST orders/{order}/takeaway` (`can:pos.order`), `KitchenController` (:35), `OrderController::ticket` (:54), `ReceiptController` (:50-55), `PosController::card` (:114), `app/Events/OrderUpdated.php` payload lines; front: `components/maple/kitchen-ticket.tsx`, `lib/escpos.ts` (ticket :108-112, receipt ~:73-85), `components/maple/receipt-paper.tsx` (:74-83), `types/pos.ts` (`OrderCardLine`); tests feature + one browser (KDS shows TAKEAWAY).
+
+**Interfaces — Produces:**
+- `place()` accepts `lines.*.takeaway` and `bundles.*.takeaway` (nullable boolean); stored on each line (a bundle's flag copied to all its unit lines). Only meaningful for dine-in; for a takeaway bill ignore (store false).
+- `OrderService::setTakeaway(Order $order, array $lineIds, bool $on, User $by): void` — locks the lines; refuses (422 "This item can't change any more.") if the order status is `served`/`picked_up`/`voided`/`rejected`, or any line is paid (`payment_id` set) or voided; a line in a bundle group expands to the whole group; then `OrderUpdated::send($order)`; audit `order.takeaway`.
+- Route body `{ line_ids: int[], takeaway: bool }`.
+- Display: KDS line badge **TAKEAWAY**; kitchen ticket prints a line `TAKEAWAY` under the item (bold); receipt shows `(Takeaway)` after the item name; bundles show it once on the bundle header.
+- Tests: place with takeaway lines (dine-in) stores flags; bundle flag on all units; setTakeaway on pending ok and broadcasts; on served → 422; on a paid line → 422; ticket/KDS/receipt payloads include `takeaway`; the paid amount for a mixed bill matches Task 1's rule.
+- Commit `feat(orders): takeaway lines on dine-in bills`.
+
+### Task 3: POS — mark lines as Takeaway (reviewed)
+**Files:** `components/item-sheet.tsx` (`CartLine` :15), `lib/bundles.ts` (`orderPayload` :78-84), `components/pos/order-summary.tsx` (cart lines :165-190, bill-mode Already ordered :150-161, totals :49, service row :199), `pages/pos/index.tsx` (new line :152), `payment-dialog.tsx`/`split-dialog.tsx` quote inputs; tests browser `tests/Browser/TakeawayItemsTest.php`, POS fidelity.
+
+- `CartLine` gets `takeaway?: boolean`; `orderPayload` sends it for lines and bundles.
+- Dine-in only (new order or bill mode): under each cart line a small toggle **Takeaway** (`role="switch"` or a checkbox, accessible name "Takeaway {name}"); in bill mode each "Already ordered" row that is not served and not paid shows the same toggle (calls the Task 2 endpoint; disabled with tooltip "Served" / "Paid" otherwise).
+- **Takeaway all** button above the lists (dine-in): toggles every eligible line (cart + already ordered) on; if all eligible are already on, toggles them off. Label switches to **Dine in all** when all are on.
+- Totals/service in the summary and dialogs use Task 1's quote with each line's flag, so the Service row shrinks accordingly.
+- Takeaway bills: no toggles.
+- Tests: add 2 items to a new dine-in order, mark one Takeaway → Service row equals 5% of the other only; send → KDS shows TAKEAWAY on that line; bill mode: toggle an ordered pending line → KDS updates (reload) and Pay bill total changes; served line toggle disabled; Takeaway all marks all unserved; a bundle toggles as one.
+- Fidelity: `pos-order-at-cashier` (takeaway cart — no toggles) unchanged; dine-in screens: tight masks/hide with reason "R5 #7".
+- Commit `feat(pos): mark dine-in items as takeaway`.
+
+### Task 4: QRIS refund — Transfer or Cash (reviewed)
+**Files:** migration `add_refund_cash_to_payments` (`boolean refund_cash nullable`), `app/Services/PaymentService.php` (`cancelTakeaway` :304-340), `app/Http/Controllers/PaymentController.php` (`refund` :58-73), `app/Services/ShiftService.php` (`cashTotals` :63-70, `qrisSales` :73-78), `app/Http/Controllers/ReceiptController.php` (:59-63), `OrderHistoryController` (refund action payload), `resources/js/pages/receipts/show.tsx` (`CancelDialog` :69-95), `resources/js/pages/orders/index.tsx` (`CancelDialog` use :259-260); tests feature + browser.
+
+- `cancelTakeaway(Payment $p, string $reason, User $by, User $approver, bool $cash = true)`: sets `refund_cash = $cash` for every refund (cash-paid payments always true). `refund_shift_id` stays the open shift (audit trail).
+- `PaymentController::refund` validates `refund_method` `nullable|in:cash,transfer`; required when the payment method is not cash; cash-paid payments ignore it (always cash).
+- `ShiftService::cashTotals.refunds` = payments refunded in this shift with `refund_cash = true` (any method). `qrisSales` = QRIS sales of the shift − QRIS payments refunded in this shift with `refund_cash = false` (a QRIS refunded in cash moved money out of the drawer instead). Expected cash = opening + cash sales − cash refunds.
+- Cancel dialog: when the payment method is QRIS, a required choice **"Pay back by"**: **Transfer** / **Cash from the drawer** (radio or SegmentedToggle), hint for Transfer "Send the money back to the guest's account."; cash-paid shows no choice (today's dialog).
+- Receipt page and order history pass the payment method to the dialog.
+- Tests: cash-paid refund unchanged (expected cash drops); QRIS refund Transfer → expected cash unchanged, QRIS net drops; QRIS refund Cash → expected cash drops by the total, QRIS net unchanged; missing choice for QRIS → 422; browser: QRIS receipt → Cancel → choose Cash → refunded.
+- Commit `feat(payments): QRIS refunds by transfer or cash`.
