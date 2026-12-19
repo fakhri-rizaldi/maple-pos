@@ -25,11 +25,11 @@ beforeEach(function () {
 
 it('loads an open bill into the Order Summary, sends new items to it, then pays it there', function () {
     ($this->joko)()->forceFill(['status' => 'cooking'])->save();
-    $summary = 'aside[aria-label="Order summary"]';
+    $summary = 'aside[aria-label="Order summary"]:visible';
 
     $page = visit('/pos')->resize(1440, 960)
         // A new dine-in order only goes to the kitchen; takeaway keeps Hold and Pay now.
-        ->assertScript(hasButton($summary, 'Pay'), false)->assertSee('Send to kitchen')
+        ->assertScript(hasButton('aside', 'Pay'), false)->assertSee('Send to kitchen')
         ->click('button:has-text("Takeaway")')->assertSee('Hold')->assertSee('Pay now')
         ->click('button:has-text("Open bills")')->assertScript(hasButton('[role=dialog]', 'Pay'), false)
         ->click('internal:role=button[name="Open bill T3 Joko"s]')
@@ -46,12 +46,18 @@ it('loads an open bill into the Order Summary, sends new items to it, then pays 
         ->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('PAID')->assertNoJavaScriptErrors();
 });
 
-it('closes the loaded bill with the close button and empties the cart', function () {
+it('sets the unsent cart aside while a bill is loaded and brings it back on close', function () {
     ($this->joko)();
 
-    visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko"s]')
+    visit('/pos')->resize(1440, 960)
+        ->click('button:has-text("Takeaway")')->click('[aria-label="Add French Fries"]')->click('[aria-label="Add French Fries"]')
+        ->fill('internal:label="Name for pickup"i', 'Dimas')
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko"s]')
         ->click('[aria-label="Add Garden Salad"]')->assertSee('New items')
-        ->click('internal:role=button[name="Close bill"s]')->assertSee('Order Summary')->assertSee('Add menu items to start an order.')
+        ->click('internal:role=button[name="Close bill"s]')
+        ->assertSeeIn('aside[aria-label="Order summary"]:visible', 'French Fries')->assertSeeIn('[aria-label="Quantity of French Fries"]:visible', '2')
+        ->assertDontSeeIn('aside[aria-label="Order summary"]:visible', 'Garden Salad')
+        ->assertValue('internal:label="Name for pickup"i', 'Dimas')->assertSee('Hold')
         ->assertNoJavaScriptErrors();
 });
 
@@ -60,8 +66,8 @@ it('loads a held takeaway and pays it with Pay now; the menu cannot add to it', 
 
     visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi"s]')
         ->assertSee('Takeaway · Budi · Open bill')->assertSee('Waiting')->assertSee("Paid takeaways can't change; start a new order.")
-        ->click('[aria-label="Add Garden Salad"]')->assertDontSeeIn('aside[aria-label="Order summary"]', 'Garden Salad')
-        ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')
+        ->click('[aria-label="Add Garden Salad"]')->assertDontSeeIn('aside[aria-label="Order summary"]:visible', 'Garden Salad')
+        ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')
         ->assertNoJavaScriptErrors();
 });
 

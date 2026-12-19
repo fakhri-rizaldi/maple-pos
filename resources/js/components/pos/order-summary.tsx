@@ -26,7 +26,7 @@ const TONE: Record<OrderCard['status'], 'neutral' | 'warning' | 'success' | 'inf
  * Cart, order type and guest details. Prices shown here are a preview: the server prices every line again.
  * Bill mode (`bill` set, the parent remounts per bill): table and guest are the bill's, its orders show read-only, the cart is new items for it.
  */
-export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, bill, onExit }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void; bill: OpenBill | null; onExit: () => void }) {
+export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, bill = null, onExit }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void; bill?: OpenBill | null; onExit?: () => void }) {
     const [type, setType] = useState<'dine_in' | 'takeaway'>(bill?.type ?? 'dine_in');
     const [tableId, setTableId] = useState(bill?.table_id ? String(bill.table_id) : '');
     const [name, setName] = useState('');
