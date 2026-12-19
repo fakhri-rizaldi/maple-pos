@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, BagIcon, EditIcon, MinusIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -98,12 +98,13 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
         });
     };
     const [removing, setRemoving] = useState<string | null>(null);
+    const canRemove = usePage().props.auth.user.permissions.includes('pos.void_before_kitchen');
     /** Pending lines only: the server re-checks under the order lock and the row goes only when it agrees (no optimistic removal). A bundle goes whole. */
     const removeOrdered = (x: (typeof rows)[number], one: boolean) => {
         setRemoving(`${x.o.id}-${x.r.key}`);
         router.post(`/orders/${x.o.id}/void`, { line_ids: [x.r.lines[0].id], reason: 'Guest changed mind', before_kitchen: true, units: one ? 1 : null }, {
             preserveScroll: true,
-            onError: (e) => void toast.error(Object.values(e)[0] ?? 'The kitchen just started this item. Ask for a void instead.'),
+            onError: (e) => void toast.error(Object.values(e)[0] ?? "Couldn't change this item."),
             onFinish: () => setRemoving(null),
         });
     };
@@ -199,7 +200,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                             {x && (
                                                 <div className="flex items-center gap-1.5">
                                                     <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
-                                                    {o.status === 'pending' && !x.locked && (
+                                                    {canRemove && o.status === 'pending' && !x.locked && (
                                                         <>
                                                             {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
                                                             <Button variant="outline" size="sm" className="w-[26px] px-0" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>

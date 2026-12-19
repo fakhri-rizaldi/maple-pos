@@ -81,3 +81,10 @@ it('treats a repeated remove as done: stock comes back once', function () {
 
     expect($this->bun->fresh()->stock_qty)->toBe(50.0);
 });
+
+it('needs pos.void_before_kitchen', function () {
+    $order = pendingOrder(1);
+
+    $this->actingAs($this->dapur)->post("/orders/{$order->id}/void", ['line_ids' => [$order->lines[0]->id], 'reason' => 'Guest changed mind', 'before_kitchen' => true])->assertForbidden();
+    expect($order->lines[0]->fresh()->voided_at)->toBeNull();
+});
