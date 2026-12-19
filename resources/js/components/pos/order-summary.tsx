@@ -125,7 +125,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     );
 
     return (
-        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 max-md:[--shell-header:76px] min-[744px]:sticky min-[744px]:top-[19px] min-[744px]:h-[calc(100dvh-35px-var(--shell-header,0px))] min-[744px]:w-[300px] lg:w-[380px]" aria-label="Order summary">
+        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 max-md:[--shell-header:76px] min-[744px]:sticky min-[744px]:top-[19px] min-[744px]:h-[calc(100dvh-35px-var(--shell-header,0px))] min-[744px]:w-[300px] lg:w-[380px] max-xl:overflow-y-auto" aria-label="Order summary">
             {bill ? (
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-h4">{bill.table ?? 'Takeaway'} · {bill.guest_name} · Open bill</h2>
@@ -259,7 +259,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
             {!shiftOpen && <NoShift />}
-            <div className="flex gap-2.5">
+            {/* Short tablet screens: the whole summary scrolls and Send/Pay stay pinned at its bottom. */}
+            <div className="flex gap-2.5 max-xl:sticky max-xl:-bottom-5 max-xl:-mx-5 max-xl:-my-2 max-xl:-mb-5 max-xl:bg-card max-xl:px-5 max-xl:py-2 max-xl:pb-5">
                 {bill && cart.length === 0 ? (
                     <Button size="lg" className="flex-1" disabled={!shiftOpen} onClick={() => onPay(bill.id)}>{takeaway ? `Pay now · ${formatRupiah(q.total)}` : 'Pay bill'} <ArrowRightIcon /></Button>
                 ) : takeaway ? (

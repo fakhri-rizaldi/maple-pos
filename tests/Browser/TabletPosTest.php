@@ -29,15 +29,20 @@ const TWO_PER_ROW = "(() => { const t = [...document.querySelectorAll('[aria-lab
 // The three panel buttons share one row.
 const TOOLBAR_ROW = "new Set(['Open bills', 'Ready', 'Incoming'].map((t) => Math.round([...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === t).getBoundingClientRect().top))).size === 1";
 
+// Resolves once no CSS transition runs (the sidebar rail animates its width after a resize).
+const SETTLED = 'new Promise((done) => { const f = () => (document.getAnimations().length ? requestAnimationFrame(f) : done(true)); requestAnimationFrame(f); })';
+
 beforeEach(function () {
     $this->seed(DemoSeeder::class);
     alwaysOpen();
-    ShiftService::open($this->tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    $this->tazrin = actingAsDemo('tazrin');
+    $this->shift = fn () => ShiftService::open($this->tazrin, 500_000, (string) Str::uuid());
 });
 
 it('shows menu and Order Summary side by side on a tablet', function (int $width, int $height) {
+    ($this->shift)();
     $size = "{$width}x{$height}";
-    visit('/pos')->resize($width, $height)->wait(0.5) // the rail's collapse animation
+    visit('/pos')->resize($width, $height)->assertScript(SETTLED)
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')->assertScript(SIDE_BY_SIDE)->assertScript(TWO_PER_ROW)->assertScript(TOOLBAR_ROW)
         ->click('[aria-label="Add French Fries"]')
         // Wherever the tap scrolled the menu to, the sticky summary keeps the new line and Send in view.
@@ -50,10 +55,11 @@ it('shows menu and Order Summary side by side on a tablet', function (int $width
 })->with([[744, 1133], [800, 1280], [1024, 768]]);
 
 it('shows a loaded bill beside the menu on a tablet', function (int $width, int $height) {
+    ($this->shift)();
     OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
         'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
 
-    visit('/pos')->resize($width, $height)->wait(0.5) // the rail's collapse animation
+    visit('/pos')->resize($width, $height)->assertScript(SETTLED)
         ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
         ->assertSee('Already ordered')->assertScript(inView('section[aria-label="Already ordered"] h3'))->assertScript(SIDE_BY_SIDE)
         ->screenshot(false, "tablet-bill-{$width}x{$height}")
@@ -61,6 +67,7 @@ it('shows a loaded bill beside the menu on a tablet', function (int $width, int 
 })->with([[744, 1133], [800, 1280], [1024, 768]]);
 
 it('scrolls a loaded bill into view on a phone', function () {
+    ($this->shift)();
     OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
         'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
 
@@ -69,3 +76,18 @@ it('scrolls a loaded bill into view on a phone', function () {
         ->assertSee('Already ordered')->assertScript("document.querySelector('section[aria-label=\"Already ordered\"] h3').getBoundingClientRect().top < innerHeight")
         ->assertNoJavaScriptErrors();
 });
+
+it('keeps Send in view when the summary is at its tallest', function (int $width, int $height, bool $overflows) {
+    // No shift (banner shown), dine-in table/guest/phone fields, and more lines than fit: only the lines region scrolls.
+    $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED)
+        ->click('[role=dialog] button:has-text("Cancel")')->assertSee('No shift is open');
+    foreach (['French Fries', 'Garden Salad', 'Strawberry Cupcake', 'Chicken Biryani', 'Margherita Pizza'] as $name) {
+        $page->click("[aria-label=\"Add $name\"]");
+    }
+    $page->assertScript('(scrollTo(0, 0), true)')->assertScript(buttonsInView('Send to kitchen'))->assertScript(SIDE_BY_SIDE)
+        // Nothing spills out of the summary: it fits, or (short screens) scrolls itself under the pinned buttons; the lines region scrolls too.
+        ->assertScript("(() => { const a = [...document.querySelectorAll('aside[aria-label=\"Order summary\"]')].find((a) => a.getClientRects().length); return a.scrollHeight <= Math.ceil(a.clientHeight) || getComputedStyle(a).overflowY === 'auto'; })()")
+        ->assertScript("(() => { const l = document.querySelector('[aria-label=\"Quantity of French Fries\"]').closest('.overflow-y-auto'); return l.clientHeight > 0 && l.scrollHeight > l.clientHeight; })()", $overflows)
+        ->screenshot(false, "tablet-tallest-{$width}x{$height}")
+        ->assertNoJavaScriptErrors();
+})->with([[1024, 768, true], [744, 1133, true], [1024, 600, true], [800, 600, true]]);
