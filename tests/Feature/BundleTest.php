@@ -534,3 +534,11 @@ it('names the bundle when an item inside is sold out at send time', function () 
 it('looks for bundles in order history for the Menu List only', function () {
     expect(Bundles::sellable('pos')[0])->not->toHaveKey('referenced')->and(Bundles::listing()[0]['referenced'])->toBeFalse();
 });
+
+it('copies the takeaway flag of a bundle to all its units, and a toggle takes the whole bundle', function () {
+    $order = bundleOrder([comboReq(over: ['takeaway' => true])]);
+
+    expect($order->lines->count())->toBeGreaterThan(1)->and($order->lines->every->takeaway)->toBeTrue();
+    OrderService::setTakeaway($order, [$order->lines[0]->id], false, $this->kasir);
+    expect($order->lines()->where('takeaway', true)->exists())->toBeFalse();
+});

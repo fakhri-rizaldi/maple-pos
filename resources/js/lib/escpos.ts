@@ -73,7 +73,7 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, option
         r.table ? (options.table ? cols('Table', `${r.table} · ${r.guest_name}`) : '') : cols('Takeaway', options.table ? `${r.pickup_number ?? ''} · ${r.guest_name}` : (r.pickup_number ?? '')),
         rule,
         ...receiptRows(r.lines).map((l) => l.amount === null ? wrap(`${l.qty} x ${l.name}${l.options.length > 0 ? ` - ${l.options.join(', ')}` : ''}`, width - 2).map((t) => `  ${t}\n`).join('') : [
-            BOLD, text(l.name), PLAIN, text(l.options.join(', ')),
+            BOLD, text(l.takeaway ? `${l.name} (Takeaway)` : l.name), PLAIN, text(l.options.join(', ')),
             cols(l.count, n(l.amount)),
             l.discount > 0 ? cols('Discount', `-${n(l.discount)}`) : '',
         ].join('')),
@@ -95,7 +95,7 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, option
 }
 
 /** What the kitchen needs of one order (GET /orders/{id}/ticket): no prices. */
-export type TicketData = { number: string; type: 'dine_in' | 'takeaway'; table: string | null; guest_name: string; pickup_number: string | null; time: string; lines: (BundleTag & { name: string; qty: number; note: string | null; options: string[] })[] };
+export type TicketData = { number: string; type: 'dine_in' | 'takeaway'; table: string | null; guest_name: string; pickup_number: string | null; time: string; lines: (BundleTag & { takeaway?: boolean; name: string; qty: number; note: string | null; options: string[] })[] };
 
 /** The kitchen ticket as ESC/POS text: order and place, then the items in large type with options and notes, a bundle's name as a heading. */
 export function kitchenTicketCommands(t: TicketData, paperWidth: number): string {
@@ -108,8 +108,9 @@ export function kitchenTicketCommands(t: TicketData, paperWidth: number): string
         ...lineRows(t.lines, () => 0).map((r) => r.line ? [
             BIG, text(`${r.qty}x ${r.name}`, width / 2, r.child ? '  ' : ''), PLAIN,
             r.line.options.length > 0 ? text(r.line.options.join(', ')) : '',
+            r.line.takeaway && !r.child ? `${BOLD}${text('TAKEAWAY')}${PLAIN}` : '',
             r.line.note ? `${BOLD}${text(`NOTE: ${r.line.note}`)}${PLAIN}` : '',
-        ].join('') : `${BOLD}${text(`${r.qty}x ${r.name}`)}${PLAIN}`),
+        ].join('') : `${BOLD}${text(`${r.qty}x ${r.name}`)}${PLAIN}${r.lines.some((l) => l.takeaway) ? `${BOLD}${text('TAKEAWAY')}${PLAIN}` : ''}`),
         `${'-'.repeat(width)}\n`, CUT,
     ].join('');
 }

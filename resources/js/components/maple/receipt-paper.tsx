@@ -4,7 +4,7 @@ import { lineRows } from '@/lib/bundles';
 import type { BundleTag } from '@/lib/bundles';
 import { formatRupiah } from '@/lib/money';
 
-export type ReceiptLine = BundleTag & { name: string; qty: number; unit_price: number; options: string[]; discount: number; total: number };
+export type ReceiptLine = BundleTag & { takeaway?: boolean; name: string; qty: number; unit_price: number; options: string[]; discount: number; total: number };
 export type ReceiptData = {
     bill_number: string;
     orders: string[];
@@ -37,6 +37,8 @@ export const receiptRows = (lines: ReceiptLine[]) =>
     lineRows(lines, (l) => l.qty * l.unit_price).map((r) => ({
         ...r,
         options: r.line?.options ?? [],
+        // A bundle shows it once, on its header; its items do not repeat it.
+        takeaway: !r.child && r.lines.some((l) => l.takeaway),
         discount: r.child ? 0 : r.lines.reduce((sum, l) => sum + l.discount, 0),
         // Part of a split bundle may not divide into whole rupiah: then the quantity stands alone.
         count: r.amount !== null && r.amount % r.qty === 0 ? `${r.qty} x ${n(r.amount / r.qty)}` : `${r.qty} x`,
@@ -75,7 +77,7 @@ export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, options =
                 <span key={l.key} className="-mt-1 w-full pl-3 text-caption">{l.qty} x {l.name}{l.options.length > 0 && ` · ${l.options.join(', ')}`}</span>
             ) : (
                 <div key={l.key} className="flex w-full flex-col">
-                    <strong className="text-body-strong">{l.name}</strong>
+                    <strong className="text-body-strong">{l.name}{l.takeaway && ' (Takeaway)'}</strong>
                     {l.options.length > 0 && <span className="text-caption">{l.options.join(', ')}</span>}
                     <Cols a={l.count} b={n(l.amount)} />
                     {l.discount > 0 && <Cols a="Discount" b={`-${n(l.discount)}`} />}

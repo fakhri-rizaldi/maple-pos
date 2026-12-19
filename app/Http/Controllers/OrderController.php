@@ -51,7 +51,7 @@ class OrderController extends Controller
             'pickup_number' => $order->bill->pickup_number,
             'time' => now('Asia/Jakarta')->format('d M Y · H:i'),
             'paper_width' => (int) Setting::get('paper_width'),
-            'lines' => $order->lines->whereNull('voided_at')->values()->map(fn ($l) => [...$l->only('name', 'qty', 'note', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice')]),
+            'lines' => $order->lines->whereNull('voided_at')->values()->map(fn ($l) => [...$l->only('name', 'qty', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice')]),
         ]);
     }
 
@@ -70,6 +70,14 @@ class OrderController extends Controller
         OrderService::advance($order, $data['to'], $request->user());
 
         return $this->done("Order {$order->number} marked ".str_replace('_', ' ', $data['to']));
+    }
+
+    public function takeaway(Request $request, Order $order): RedirectResponse
+    {
+        $data = $request->validate(['line_ids' => ['required', 'array', 'min:1', 'max:50'], 'line_ids.*' => ['integer', 'distinct'], 'takeaway' => ['required', 'boolean']]);
+        OrderService::setTakeaway($order, $data['line_ids'], $data['takeaway'], $request->user());
+
+        return $this->done($data['takeaway'] ? 'Marked as takeaway' : 'Marked as dine-in');
     }
 
     public function void(Request $request, Order $order): RedirectResponse

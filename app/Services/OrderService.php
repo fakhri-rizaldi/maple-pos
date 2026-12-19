@@ -47,6 +47,7 @@ class OrderService
             'lines.*.choice_ids' => ['array'],
             'lines.*.choice_ids.*' => ['integer', 'distinct'],
             'lines.*.note' => ['nullable', 'string', 'max:200'],
+            'lines.*.takeaway' => ['nullable', 'boolean'],
             'bundles' => ['required_without:lines', 'array', 'max:20'],
             'bundles.*.bundle_id' => ['required', 'integer', 'exists:bundles,id'],
             'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
@@ -61,6 +62,7 @@ class OrderService
             'bundles.*.picks.choices.*' => ['array'],
             'bundles.*.picks.choices.*.*' => ['integer'],
             'bundles.*.note' => ['nullable', 'string', 'max:200'],
+            'bundles.*.takeaway' => ['nullable', 'boolean'],
         ])->validate();
         $data += ['lines' => [], 'bundles' => []];
 
@@ -68,6 +70,8 @@ class OrderService
             return DB::transaction(function () use ($data, $by, $idempotencyKey) {
                 $requests = [...array_map(fn ($r, $i) => [$r, null, "lines.$i"], $data['lines'], array_keys($data['lines'])), ...self::expandBundles($data['bundles'], $by ? 'pos' : 'qr')];
                 $lines = array_map(fn ($r) => self::priceLine(...$r), $requests);
+                // A takeaway bill is takeaway as a whole: the per-line flag only means something on dine-in.
+                $data['type'] === 'takeaway' && $lines = array_map(fn ($l) => [...$l, 'takeaway' => false], $lines);
                 $needs = self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines));
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
 
@@ -175,6 +179,29 @@ class OrderService
             $to === 'ready' && self::announce($order, 'ready');
 
             return $order;
+        });
+    }
+
+    /**
+     * Mark lines (a bundle as a whole) takeaway or dine-in while the order can still change.
+     *
+     * @param  list<int>  $lineIds
+     */
+    public static function setTakeaway(Order $order, array $lineIds, bool $on, User $by): void
+    {
+        DB::transaction(function () use ($order, $lineIds, $on) {
+            $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            $refuse = fn () => throw ValidationException::withMessages(['lines' => "This item can't change any more."]);
+            $bill->type === 'dine_in' && ! in_array($order->status, ['served', 'picked_up', 'voided', 'rejected'], true) || $refuse();
+            $lines = $order->lines()->whereKey($lineIds)->whereNull('voided_at')->lockForUpdate()->get();
+            $lineIds !== [] && $lines->count() === count(array_unique($lineIds)) || $refuse();
+            $groups = $lines->pluck('bundle_group')->filter()->unique();
+            $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get())->unique('id');
+            $lines->whereNotNull('payment_id')->isEmpty() || $refuse();
+            OrderLine::whereKey($lines->modelKeys())->update(['takeaway' => $on]);
+            Audit::log('order.takeaway', $order, ['lines' => $lines->modelKeys(), 'takeaway' => $on]);
+            OrderUpdated::send($order);
         });
     }
 
@@ -357,6 +384,7 @@ class OrderService
                 $units[$at]['note'] = $req['note'];
             }
             foreach ($units as $u) {
+                $u['takeaway'] = (bool) ($req['takeaway'] ?? false);
                 $price = $u['unit_price'];
                 unset($u['unit_price']);
                 $requests[] = [$u, $price, "bundles.$i"];
@@ -408,6 +436,7 @@ class OrderService
             'options' => $choices->map(fn ($c) => ['group' => $item->optionGroups->find($c->option_group_id)->name, 'choice' => $c->name, 'delta' => $c->price_delta])->values()->all(),
             'choice_ids' => $choiceIds,
             'note' => $item->allow_notes ? ($req['note'] ?? null) : null,
+            'takeaway' => (bool) ($req['takeaway'] ?? false),
         ];
     }
 

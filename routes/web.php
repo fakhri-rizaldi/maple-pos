@@ -132,6 +132,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::post('{order}/reject', 'reject')->middleware('can:pos.accept_qr')->name('reject');
         // pos.mark_served or kitchen.update, by target status: checked in the controller.
         Route::post('{order}/status', 'status')->name('status');
+        Route::post('{order}/takeaway', 'takeaway')->middleware('can:pos.order')->name('takeaway');
         Route::post('{order}/void', 'void')->middleware('can:pos.void_before_kitchen')->name('void');
     });
 
