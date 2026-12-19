@@ -23,6 +23,7 @@ beforeEach(function () {
 });
 
 it('takes the service charge off a line marked Takeaway and sends it to the kitchen as takeaway', function () {
+    $summary = 'aside[aria-label="Order summary"]:visible';
     $page = visit('/pos')->resize(1440, 960)
         ->click('[aria-label="Add French Fries"]')->click('[aria-label="Add Garden Salad"]')
         ->click('[aria-label="Table"]')->click('internal:role=option[name="T4 ·"i]')->fill('internal:label="Guest name"i', 'Rina')
