@@ -4,7 +4,10 @@ use App\Models\User;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\MenuItem;
+use App\Models\Ingredient;
+use App\Models\Opname;
 use App\Models\Order;
+use App\Services\OpnameService;
 use App\Models\Table;
 use App\Services\BusinessDay;
 use App\Services\Numbers;
@@ -76,4 +79,21 @@ JS;
         $page->navigate("/$path")->assertScript(NO_SIDEWAYS_SCROLL)->assertScript($small, '')->screenshot(false, 'owner-'.str_replace('/', '-', $path).'-375');
     }
     $page->assertNoJavaScriptErrors();
+});
+
+it('lets the Owner review and approve a stock count on a phone', function () {
+    $counter = actingAsDemo('budi');
+    $ing = Ingredient::where('is_active', true)->orderBy('name')->firstOrFail();
+    $o = OpnameService::start($counter, 'Phone count', 'all', [$ing->id]);
+    OpnameService::saveCount($o, [$o->lines()->firstOrFail()->id => ['counted_qty' => $ing->stock_qty - 2, 'note' => null]], true);
+    actingAsDemo('hendra');
+
+    visit("/stock-opname/{$o->id}")->resize(375, 812)
+        ->assertSee('System')->assertSee('Counted')->assertSee('Difference')->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(b => b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight)([...document.querySelectorAll('button')].find(e => e.textContent.includes('Approve and post')).getBoundingClientRect())")
+        ->assertScript("document.querySelector('ul [aria-label=\"Reason for {$ing->name}\"]').getBoundingClientRect().height >= 39.5")
+        ->click("ul [aria-label=\"Reason for {$ing->name}\"]")->click('internal:role=option[name="Counting error"s]')
+        ->click('Approve and post')->assertSee('Posted')->screenshot(false, 'opname-review-375')->assertNoJavaScriptErrors();
+
+    expect($o->fresh()->status)->toBe('posted');
 });
