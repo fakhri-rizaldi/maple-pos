@@ -45,7 +45,7 @@ export default function ReceiptShow(props: Props) {
         <>
             <Head title={`Receipt ${r.bill_number}`} />
             <style>{`@page { size: ${paper_width}mm auto; margin: 0 } @media print { .no-print { display: none !important } body { background: #fff } }`}</style>
-            <div className="no-print flex flex-wrap items-center gap-3 p-4">
+            <div className="no-print pos-touch flex flex-wrap items-center gap-3 p-4">
                 <Button variant="outline" asChild>
                     <Link href="/pos">Back to POS</Link>
                 </Button>

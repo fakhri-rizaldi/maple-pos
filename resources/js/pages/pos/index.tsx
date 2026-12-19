@@ -186,7 +186,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
         <>
             <Head title="POS" />
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
-            <div className="flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px min-[744px]:flex-row min-[744px]:items-start">
+            <div className="pos-touch flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px min-[744px]:flex-row min-[744px]:items-start">
                 <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
                 <div className={bill ? 'hidden' : 'contents'}>
                     <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} />

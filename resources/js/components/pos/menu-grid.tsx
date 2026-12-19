@@ -55,8 +55,8 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {!i.bundle && (
                                 <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={(e) => { e.stopPropagation(); onFavourite(i, !favourites.includes(i.id)); }}
-                                    className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-                                    <HeartIcon size={14} filled={favourites.includes(i.id)} className={favourites.includes(i.id) ? 'text-crimson-600' : 'text-foreground'} />
+                                    className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full outline-none max-[1279px]:top-0.5 max-[1279px]:right-px max-[1279px]:size-10 focus-visible:ring-3 focus-visible:ring-ring/30">
+                                    <span className="grid size-6 place-items-center rounded-full bg-card"><HeartIcon size={14} filled={favourites.includes(i.id)} className={favourites.includes(i.id) ? 'text-crimson-600' : 'text-foreground'} /></span>
                                 </button>
                             )}
                             <div className="flex flex-1 flex-col gap-0.5 px-2.5 pt-2 pb-1.5">

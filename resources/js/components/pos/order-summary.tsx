@@ -202,8 +202,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                                     <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
                                                     {canRemove && o.status === 'pending' && !x.locked && (
                                                         <>
-                                                            {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-md:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
-                                                            <Button variant="outline" size="sm" className="w-[26px] px-0 max-md:w-10" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
+                                                            {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-[1279px]:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
+                                                            <Button variant="outline" size="sm" className="w-[26px] px-0 max-[1279px]:w-10" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
                                                         </>
                                                     )}
                                                 </div>
@@ -220,17 +220,17 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 {!bill && cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
                 {cart.map((l, i) => (
                     <div key={i} className="flex flex-col gap-1.5">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 max-xl:flex-wrap">
                             <MenuPhoto src={l.item.photo_url} category={l.item.category} className="size-11 rounded-md" />
-                            <div className="min-w-0 flex-1">
+                            <div className="min-w-0 flex-1 max-xl:min-w-32">
                                 <p className="text-body-strong">{l.item.name}</p>
                                 <Money amount={unit(l)} className="block text-caption text-muted-foreground" />
                                 {l.choiceIds.length > 0 && (
                                     <p className="text-caption text-muted-foreground">{l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).map((c) => c.name).join(', ')}</p>
                                 )}
                             </div>
-                            <QuantityStepper value={l.qty} min={0} max={99} itemLabel={l.item.name} onChange={(n) => setLine(i, n === 0 ? null : { qty: n })} />
-                            <Money amount={unit(l) * l.qty} className="w-[76px] shrink-0 text-right text-[13px] font-semibold" />
+                            <QuantityStepper value={l.qty} min={0} max={99} itemLabel={l.item.name} className="max-xl:ml-14 max-xl:h-11 max-xl:[&_button]:size-10" onChange={(n) => setLine(i, n === 0 ? null : { qty: n })} />
+                            <Money amount={unit(l) * l.qty} className="w-[76px] shrink-0 text-right text-[13px] font-semibold max-xl:ml-auto" />
                         </div>
                         {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} className="ml-14" />}
                         {!takeaway && <span className="ml-14 self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => setLine(i, { takeaway: v })} /></span>}

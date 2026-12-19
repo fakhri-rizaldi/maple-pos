@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\MenuItem;
+use App\Models\Payment;
 use App\Models\Table;
 use App\Services\OrderService;
 use App\Services\ShiftService;
@@ -107,3 +108,49 @@ it('keeps a margin around the payment and split dialogs on a tablet', function (
         ->click('internal:role=switch[name="Split bill"i]')->assertSee('Assign to guest')->assertScript(DIALOG_MARGIN)->screenshot(false, "tablet-split-{$width}x{$height}")
         ->assertNoJavaScriptErrors();
 })->with([[744, 1133], [800, 1280], [1024, 768]]);
+
+// Visible buttons, tabs, radios and inputs on the POS surfaces (page content, dialogs, sheets) under 40px, listed as "label heightxwidth".
+// Switches keep their compact size (not in the R6 scope), as do checkboxes.
+const SMALL_TARGETS = <<<'JS'
+(() => [...document.querySelectorAll('main button, main [role=tab], main input:not([type=hidden]), [role=dialog] button, [role=dialog] [role=tab], [role=dialog] [role=radio], [role=dialog] input:not([type=hidden])')]
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true]') && !e.closest('[data-aria-hidden]') && !e.matches('[role=switch], [role=checkbox]'); })
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.height < 39.5 || (!e.textContent.trim() && e.tagName === 'BUTTON' && r.width < 39.5); })
+    .map((e) => (e.getAttribute('aria-label') || e.textContent.trim().slice(0, 20) || e.type) + ' ' + Math.round(e.getBoundingClientRect().height) + 'x' + Math.round(e.getBoundingClientRect().width)).join('|'))()
+JS;
+
+it('gives every POS control a 40px touch target on a tablet', function (int $width, int $height) {
+    $fries = MenuItem::firstWhere('name', 'French Fries')->id;
+    $dine = fn (string $table, string $guest) => ['type' => 'dine_in', 'table_id' => Table::firstWhere('name', $table)->id, 'guest_name' => $guest, 'lines' => [['menu_item_id' => $fries, 'qty' => 2, 'choice_ids' => []], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1, 'choice_ids' => []]]];
+    $none = fn ($p) => $p->assertScript(SMALL_TARGETS, '');
+    $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED);
+    // Start shift dialog.
+    $page->click('[role=dialog] button:has-text("Cancel")')->click('button:has-text("Start shift")')->assertSee('Opening cash');
+    $none($page)->keys('[role=dialog]', 'Escape');
+
+    ($this->shift)();
+    OrderService::place($dine('T4', 'Rina'), null, (string) Str::uuid()); // a guest order, waiting to be accepted
+    $ready = OrderService::place($dine('T5', 'Budi'), $this->tazrin, (string) Str::uuid());
+    OrderService::advance($ready, 'cooking', $this->tazrin);
+    OrderService::advance($ready, 'ready', $this->tazrin);
+
+    $page->navigate('/pos')->assertSee('Order Summary')->assertScript(SETTLED);
+    $none($page)->click('[aria-label="Add French Fries"]')->click('[aria-label="Add Garden Salad"]')->assertScript(inView('[aria-label="Quantity of French Fries"]'));
+    $none($page)->click('internal:role=button[name="Takeaway"s]')->assertSee('Pay now');
+    $none($page)->click('button:has-text("Incoming")')->assertSee('Rina · first order');
+    $none($page)->click('[role=dialog][data-state=open] [aria-label="Close"]')->assertScript(SETTLED)->click('button:has-text("Ready")')->assertSee('Mark as served');
+    $none($page)->click('[role=dialog][data-state=open] [aria-label="Close"]')->assertScript(SETTLED)->click('button:has-text("Open bills")')->assertSee('Budi');
+    $none($page)->click('[aria-label^="Open bill "]');
+    $none($page)->click('internal:role=button[name="Pay bill"s]')->click('Take payment')->assertSee('Payment method');
+    $none($page)->click('internal:role=switch[name="Split bill"i]')->assertSee('Assign to guest');
+    $none($page)->click('internal:role=button[name="Assign French Fries (1 of 2) to Guest 1"s]')->click('internal:role=button[name="Assign French Fries (2 of 2) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
+        ->click('internal:role=button[name="Pay Guest 1"s]')->assertSee('Pay Guest 1');
+    $none($page)->assertNoJavaScriptErrors();
+})->with([[800, 1280], [1024, 768]]);
+
+it('gives the pickup dialog and the receipt a 40px touch target on a tablet', function (int $width, int $height) {
+    ($this->shift)();
+    $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]')->click('internal:role=button[name="Takeaway"s]')
+        ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
+    $page->assertScript(SMALL_TARGETS, '');
+    $page->navigate('/payments/'.Payment::firstOrFail()->id.'/receipt')->assertSee('Back to POS')->assertScript(SMALL_TARGETS, '')->assertNoJavaScriptErrors();
+})->with([[800, 1280], [1024, 768]]);
