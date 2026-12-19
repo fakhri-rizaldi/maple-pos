@@ -84,7 +84,7 @@ export default function ShiftLogs({ shifts, filters, summary }: { shifts: { data
                     {shifts.data.length === 0 ? (
                         <EmptyState kind="no-results" title="No shifts" description="No shift was opened in this period." />
                     ) : (
-                        <div className="overflow-x-auto rounded-md border border-border">
+                        <div className="overflow-x-auto rounded-md border border-border max-md:hidden">
                             <Table style={minTableWidth(COLS, 100)} className="table-fixed border-separate border-spacing-0">
                                 <colgroup>
                                     {COLS.map((w, n) => (
@@ -143,6 +143,50 @@ export default function ShiftLogs({ shifts, filters, summary }: { shifts: { data
                                 </TableBody>
                             </Table>
                         </div>
+                    )}
+                    {shifts.data.length > 0 && (
+                        <ul aria-label="Shifts" className="flex flex-col gap-3 md:hidden">
+                            {shifts.data.map((s) => (
+                                <li key={s.id} className="flex flex-col gap-3 rounded-md border border-border p-3">
+                                    <div className="flex items-center gap-2.5">
+                                        <Avatar>
+                                            <AvatarFallback>{initials(s.cashier)}</AvatarFallback>
+                                        </Avatar>
+                                        <div className="flex min-w-0 flex-1 flex-col">
+                                            <span className="truncate text-body-strong">{s.cashier}</span>
+                                            <span className="text-caption text-muted-foreground">{s.date} · {s.time}</span>
+                                        </div>
+                                        <Badge tone={s.open ? 'success' : 'neutral'}>{s.open ? 'Open' : 'Closed'}</Badge>
+                                    </div>
+                                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-body-sm">
+                                        {([
+                                            ['Opening cash', formatRupiah(s.opening_cash)],
+                                            ['Sales', formatRupiah(s.sales)],
+                                            ...Object.entries(s.methods).filter(([m, n]) => m.toLowerCase() === 'qris' && n > 0).map(([m, n]) => [m, formatRupiah(n)]),
+                                            ['Expected cash', formatRupiah(s.expected_cash)],
+                                            ['Counted cash', s.counted_cash === null ? '—' : formatRupiah(s.counted_cash)],
+                                        ] as [string, string][]).map(([k, v]) => (
+                                            <div key={k} className="flex flex-col">
+                                                <dt className="text-caption text-muted-foreground">{k}</dt>
+                                                <dd className="whitespace-nowrap text-subtle-foreground">{v}</dd>
+                                            </div>
+                                        ))}
+                                        <div className="flex flex-col">
+                                            <dt className="text-caption text-muted-foreground">Difference</dt>
+                                            <dd>
+                                                {s.difference === null ? (
+                                                    <span className="text-muted-foreground">—</span>
+                                                ) : s.difference === 0 ? (
+                                                    <Badge tone="success">Balanced</Badge>
+                                                ) : (
+                                                    <span className={`whitespace-nowrap text-body-strong ${s.difference < 0 ? 'text-destructive' : 'text-warning'}`}>{signed(s.difference)}</span>
+                                                )}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </li>
+                            ))}
+                        </ul>
                     )}
                     {shifts.last_page > 1 && (
                         <div className="flex justify-end">

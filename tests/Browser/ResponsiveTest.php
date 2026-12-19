@@ -115,3 +115,20 @@ it('shows goods receipts on a phone: list fits, posted lines as cards', function
         ->assertScript("(l => l && l.textContent.includes('{$line->ingredient->name}') && l.textContent.includes('Rp') && l.getBoundingClientRect().right <= innerWidth)(document.querySelector('ul[aria-label=\"Receipt lines\"] li'))")
         ->assertNoJavaScriptErrors();
 });
+
+it('fits attendance, shift cards and dashboard hour labels on a phone', function () {
+    actingAsDemo('hendra');
+
+    visit('/reports/attendance')->resize(375, 812)->assertSee('Attendance')->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(p => p.getBoundingClientRect().height <= 3 * parseFloat(getComputedStyle(p).lineHeight) + 1)(document.querySelector('h1').parentElement.querySelector('p') ?? [...document.querySelectorAll('p')].find(e => e.textContent.includes('late = more than')))")
+        ->assertScript("[...document.querySelectorAll('[aria-label=\"Previous week\"],[aria-label=\"Next week\"]')].every(b => b.getBoundingClientRect().height >= 39.5)")
+        ->assertNoJavaScriptErrors();
+
+    visit('/shifts')->resize(375, 812)->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(l => l && l.textContent.includes('Difference') && l.getBoundingClientRect().right <= innerWidth)(document.querySelector('ul[aria-label=\"Shifts\"] li'))")
+        ->assertNoJavaScriptErrors();
+
+    visit('/dashboard')->resize(375, 812)->wait(1)->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(n => n >= 2 && n <= 7)(document.querySelectorAll('[role=img][aria-label=\"Sales by hour\"] svg text').length)")
+        ->assertNoJavaScriptErrors();
+});

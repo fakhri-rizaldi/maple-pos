@@ -84,7 +84,7 @@ const hourValue = (n: number, money: boolean) => (money ? formatRupiah(n) : `${n
 
 function EmptyChart({ money }: { money: boolean }) {
     return (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 text-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 text-center max-md:bottom-8">
             <span className="text-body-strong text-muted-foreground">{money ? "No sales yet today" : "No orders yet today"}</span>
             <span className="text-caption text-muted-foreground">{money ? "The chart fills in as orders are paid" : "The chart fills in as orders come in"}</span>
         </div>
@@ -231,7 +231,7 @@ export default function Dashboard({ now: serverNow, banner, stats, kitchen, sale
                                 <div className="relative min-h-[214px] flex-1" role="img" aria-label={chartTitle}>
                                     <ChartContainer config={{ total: { label: money ? "Sales" : "Orders", color: "var(--color-chart-1)" } }} className="absolute inset-0 aspect-auto">
                                         <BarChart data={barData} margin={{ top: 22, right: 0, left: 0, bottom: 0 }}>
-                                            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
+                                            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={isMobile ? 3 : 0} />
                                             {/* track on its own axis so it sits under each bar: Recharts draws no background for zero bars */}
                                             <XAxis xAxisId="track" dataKey="label" hide />
                                             <YAxis hide domain={[0, ceiling]} />
