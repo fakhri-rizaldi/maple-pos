@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { ArrowRightIcon, BagIcon, EditIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
 import { PartList } from '@/components/maple/bundle-lines';
@@ -85,11 +86,15 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const open = rows.filter((x) => !x.locked);
     const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
     const allOn = (cart.length > 0 || open.length > 0) && cart.every((l) => l.takeaway) && open.every(on);
-    /** Marks ordered rows one order at a time: a second visit would cancel the first. */
-    const markOrdered = (xs: typeof rows, value: boolean) => {
+    /** Marks ordered rows one order at a time (a second visit would cancel the first); a refused one is told, and the rest still go. */
+    const markOrdered = (xs: typeof rows, value: boolean, failed: string[] = [], total = xs.length) => {
         const [x, ...rest] = xs;
-        if (!x) return;
-        router.post(`/orders/${x.o.id}/takeaway`, { line_ids: x.r.lines.map((l) => l.id), takeaway: value }, { preserveScroll: true, onSuccess: () => markOrdered(rest, value) });
+        if (!x) return failed.length > 0 && total > 1 ? void toast.error(`Some items couldn't change: ${failed.join(', ')}`) : undefined;
+        router.post(`/orders/${x.o.id}/takeaway`, { line_ids: x.r.lines.map((l) => l.id), takeaway: value }, {
+            preserveScroll: true,
+            onError: (e) => { failed.push(x.r.name); if (total === 1) toast.error(Object.values(e)[0] ?? "This item can't change any more."); },
+            onFinish: () => markOrdered(rest, value, failed, total),
+        });
     };
     const markAll = () => {
         const value = !allOn;
