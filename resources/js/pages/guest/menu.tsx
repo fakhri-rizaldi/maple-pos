@@ -89,7 +89,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders }: 
                             {c.items.map((i) => (
                                 // The whole card adds, like the Add button (whose click bubbles here once).
                                 <div key={i.id} onClick={() => !i.sold_out && !closed && setPicked(i)}
-                                    className={cn('flex flex-col overflow-hidden rounded-xl bg-card shadow-e1', i.sold_out ? 'opacity-50 grayscale' : !closed && 'cursor-pointer transition-transform active:scale-[0.98] motion-reduce:active:scale-100')}>
+                                    className={cn('flex flex-col overflow-hidden rounded-xl bg-card shadow-e1', i.sold_out ? 'opacity-50 grayscale' : !closed && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                                     <MenuPhoto src={i.photo_url} category={c.name} iconSize={44} className="aspect-[4/3] w-full" />
                                     <div className="flex flex-1 flex-col gap-1 p-3">
                                         <p className="text-body-strong">{i.name}</p>

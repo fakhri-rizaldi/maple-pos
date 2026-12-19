@@ -217,12 +217,21 @@ class OrderService
      *
      * @throws AuthorizationException
      */
-    public static function voidLines(Order $order, array $lineIds, string $reason, User $by, ?User $approver = null): void
+    public static function voidLines(Order $order, array $lineIds, string $reason, User $by, ?User $approver = null, bool $beforeKitchenOnly = false, ?int $units = null): void
     {
-        DB::transaction(function () use ($order, $lineIds, $reason, $by, $approver) {
+        DB::transaction(function () use ($order, $lineIds, $reason, $by, $approver, $beforeKitchenOnly, $units) {
             $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
             $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
+            if ($beforeKitchenOnly) {
+                // The cashier's remove without approval: a repeat of one that went through changes nothing (stock came back once),
+                // and one that lost the race to the kitchen is refused here, under the order lock the kitchen's advance() also takes.
+                $mine = $order->lines()->whereKey($lineIds);
+                if ($lineIds !== [] && (clone $mine)->count() === count(array_unique($lineIds)) && $mine->whereNull('voided_at')->doesntExist()) {
+                    return;
+                }
+                $beforeKitchen || throw ValidationException::withMessages(['lines' => 'The kitchen just started this item. Ask for a void instead.']);
+            }
             if (! $beforeKitchen && ! in_array($order->status, ['cooking', 'ready', 'served', 'picked_up'], true)) {
                 throw ValidationException::withMessages(['status' => "A {$order->status} order cannot be voided"]);
             }
@@ -246,7 +255,10 @@ class OrderService
             if ($bill->split_mode === 'equal') {
                 throw ValidationException::withMessages(['lines' => 'The bill is split equally and already partly paid: lines can no longer be voided']);
             }
-            self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver);
+            if ($units !== null && ($lines->count() > 1 || $lines->first()->bundle_group || $units > $lines->first()->qty)) {
+                throw ValidationException::withMessages(['lines' => 'Only part of one plain line can be voided; remove a bundle as a whole']);
+            }
+            self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver, $units);
             Notify::safely(fn () => self::checkVoids($by));
         });
     }
@@ -257,20 +269,31 @@ class OrderService
      *
      * @param  Collection<int, OrderLine>  $lines  with menuItem
      */
-    public static function voidLocked(Bill $bill, Order $order, Collection $lines, string $reason, User $by, ?User $approver): void
+    public static function voidLocked(Bill $bill, Order $order, Collection $lines, string $reason, User $by, ?User $approver, ?int $units = null): void
     {
         $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
+        $part = $units !== null && $units < $lines->first()->qty ? $lines->first() : null; // voidLines allows $units on one plain line only
+        $share = $part ? $units / $part->qty : 1;
 
-        // Reverse exactly what each line's sale moved (none while waiting), in ingredient-id order to avoid deadlocks.
-        $sales = StockMovement::where('type', 'sale')->where('reference_type', (new OrderLine)->getMorphClass())
+        // Reverse exactly what each line's sale moved (none while waiting) less what earlier part voids returned, in ingredient-id order to avoid deadlocks.
+        // A part void returns its share of what is still out and references the line it came from, so a later void of the rest nets to the exact total.
+        $moves = StockMovement::whereIn('type', ['sale', 'return_void'])->where('reference_type', (new OrderLine)->getMorphClass())
             ->whereIn('reference_id', $lines->modelKeys())->orderBy('ingredient_id')->get();
-        $ingredients = Ingredient::whereKey($sales->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-        foreach ($sales as $sale) {
+        $ingredients = Ingredient::whereKey($moves->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        foreach ($moves->where('type', 'sale') as $sale) {
             $line = $lines->find($sale->reference_id);
-            $what = "{$line->qty} × {$line->name}";
+            $what = ($part ? $units : $line->qty)." × {$line->name}";
+            $out = -$moves->where('reference_id', $line->id)->where('ingredient_id', $sale->ingredient_id)->sum('qty_change');
             $beforeKitchen
-                ? StockLedger::move($ingredients[$sale->ingredient_id], -$sale->qty_change, 'return_void', $line, "Return (void) · {$what}", $sale->unit_cost)
+                ? StockLedger::move($ingredients[$sale->ingredient_id], $out * $share, 'return_void', $line, "Return (void) · {$what}", $sale->unit_cost)
                 : StockLedger::move($ingredients[$sale->ingredient_id], 0, 'waste_void', $line, "Waste (void) · {$what}", $sale->unit_cost);
+        }
+        if ($part) {
+            // The voided units move to a copy of the line, as a split payment moves the units it pays (PaymentService::takeUnits).
+            $copy = $part->replicate()->forceFill(['qty' => $units]);
+            $copy->save();
+            $part->forceFill(['qty' => $part->qty - $units])->save();
+            $lines = $lines->make([$copy]);
         }
 
         OrderLine::whereKey($lines->modelKeys())->update([
