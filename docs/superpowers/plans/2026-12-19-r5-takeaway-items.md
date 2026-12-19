@@ -105,3 +105,16 @@ User decision 2026-12-19.
 - **Hover animation** on menu cards (POS menu-grid and guest QR menu): `hover:-translate-y-0.5 hover:shadow-e2 transition-[transform,box-shadow] duration-150 motion-reduce:transition-none motion-reduce:hover:translate-y-0`; none on sold-out/closed cards.
 - Tests: remove a pending line → voided, stock restored, KDS payload without it; − on qty 2 → qty 1 (or one unit voided) and stock restored for one; status flipped to cooking right before remove → 422 with the message and stock unchanged; double remove → stock restored once; cooking row shows no −/remove; browser: hover keeps layout (fidelity unchanged).
 - Commit `feat(pos): edit pending items in bill mode; menu card hover`.
+
+### Task 7: One Rp / % discount toggle for the whole payment dialog
+User decision 2026-12-19 (replaces R2 #16's per-field toggle).
+
+**Files:** `resources/js/components/pos/payment-dialog.tsx` (discount `Cell`, Discount column header, bill discount row), tests `tests/Browser/DiscountToggleTest.php`, POS fidelity `pos-payment-with-discount` mask.
+
+- One `SegmentedToggle size="sm"` (`Rp | %`, `aria-label="Discount type"`) in the **Discount** column header; default Rp. The mode applies to every discount field (per item and whole bill).
+- Remove the toggle from inside each `Cell`; cells become plain inputs again (keep digits-only, thousands dots in Rp mode, 1–100 + "Max 100%" with aria-describedby in % mode).
+- Switching the mode clears every discount field.
+- Server unchanged (`{type, value}` per field, all fields share the type).
+- Tests: switch to % → 10 on a Rp 50.000 line shows −Rp 5.000 and the bill field also reads as %; switching back clears all fields; 150 in % → "Max 100%" and Pay disabled; saved payment records percent for line and bill discounts.
+- Fidelity: tighten/adjust the "R2 #16" masks to the new header toggle (smaller footprint), reason "R5: one discount toggle".
+- Commit `feat(pos): one Rp/% toggle for all discounts`.
