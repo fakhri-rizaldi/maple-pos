@@ -110,8 +110,8 @@ it('takes a bundle by QR, and shows it to the guest, the cashier and the kitchen
     $pos = visit('/pos')->resize(1024, 768)->click('button:has-text("Incoming")')->assertSee('Rina · first order')->assertSee('Game Night')->assertSee('Rp 99.000');
     $pos->screenshot(false, 'bundle-incoming-1024');
     $pos->click('button:has-text("Accept")')->assertSee('No new orders');
-    $guest->click("My table's bill")->assertSee('before tax')->assertSee('Rp 99.000');
-    $guest->screenshot(false, 'bundle-guest-bill-390');
+    $guest->assertSee('My orders')->assertSee('Before tax')->assertSee('Rp 99.000'); // "My orders" replaced the table's bill
+    $guest->screenshot(false, 'bundle-guest-my-orders-390');
 
     actingAsDemo('budi');
     $kitchen = visit('/kitchen')->resize(1440, 960)->assertSee('Game Night')->assertSee('Margherita Pizza');

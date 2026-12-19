@@ -2,9 +2,11 @@
 
 use App\Models\Bill;
 use App\Models\Order;
+use App\Models\Setting;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\PaymentService;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -127,17 +129,60 @@ it('does not show another table\'s order or bill', function () {
     $this->get("/t/{$this->table->qr_token}/orders/{$order->id}")->assertNotFound();
     $this->get("/t/{$this->other->qr_token}/orders/{$order->id}")->assertOk()
         ->assertInertia(fn ($p) => $p->component('guest/status')->where('order.status', 'waiting'));
-    $this->getJson("/t/{$this->table->qr_token}/bill")->assertOk()->assertJsonPath('lines', []);
 });
 
-it('shows the table bill without any phone number', function () {
+// The table's bill is never shown to guests (anyone with the table's QR can order on it): each phone sees only its own orders.
+it('lists only this phone\'s orders at this table, without any phone number', function () {
+    $this->withCredentials()->withCookie('maple_guest_device', 'phone-a'); // JSON requests send cookies only with credentials
     guestPost($this->table, ['guest_phone' => '081234567890']);
+    guestPost($this->other); // same phone, another table
+    $this->withCookie('maple_guest_device', 'phone-b');
     guestPost($this->table, ['guest_name' => 'Ani', 'guest_phone' => '089999999999']);
 
-    $res = $this->getJson("/t/{$this->table->qr_token}/bill")->assertOk()->assertJsonPath('total', 140000);
-    expect($res->getContent())->not->toContain('phone')->not->toContain('0812345')->not->toContain('0899999');
-    $this->get("/t/{$this->table->qr_token}/orders/".Order::first()->id)->assertOk();
-    expect(json_encode(test()->get("/t/{$this->table->qr_token}/orders/".Order::first()->id)->viewData('page')))->not->toContain('0812345');
+    $budi = Order::where('device_id', 'phone-a')->whereHas('bill', fn ($q) => $q->where('table_id', $this->table->id))->first();
+    expect($budi->ordered_by)->toBe('Budi')->and(Order::firstWhere('device_id', 'phone-b')->ordered_by)->toBe('Ani');
+
+    $this->withCookie('maple_guest_device', 'phone-a');
+    $res = $this->get("/t/{$this->table->qr_token}")->assertInertia(fn ($p) => $p->has('my_orders', 1)
+        ->where('my_orders.0.id', $budi->id)->where('my_orders.0.total', 70000)->where('my_orders.0.lines.0.qty', 2)->missing('my_orders.0.device_id'));
+    expect(json_encode($res->viewData('page')))->not->toContain('0812345')->not->toContain('0899999')->not->toContain('Ani');
+    $this->get("/t/{$this->table->qr_token}/orders/{$budi->id}")->assertInertia(fn ($p) => $p->has('my_orders', 1));
+    $this->get("/t/{$this->table->qr_token}/bill")->assertNotFound();
+
+    $this->withCookie('maple_guest_device', 'phone-c');
+    $this->get("/t/{$this->table->qr_token}")->assertInertia(fn ($p) => $p->has('my_orders', 0));
+});
+
+it('gives a new phone a device cookie and remembers its order', function () {
+    $cookie = collect($this->get("/t/{$this->table->qr_token}")->headers->getCookies())->first(fn ($c) => $c->getName() === 'maple_guest_device');
+    expect($cookie)->not->toBeNull();
+    guestPost($this->table); // a phone that somehow has no cookie still orders; it gets one with the answer
+    expect(Order::first()->device_id)->toBeString()->not->toBe('');
+});
+
+it('takes takeaway lines from the phone and charges no service on them', function () {
+    Setting::put('service_rate', 5);
+    $key = (string) Str::uuid();
+    guestPost($this->table, ['lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [], 'takeaway' => true], ['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], $key)->assertRedirect();
+    $order = Order::firstWhere('idempotency_key', $key);
+    expect($order->lines()->orderBy('id')->pluck('takeaway')->all())->toBe([true, false]);
+
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    OrderService::accept($order, $kasir);
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, (string) Str::uuid(), $kasir);
+    expect($payment)->subtotal->toBe(70000)->service->toBe(1750); // 5% of the dine-in 35.000 only
+});
+
+it('tells the cashier who placed each order on a bill', function () {
+    $kasir = tap(User::factory()->create(['name' => 'Tazrin']), fn ($u) => $u->assignRole('Kasir'));
+    $first = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], $kasir, (string) Str::uuid());
+    guestPost($this->table, ['guest_name' => 'Andi']);
+    OrderService::accept(Order::where('source', 'qr')->first(), $kasir);
+
+    expect($first->ordered_by)->toBe('Tazrin')->and($first->device_id)->toBeNull();
+    $this->actingAs($kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('open_bills.0.guest_name', 'Budi')
+        ->where('open_bills.0.orders.0.ordered_by', 'Tazrin')->where('open_bills.0.orders.0.source', 'cashier')
+        ->where('open_bills.0.orders.1.ordered_by', 'Andi')->where('open_bills.0.orders.1.source', 'qr'));
 });
 
 it('throttles guest orders', function () {

@@ -10,6 +10,8 @@ export type OrderCard = {
     type: 'dine_in' | 'takeaway';
     table: string | null;
     guest_name: string;
+    /** Who placed this order: the guest's typed name (QR) or the cashier. Cashier screens only. */
+    ordered_by: string;
     pickup_number: string | null;
     created_at: string;
     lines: OrderCardLine[];

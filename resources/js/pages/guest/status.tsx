@@ -1,7 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { CheckIcon } from '@/components/icons';
 import { useEffect, useState } from 'react';
-import { BillSheet } from '@/components/guest/bill-sheet';
+import { MyOrders } from '@/components/guest/my-orders';
+import type { MyOrder } from '@/components/guest/my-orders';
 import { Money } from '@/components/maple/money';
 import { Button } from '@/components/ui/button';
 import { lineRows } from '@/lib/bundles';
@@ -20,9 +21,8 @@ const STEPS = [
 ] as const;
 const FINAL = ['served', 'picked_up', 'rejected', 'voided'];
 
-export default function Status({ order }: { order: Order }) {
+export default function Status({ order, my_orders }: { order: Order; my_orders: MyOrder[] }) {
     const token = usePage().url.split('/')[2];
-    const [bill, setBill] = useState(false);
     const [gone, setGone] = useState(false);
     const final = FINAL.includes(order.status);
     // A served order stays on screen until the bill is paid, which is when "Rate your food" appears.
@@ -32,7 +32,7 @@ export default function Status({ order }: { order: Order }) {
     useEffect(() => {
         if (done || gone) return;
         const onHttpException = (r: { status: number }) => (r.status === 404 ? (setGone(true), false) : undefined);
-        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order'], onHttpException }), 10_000);
+        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order', 'my_orders'], onHttpException }), 10_000);
         return () => clearInterval(id);
     }, [done, gone]);
 
@@ -88,11 +88,10 @@ export default function Status({ order }: { order: Order }) {
                     ))}
                 </div>
 
+                <MyOrders orders={my_orders} />
                 {order.feedback_url && <Button asChild><a href={order.feedback_url}>Rate your food</a></Button>}
-                <Button variant="outline" onClick={() => setBill(true)}>My table's bill</Button>
                 <Button variant="ghost" onClick={() => router.visit(`/t/${token}`)}>Order more</Button>
             </div>
-            <BillSheet token={token} open={bill} onOpenChange={setBill} />
         </>
     );
 }

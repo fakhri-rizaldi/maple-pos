@@ -455,7 +455,7 @@ it('offers only what can be sold now on the POS and on the QR menu', function ()
 });
 
 it('tells every screen which bundle a line belongs to', function () {
-    $guest = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Rina', 'bundles' => [comboReq()]], null, (string) Str::uuid());
+    $guest = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Rina', 'device_id' => 'rina-phone', 'bundles' => [comboReq()]], null, (string) Str::uuid());
     $tag = $guest->lines[0]->only('bundle_group', 'bundle_name', 'bundle_units');
     expect($tag)->toMatchArray(['bundle_name' => 'Combo', 'bundle_units' => 2])->and($tag['bundle_group'])->not->toBeNull();
     $has = fn (?array $line) => expect($line)->toMatchArray($tag);
@@ -463,7 +463,7 @@ it('tells every screen which bundle a line belongs to', function () {
     $has($this->get("/t/{$this->table->qr_token}/orders/{$guest->id}")->inertiaProps('order.lines.0'));
     $has($this->actingAs($this->kasir)->get('/pos')->inertiaProps('incoming.0.lines.0'));
     OrderService::accept($guest, $this->kasir);
-    $has($this->getJson("/t/{$this->table->qr_token}/bill")->json('lines.0'));
+    $has($this->withCookie('maple_guest_device', 'rina-phone')->get("/t/{$this->table->qr_token}")->inertiaProps('my_orders.0.lines.0')); // was the table bill, now "My orders"
     $has($this->actingAs($this->owner)->get('/pos')->inertiaProps('open_bills.0.orders.0.lines.0'));
     $has($this->get('/kitchen')->inertiaProps('orders.0.lines.0'));
     $has($this->get('/orders')->inertiaProps('orders.data.0.detail.lines.0'));

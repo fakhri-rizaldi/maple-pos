@@ -62,7 +62,6 @@ Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(funct
     Route::middleware('throttle:guest-view')->group(function () {
         Route::get('/', 'menu')->name('guest.menu');
         Route::get('orders/{order}', 'show')->name('guest.order');
-        Route::get('bill', 'bill')->name('guest.bill');
     });
     Route::post('orders', 'store')->middleware('throttle:guest-order')->name('guest.orders.store');
 });

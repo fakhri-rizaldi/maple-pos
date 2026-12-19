@@ -56,8 +56,8 @@ it('fits the guest menu and order status on a phone', function () {
         ->click('Send order')->assertSee('Sent to the cashier, waiting to be accepted')
         ->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(true, 'guest-status-390x844');
 
-    // The table's bill lists accepted orders, before tax: its total is labelled Subtotal.
+    // "My orders" (this phone's orders, before tax) replaced the table's bill.
     OrderService::accept(Order::first(), actingAsDemo('tazrin'));
-    $page->click("My table's bill")->assertSee('Subtotal')->assertSee('Rp 40.000')->screenshot(false, 'guest-bill-390x844')
+    $page->assertSee('My orders')->assertSee('Your total')->assertSee('Rp 40.000')->assertDontSee("My table's bill")->screenshot(false, 'guest-my-orders-390x844')
         ->assertNoJavaScriptErrors();
 });

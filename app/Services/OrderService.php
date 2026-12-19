@@ -41,6 +41,7 @@ class OrderService
             'guest_name' => ['required', 'string', 'max:100'],
             'guest_phone' => ['nullable', 'string', 'max:30'],
             'hold' => ['boolean'],
+            'device_id' => ['nullable', 'string', 'max:64'],
             'lines' => ['required_without:bundles', 'array', 'max:50'],
             'lines.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
@@ -87,6 +88,9 @@ class OrderService
                     'status' => $cashierDineIn ? 'pending' : 'waiting',
                     'idempotency_key' => $idempotencyKey,
                     'created_by' => $by?->id,
+                    // The bill keeps its first guest; each order remembers who actually placed it.
+                    'ordered_by' => $by?->name ?? $data['guest_name'],
+                    'device_id' => $by ? null : ($data['device_id'] ?? null),
                     'accepted_by' => $cashierDineIn ? $by->id : null,
                     'accepted_at' => $cashierDineIn ? now() : null,
                 ]);

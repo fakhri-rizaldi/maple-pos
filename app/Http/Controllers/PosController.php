@@ -109,6 +109,7 @@ class PosController extends Controller
             'type' => $o->bill->type,
             'table' => $o->bill->diningTable?->name,
             'guest_name' => $o->bill->guest_name,
+            'ordered_by' => $o->ordered_by ?? $o->bill->guest_name, // orders from before ordered_by existed
             'pickup_number' => $o->bill->pickup_number,
             'created_at' => $o->created_at->toIso8601String(),
             'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),

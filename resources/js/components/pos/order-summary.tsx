@@ -19,6 +19,7 @@ import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/b
 import { printKitchenTickets } from '@/lib/printer';
 import { uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
+import { timeOf } from '@/types/pos';
 import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
@@ -172,19 +173,25 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 {bill && (
                     <section aria-label="Already ordered" className="flex flex-col gap-2">
                         <h3 className="text-body-strong">Already ordered</h3>
-                        {bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => {
-                            const x = rows.find((y) => y.o === o && y.r.key === r.key);
-                            return (
-                                <div key={`${o.id}-${r.key}`} className={`flex flex-col gap-1 ${r.child ? 'pl-5 text-muted-foreground' : ''}`}>
-                                    <div className="flex items-center gap-2 text-body-sm">
-                                        <span className="min-w-0 flex-1">{r.qty} × {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
-                                        {!r.child && <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>}
-                                        {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
-                                    </div>
-                                    {x && <span title={x.locked ?? undefined} className="self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>}
-                                </div>
-                            );
-                        }))}
+                        {bill.orders.map((o, k) => (
+                            // Who placed each order: anyone with the table's QR can order on this bill.
+                            <div key={o.id} className="flex flex-col gap-2">
+                                <p className="text-caption text-muted-foreground">Order {k + 1} · {o.ordered_by} · {timeOf(o.created_at)} · {o.source === 'qr' ? 'QR' : 'Cashier'}</p>
+                                {lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => {
+                                    const x = rows.find((y) => y.o === o && y.r.key === r.key);
+                                    return (
+                                        <div key={`${o.id}-${r.key}`} className={`flex flex-col gap-1 ${r.child ? 'pl-5 text-muted-foreground' : ''}`}>
+                                            <div className="flex items-center gap-2 text-body-sm">
+                                                <span className="min-w-0 flex-1">{r.qty} × {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
+                                                {!r.child && <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>}
+                                                {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
+                                            </div>
+                                            {x && <span title={x.locked ?? undefined} className="self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ))}
                     </section>
                 )}
                 {bill && (cart.length > 0 || takeaway) && <h3 className="text-body-strong">New items</h3>}
