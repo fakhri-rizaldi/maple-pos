@@ -79,3 +79,16 @@
 - Receipt page and order history pass the payment method to the dialog.
 - Tests: cash-paid refund unchanged (expected cash drops); QRIS refund Transfer → expected cash unchanged, QRIS net drops; QRIS refund Cash → expected cash drops by the total, QRIS net unchanged; missing choice for QRIS → 422; browser: QRIS receipt → Cancel → choose Cash → refunded.
 - Commit `feat(payments): QRIS refunds by transfer or cash`.
+
+### Task 5: Guest QR page — whole card, Takeaway from the phone, "My orders", ordered-by (reviewed)
+User decisions 2026-12-19 (mentor's concern: a table bill shown to guests reads like proof that every line belongs to the table, although anyone scanning the table QR can add orders).
+
+**Files:** `resources/js/pages/guest/menu.tsx` (cards ~:88-103, cart, `My table's bill` :109), `resources/js/pages/guest/status.tsx` (`My table's bill` :92), the guest cart/checkout component, `app/Http/Controllers/Guest/GuestOrderController.php` (bill view ~:117, store), migration `add_ordered_by_to_orders` (`string ordered_by nullable`, `string device_id nullable`), `app/Services/OrderService.php` (`place` stores `ordered_by` = the typed guest name for QR orders, cashier's name for POS orders; `device_id` from a guest cookie/local id for QR), `PosController::card` (+ `ordered_by`, `source`, `created_at` time), `resources/js/components/pos/order-summary.tsx` bill-mode "Already ordered" grouped by order with a caption; tests feature + browser.
+
+- **Whole card adds** on the guest menu, same behaviour as POS #2: tap anywhere on the card → add (items with options open the pick sheet); sold-out/closed cards don't react; the Add button stays as the visual cue and keyboard control (its click bubbles; no double add).
+- **Takeaway from the phone** (dine-in table QR only): each guest cart line has the same **Takeaway** toggle as the POS (Task 3), sent as `lines.*.takeaway` / `bundles.*.takeaway`; no service charge on those lines (Task 1). Not shown for a takeaway QR order.
+- **"My orders" replaces "My table's bill"** on `menu.tsx` and `status.tsx`: lists only the orders placed from this phone (by `device_id`) at this table today, with each order's status and its own lines/amounts; no table total, no other guests' orders. Remove the table-bill endpoint/props from the guest side if nothing else uses them.
+- **Ordered by (cashier only):** in POS bill mode, "Already ordered" groups lines per order with a caption "Order {k} · {ordered_by} · {HH:MM} · {Cashier|QR}". Not shown to guests.
+- Hand-over of takeaway packages before payment is an outlet SOP, not a feature (user decision).
+- Tests: guest card tap adds one line (qty 1) and a sold-out card adds none; guest marks a line Takeaway → stored flag + service excludes it; "My orders" shows only this phone's orders (a second phone's order at the same table is not listed) and no "My table's bill" button exists; POS bill mode shows "Order 2 · Andi · … · QR" for a QR order.
+- Commit `feat(guest): whole-card add, takeaway from the phone, my orders, ordered-by`.
