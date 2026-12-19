@@ -51,7 +51,7 @@ class OrderController extends Controller
             'pickup_number' => $order->bill->pickup_number,
             'time' => now('Asia/Jakarta')->format('d M Y · H:i'),
             'paper_width' => (int) Setting::get('paper_width'),
-            'lines' => $order->lines->whereNull('voided_at')->values()->map(fn ($l) => [...$l->only('name', 'qty', 'note', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice')]),
+            'lines' => $order->lines->whereNull('voided_at')->values()->map(fn ($l) => [...$l->only('name', 'qty', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice')]),
         ]);
     }
 
@@ -72,13 +72,23 @@ class OrderController extends Controller
         return $this->done("Order {$order->number} marked ".str_replace('_', ' ', $data['to']));
     }
 
+    public function takeaway(Request $request, Order $order): RedirectResponse
+    {
+        $data = $request->validate(['line_ids' => ['required', 'array', 'min:1', 'max:50'], 'line_ids.*' => ['integer', 'distinct'], 'takeaway' => ['required', 'boolean']]);
+        OrderService::setTakeaway($order, $data['line_ids'], $data['takeaway'], $request->user());
+
+        return $this->done($data['takeaway'] ? 'Marked as takeaway' : 'Marked as dine-in');
+    }
+
     public function void(Request $request, Order $order): RedirectResponse
     {
-        $afterKitchen = ! in_array($order->status, ['waiting', 'pending'], true);
+        // before_kitchen: the bill's remove/− on a line the kitchen has not started; no approver, refused if the kitchen got there first.
+        $afterKitchen = ! $request->boolean('before_kitchen') && ! in_array($order->status, ['waiting', 'pending'], true);
         $data = $request->validate([
             'line_ids' => ['required', 'array', 'min:1', 'max:50'],
             'line_ids.*' => ['integer', 'distinct'],
             'reason' => ['required', 'string', 'max:200'],
+            'units' => ['nullable', 'integer', 'min:1'],
             'approver_username' => [Rule::requiredIf($afterKitchen), 'nullable', 'string'],
             'approver_pin' => [Rule::requiredIf($afterKitchen), 'nullable', 'digits:6'],
         ]);
@@ -89,7 +99,7 @@ class OrderController extends Controller
             $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect', approver: true);
             abort_unless($approver->is_active && $approver->can('pos.approve_void'), 403, 'This user cannot approve voids');
         }
-        OrderService::voidLines($order, $data['line_ids'], $data['reason'], $request->user(), $approver);
+        OrderService::voidLines($order, $data['line_ids'], $data['reason'], $request->user(), $approver, $request->boolean('before_kitchen'), $data['units'] ?? null);
 
         return $this->done('Void saved');
     }

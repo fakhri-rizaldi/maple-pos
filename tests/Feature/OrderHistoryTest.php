@@ -108,7 +108,7 @@ it('maps open, completed, voided and refunded and filters by them', function () 
     OrderService::voidLines($void, $void->lines->modelKeys(), 'Guest left', $this->kasir);
     $refunded = history('takeaway');
     $p = pay($refunded);
-    PaymentService::cancelTakeaway($p, 'Changed mind', $this->kasir, $this->manager);
+    PaymentService::cancelTakeaway($p, 'Changed mind', $this->kasir, $this->manager, true);
 
     $status = fn (string $s) => collect(ordersPage(['status' => $s])->viewData('page')['props']['orders']['data'])->pluck('id')->all();
     expect($status('open'))->toBe([$open->id])
@@ -160,7 +160,7 @@ it('summarises the selected days', function () {
     pay($paid);                       // 104.500
     $cancelled = history('takeaway');
     $p = pay($cancelled);       // 104.500, refunded
-    PaymentService::cancelTakeaway($p, 'Changed mind', $this->kasir, $this->manager);
+    PaymentService::cancelTakeaway($p, 'Changed mind', $this->kasir, $this->manager, true);
     $void = history();
     OrderService::voidLines($void, [$void->lines->first()->id], 'Wrong dish', $this->kasir); // 70.000 voided, order stays open
     history('takeaway');
@@ -178,6 +178,20 @@ it('counts a void after cooking as waste when its stock was written off', functi
     OrderService::advance($o, 'cooking', $this->kasir);
     OrderService::voidLines($o, [$o->lines->first()->id], 'Burnt', $this->kasir, $this->manager);
 
+    ordersPage()->assertInertia(fn (Assert $p) => $p->where('summary.voids', 1)->where('summary.void_waste', 1));
+});
+
+it('counts a part void after cooking as waste, on the voided copy of the line', function () {
+    $bun = stocked('Bun', 20);
+    $this->burger->recipeLines()->create(['ingredient_id' => $bun->id, 'qty' => 1, 'unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'base_qty' => 1]);
+    $o = history();
+    $line = $o->lines->first(); // 2 × burger
+    OrderService::advance($o, 'cooking', $this->kasir);
+    OrderService::voidLines($o, [$line->id], 'Burnt', $this->kasir, $this->manager, units: 1);
+
+    $copy = $o->lines()->whereNotNull('voided_at')->sole();
+    expect($copy)->split_from_id->toBe($line->id)->qty->toBe(1)
+        ->and(\App\Models\StockMovement::where('type', 'waste_void')->sole()->reference_id)->toBe($copy->id);
     ordersPage()->assertInertia(fn (Assert $p) => $p->where('summary.voids', 1)->where('summary.void_waste', 1));
 });
 
@@ -207,7 +221,7 @@ it('offers reprint, refund and void only when the user may and the order is elig
     $dine = history();                                           // open dine-in: voidable, not reprintable
     $actions = fn (Order $o, ?User $as = null) => collect(ordersPage([], $as)->viewData('page')['props']['orders']['data'])->firstWhere('id', $o->id)['detail']['actions'];
 
-    expect($actions($take))->toMatchArray(['reprint' => "/payments/{$paid->id}/receipt", 'refund' => ['payment_id' => $paid->id, 'total' => 104500, 'pickup_number' => $take->bill->fresh()->pickup_number], 'go_to_bill' => null])
+    expect($actions($take))->toMatchArray(['reprint' => "/payments/{$paid->id}/receipt", 'refund' => ['payment_id' => $paid->id, 'total' => 104500, 'pickup_number' => $take->bill->fresh()->pickup_number, 'is_cash' => true], 'go_to_bill' => null])
         ->and($actions($take)['void'])->toBeNull() // paid lines cannot be voided
         ->and($actions($dine))->toMatchArray(['reprint' => null, 'refund' => null, 'go_to_bill' => '/pos'])
         ->and($actions($dine)['void']['lines'])->toHaveCount(2);

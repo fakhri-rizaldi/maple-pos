@@ -55,8 +55,8 @@ it('renders the receipt with outlet info, lines, discounts, tax, rounding, total
         ->where('receipt.table', 'T4')
         ->where('receipt.guest_name', 'Tazrin')
         ->where('receipt.pickup_number', null)
-        ->where('receipt.lines.0', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'name' => 'Cheese Burger', 'qty' => 1, 'unit_price' => 40000, 'options' => ['Extra cheese'], 'discount' => 4000, 'total' => 36000])
-        ->where('receipt.lines.1', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'name' => 'Iced Orange', 'qty' => 2, 'unit_price' => 25000, 'options' => [], 'discount' => 0, 'total' => 50000])
+        ->where('receipt.lines.0', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'takeaway' => false, 'name' => 'Cheese Burger', 'qty' => 1, 'unit_price' => 40000, 'options' => ['Extra cheese'], 'discount' => 4000, 'total' => 36000])
+        ->where('receipt.lines.1', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'takeaway' => false, 'name' => 'Iced Orange', 'qty' => 2, 'unit_price' => 25000, 'options' => [], 'discount' => 0, 'total' => 50000])
         ->where('receipt.subtotal', 86000)
         ->where('receipt.bill_discount', 6000)
         ->where('receipt.service', 0)
@@ -77,7 +77,7 @@ it('shows a takeaway pickup number, offers the cancel while pending and marks a 
 
     $get()->assertInertia(fn ($page) => $page->where('receipt.table', null)->where('receipt.pickup_number', 'T-001')->where('can_cancel', true));
 
-    PaymentService::cancelTakeaway($p, 'Wrong order', $this->kasir, $approver);
+    PaymentService::cancelTakeaway($p, 'Wrong order', $this->kasir, $approver, true);
     $get()->assertInertia(fn ($page) => $page->where('receipt.refunded', true)->where('can_cancel', false));
 });
 

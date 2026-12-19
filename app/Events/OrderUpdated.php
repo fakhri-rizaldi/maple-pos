@@ -57,7 +57,7 @@ class OrderUpdated implements ShouldBroadcast, ShouldDispatchAfterCommit
             'status' => $o->status,
             'source' => $o->source,
             'lines' => $o->lines->map(fn (OrderLine $l) => [
-                ...$l->only('id', 'name', 'qty', 'note'),
+                ...$l->only('id', 'name', 'qty', 'note', 'takeaway'),
                 'options' => array_column($l->options, 'choice'),
                 'voided' => $l->voided_at !== null,
             ])->all(),

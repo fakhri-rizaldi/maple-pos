@@ -62,7 +62,6 @@ Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(funct
     Route::middleware('throttle:guest-view')->group(function () {
         Route::get('/', 'menu')->name('guest.menu');
         Route::get('orders/{order}', 'show')->name('guest.order');
-        Route::get('bill', 'bill')->name('guest.bill');
     });
     Route::post('orders', 'store')->middleware('throttle:guest-order')->name('guest.orders.store');
 });
@@ -132,6 +131,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::post('{order}/reject', 'reject')->middleware('can:pos.accept_qr')->name('reject');
         // pos.mark_served or kitchen.update, by target status: checked in the controller.
         Route::post('{order}/status', 'status')->name('status');
+        Route::post('{order}/takeaway', 'takeaway')->middleware('can:pos.order')->name('takeaway');
         Route::post('{order}/void', 'void')->middleware('can:pos.void_before_kitchen')->name('void');
     });
 

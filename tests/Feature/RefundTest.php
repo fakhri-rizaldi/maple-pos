@@ -14,6 +14,7 @@ use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -139,7 +140,7 @@ it('needs a correct PIN from a user who can approve refunds', function () {
     expect($p->fresh()->refunded_at)->toBeNull()->and(AuditLog::where('action', 'payment.refunded')->count())->toBe(0);
 
     // The service checks the approver too.
-    expect(fn () => PaymentService::cancelTakeaway($p, 'x', $this->kasir, $this->kasir))->toThrow(AuthorizationException::class);
+    expect(fn () => PaymentService::cancelTakeaway($p, 'x', $this->kasir, $this->kasir, true))->toThrow(AuthorizationException::class);
 });
 
 it('cancels only a takeaway', function () {
@@ -147,4 +148,43 @@ it('cancels only a takeaway', function () {
 
     refundPost($p)->assertStatus(422)->assertJsonValidationErrors(['payment' => 'Only a paid takeaway can be cancelled']);
     expect($p->fresh()->refunded_at)->toBeNull()->and(Bill::sole()->status)->toBe('paid');
+});
+
+/** A takeaway paid by QRIS: 104.500 in QRIS sales, none in the drawer. */
+function paidQrisTakeaway(): Payment
+{
+    return tap(paidTakeaway(), fn ($p) => $p->forceFill(['payment_method_id' => DB::table('payment_methods')->where('name', 'QRIS')->value('id')])->save());
+}
+
+it('needs a refund method for a QRIS payment', function () {
+    $p = paidQrisTakeaway();
+
+    refundPost($p)->assertStatus(422)->assertJsonValidationErrors(['refund_method' => 'Choose how to pay it back']);
+    refundPost($p, ['refund_method' => 'cheque'])->assertStatus(422)->assertJsonValidationErrors('refund_method');
+    expect($p->fresh()->refunded_at)->toBeNull();
+});
+
+it('refunds QRIS by transfer: the drawer is untouched, the QRIS total drops', function () {
+    $p = paidQrisTakeaway();
+    expect(ShiftService::qrisSales($this->shift))->toBe(104500);
+
+    refundPost($p, ['refund_method' => 'transfer'])->assertRedirect();
+
+    expect($p->fresh()->refund_cash)->toBeFalse()->and(ShiftService::expectedCash($this->shift))->toBe(0)->and(ShiftService::qrisSales($this->shift))->toBe(0);
+});
+
+it('refunds QRIS in cash: the drawer drops, the QRIS total stays', function () {
+    $p = paidQrisTakeaway();
+
+    refundPost($p, ['refund_method' => 'cash'])->assertRedirect();
+
+    expect($p->fresh()->refund_cash)->toBeTrue()->and(ShiftService::expectedCash($this->shift))->toBe(-104500)->and(ShiftService::qrisSales($this->shift))->toBe(104500);
+});
+
+it('always refunds a cash payment in cash, whatever the request says', function () {
+    $p = paidTakeaway();
+
+    refundPost($p, ['refund_method' => 'transfer'])->assertRedirect();
+
+    expect($p->fresh()->refund_cash)->toBeTrue()->and(ShiftService::expectedCash($this->shift))->toBe(0);
 });

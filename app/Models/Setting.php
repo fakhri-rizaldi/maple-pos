@@ -23,6 +23,8 @@ class Setting extends Model
         'tax_rate' => 10,
         'rounding' => 100,
         'service_rate' => 0,
+        'service_on_takeaway_orders' => true, // off: a whole takeaway order carries no service charge
+        'service_on_takeaway' => false, // off: takeaway lines of a bill carry no service charge
         'business_day_start' => '04:00',
         'opens' => '10:00',
         'closes' => '23:00',

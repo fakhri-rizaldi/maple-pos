@@ -376,7 +376,7 @@ class DemoHistorySeeder extends Seeder
         $payment = $pay();
         if ($roll <= 5) { // refund while the kitchen has not started
             $this->at($date, $minute + 4);
-            PaymentService::cancelTakeaway($payment, 'Customer changed mind', $cashier, $owner);
+            PaymentService::cancelTakeaway($payment, 'Customer changed mind', $cashier, $owner, true);
 
             return;
         }

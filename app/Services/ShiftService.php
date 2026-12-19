@@ -59,22 +59,23 @@ class ShiftService
         }
     }
 
-    /** Cash payments taken in the shift, and cash refunds paid out of its drawer (by refund_shift_id, not by payment shift). */
+    /** Cash payments taken in the shift, and refunds paid out of its drawer in cash (by refund_shift_id, not by payment shift). refund_cash null = old row: cash when the method is cash. */
     public static function cashTotals(Shift $s): array
     {
         $cash = DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->where('payment_methods.is_cash', true);
         return [
             'sales' => (int) (clone $cash)->where('payments.shift_id', $s->id)->sum('payments.total'),
-            'refunds' => (int) (clone $cash)->where('payments.refund_shift_id', $s->id)->sum('payments.total'),
+            'refunds' => (int) DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')
+                ->where('payments.refund_shift_id', $s->id)->whereRaw('coalesce(payments.refund_cash, payment_methods.is_cash)')->sum('payments.total'),
         ];
     }
 
-    /** QRIS sales of the shift, net of QRIS refunds it paid out (by refund_shift_id, as cash). Not in the drawer. */
+    /** QRIS sales of the shift, net of QRIS refunds it sent back by transfer (by refund_shift_id). A QRIS refunded in cash left the drawer instead. */
     public static function qrisSales(Shift $s): int
     {
         $qris = DB::table('payments')->join('payment_methods', 'payment_methods.id', '=', 'payments.payment_method_id')->where('payment_methods.name', 'QRIS');
 
-        return (int) (clone $qris)->where('payments.shift_id', $s->id)->sum('payments.total') - (int) (clone $qris)->where('payments.refund_shift_id', $s->id)->sum('payments.total');
+        return (int) (clone $qris)->where('payments.shift_id', $s->id)->sum('payments.total') - (int) (clone $qris)->where('payments.refund_shift_id', $s->id)->whereRaw('not coalesce(payments.refund_cash, false)')->sum('payments.total');
     }
 
     public static function expectedCash(Shift $s): int

@@ -1,6 +1,7 @@
-import { router } from '@inertiajs/react';
-import { ArrowRightIcon, BagIcon, EditIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
+import { router, usePage } from '@inertiajs/react';
+import { ArrowRightIcon, BagIcon, EditIcon, MinusIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
 import { PartList } from '@/components/maple/bundle-lines';
@@ -12,11 +13,13 @@ import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import { printKitchenTickets } from '@/lib/printer';
 import { uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
+import { timeOf } from '@/types/pos';
 import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
@@ -46,7 +49,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const knownPhone = table?.phone ?? null; // already on the bill: shown, not sent again
     const guest = bill?.guest_name ?? seated ?? name.trim();
     const ordered = bill?.orders.flatMap((o) => o.lines) ?? [];
-    const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: 0 })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0 }))], null, rates);
+    const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: 0, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0, takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
     const phoneBad = knownPhone === null && phone !== '' && !PHONE.test(phone);
     const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -79,6 +82,37 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     };
 
     const takeaway = type === 'takeaway';
+    // Dine-in only: ordered rows the kitchen has not served and nobody paid for can still change, unless an equal split fixed the shares; the server checks it again.
+    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some((l) => l.paid || l.payment_id) ? 'Paid' : null })));
+    const open = rows.filter((x) => !x.locked);
+    const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
+    const allOn = (cart.length > 0 || open.length > 0) && cart.every((l) => l.takeaway) && open.every(on);
+    /** Marks ordered rows one order at a time (a second visit would cancel the first); a refused one is told, and the rest still go. */
+    const markOrdered = (xs: typeof rows, value: boolean, failed: string[] = [], total = xs.length) => {
+        const [x, ...rest] = xs;
+        if (!x) return failed.length > 0 && total > 1 ? void toast.error(`Some items couldn't change: ${failed.join(', ')}`) : undefined;
+        router.post(`/orders/${x.o.id}/takeaway`, { line_ids: x.r.lines.map((l) => l.id), takeaway: value }, {
+            preserveScroll: true,
+            onError: (e) => { failed.push(x.r.name); if (total === 1) toast.error(Object.values(e)[0] ?? "This item can't change any more."); },
+            onFinish: () => markOrdered(rest, value, failed, total),
+        });
+    };
+    const [removing, setRemoving] = useState<string | null>(null);
+    const canRemove = usePage().props.auth.user.permissions.includes('pos.void_before_kitchen');
+    /** Pending lines only: the server re-checks under the order lock and the row goes only when it agrees (no optimistic removal). A bundle goes whole. */
+    const removeOrdered = (x: (typeof rows)[number], one: boolean) => {
+        setRemoving(`${x.o.id}-${x.r.key}`);
+        router.post(`/orders/${x.o.id}/void`, { line_ids: [x.r.lines[0].id], reason: 'Guest changed mind', before_kitchen: true, units: one ? 1 : null }, {
+            preserveScroll: true,
+            onError: (e) => void toast.error(Object.values(e)[0] ?? "Couldn't change this item."),
+            onFinish: () => setRemoving(null),
+        });
+    };
+    const markAll = () => {
+        const value = !allOn;
+        onChange(cart.map((l) => ({ ...l, takeaway: value })));
+        markOrdered(open.filter((x) => on(x) !== value), value);
+    };
     const phoneField = (
         <Input size="sm" label="Phone (optional)" type="tel" inputMode="tel" placeholder="0812..." value={knownPhone ?? phone} readOnly={knownPhone !== null} error={phoneBad ? 'Use 08… or +62…' : undefined}
             onChange={(e) => setPhone(e.target.value.replace(/\s/g, ''))} />
@@ -145,17 +179,40 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             )}
 
             <hr className="border-border" />
+            {!takeaway && (cart.length > 0 || open.length > 0) && <Button variant="outline" size="sm" className="self-start" onClick={markAll}>{allOn ? 'Dine in all' : 'Takeaway all'}</Button>}
             <div className="-mx-1 flex min-h-24 flex-1 flex-col gap-3.5 overflow-y-auto px-1">
                 {bill && (
                     <section aria-label="Already ordered" className="flex flex-col gap-2">
                         <h3 className="text-body-strong">Already ordered</h3>
-                        {bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => (
-                            <div key={`${o.id}-${r.key}`} className={`flex items-center gap-2 text-body-sm ${r.child ? 'pl-5 text-muted-foreground' : ''}`}>
-                                <span className="min-w-0 flex-1">{r.qty} × {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
-                                {!r.child && <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>}
-                                {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
+                        {bill.orders.map((o, k) => (
+                            // Who placed each order: anyone with the table's QR can order on this bill.
+                            <div key={o.id} className="flex flex-col gap-2">
+                                <p className="text-caption text-muted-foreground">Order {k + 1} · {o.ordered_by} · {timeOf(o.created_at)} · {o.source === 'qr' ? 'QR' : 'Cashier'}</p>
+                                {lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => {
+                                    const x = rows.find((y) => y.o === o && y.r.key === r.key);
+                                    return (
+                                        <div key={`${o.id}-${r.key}`} className={`flex flex-col gap-1 ${r.child ? 'pl-5 text-muted-foreground' : ''}`}>
+                                            <div className="flex items-center gap-2 text-body-sm">
+                                                <span className="min-w-0 flex-1">{r.qty} × {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
+                                                {!r.child && <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>}
+                                                {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
+                                            </div>
+                                            {x && (
+                                                <div className="flex items-center gap-1.5">
+                                                    <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
+                                                    {canRemove && o.status === 'pending' && !x.locked && (
+                                                        <>
+                                                            {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
+                                                            <Button variant="outline" size="sm" className="w-[26px] px-0" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
-                        )))}
+                        ))}
                     </section>
                 )}
                 {bill && (cart.length > 0 || takeaway) && <h3 className="text-body-strong">New items</h3>}
@@ -176,6 +233,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                             <Money amount={unit(l) * l.qty} className="w-[76px] shrink-0 text-right text-[13px] font-semibold" />
                         </div>
                         {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} className="ml-14" />}
+                        {!takeaway && <span className="ml-14 self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => setLine(i, { takeaway: v })} /></span>}
                         {l.item.allow_notes && (noteOpen === i ? (
                             <Input size="sm" className="ml-14 w-auto" aria-label={`Note for ${l.item.name}`} placeholder="Note for the kitchen" maxLength={200} value={l.note} autoFocus
                                 onBlur={() => setNoteOpen(null)} onKeyDown={(e) => e.key === 'Enter' && setNoteOpen(null)} onChange={(e) => setLine(i, { note: e.target.value })} />

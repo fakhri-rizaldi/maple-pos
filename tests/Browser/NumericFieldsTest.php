@@ -105,3 +105,15 @@ it('shows a tax of 0 as 0, refuses an empty tax, and saves an empty service char
         ->assertNoJavaScriptErrors();
     expect(\App\Models\Setting::get('tax_rate'))->toBe(11)->and(\App\Models\Setting::get('service_rate'))->toBe(0);
 });
+
+it('turns service on takeaway items on from Tax & service', function () {
+    actingAsDemo('hendra');
+
+    visit('/settings')->resize(1440, 960)
+        ->click('button:has-text("Tax & service")')
+        ->assertSee('Off: takeaway items in a dine-in bill have no service charge.')
+        ->click('role=switch[name="Charge service on takeaway items"]')
+        ->click('button:has-text("Save changes")')->wait(1)
+        ->assertNoJavaScriptErrors();
+    expect(\App\Models\Setting::get('service_on_takeaway'))->toBeTrue();
+});

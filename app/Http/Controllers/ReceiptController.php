@@ -48,7 +48,7 @@ class ReceiptController extends Controller
                 'guest_name' => $bill->guest_name.$label,
                 'pickup_number' => $bill->pickup_number,
                 'lines' => $equal ? [['name' => "Equal share {$payment->guest_no} of {$bill->split_parts}", 'qty' => 1, 'unit_price' => $payment->subtotal, 'options' => [], 'discount' => 0, 'total' => $payment->subtotal]] : $lines->map(fn (OrderLine $l) => [
-                    ...$l->only('name', 'qty', 'unit_price', 'bundle_group', 'bundle_name', 'bundle_units'),
+                    ...$l->only('name', 'qty', 'unit_price', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'),
                     'options' => array_column($l->options, 'choice'),
                     'discount' => (int) $l->discount_amount,
                     'total' => $l->qty * $l->unit_price - (int) $l->discount_amount,
@@ -57,6 +57,7 @@ class ReceiptController extends Controller
                 'bill_discount' => $payment->bill_discount_amount,
                 'refunded' => $payment->refunded_at !== null,
                 'method' => DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('name'),
+                'is_cash' => (bool) DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('is_cash'),
             ],
             // Same rule as PaymentService::cancelTakeaway; the server checks again on submit.
             'can_cancel' => $bill->type === 'takeaway' && $payment->refunded_at === null && $bill->status === 'paid'

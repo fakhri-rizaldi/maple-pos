@@ -51,7 +51,7 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                 <div className="flex flex-wrap gap-5">
                     {items.map((i) => (
                         <div key={i.id} onClick={() => !i.sold_out && onAdd(i)}
-                            className={cn('relative flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-transform active:scale-[0.98] motion-reduce:active:scale-100')}>
+                            className={cn('relative flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {!i.bundle && (
                                 <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={(e) => { e.stopPropagation(); onFavourite(i, !favourites.includes(i.id)); }}

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Guest;
 
 use App\Http\Controllers\Controller;
-use App\Models\Bill;
 use App\Models\BillFeedback;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -16,10 +15,11 @@ use App\Services\Bundles;
 use App\Services\BusinessDay;
 use App\Services\OpeningHours;
 use App\Services\OrderService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -28,7 +28,10 @@ use Inertia\Response;
 /** Anonymous guests: identity is the table token only; nothing here returns a phone number. */
 class GuestOrderController extends Controller
 {
-    public function menu(string $token): Response
+    /** Long-lived, encrypted cookie naming this phone, so "My orders" lists only what was ordered from it. */
+    private const DEVICE = 'maple_guest_device';
+
+    public function menu(Request $request, string $token): Response
     {
         $table = $this->table($token);
         $soldOut = Availability::soldOutItemIds();
@@ -39,6 +42,7 @@ class GuestOrderController extends Controller
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
+            'my_orders' => $this->myOrders($table, $this->device($request)),
             'bundles' => Bundles::sellable('qr'),
             'categories' => $categories->map(fn (MenuCategory $c) => [
                 'id' => $c->id,
@@ -78,6 +82,8 @@ class GuestOrderController extends Controller
             'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
             'bundles.*.picks' => ['array'],
             'bundles.*.note' => ['nullable', 'string', 'max:140'],
+            'lines.*.takeaway' => ['boolean'],
+            'bundles.*.takeaway' => ['boolean'],
         ]);
 
         // Only validated fields reach the service; prices and totals are computed there from the database.
@@ -86,6 +92,7 @@ class GuestOrderController extends Controller
             'table_id' => $table->id,
             'guest_name' => $data['guest_name'],
             'guest_phone' => $data['guest_phone'] ?? null,
+            'device_id' => $this->device($request),
             'lines' => $data['lines'] ?? [],
             'bundles' => $data['bundles'] ?? [],
         ], null, $data['idempotency_key']);
@@ -93,7 +100,7 @@ class GuestOrderController extends Controller
         return to_route('guest.order', [$token, $order->id]);
     }
 
-    public function show(string $token, Order $order): Response
+    public function show(Request $request, string $token, Order $order): Response
     {
         $table = $this->table($token);
         abort_unless($order->bill->table_id === $table->id, 404);
@@ -109,22 +116,33 @@ class GuestOrderController extends Controller
                 'feedback_url' => $order->bill->status === 'paid' && $order->bill->business_date->toDateString() === BusinessDay::date()->toDateString() ? BillFeedback::forBill($order->bill)->url() : null,
                 'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
+            'my_orders' => $this->myOrders($table, $this->device($request)),
         ]);
     }
 
-    public function bill(string $token): JsonResponse
+    /** This phone's orders at this table today. Never the table's bill: anyone with the table's QR can order on it. */
+    private function myOrders(Table $table, string $device): array
     {
-        $table = $this->table($token);
-        $bill = Bill::where('table_id', $table->id)->where('status', 'open')->first();
-        $lines = $bill
-            ? OrderLine::whereHas('order', fn ($q) => $q->where('bill_id', $bill->id)->whereNotIn('status', ['rejected', 'voided']))
-                ->whereNull('voided_at')->orderBy('id')->get()
-            : collect();
+        return Order::where('device_id', $device)->whereNotIn('status', ['rejected', 'voided'])
+            ->whereHas('bill', fn ($q) => $q->where('table_id', $table->id)->whereDate('business_date', BusinessDay::date()))
+            ->with(['lines' => fn ($q) => $q->whereNull('voided_at')->orderBy('id')])->orderBy('id')->get()
+            ->map(fn (Order $o) => [
+                ...$o->only('id', 'number', 'status'),
+                'created_at' => $o->created_at->toIso8601String(),
+                'lines' => $o->lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
+                'total' => $o->lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
+            ])->all();
+    }
 
-        return response()->json([
-            'lines' => $lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
-            'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
-        ]);
+    private function device(Request $request): string
+    {
+        $id = $request->cookie(self::DEVICE);
+        if (! is_string($id) || $id === '') {
+            $id = Str::uuid()->toString();
+            Cookie::queue(self::DEVICE, $id, 60 * 24 * 365);
+        }
+
+        return $id;
     }
 
     private function table(string $token): Table

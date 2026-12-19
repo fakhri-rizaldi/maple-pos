@@ -148,7 +148,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const add = (item: Item) => {
         if (bill?.type === 'takeaway') return; // a held takeaway is paid as it is (the summary shows why)
         if (item.bundle ? !isPlain(item.bundle) : item.option_groups.length > 0) return setPicked(item);
-        const i = lines.findIndex((l) => l.item.id === item.id && l.choiceIds.length === 0 && !l.note);
+        const i = lines.findIndex((l) => l.item.id === item.id && l.choiceIds.length === 0 && !l.note && !l.takeaway);
         setLines(i < 0 ? [...lines, { item, choiceIds: [], note: '', qty: 1 }] : lines.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l)));
     };
 

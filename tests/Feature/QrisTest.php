@@ -70,6 +70,6 @@ it('shows QRIS on the receipt, and nets a QRIS refund out of the QRIS total, not
     $this->getJson("/payments/{$p->id}/receipt")->assertOk()->assertJsonPath('receipt.method', 'QRIS');
     expect(ShiftService::qrisSales($this->shift))->toBe($p->total);
 
-    \App\Services\PaymentService::cancelTakeaway($p, 'Changed mind', $this->owner, $this->owner);
+    \App\Services\PaymentService::cancelTakeaway($p, 'Changed mind', $this->owner, $this->owner, cash: false);
     expect(ShiftService::qrisSales($this->shift))->toBe(0)->and(ShiftService::expectedCash($this->shift))->toBe(0);
 });

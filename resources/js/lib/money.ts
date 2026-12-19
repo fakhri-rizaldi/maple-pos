@@ -31,11 +31,15 @@ export function lineDiscount(amount: number, d: Discount): number | null {
     return d.value <= amount ? d.value : null
 }
 
-export function quote(lines: { amount: number; discount: number }[], bill: Discount, rates: { tax: number; service: number; rounding: number }) {
+export function quote(lines: { amount: number; discount: number; takeaway?: boolean }[], bill: Discount, rates: { tax: number; service: number; rounding: number; service_takeaway?: boolean }) {
     const subtotal = lines.reduce((n, l) => n + l.amount - l.discount, 0)
     const billDiscount = lineDiscount(subtotal, bill)
     const after = subtotal - (billDiscount ?? 0)
-    const service = Math.floor((after * rates.service) / 100)
+    // Takeaway lines carry no service (setting service_on_takeaway off); the bill discount is spread pro rata over the service base.
+    const dineSub = lines.reduce((n, l) => n + (l.takeaway && !rates.service_takeaway ? 0 : l.amount - l.discount), 0)
+    // BigInt: after × dineSub can pass 2^53 on large bills; truncation equals PHP intdiv here (both non-negative).
+    const serviceBase = subtotal > 0 ? Number((BigInt(after) * BigInt(dineSub)) / BigInt(subtotal)) : 0
+    const service = Math.floor((serviceBase * rates.service) / 100)
     const tax = Math.floor(((after + service) * rates.tax) / 100)
     const raw = after + service + tax
     const total = Math.max(0, rates.rounding > 1 ? Math.floor((raw + Math.floor(rates.rounding / 2)) / rates.rounding) * rates.rounding : raw)

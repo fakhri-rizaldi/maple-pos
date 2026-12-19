@@ -14,7 +14,7 @@ export type Ticket = {
     pickup_number: string | null;
     since: string;
     late: boolean;
-    lines: (BundleTag & { id: number; name: string; qty: number; note: string | null; options: string[] })[];
+    lines: (BundleTag & { takeaway?: boolean; id: number; name: string; qty: number; note: string | null; options: string[] })[];
 };
 
 const ACTION = { pending: { label: 'Start', to: 'cooking', icon: FlameIcon }, cooking: { label: 'Ready', to: 'ready', icon: CheckIcon } } as const;
@@ -24,6 +24,8 @@ const BAR = { pending: 'bg-warning-400', cooking: 'bg-primary', ready: 'bg-succe
 export const ticketId = (t: Ticket) => (t.type === 'takeaway' ? (t.pickup_number ?? t.number) : t.number);
 /** Where it goes. */
 export const ticketWhere = (t: Ticket) => (t.type === 'takeaway' ? `Takeaway · ${t.guest_name}` : (t.table ?? ''));
+
+const TakeawayBadge = () => <span className="ml-2 rounded-md bg-warning-soft px-1.5 py-0.5 align-middle text-caption font-semibold text-warning">TAKEAWAY</span>;
 
 /** One kitchen ticket: status bar, order and destination, minutes:seconds waiting (red when late), lines with options, notes, and one action (or the ready note). */
 export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdvance }: {
@@ -59,10 +61,11 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
                     {lineRows(ticket.lines, () => 0).map(({ line: l, ...r }) => l ? (
                         <li key={r.key} className={cn(r.child && 'border-l-2 border-maple-200 pl-2.5')}>
                             <span className="whitespace-pre">{r.qty}x  {r.name}</span>
+                            {l.takeaway && !r.child && <TakeawayBadge />}
                             {l.options.length > 0 && <p className="text-body-sm leading-5 text-muted-foreground">{l.options.join(' · ')}</p>}
                         </li>
                     ) : (
-                        <li key={r.key} className="mt-1 text-caption text-muted-foreground">{r.name}</li>
+                        <li key={r.key} className="mt-1 text-caption text-muted-foreground">{r.name}{r.lines.some((x) => x.takeaway) && <TakeawayBadge />}</li>
                     ))}
                 </ul>
                 {notes.map((l) => (

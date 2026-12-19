@@ -128,7 +128,7 @@ it('tells the Owner about a refund, with who, amount and reason, and not the cas
     $this->actingAs($this->kasir);
     $order = nSell([$burger], $this->kasir, 'takeaway');
     $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
-    PaymentService::cancelTakeaway($p, 'Guest changed their mind', $this->kasir, $this->owner);
+    PaymentService::cancelTakeaway($p, 'Guest changed their mind', $this->kasir, $this->owner, true);
 
     $rows = ($this->rows)(null, 'refund_done');
     $colleague = tap(User::factory()->create(['name' => 'Other Kasir']), fn ($u) => $u->assignRole('Kasir'));

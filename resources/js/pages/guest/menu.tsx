@@ -1,7 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { BagIcon } from '@/components/icons';
 import { useRef, useState } from 'react';
-import { BillSheet } from '@/components/guest/bill-sheet';
+import { MyOrders } from '@/components/guest/my-orders';
+import type { MyOrder } from '@/components/guest/my-orders';
 import { BundleSheet } from '@/components/bundle-sheet';
 import { ItemSheet, unit } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
@@ -11,6 +12,7 @@ import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { bundleCategory, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import type { Bundle } from '@/lib/bundles';
@@ -18,7 +20,7 @@ import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
-export default function Menu({ categories: items, bundles, closed }: { categories: Category[]; bundles: Bundle[]; closed: string | null }) {
+export default function Menu({ categories: items, bundles, closed, my_orders }: { categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
     const token = usePage().url.split('/')[2];
     const categories = [...bundleCategory(bundles), ...items];
     const [tab, setCat] = useState<number | null>(null);
@@ -26,7 +28,6 @@ export default function Menu({ categories: items, bundles, closed }: { categorie
     const [picked, setPicked] = useState<Item | null>(null);
     const [cart, setCart] = useState<CartLine[]>([]);
     const [cartOpen, setCartOpen] = useState(false);
-    const [billOpen, setBillOpen] = useState(false);
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [sending, setSending] = useState(false);
@@ -86,14 +87,16 @@ export default function Menu({ categories: items, bundles, closed }: { categorie
                         <h2 className="text-h4">{c.name}</h2>
                         <div className="grid grid-cols-2 gap-3">
                             {c.items.map((i) => (
-                                <div key={i.id} className={cn('flex flex-col overflow-hidden rounded-xl bg-card shadow-e1', i.sold_out && 'opacity-50 grayscale')}>
+                                // The whole card adds, like the Add button (whose click bubbles here once).
+                                <div key={i.id} onClick={() => !i.sold_out && !closed && setPicked(i)}
+                                    className={cn('flex flex-col overflow-hidden rounded-xl bg-card shadow-e1', i.sold_out ? 'opacity-50 grayscale' : !closed && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                                     <MenuPhoto src={i.photo_url} category={c.name} iconSize={44} className="aspect-[4/3] w-full" />
                                     <div className="flex flex-1 flex-col gap-1 p-3">
                                         <p className="text-body-strong">{i.name}</p>
                                         {i.description && <p className="line-clamp-2 text-body-sm text-muted-foreground">{i.description}</p>}
                                         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                                             <Money amount={i.price} className="text-body-strong" />
-                                            <Button size="sm" disabled={i.sold_out || !!closed} onClick={() => setPicked(i)} aria-label={i.sold_out ? `${i.name} is sold out` : `Add ${i.name}`}>
+                                            <Button size="sm" disabled={i.sold_out || !!closed} aria-label={i.sold_out ? `${i.name} is sold out` : `Add ${i.name}`}>
                                                 {i.sold_out ? 'Sold out' : 'Add'}
                                             </Button>
                                         </div>
@@ -103,10 +106,11 @@ export default function Menu({ categories: items, bundles, closed }: { categorie
                         </div>
                     </section>
                 ))}
+
+                <MyOrders orders={my_orders} />
             </div>
 
             <div data-test="cart-bar" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md gap-2 border-t bg-background p-3">
-                <Button variant="outline" size="lg" onClick={() => setBillOpen(true)}>My table's bill</Button>
                 <Button size="lg" className="flex-1" disabled={cart.length === 0 || !!closed} onClick={() => setCartOpen(true)}>
                     <BagIcon /> {count > 0 ? <>Cart · {count} · <Money amount={total} /></> : 'Cart is empty'}
                 </Button>
@@ -131,6 +135,8 @@ export default function Menu({ categories: items, bundles, closed }: { categorie
                                     </p>
                                     {l.note && <p className="text-body-sm text-muted-foreground">Note: {l.note}</p>}
                                     <Money amount={unit(l) * l.qty} />
+                                    {/* No service charge on a takeaway line; the server prices it again. */}
+                                    <span className="mt-1 block"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => change(cart.map((x, j) => (j === i ? { ...x, takeaway: v } : x)))} /></span>
                                 </div>
                                 <QuantityStepper value={l.qty} min={0} max={20} itemLabel={l.item.name}
                                     onChange={(q) => change(q === 0 ? cart.filter((_, j) => j !== i) : cart.map((x, j) => (j === i ? { ...x, qty: q } : x)))} />
@@ -155,7 +161,6 @@ export default function Menu({ categories: items, bundles, closed }: { categorie
                 </SheetContent>
             </Sheet>
 
-            <BillSheet token={token} open={billOpen} onOpenChange={setBillOpen} />
         </>
     );
 }

@@ -69,7 +69,7 @@ class PosController extends Controller
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
-                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->with('bill.diningTable', 'lines')])->get()
+                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->orderBy('id')->with('bill.diningTable', 'lines')])->get()
                 ->map(fn (Bill $b) => [
                     'id' => $b->id,
                     'type' => $b->type,
@@ -83,7 +83,7 @@ class PosController extends Controller
                     'split' => $b->split_mode ? ['mode' => $b->split_mode, 'parts' => $b->split_parts, 'total' => $b->split_total,
                         'paid' => $b->payments->whereNull('refunded_at')->whereNotNull('guest_no')->map(fn (Payment $p) => ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name')])->values()] : null,
                 ]),
-            'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding')],
+            'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders')],
             // Today's paid takeaways still in the kitchen or at the counter; each links to its receipt (cancel lives there).
             'takeaways' => fn () => Payment::whereNull('refunded_at')
                 ->whereHas('bill', fn ($q) => $q->where('type', 'takeaway')->whereDate('business_date', BusinessDay::date())
@@ -109,9 +109,10 @@ class PosController extends Controller
             'type' => $o->bill->type,
             'table' => $o->bill->diningTable?->name,
             'guest_name' => $o->bill->guest_name,
+            'ordered_by' => $o->ordered_by ?? $o->bill->guest_name, // orders from before ordered_by existed
             'pickup_number' => $o->bill->pickup_number,
             'created_at' => $o->created_at->toIso8601String(),
-            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
+            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
             'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
         ];
     }

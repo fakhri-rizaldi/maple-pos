@@ -5,6 +5,7 @@ use App\Models\Bill;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
@@ -227,7 +228,7 @@ it('lists an unpaid takeaway and part-paid lines in open bills, with the rates',
     $takeaway = designOrder('takeaway');
 
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
-        ->where('rates', ['tax' => 10, 'service' => 0, 'rounding' => 100])
+        ->where('rates', ['tax' => 10, 'service' => 0, 'rounding' => 100, 'service_takeaway' => false, 'service_takeaway_orders' => true])
         ->where('open_bills.0.id', $order->bill_id)
         ->where('open_bills.0.orders.0.lines.0.paid', true)
         ->where('open_bills.0.orders.0.lines.1.paid', false)
@@ -302,3 +303,16 @@ it('keeps the table in use after an early payment until every order is served, a
     Order::where('id', $more->id)->update(['status' => 'served']);
     expect($this->table->isOccupied())->toBeFalse();
 });
+
+it('charges service on a whole takeaway order only while service_on_takeaway_orders is on; dine-in is unaffected', function (bool $on, int $takeawayService) {
+    Setting::put('service_rate', 5);
+    Setting::put('service_on_takeaway_orders', $on);
+    $takeaway = designOrder('takeaway');
+    $dineIn = designOrder();
+
+    $t = PaymentService::pay($takeaway->bill, $takeaway->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+    $d = PaymentService::pay($dineIn->bill, $dineIn->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+
+    expect($t->service)->toBe($takeawayService)->and($d->service)->toBe(7400); // 5% of 148.000
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('rates.service_takeaway_orders', $on));
+})->with([[true, 7400], [false, 0]]);

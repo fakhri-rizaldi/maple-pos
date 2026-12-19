@@ -41,12 +41,14 @@ class OrderService
             'guest_name' => ['required', 'string', 'max:100'],
             'guest_phone' => ['nullable', 'string', 'max:30'],
             'hold' => ['boolean'],
+            'device_id' => ['nullable', 'string', 'max:64'],
             'lines' => ['required_without:bundles', 'array', 'max:50'],
             'lines.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
             'lines.*.choice_ids' => ['array'],
             'lines.*.choice_ids.*' => ['integer', 'distinct'],
             'lines.*.note' => ['nullable', 'string', 'max:200'],
+            'lines.*.takeaway' => ['nullable', 'boolean'],
             'bundles' => ['required_without:lines', 'array', 'max:20'],
             'bundles.*.bundle_id' => ['required', 'integer', 'exists:bundles,id'],
             'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
@@ -61,6 +63,7 @@ class OrderService
             'bundles.*.picks.choices.*' => ['array'],
             'bundles.*.picks.choices.*.*' => ['integer'],
             'bundles.*.note' => ['nullable', 'string', 'max:200'],
+            'bundles.*.takeaway' => ['nullable', 'boolean'],
         ])->validate();
         $data += ['lines' => [], 'bundles' => []];
 
@@ -68,6 +71,8 @@ class OrderService
             return DB::transaction(function () use ($data, $by, $idempotencyKey) {
                 $requests = [...array_map(fn ($r, $i) => [$r, null, "lines.$i"], $data['lines'], array_keys($data['lines'])), ...self::expandBundles($data['bundles'], $by ? 'pos' : 'qr')];
                 $lines = array_map(fn ($r) => self::priceLine(...$r), $requests);
+                // A takeaway bill is takeaway as a whole: the per-line flag only means something on dine-in.
+                $data['type'] === 'takeaway' && $lines = array_map(fn ($l) => [...$l, 'takeaway' => false], $lines);
                 $needs = self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines));
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
 
@@ -83,6 +88,9 @@ class OrderService
                     'status' => $cashierDineIn ? 'pending' : 'waiting',
                     'idempotency_key' => $idempotencyKey,
                     'created_by' => $by?->id,
+                    // The bill keeps its first guest; each order remembers who actually placed it.
+                    'ordered_by' => $by?->name ?? $data['guest_name'],
+                    'device_id' => $by ? null : ($data['device_id'] ?? null),
                     'accepted_by' => $cashierDineIn ? $by->id : null,
                     'accepted_at' => $cashierDineIn ? now() : null,
                 ]);
@@ -179,6 +187,31 @@ class OrderService
     }
 
     /**
+     * Mark lines (a bundle as a whole) takeaway or dine-in while the order can still change.
+     *
+     * @param  list<int>  $lineIds
+     */
+    public static function setTakeaway(Order $order, array $lineIds, bool $on, User $by): void
+    {
+        DB::transaction(function () use ($order, $lineIds, $on, $by) {
+            $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            // An equal split fixed each share's amount (service included); a takeaway flip would change it mid-split.
+            $bill->split_mode === 'equal' && throw ValidationException::withMessages(['lines' => self::SPLIT_REFUSAL]);
+            $refuse = fn () => throw ValidationException::withMessages(['lines' => "This item can't change any more."]);
+            $bill->type === 'dine_in' && ! in_array($order->status, ['served', 'picked_up', 'voided', 'rejected'], true) || $refuse();
+            $lines = $order->lines()->whereKey($lineIds)->whereNull('voided_at')->lockForUpdate()->get();
+            $lineIds !== [] && $lines->count() === count(array_unique($lineIds)) || $refuse();
+            $groups = $lines->pluck('bundle_group')->filter()->unique();
+            $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get())->unique('id');
+            $lines->whereNotNull('payment_id')->isEmpty() || $refuse();
+            OrderLine::whereKey($lines->modelKeys())->update(['takeaway' => $on]);
+            Audit::log('order.takeaway', $order, ['lines' => $lines->modelKeys(), 'takeaway' => $on, 'by' => $by->id]);
+            OrderUpdated::send($order);
+        });
+    }
+
+    /**
      * Void lines; at cooking or later $approver must hold pos.approve_void.
      * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
      *
@@ -186,12 +219,21 @@ class OrderService
      *
      * @throws AuthorizationException
      */
-    public static function voidLines(Order $order, array $lineIds, string $reason, User $by, ?User $approver = null): void
+    public static function voidLines(Order $order, array $lineIds, string $reason, User $by, ?User $approver = null, bool $beforeKitchenOnly = false, ?int $units = null): void
     {
-        DB::transaction(function () use ($order, $lineIds, $reason, $by, $approver) {
+        DB::transaction(function () use ($order, $lineIds, $reason, $by, $approver, $beforeKitchenOnly, $units) {
             $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
             $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
+            if ($beforeKitchenOnly) {
+                // The cashier's remove without approval: a repeat of one that went through changes nothing (stock came back once),
+                // and one that lost the race to the kitchen is refused here, under the order lock the kitchen's advance() also takes.
+                $mine = $order->lines()->whereKey($lineIds);
+                if ($lineIds !== [] && (clone $mine)->count() === count(array_unique($lineIds)) && $mine->whereNull('voided_at')->doesntExist()) {
+                    return;
+                }
+                $beforeKitchen || throw ValidationException::withMessages(['lines' => 'The kitchen just started this item. Ask for a void instead.']);
+            }
             if (! $beforeKitchen && ! in_array($order->status, ['cooking', 'ready', 'served', 'picked_up'], true)) {
                 throw ValidationException::withMessages(['status' => "A {$order->status} order cannot be voided"]);
             }
@@ -215,7 +257,10 @@ class OrderService
             if ($bill->split_mode === 'equal') {
                 throw ValidationException::withMessages(['lines' => 'The bill is split equally and already partly paid: lines can no longer be voided']);
             }
-            self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver);
+            if ($units !== null && ($lines->count() > 1 || $lines->first()->bundle_group || $units > $lines->first()->qty)) {
+                throw ValidationException::withMessages(['lines' => 'Only part of one plain line can be voided; remove a bundle as a whole']);
+            }
+            self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver, $units);
             Notify::safely(fn () => self::checkVoids($by));
         });
     }
@@ -226,22 +271,41 @@ class OrderService
      *
      * @param  Collection<int, OrderLine>  $lines  with menuItem
      */
-    public static function voidLocked(Bill $bill, Order $order, Collection $lines, string $reason, User $by, ?User $approver): void
+    public static function voidLocked(Bill $bill, Order $order, Collection $lines, string $reason, User $by, ?User $approver, ?int $units = null): void
     {
         $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
+        $part = $units !== null && $units < $lines->first()->qty ? $lines->first() : null; // voidLines allows $units on one plain line only
 
-        // Reverse exactly what each line's sale moved (none while waiting), in ingredient-id order to avoid deadlocks.
-        $sales = StockMovement::where('type', 'sale')->where('reference_type', (new OrderLine)->getMorphClass())
-            ->whereIn('reference_id', $lines->modelKeys())->orderBy('ingredient_id')->get();
-        $ingredients = Ingredient::whereKey($sales->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-        foreach ($sales as $sale) {
-            $line = $lines->find($sale->reference_id);
-            $what = "{$line->qty} × {$line->name}";
-            $beforeKitchen
-                ? StockLedger::move($ingredients[$sale->ingredient_id], -$sale->qty_change, 'return_void', $line, "Return (void) · {$what}", $sale->unit_cost)
-                : StockLedger::move($ingredients[$sale->ingredient_id], 0, 'waste_void', $line, "Waste (void) · {$what}", $sale->unit_cost);
+        // A split line's copies (split_from_id) share the sale stock moved on their root. Per root, a void returns
+        // (what the group still holds out) × (units voided) / (units of the group not yet voided, paid or not): paid units keep
+        // their share out, and the group's last void returns exactly what is left. In ingredient-id order to avoid deadlocks.
+        $root = fn (OrderLine $l) => $l->split_from_id ?? $l->id;
+        if ($part) {
+            // The voided units move to a copy of the line, as a split payment moves the units it pays (PaymentService::takeUnits).
+            // Made before the stock moves so they point at the voided copy (still in its root's group).
+            $copy = $part->replicate()->forceFill(['qty' => $units, 'split_from_id' => $root($part)]);
+            $copy->save();
+            $part->forceFill(['qty' => $part->qty - $units])->save();
+            $lines = $lines->make([$copy]);
         }
-
+        $roots = $lines->map($root)->unique()->values();
+        $group = OrderLine::whereIn('id', $roots)->orWhereIn('split_from_id', $roots)->get();
+        $moves = StockMovement::whereIn('type', ['sale', 'return_void'])->where('reference_type', (new OrderLine)->getMorphClass())
+            ->whereIn('reference_id', $group->modelKeys())->orderBy('ingredient_id')->get();
+        $ingredients = Ingredient::whereKey($moves->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        foreach ($roots as $r) {
+            $mine = $group->filter(fn (OrderLine $l) => $root($l) === $r)->modelKeys();
+            $at = $lines->first(fn (OrderLine $l) => $root($l) === $r);
+            $n = $lines->filter(fn (OrderLine $l) => $root($l) === $r)->sum('qty');
+            $holding = $group->whereIn('id', $mine)->whereNull('voided_at')->sum('qty');
+            $what = "{$n} × {$at->name}";
+            foreach ($moves->whereIn('reference_id', $mine)->groupBy('ingredient_id') as $id => $ms) {
+                $sale = $ms->firstWhere('type', 'sale') ?? $ms->first();
+                $beforeKitchen
+                    ? StockLedger::move($ingredients[$id], -$ms->sum('qty_change') * $n / $holding, 'return_void', $at, "Return (void) · {$what}", $sale->unit_cost)
+                    : StockLedger::move($ingredients[$id], 0, 'waste_void', $at, "Waste (void) · {$what}", $sale->unit_cost);
+            }
+        }
         OrderLine::whereKey($lines->modelKeys())->update([
             'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $approver?->id,
         ]);
@@ -357,6 +421,7 @@ class OrderService
                 $units[$at]['note'] = $req['note'];
             }
             foreach ($units as $u) {
+                $u['takeaway'] = (bool) ($req['takeaway'] ?? false);
                 $price = $u['unit_price'];
                 unset($u['unit_price']);
                 $requests[] = [$u, $price, "bundles.$i"];
@@ -408,6 +473,7 @@ class OrderService
             'options' => $choices->map(fn ($c) => ['group' => $item->optionGroups->find($c->option_group_id)->name, 'choice' => $c->name, 'delta' => $c->price_delta])->values()->all(),
             'choice_ids' => $choiceIds,
             'note' => $item->allow_notes ? ($req['note'] ?? null) : null,
+            'takeaway' => (bool) ($req['takeaway'] ?? false),
         ];
     }
 

@@ -82,7 +82,7 @@ it('sells a bundle at the POS with its picks, down to the receipt', function () 
         ->click('role=tab[name="All Items"]')->click('[aria-label="Add French Fries"]');
     $page->screenshot(false, 'bundle-cart-1440');
     $page->resize(1024, 768)->screenshot(false, 'bundle-cart-1024');
-    $page->resize(1440, 960)->click('button:has-text("Takeaway")')->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')
+    $page->resize(1440, 960)->click('internal:role=button[name="Takeaway"s]')->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')
         ->assertSee('· Game Night');
     $page->screenshot(false, 'bundle-payment-1440');
     $page->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->click('Print receipt')
@@ -110,8 +110,8 @@ it('takes a bundle by QR, and shows it to the guest, the cashier and the kitchen
     $pos = visit('/pos')->resize(1024, 768)->click('button:has-text("Incoming")')->assertSee('Rina · first order')->assertSee('Game Night')->assertSee('Rp 99.000');
     $pos->screenshot(false, 'bundle-incoming-1024');
     $pos->click('button:has-text("Accept")')->assertSee('No new orders');
-    $guest->click("My table's bill")->assertSee('before tax')->assertSee('Rp 99.000');
-    $guest->screenshot(false, 'bundle-guest-bill-390');
+    $guest->assertSee('My orders')->assertSee('Before tax')->assertSee('Rp 99.000'); // "My orders" replaced the table's bill
+    $guest->screenshot(false, 'bundle-guest-my-orders-390');
 
     actingAsDemo('budi');
     $kitchen = visit('/kitchen')->resize(1440, 960)->assertSee('Game Night')->assertSee('Margherita Pizza');
@@ -129,7 +129,7 @@ it('tells the cashier to remove a bundle that changed while it sat in the cart',
     ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
     $page = visit('/pos')->resize(1440, 960)->click('[aria-label="Add Game Night"]')->click('[role=dialog] button:has-text("Iced") >> nth=0')
         ->click('[aria-label="Add one French Fries"]')->click('[aria-label="Add one French Fries"]')->click('[role=dialog] button:has-text("Add ·")')
-        ->click('button:has-text("Takeaway")')->fill('internal:label="Name for pickup"i', 'Dimas');
+        ->click('internal:role=button[name="Takeaway"s]')->fill('internal:label="Name for pickup"i', 'Dimas');
     $b->groups()->delete(); // saved in the Menu List meanwhile
 
     $page->click('button:has-text("Hold")')->assertSee('Game Night has changed. Remove Game Night from the order')->screenshot(false, 'bundle-stale-1440');
@@ -144,7 +144,7 @@ it('names the bundle to remove when an item inside sold out before sending', fun
     }
     ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
     $page = visit('/pos')->resize(1440, 960)->click('[aria-label="Add Pizza Set"]')->assertSee('2x French Fries') // nothing to choose: straight into the cart
-        ->click('[aria-label="Add Garden Salad"]')->click('button:has-text("Takeaway")')->fill('internal:label="Name for pickup"i', 'Dimas');
+        ->click('[aria-label="Add Garden Salad"]')->click('internal:role=button[name="Takeaway"s]')->fill('internal:label="Name for pickup"i', 'Dimas');
     MenuItem::firstWhere('name', 'Margherita Pizza')->update(['is_available' => false]);
 
     $page->click('button:has-text("Hold")')->assertSee('Pizza Set: Margherita Pizza is sold out. Remove Pizza Set from the order')->screenshot(false, 'bundle-soldout-1440');

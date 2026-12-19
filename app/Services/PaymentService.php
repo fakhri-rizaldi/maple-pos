@@ -73,11 +73,11 @@ class PaymentService
                     $amount = $l->qty * $l->unit_price;
                     $l->forceFill(['discount_type' => $type, 'discount_value' => $d['value'] ?? 0, 'discount_amount' => BillMath::lineDiscount($amount, $d['type'] ?? null, $d['value'] ?? 0)]);
 
-                    return ['amount' => $amount, 'discount' => $l->discount_amount];
+                    return ['amount' => $amount, 'discount' => $l->discount_amount, 'takeaway' => (bool) ($l->takeaway ?? false)];
                 })->all();
                 $billType = ($billDiscount['value'] ?? 0) !== 0 ? ($billDiscount['type'] ?? null) : null;
                 $q = BillMath::quote($quoteLines, $billDiscount['type'] ?? null, $billDiscount['value'] ?? 0,
-                    (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'));
+                    (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
             } catch (InvalidArgumentException $e) {
                 throw ValidationException::withMessages(['discount' => $e->getMessage()]);
             }
@@ -156,7 +156,7 @@ class PaymentService
             if ($open->isEmpty() || ($bill->split_mode === null && $lines->whereNotNull('payment_id')->isNotEmpty())) {
                 throw ValidationException::withMessages(['lines' => 'Nothing left to split equally']);
             }
-            $q = self::quote($open);
+            $q = self::quote($open, $bill);
             if ($bill->split_mode === 'equal' && $q['total'] !== $bill->split_total) {
                 throw ValidationException::withMessages(['bill' => 'The bill changed after the split started']);
             }
@@ -201,7 +201,7 @@ class PaymentService
 
     /**
      * Where a guest pays only some units of a line, move those units to a copy of the line and pay the copy; quantities and amounts add up to the original.
-     * Stock was taken when the order was accepted, so nothing moves here. Caller holds the bill, order and line locks.
+     * Stock was taken when the order was accepted, so nothing moves here: the copy points at its root line. Caller holds the bill, order and line locks.
      *
      * @param  \Illuminate\Support\Collection<int, OrderLine>  $paying
      * @param  array<int, int>  $units
@@ -221,7 +221,7 @@ class PaymentService
             if ($n === $l->qty) {
                 return $l;
             }
-            $part = $l->replicate()->forceFill(['qty' => $n]);
+            $part = $l->replicate()->forceFill(['qty' => $n, 'split_from_id' => $l->split_from_id ?? $l->id]); // its share of the sale stock stays on the root (OrderService::voidLocked)
             $part->save();
             $l->forceFill(['qty' => $l->qty - $n])->save();
 
@@ -238,10 +238,16 @@ class PaymentService
     }
 
     /** Tax, service and rounding applied once to these lines (no discounts: they are priced at their stored discount). */
-    private static function quote($lines): array
+    private static function quote($lines, Bill $bill): array
     {
-        return BillMath::quote($lines->map(fn (OrderLine $l) => ['amount' => $l->qty * $l->unit_price, 'discount' => (int) $l->discount_amount])->all(), null, 0,
-            (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'));
+        return BillMath::quote($lines->map(fn (OrderLine $l) => ['amount' => $l->qty * $l->unit_price, 'discount' => (int) $l->discount_amount, 'takeaway' => (bool) ($l->takeaway ?? false)])->all(), null, 0,
+            (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
+    }
+
+    /** A whole takeaway order is charged service only while service_on_takeaway_orders is on. */
+    private static function serviceRate(Bill $bill): int
+    {
+        return $bill->type === 'takeaway' && ! Setting::get('service_on_takeaway_orders') ? 0 : (int) Setting::get('service_rate');
     }
 
     /** Rules of paying lines as a guest of a split bill; the first guest payment fixes the mode and number of guests. Caller holds the bill lock. */
@@ -295,13 +301,13 @@ class PaymentService
     }
 
     /**
-     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), refund it (a cash refund comes out of the open shift's drawer; a QRIS refund is not taken from expected cash), bill → cancelled.
+     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), refund it (paid back in cash it comes out of the open shift's drawer, by transfer it does not; a cash-paid payment is always refunded in cash), bill → cancelled.
      * Lock order as pay(): bill → payment → orders → lines → open shift → ingredients (in voidLocked).
      * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
      *
      * @throws AuthorizationException
      */
-    public static function cancelTakeaway(Payment $p, string $reason, User $by, User $approver): void
+    public static function cancelTakeaway(Payment $p, string $reason, User $by, User $approver, bool $cash): void
     {
         if (! $by->can('pos.order') || ! $approver->can('pos.approve_refund')) {
             throw new AuthorizationException('A PIN from a user who can approve refunds is needed');
@@ -310,7 +316,7 @@ class PaymentService
             throw ValidationException::withMessages(['reason' => 'Give a reason']);
         }
 
-        DB::transaction(function () use ($p, $reason, $by, $approver) {
+        DB::transaction(function () use ($p, $reason, $by, $approver, $cash) {
             $bill = Bill::lockForUpdate()->findOrFail($p->bill_id);
             $p = Payment::lockForUpdate()->findOrFail($p->id);
             if ($p->refunded_at !== null) {
@@ -331,7 +337,8 @@ class PaymentService
                 $order->setRelation('bill', $bill);
                 OrderService::voidLocked($bill, $order, $lines->where('order_id', $order->id), $reason, $by, $approver);
             }
-            $p->forceFill(['refunded_at' => now(), 'refunded_by' => $by->id, 'refund_approved_by' => $approver->id, 'refund_reason' => $reason, 'refund_shift_id' => $shift->id])->save();
+            $p->forceFill(['refunded_at' => now(), 'refunded_by' => $by->id, 'refund_approved_by' => $approver->id, 'refund_reason' => $reason, 'refund_shift_id' => $shift->id,
+                'refund_cash' => $cash || (bool) DB::table('payment_methods')->where('id', $p->payment_method_id)->value('is_cash')])->save();
             $bill->forceFill(['status' => 'cancelled'])->save();
             Audit::log('payment.refunded', $p, ['bill' => $bill->number, 'total' => $p->total, 'reason' => $reason, 'approved_by' => $approver->id]);
             Notify::safely(fn () => Notify::event('refund_done', ['title' => "Refund · {$bill->number}", 'detail' => 'Rp '.number_format($p->total, 0, ',', '.')." · $reason · by {$by->name}",

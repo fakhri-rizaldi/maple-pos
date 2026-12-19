@@ -7,10 +7,11 @@ import { PinInput } from '@/components/maple/pin-input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { formatRupiah } from '@/lib/money';
 import { printerPrefs, printReceipt } from '@/lib/printer';
 
-type Receipt = ReceiptData & { id: number };
+type Receipt = ReceiptData & { id: number; is_cash: boolean };
 type Props = {
     outlet: ReceiptOutlet;
     paper_width: 58 | 80;
@@ -65,20 +66,30 @@ export default function ReceiptShow(props: Props) {
     );
 }
 
-/** Before the kitchen starts, a paid takeaway can be cancelled with a PIN from a user who can approve refunds: stock returns, cash goes back. */
-export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id' | 'total' | 'pickup_number'>; onClose: () => void }) {
-    const form = useForm({ reason: '', approver_username: '', approver_pin: '' });
-    const ready = form.data.reason.trim() !== '' && form.data.approver_username.trim() !== '' && form.data.approver_pin.length === 6;
+/** Before the kitchen starts, a paid takeaway can be cancelled with a PIN from a user who can approve refunds: stock returns, the money goes back in cash or by transfer. */
+export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id' | 'total' | 'pickup_number'> & { is_cash: boolean }; onClose: () => void }) {
+    const form = useForm({ reason: '', approver_username: '', approver_pin: '', refund_method: '' });
+    const choose = !receipt.is_cash; // a non-cash payment is paid back by transfer or from the drawer
+    const ready = (!choose || form.data.refund_method !== '') && form.data.reason.trim() !== '' && form.data.approver_username.trim() !== '' && form.data.approver_pin.length === 6;
 
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Cancel takeaway {receipt.pickup_number}</DialogTitle>
-                    <DialogDescription>Pay {formatRupiah(receipt.total)} back in cash. The order leaves the kitchen and its stock goes back.</DialogDescription>
+                    <DialogDescription>Pay {formatRupiah(receipt.total)} back{choose ? '' : ' in cash'}. The order leaves the kitchen and its stock goes back.</DialogDescription>
                 </DialogHeader>
                 <form id="cancel-form" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); form.post(`/payments/${receipt.id}/refund`, { preserveScroll: true, onSuccess: onClose }); }}>
                     <Input label="Reason" maxLength={200} value={form.data.reason} error={form.errors.reason} onChange={(e) => form.setData('reason', e.target.value)} />
+                    {choose && (
+                        <div className="grid gap-1.5">
+                            <span className="text-body-strong text-foreground">Pay back by</span>
+                            <SegmentedToggle aria-label="Pay back by" value={form.data.refund_method} onValueChange={(v) => form.setData('refund_method', v)}
+                                options={[{ value: 'transfer', label: 'Transfer' }, { value: 'cash', label: 'Cash from the drawer' }]} />
+                            {form.data.refund_method === 'transfer' && <p className="text-body-sm text-muted-foreground">Send the money back to the guest's account.</p>}
+                            {form.errors.refund_method && <p role="alert" className="text-body-sm text-destructive">{form.errors.refund_method}</p>}
+                        </div>
+                    )}
                     <div className="grid gap-3 rounded-lg bg-secondary/60 p-3">
                         <Input label="Approver username" autoComplete="off" value={form.data.approver_username} error={form.errors.approver_username}
                             onChange={(e) => form.setData('approver_username', e.target.value)} />
@@ -86,7 +97,7 @@ export function CancelDialog({ receipt, onClose }: { receipt: Pick<Receipt, 'id'
                             onChange={(v) => form.setData('approver_pin', v)} />
                     </div>
                     {/* Service errors (payment, order, shift) arrive under keys this form does not have. */}
-                    {Object.entries(form.errors).filter(([k]) => !['reason', 'approver_username', 'approver_pin'].includes(k)).map(([k, e]) => (
+                    {Object.entries(form.errors).filter(([k]) => !['reason', 'approver_username', 'approver_pin', ...(choose ? ['refund_method'] : [])].includes(k)).map(([k, e]) => (
                         <p key={k} role="alert" className="text-body-sm text-destructive">{e}</p>
                     ))}
                 </form>
