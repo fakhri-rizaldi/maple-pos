@@ -624,7 +624,7 @@ it('adds only a small, bounded number of queries to a busy sale', function () {
     $queries = $watch();
     $crossing = $queries->filter(fn ($q) => str_contains($q, 'from "recipe_lines" as "r" inner join "menu_items"'))->count();
     expect($crossing)->toBe(16)                                                    // one small check per stock movement, never more
-        ->and($queries->filter(fn ($q) => str_contains($q, '"notifications"'))->count())->toBeLessThanOrEqual(2); // only the kitchen's existing "new order" sound 
+        ->and($queries->filter(fn ($q) => str_contains($q, '"notifications"'))->count())->toBeLessThanOrEqual(4); // the kitchen's "new order" sound and the bill notice (Owner + other Kasir) 
 
     // Now every movement crosses its minimum and sells an item out: notices cost a fixed number of queries each, not a growing amount.
     foreach (Ingredient::all() as $i) {
@@ -633,8 +633,8 @@ it('adds only a small, bounded number of queries to a busy sale', function () {
     DB::flushQueryLog();
     nSell($dishes->all());
     $busy = $watch();
-    $events = ($this->rows)($this->owner)->count(); // 16 below-minimum + 8 sold out, for the Owner alone
-    expect($events)->toBe(24)->and($busy->count() - $queries->count())->toBeLessThan(24 * 12); // measured: about 9 per notice (recipients, links, insert)
+    $events = ($this->rows)($this->owner)->count(); // 16 below-minimum + 8 sold out + the bill notices of the two sales on one table (opened, items added), for the Owner alone
+    expect($events)->toBe(26)->and($busy->count() - $queries->count())->toBeLessThan(24 * 12); // measured: about 9 per notice (recipients, links, insert)
     DB::disableQueryLog();
 });
 

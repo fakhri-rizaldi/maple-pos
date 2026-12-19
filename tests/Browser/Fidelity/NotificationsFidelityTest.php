@@ -42,6 +42,8 @@ it('matches the design: cashier popups', function () {
     Auth::setUser($cashier);
     $page->script("window.dispatchEvent(new Event('notifications:poll'))");
     $page->assertSee('Margherita Pizza is sold out')->hover('h2:has-text("Order Summary")');
+    // R4 #3a: badge not in the design
+    $page->script("document.querySelectorAll('[aria-label\$=\"open bills\"]').forEach((e) => e.style.display = 'none')");
     Fidelity::assertMatches($page, 'notifications-cashier-popups');
 });
 
@@ -50,5 +52,7 @@ it('matches the design: settings notifications', function () {
     $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
 
     $page = visit('/settings')->resize(1440, 1640)->click('button:has-text("Notifications")')->assertSee('Who gets told about what');
+    // R4 #3b: events not in the design
+    $page->script("document.querySelectorAll('[aria-label^=\"New open bill:\"], [aria-label^=\"Items added to an open bill:\"]').forEach((e) => e.closest('tr').style.display = 'none')");
     Fidelity::assertMatches($page, 'settings-notifications');
 });

@@ -28,6 +28,7 @@ type Shift = {
     opened_at: string;
     opening_cash: number;
     cash_sales: number;
+    qris_sales: number;
     cash_refunds: number;
     expected_cash: number;
 };
@@ -370,6 +371,7 @@ function CloseShiftDialog({
                     {row("+ Cash sales", shift.cash_sales)}
                     {row("− Cash refunds", shift.cash_refunds)}
                     {row("Expected in drawer", shift.expected_cash, true)}
+                    {shift.qris_sales > 0 && row("QRIS sales (not in the drawer)", shift.qris_sales)}
                 </div>
                 <CashInput
                     label="Counted cash"

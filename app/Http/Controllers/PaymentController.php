@@ -19,7 +19,7 @@ class PaymentController extends Controller
     public function store(PayRequest $request, Bill $bill): RedirectResponse
     {
         $p = PaymentService::pay($bill, array_map('intval', $request->validated('line_ids')), $request->lineDiscounts(), $request->billDiscount(),
-            (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user(), $request->split());
+            (int) $request->validated('received'), $request->validated('idempotency_key'), $request->user(), $request->split(), $request->validated('method') ?? 'cash');
 
         if ($request->split()) {
             return $this->staysInSplit($bill, $p);
@@ -49,7 +49,7 @@ class PaymentController extends Controller
     /** No redirect between guests: the dialog reads this flash, shows who has paid and links each receipt. */
     private function staysInSplit(Bill $bill, Payment $p): RedirectResponse
     {
-        Inertia::flash('split_paid', ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total, 'change' => $p->change, 'closed' => ($b = $bill->fresh())->status === 'paid', 'closed_at' => $b->closed_at?->toIso8601String()]);
+        Inertia::flash('split_paid', ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total, 'change' => $p->change, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name'), 'closed' => ($b = $bill->fresh())->status === 'paid', 'closed_at' => $b->closed_at?->toIso8601String()]);
 
         return back();
     }

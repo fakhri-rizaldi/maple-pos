@@ -273,9 +273,12 @@ it('tells the POS whose open bill a table has', function () {
     cashierOrder(); // Budi at T4
 
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
-        ->where('tables.0', ['id' => $this->table->id, 'name' => 'T4', 'area' => 'Main hall', 'guest' => 'Budi', 'phone' => null])
+        ->where('tables.0', ['id' => $this->table->id, 'name' => 'T4', 'area' => 'Main hall', 'guest' => 'Budi', 'phone' => null, 'paid' => false])
         ->where('tables.1.id', $free->id)->where('tables.1.guest', null));
 
+    // Paid early the table stays in use until the order is served (R4-1); then it is free.
     App\Models\Bill::query()->update(['status' => 'paid']);
+    $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', 'Budi')->where('tables.0.paid', true));
+    App\Models\Order::query()->update(['status' => 'served']);
     $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', null));
 });

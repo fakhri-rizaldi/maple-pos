@@ -170,7 +170,7 @@ it('voids a bundle as one choice, names it when splitting, and reports it', func
     $history->click('Void item')->assertSee('Voids the whole bundle')->screenshot(false, 'bundle-history-void-1440');
 
     actingAsDemo('tazrin');
-    $page->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Pay"s]')->click('internal:role=switch[name="Split bill"i]')->assertSee('· Game Night');
+    $page->navigate('/pos')->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment')->click('internal:role=switch[name="Split bill"i]')->assertSee('· Game Night');
     $page->screenshot(false, 'bundle-split-1440');
 
     PaymentService::pay($order->bill->fresh(), $order->lines()->whereNull('voided_at')->pluck('id')->all(), [], null, 500_000, (string) Str::uuid(), $tazrin);

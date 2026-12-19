@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowRightIcon, BanknoteIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, PrinterIcon } from '@/components/icons';
@@ -6,30 +6,28 @@ import { IconButton } from '@/components/maple/icon-button';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
-import { SoonTile } from '@/components/pos/soon-method';
+import { QrisPanel, SoonTile } from '@/components/pos/soon-method';
 import { PosDialog } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah, quote } from '@/lib/money';
 import { printAfterPayment } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
 
-type Part = { payment_id: number; total: number };
+type Part = { payment_id: number; total: number; method?: string };
 /** One unit of a line; `i` counts the units of that line. */
 type Unit = { line: OrderCardLine; i: number };
 type View = 'split' | 'done' | { pay: number };
 
 /**
- * Split a dine-in bill between guests, cash only. By item: every unit of a line goes to one guest. Equally: total ÷ guests, the last guest takes the
- * remainder. Each guest pays in turn (a normal payment each) and the dialog stays open; the server fixes the mode and number of guests with the first
+ * Split a dine-in bill between guests, cash only. Every unit of a line goes to one guest (a legacy bill already split equally, total ÷ guests, can still be finished). Each guest pays in turn (a normal payment each) and the dialog stays open; the server fixes the mode and number of guests with the first
  * payment, rejects discounts from then on, and never takes more than the balance. `bill` is the live bill, or the last copy of it once it has closed.
  */
 export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; rates: Rates; photos: Record<number, { src: string | null; category: string }>; onClose: () => void }) {
-    const [mode, setMode] = useState<'item' | 'equal'>(bill.split?.mode === 'equal' ? 'equal' : 'item');
+    const mode = bill.split?.mode === 'equal' ? 'equal' : 'item'; // equal only finishes a legacy equal split: new splits are by item
     const [parts, setParts] = useState(bill.split?.parts ?? 2);
     const [assign, setAssign] = useState<Record<number, (number | undefined)[]>>({}); // line id → the guest of each unpaid unit
     const [paid, setPaid] = useState<Record<number, Part>>(Object.fromEntries((bill.split?.paid ?? []).map((p) => [p.guest, p])));
@@ -38,8 +36,10 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const [paying, setPaying] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
     const [receivedText, setReceivedText] = useState('');
+    const qrisUrl = usePage<{ qris_url?: string | null }>().props.qris_url;
+    const [method, setMethod] = useState<'cash' | 'qris'>('cash');
     const key = useRef<string | null>(null);
-    const locked = (bill.split !== null) || Object.keys(paid).length > 0; // the first payment fixes the mode and the guests
+    const locked = mode === 'equal'; // an equal split fixes the guests; by item, guests can be added (never removed below those already counted) for lines ordered later
 
     const lines = bill.orders.flatMap((o) => o.lines);
     const guestOfPayment = Object.fromEntries(Object.entries(paid).map(([g, p]) => [p.payment_id, Number(g)]));
@@ -73,7 +73,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const touch = () => (key.current = null);
 
     const confirm = (g: number, mine: Unit[], due: number) => {
-        if (received < due) return setErrors(['Cash received is less than the total']);
+        if (method === 'cash' && received < due) return setErrors(['Cash received is less than the total']);
         key.current ??= uuid();
         setPaying(true);
         setErrors([]);
@@ -81,14 +81,14 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         mine.forEach((u) => (counts[u.line.id] = (counts[u.line.id] ?? 0) + 1));
         const body = mode === 'equal'
             ? { idempotency_key: key.current, parts, received }
-            : { idempotency_key: key.current, line_ids: Object.keys(counts).map(Number), line_discounts: [], bill_discount: null, received, split: { guest: g, parts, units: counts } };
+            : { idempotency_key: key.current, line_ids: Object.keys(counts).map(Number), line_discounts: [], bill_discount: null, received, split: { guest: g, parts, units: counts }, method, ...(method === 'qris' && { received: due }) };
         router.post(mode === 'equal' ? `/bills/${bill.id}/shares` : `/bills/${bill.id}/payments`, body, {
             preserveScroll: true, preserveState: true,
             onSuccess: (page) => {
-                const p = page.flash.split_paid as { payment_id: number; guest: number; total: number; closed: boolean; closed_at: string | null } | undefined;
+                const p = page.flash.split_paid as { payment_id: number; guest: number; total: number; method: string; closed: boolean; closed_at: string | null } | undefined;
                 if (!p) return;
                 void printAfterPayment(p.payment_id);
-                setPaid((x) => ({ ...x, [p.guest]: { payment_id: p.payment_id, total: p.total } }));
+                setPaid((x) => ({ ...x, [p.guest]: { payment_id: p.payment_id, total: p.total, method: p.method } }));
                 setAssign((x) => Object.fromEntries(Object.entries(x).map(([id, gs]) => [id, Array.from(gs).filter((y) => y !== p.guest)]))); // those units left the line
                 setReceivedText('');
                 key.current = null;
@@ -120,7 +120,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                 <GuestDot n={p.guest} />
                                 <span className="flex-1 text-body-strong">Guest {p.guest}</span>
                                 <Money amount={p.total} className="text-body" />
-                                <Link href={`/payments/${p.payment_id}/receipt`} aria-label={`Receipt of Guest ${p.guest}`}><Badge tone="success" size="sm">Paid · Cash</Badge></Link>
+                                <Link href={`/payments/${p.payment_id}/receipt`} aria-label={`Receipt of Guest ${p.guest}`}><Badge tone="success" size="sm">Paid · {p.method ?? 'Cash'}</Badge></Link>
                             </div>
                         ))}
                     </div>
@@ -161,15 +161,16 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                     <div className="flex min-w-0 flex-1 flex-col gap-4">
                         <span className="text-body-strong">Payment method</span>
                         <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-3">
-                            <SoonTile label="QRIS" />
-                            <button role="radio" aria-checked className="relative flex flex-col items-start gap-2 rounded-lg border-2 border-primary bg-accent p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+                            <SoonTile label="QRIS" onSelect={qrisUrl && mode === 'item' ? () => { touch(); setMethod('qris'); } : undefined} selected={method === 'qris'} />
+                            <button role="radio" aria-checked={method === 'cash'} onClick={() => { touch(); setMethod('cash'); }} className={cn('relative flex flex-col items-start gap-2 rounded-lg p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30', method === 'cash' ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                                 <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><BanknoteIcon size={20} /></span>
                                 <span className="text-body-strong">Cash</span>
                                 <span className="text-caption text-muted-foreground">Count change</span>
-                                <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>
+                                {method === 'cash' && <span className="absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-3 stroke-[2.6]" /></span>}
                             </button>
                             <SoonTile label="Debit" />
                         </div>
+                        {method === 'qris' && qrisUrl ? <QrisPanel url={qrisUrl} total={due} /> : <>
                         <Input size="lg" label="Amount received" inputMode="numeric" value={receivedText ? formatRupiah(received) : ''} placeholder="Rp 0"
                             error={receivedText !== '' && received < due ? 'Less than the total' : undefined}
                             onChange={(e) => { touch(); setReceivedText(e.target.value.replace(/\D/g, '').replace(/^0+/, '')); }} />
@@ -182,31 +183,29 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                             <span className="text-body-strong">Change</span>
                             <Money amount={Math.max(0, received - due)} className="text-h2" />
                         </div>
+                        </>}
                     </div>
                 </div>
                 {errors.length > 0 && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body-sm text-destructive">{errors.map((e) => <p key={e}>{e}</p>)}</div>}
                 <div className="flex justify-end gap-2.5">
                     <Button variant="secondary" onClick={() => { setView('split'); setErrors([]); }}><ChevronLeftIcon /> Back to split</Button>
-                    <Button disabled={paying || received < due} loading={paying} onClick={() => confirm(g, mine, due)}><CheckIcon /> Confirm · Guest {g} paid</Button>
+                    {method === 'qris' && <Button variant="secondary" onClick={() => { touch(); setMethod('cash'); }}>Cancel</Button>}
+                    <Button disabled={paying || (method === 'cash' && received < due)} loading={paying} onClick={() => confirm(g, mine, due)}><CheckIcon /> {method === 'qris' ? 'Payment received' : `Confirm · Guest ${g} paid`}</Button>
                 </div>
             </PosDialog>
         );
     }
 
-    const openPay = (g: number) => { touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
+    const openPay = (g: number) => { setMethod('cash'); touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
     const action = (g: number) => paid[g]
-        ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · Cash</Badge>
+        ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · {paid[g].method ?? 'Cash'}</Badge>
         : <Button size="sm" variant={g === next ? 'primary' : 'outline'} disabled={g !== next && mode === 'equal'} aria-label={`Pay Guest ${g}`} onClick={() => openPay(g)}>Pay</Button>;
 
     const stepper = (
         <div className="flex items-center gap-3">
             <span className="text-body-strong">{mode === 'equal' ? 'Parts' : 'Guests'}</span>
-            <QuantityStepper size="md" value={parts} min={2} max={10} itemLabel="guest" disabled={locked} onChange={changeParts} />
+            <QuantityStepper size="md" value={parts} min={Math.max(2, bill.split?.parts ?? 2)} max={10} itemLabel="guest" disabled={locked} onChange={changeParts} />
         </div>
-    );
-    const tabs = (
-        <Tabs variant="segmented" label="Split by" value={mode} onValueChange={(v) => setMode(v as 'item' | 'equal')}
-            items={[{ value: 'equal', label: 'Split equally', disabled: locked && mode !== 'equal' }, { value: 'item', label: 'By item', disabled: locked && mode !== 'item' }]} />
     );
     const footer = (
         <div className="flex items-center justify-end gap-2.5">
@@ -221,13 +220,13 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     if (mode === 'equal') {
         return (
             <PosDialog onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
-                <div className="flex items-center gap-4">{tabs}<span className="flex-1" />{stepper}</div>
+                <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
                 {guests.map((g) => (
                     <div key={g} className="flex items-center gap-3.5 rounded-[20px] border bg-card p-4">
                         <GuestDot n={g} size={42} soft />
                         <div className="flex-1">
                             <p className="text-body-strong">Guest {g}</p>
-                            <p className="text-caption text-muted-foreground">{paid[g] ? 'Paid with Cash' : 'Not paid yet'}</p>
+                            <p className="text-caption text-muted-foreground">{paid[g] ? `Paid with ${paid[g].method ?? 'Cash'}` : 'Not paid yet'}</p>
                         </div>
                         <Money amount={amountOf(g)} className="text-price" />
                         {action(g)}
@@ -244,7 +243,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     return (
         <PosDialog onOpenChange={(o) => !o && onClose()} width={900} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
-            <div className="flex items-center gap-4">{tabs}<span className="flex-1" />{stepper}</div>
+            <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
             <div className="flex items-start gap-5">
                 <div className="flex min-w-0 flex-1 flex-col rounded-[20px] border bg-card px-4 py-1">
                     <div className="flex items-center gap-3 py-2.5 text-overline font-medium text-muted-foreground"><span className="flex-1">Item</span><span>Assign to guest</span></div>
@@ -257,7 +256,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                             </div>
                             <div className="flex gap-1.5">
                                 {guests.map((g) => (
-                                    <button key={g} type="button" aria-pressed={guestOf(u) === g} aria-label={`Assign ${u.line.name} (${nth(u)}) to Guest ${g}`} disabled={isPaid(u)}
+                                    <button key={g} type="button" aria-pressed={guestOf(u) === g} aria-label={`Assign ${u.line.name} (${nth(u)}) to Guest ${g}`} disabled={isPaid(u) || !!paid[g]}
                                         onClick={() => assignTo(u, g)}
                                         className={cn('grid size-8 place-items-center rounded-full text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default',
                                             guestOf(u) === g ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground')}>{g}</button>

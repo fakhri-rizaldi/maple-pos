@@ -866,6 +866,18 @@
     28,
     42,
     42
+   ],
+   [
+    1150,
+    95,
+    270,
+    840
+   ],
+   [
+    1040,
+    680,
+    110,
+    250
    ]
   ],
   "threshold": 0.01,
@@ -881,7 +893,9 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| header avatar photo: no avatar feature"
+   "pos| header avatar photo: no avatar feature",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
  },
  "pos-payment-with-discount": {
@@ -1008,6 +1022,18 @@
     530,
     484,
     34
+   ],
+   [
+    1110,
+    95,
+    310,
+    840
+   ],
+   [
+    1040,
+    650,
+    70,
+    280
    ]
   ],
   "threshold": 0.01,
@@ -1030,7 +1056,9 @@
    "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
    "R2 #16: Rp/% toggle (CEO request): discount field with its toggle",
    "R2 #16: Rp/% toggle (CEO request): wider Discount column header",
-   "R2 #16: Rp/% toggle (CEO request): hint no longer tells to type %"
+   "R2 #16: Rp/% toggle (CEO request): hint no longer tells to type %",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
  },
  "pos-split-by-item": {
@@ -1103,6 +1131,18 @@
     28,
     42,
     42
+   ],
+   [
+    1170,
+    95,
+    250,
+    840
+   ],
+   [
+    1040,
+    705,
+    130,
+    225
    ]
   ],
   "threshold": 0.01,
@@ -1116,7 +1156,9 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| header avatar photo: no avatar feature"
+   "pos| header avatar photo: no avatar feature",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
  },
  "pos-split-pay-share": {
@@ -1201,6 +1243,18 @@
     28,
     42,
     42
+   ],
+   [
+    1150,
+    95,
+    270,
+    840
+   ],
+   [
+    1040,
+    605,
+    110,
+    325
    ]
   ],
   "threshold": 0.01,
@@ -1216,7 +1270,9 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| header avatar photo: no avatar feature"
+   "pos| header avatar photo: no avatar feature",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
  },
  "pos-split-all-paid": {
@@ -1289,6 +1345,12 @@
     28,
     42,
     42
+   ],
+   [
+    1040,
+    95,
+    380,
+    840
    ]
   ],
   "threshold": 0.01,
@@ -1302,7 +1364,8 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| header avatar photo: no avatar feature"
+   "pos| header avatar photo: no avatar feature",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
  },
  "pos-takeaway-paid": {
@@ -1381,6 +1444,12 @@
     184,
     220,
     18
+   ],
+   [
+    1040,
+    95,
+    380,
+    840
    ]
   ],
   "threshold": 0.01,
@@ -1395,7 +1464,8 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| header avatar photo: no avatar feature",
-   "pos| paid subtitle with clock time \"QRIS \u00b7 Takeaway for Dimas \u00b7 14:36\""
+   "pos| paid subtitle with clock time \"QRIS \u00b7 Takeaway for Dimas \u00b7 14:36\"",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
  },
  "menu-all-items": {
@@ -6463,6 +6533,12 @@
     28,
     42,
     42
+   ],
+   [
+    1040,
+    95,
+    380,
+    840
    ]
   ],
   "threshold": 0.01,
@@ -6476,7 +6552,8 @@
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
    "pos| product card rating: ratings do not exist",
-   "pos| header avatar photo: no avatar feature"
+   "pos| header avatar photo: no avatar feature",
+   "R4 #8: the Order Summary behind the dialog shows the loaded bill (or the empty new order once paid), not the design's cart; only the part outside the dialog"
   ]
  },
  "menu-bundles": {

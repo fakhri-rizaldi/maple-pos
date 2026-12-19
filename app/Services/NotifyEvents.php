@@ -21,6 +21,10 @@ class NotifyEvents
     public const EVENTS = [
         'qr_order_waiting' => ['group' => 'Orders', 'label' => 'New table QR order waiting', 'hint' => 'Cashier must accept it', 'how' => 'Sound + popup', 'roles' => ['Kasir'], 'permission' => null,
             'open' => 'pos.order', 'tone' => 'warning', 'icon' => 'qr', 'needs_action' => false, 'bell' => false, 'skip_actor' => false],
+        'bill_opened' => ['group' => 'Orders', 'label' => 'New open bill', 'hint' => 'First order of a table or a held takeaway', 'how' => 'Popup', 'roles' => ['Owner', 'Kasir'], 'permission' => null,
+            'open' => 'pos.order', 'tone' => 'info', 'icon' => 'info', 'needs_action' => false, 'bell' => true, 'skip_actor' => true],
+        'bill_items_added' => ['group' => 'Orders', 'label' => 'Items added to an open bill', 'hint' => 'Another order joins an open bill', 'how' => 'Popup', 'roles' => ['Owner', 'Kasir'], 'permission' => null,
+            'open' => 'pos.order', 'tone' => 'info', 'icon' => 'info', 'needs_action' => false, 'bell' => true, 'skip_actor' => true],
         'order_ready' => ['group' => 'Orders', 'label' => 'Order ready to serve / pick up', 'hint' => 'Kitchen tapped Ready', 'how' => 'Sound + popup', 'roles' => ['Kasir'], 'permission' => null,
             'open' => 'pos.order', 'tone' => 'success', 'icon' => 'check-circle', 'needs_action' => false, 'bell' => false, 'skip_actor' => true],
         'item_voided_after_cooking' => ['group' => 'Orders', 'label' => 'Item voided after cooking started', 'hint' => 'Stop cooking it; logged as waste', 'how' => 'Popup', 'roles' => ['Owner', 'Dapur'], 'permission' => null,

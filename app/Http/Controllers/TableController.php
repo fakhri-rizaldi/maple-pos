@@ -104,14 +104,16 @@ class TableController extends Controller
         $open = Bill::where('status', 'open')->with(['orders' => fn ($q) => $q->whereIn('status', ['pending', 'cooking', 'ready', 'served', 'picked_up'])->with('lines')])->get()
             ->mapWithKeys(fn (Bill $b) => [$b->table_id => $b->orders->flatMap->lines->whereNull('voided_at')->sum(fn ($l) => $l->qty * $l->unit_price - $l->discount_amount)]);
 
+        $inUse = Bill::holdingTable()->where('status', 'paid')->pluck('table_id');
+
         return Table::orderByRaw("nullif(regexp_replace(name, '\D', '', 'g'), '')::int nulls last, name")->get()
-            ->map(fn (Table $t) => [...$t->only('id', 'name', 'area', 'seats', 'is_active'), 'has_open_bill' => $open->has($t->id), 'open_total' => (int) $open->get($t->id, 0), 'qr_url' => $t->guestUrl()]);
+            ->map(fn (Table $t) => [...$t->only('id', 'name', 'area', 'seats', 'is_active'), 'has_open_bill' => $open->has($t->id), 'in_use' => ! $open->has($t->id) && $inUse->contains($t->id), 'open_total' => (int) $open->get($t->id, 0), 'qr_url' => $t->guestUrl()]);
     }
 
     private function assertNoOpenBill(Table $table): void
     {
-        if ($table->hasOpenBill()) {
-            throw ValidationException::withMessages(['table' => "Table {$table->name} has an open bill"]);
+        if ($table->isOccupied()) {
+            throw ValidationException::withMessages(['table' => "Table {$table->name} is in use"]);
         }
     }
 

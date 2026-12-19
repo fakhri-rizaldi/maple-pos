@@ -32,7 +32,7 @@ class PaymentService
      *
      * @throws AuthorizationException
      */
-    public static function pay(Bill $bill, array $lineIds, array $lineDiscounts, ?array $billDiscount, int $received, string $key, User $by, ?array $split = null): Payment
+    public static function pay(Bill $bill, array $lineIds, array $lineDiscounts, ?array $billDiscount, int $received, string $key, User $by, ?array $split = null, string $method = 'cash'): Payment
     {
         if (! $by->can('pos.order')) {
             throw new AuthorizationException('You cannot take payments');
@@ -42,7 +42,7 @@ class PaymentService
             throw new AuthorizationException('You cannot give discounts');
         }
 
-        return self::idempotent($bill, $key, function (Bill $bill) use ($lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted, $split) {
+        return self::idempotent($bill, $key, function (Bill $bill) use ($lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted, $split, $method) {
             if ($bill->status !== 'open') {
                 throw ValidationException::withMessages(['bill' => 'This bill is already closed']);
             }
@@ -81,6 +81,11 @@ class PaymentService
             } catch (InvalidArgumentException $e) {
                 throw ValidationException::withMessages(['discount' => $e->getMessage()]);
             }
+            // QRIS is paid to the penny from the guest's phone: nothing to count, no change.
+            $qris = $method === 'qris';
+            $qris && $received = $q['total'];
+            $methodId = DB::table('payment_methods')->where('is_active', true)->when($qris, fn ($m) => $m->where('name', 'QRIS'), fn ($m) => $m->where('is_cash', true))->value('id')
+                ?? throw ValidationException::withMessages(['payment_method' => $qris ? 'QRIS is not set up.' : 'No active cash payment method']);
             if ($received < $q['total']) {
                 throw ValidationException::withMessages(['received' => 'Cash received is less than the total']);
             }
@@ -93,12 +98,10 @@ class PaymentService
                 OrderService::release($waiting, $by);
             }
 
-            $cash = DB::table('payment_methods')->where('is_cash', true)->where('is_active', true)->value('id')
-                ?? throw ValidationException::withMessages(['payment_method' => 'No active cash payment method']);
             $payment = Payment::forceCreate([
                 'bill_id' => $bill->id,
                 'shift_id' => $shift->id,
-                'payment_method_id' => $cash,
+                'payment_method_id' => $methodId,
                 'user_id' => $by->id,
                 'idempotency_key' => $key,
                 'guest_no' => $split['guest'] ?? null,
@@ -138,8 +141,9 @@ class PaymentService
             if ($bill->status !== 'open' || $bill->type !== 'dine_in') {
                 throw ValidationException::withMessages(['bill' => $bill->status !== 'open' ? 'This bill is already closed' : 'Only a dine-in bill can be split']);
             }
-            if ($bill->split_mode === 'guest') {
-                throw ValidationException::withMessages(['bill' => 'This bill is split by item']);
+            // Equal splits are retired (split by item only); a bill already split equally can still be finished.
+            if ($bill->split_mode !== 'equal') {
+                throw ValidationException::withMessages(['bill' => 'Split by item instead.']);
             }
             $parts = $bill->split_parts ?? $parts;
             if ($parts < 2 || $parts > 10) {
@@ -250,7 +254,7 @@ class PaymentService
 
             return;
         }
-        $parts = $bill->split_parts ?? $split['parts'];
+        $parts = max($bill->split_parts ?? 0, $split['parts']); // guests can be added after the split started (lines ordered later), never removed
         if ($bill->type !== 'dine_in' || $bill->split_mode === 'equal') {
             throw ValidationException::withMessages(['bill' => $bill->type !== 'dine_in' ? 'Only a dine-in bill can be split' : 'This bill is split equally']);
         }
@@ -291,7 +295,7 @@ class PaymentService
     }
 
     /**
-     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), pay the cash back from the open shift, bill → cancelled.
+     * Cancel a paid takeaway the kitchen has not started: void its lines (stock returns), refund it (a cash refund comes out of the open shift's drawer; a QRIS refund is not taken from expected cash), bill → cancelled.
      * Lock order as pay(): bill → payment → orders → lines → open shift → ingredients (in voidLocked).
      * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
      *

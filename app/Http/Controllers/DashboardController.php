@@ -80,6 +80,7 @@ class DashboardController extends Controller
                 'opened_at' => $shift->opened_at->toIso8601String(),
                 ...array_combine(['cash_sales', 'cash_refunds'], array_values(ShiftService::cashTotals($shift))),
                 'expected_cash' => ShiftService::expectedCash($shift),
+                'qris_sales' => ShiftService::qrisSales($shift),
             ] : null,
         ]);
     }

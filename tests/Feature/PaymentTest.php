@@ -269,3 +269,36 @@ it('keeps a paid takeaway on the POS with the pickup details, and sends dine-in 
     $p2 = payPost(designOrder('dine_in'))->assertRedirect();
     expect($p2->headers->get('Location'))->toContain('/receipt?print=auto');
 });
+
+it('lets a QR guest at a table held by an early-paid bill keep the name and phone they typed, or none', function () {
+    payPost(designOrder())->assertRedirect();
+    $qr = fn (string $name, ?string $phone) => OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => $name, 'guest_phone' => $phone,
+        'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+
+    expect($qr('Sari', null)->bill->only('guest_name', 'guest_phone'))->toBe(['guest_name' => 'Sari', 'guest_phone' => null]);
+    Bill::where('status', 'open')->update(['status' => 'cancelled']); // that bill gone, the table is held by the early-paid bill again
+    expect($qr('Andi', '081234567890')->bill->only('guest_name', 'guest_phone'))->toBe(['guest_name' => 'Andi', 'guest_phone' => '081234567890']);
+});
+
+it('keeps the table in use after an early payment until every order is served, and the same guest can still order', function () {
+    $order = designOrder();
+    payPost($order)->assertRedirect();
+
+    // Paid while pending: POS still shows the guest, the tables page says in use, and the table cannot be deactivated.
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('tables', fn ($t) => collect($t)->firstWhere('name', 'T4')['guest'] === 'Dimas' && collect($t)->firstWhere('name', 'T4')['paid'] === true));
+    $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    $this->actingAs($owner)->get('/tables')->assertInertia(fn ($p) => $p->where('tables', fn ($t) => collect($t)->firstWhere('name', 'T4')['in_use'] === true));
+    $this->putJson("/tables/{$this->table->id}", ['name' => 'T4', 'area' => 'Main hall', 'seats' => 4, 'is_active' => false])
+        ->assertStatus(422)->assertJsonValidationErrors(['table' => 'Table T4 is in use']);
+
+    // A new order at the table lands on a new bill under the same guest.
+    $more = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Someone else', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    expect($more->bill_id)->not->toBe($order->bill_id)->and($more->bill->guest_name)->toBe('Dimas');
+
+    // Serving the paid order does not free the table while the new bill is open; once both are done it is free.
+    Order::where('id', $order->id)->update(['status' => 'served']);
+    expect($this->table->isOccupied())->toBeTrue();
+    Bill::where('id', $more->bill_id)->update(['status' => 'paid']);
+    Order::where('id', $more->id)->update(['status' => 'served']);
+    expect($this->table->isOccupied())->toBeFalse();
+});

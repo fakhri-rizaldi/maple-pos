@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { ArrowRightIcon, BagIcon, EditIcon, PauseIcon, TrashIcon, UtensilsIcon } from '@/components/icons';
+import { ArrowRightIcon, BagIcon, EditIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
@@ -7,22 +7,28 @@ import { PartList } from '@/components/maple/bundle-lines';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { NoShift } from '@/components/pos/no-shift';
+import { STATUS } from '@/components/pos/open-bills';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
+import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import { printKitchenTickets } from '@/lib/printer';
 import { uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
-import type { PosTable, Rates } from '@/types/pos';
+import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
+const TONE: Record<OrderCard['status'], 'neutral' | 'warning' | 'success' | 'info'> = { waiting: 'neutral', pending: 'neutral', cooking: 'warning', ready: 'success', served: 'info', picked_up: 'info' };
 
-/** Cart, order type and guest details. Prices shown here are a preview: the server prices every line again. */
-export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void }) {
-    const [type, setType] = useState<'dine_in' | 'takeaway'>('dine_in');
-    const [tableId, setTableId] = useState('');
+/**
+ * Cart, order type and guest details. Prices shown here are a preview: the server prices every line again.
+ * Bill mode (`bill` set, the parent remounts per bill): table and guest are the bill's, its orders show read-only, the cart is new items for it.
+ */
+export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, bill = null, onExit }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void; bill?: OpenBill | null; onExit?: () => void }) {
+    const [type, setType] = useState<'dine_in' | 'takeaway'>(bill?.type ?? 'dine_in');
+    const [tableId, setTableId] = useState(bill?.table_id ? String(bill.table_id) : '');
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [noteOpen, setNoteOpen] = useState<number | null>(null);
@@ -38,8 +44,9 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
     const table = type === 'dine_in' ? tables.find((t) => String(t.id) === tableId) : undefined;
     const seated = table?.guest ?? null;
     const knownPhone = table?.phone ?? null; // already on the bill: shown, not sent again
-    const guest = seated ?? name.trim();
-    const q = quote(cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0 })), null, rates);
+    const guest = bill?.guest_name ?? seated ?? name.trim();
+    const ordered = bill?.orders.flatMap((o) => o.lines) ?? [];
+    const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: 0 })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0 }))], null, rates);
     const phoneBad = knownPhone === null && phone !== '' && !PHONE.test(phone);
     const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -47,7 +54,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
         onChange([]);
         setName('');
         setPhone('');
-        setTableId('');
+        if (!bill) setTableId(''); // bill mode keeps sending to the bill's table
         setErrors([]);
     };
 
@@ -64,6 +71,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
                 table_id: type === 'dine_in' ? Number(tableId) : null,
                 guest_name: guest,
                 guest_phone: knownPhone === null && phone ? phone : null,
+                hold: !thenPay && type === 'takeaway', // a held takeaway is an open bill; Pay now closes it at once
                 ...orderPayload(cart),
             },
             { preserveScroll: true, onSuccess: (page) => { clear(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
@@ -84,52 +92,75 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
 
     return (
         <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[380px]" aria-label="Order summary">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-h4">Order Summary</h2>
-                    <p className="text-caption text-muted-foreground">{takeaway ? 'Takeaway · pickup number after payment' : 'Dine in at the cashier'}</p>
+            {bill ? (
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-h4">{bill.table ?? 'Takeaway'} · {bill.guest_name} · Open bill</h2>
+                    <Button variant="ghost" size="icon" aria-label="Close bill" onClick={onExit}><XIcon /></Button>
                 </div>
-                <Button variant="ghost" size="sm" onClick={clear} disabled={cart.length === 0 && !name}>
-                    <TrashIcon /> Clear
-                </Button>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-md bg-primary-soft px-3 py-2.5">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-primary">{takeaway ? <BagIcon size={20} /> : <UtensilsIcon size={20} />}</span>
-                <div className="min-w-0 flex-1">
-                    <p className="text-body-strong">{takeaway ? 'Takeaway' : 'Dine in'} · at the cashier</p>
-                    <p className="text-caption text-subtle-foreground">{takeaway ? 'Dine-in guests order from the table QR' : 'Takeaway guests pay up front'}</p>
-                </div>
-                <Button variant="link" size="sm" onClick={() => setType(takeaway ? 'dine_in' : 'takeaway')}>{takeaway ? 'Dine in' : 'Takeaway'}</Button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-                {takeaway ? (
-                    <>
-                        <Input size="sm" label="Name for pickup" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-                        {phoneField}
-                    </>
-                ) : (
-                    <>
-                        <div className="flex flex-col gap-1.5">
-                            <span className="text-body-strong">Table</span>
-                            <Select value={tableId} onValueChange={setTableId}>
-                                <SelectTrigger aria-label="Table"><SelectValue placeholder="Pick a table" /></SelectTrigger>
-                                <SelectContent>
-                                    {tables.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.name} · {t.area}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
+            ) : (
+                <>
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-h4">Order Summary</h2>
+                            <p className="text-caption text-muted-foreground">{takeaway ? 'Takeaway · pickup number after payment' : 'Dine in at the cashier'}</p>
                         </div>
-                        <Input size="sm" label="Guest name" value={seated ?? name} readOnly={seated !== null} maxLength={100} onChange={(e) => setName(e.target.value)} />
-                        <div className="col-span-2">{phoneField}</div>
-                        {seated !== null && <p role="status" className="col-span-2 text-caption text-muted-foreground">Open bill · this order is added to {seated}&apos;s bill</p>}
-                    </>
-                )}
-            </div>
+                        <Button variant="ghost" size="sm" onClick={clear} disabled={cart.length === 0 && !name}>
+                            <TrashIcon /> Clear
+                        </Button>
+                    </div>
+
+                    <div className="flex items-center gap-3 rounded-md bg-primary-soft px-3 py-2.5">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-primary">{takeaway ? <BagIcon size={20} /> : <UtensilsIcon size={20} />}</span>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-body-strong">{takeaway ? 'Takeaway' : 'Dine in'} · at the cashier</p>
+                            <p className="text-caption text-subtle-foreground">{takeaway ? 'Dine-in guests order from the table QR' : 'Takeaway guests pay up front'}</p>
+                        </div>
+                        <Button variant="link" size="sm" onClick={() => setType(takeaway ? 'dine_in' : 'takeaway')}>{takeaway ? 'Dine in' : 'Takeaway'}</Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                        {takeaway ? (
+                            <>
+                                <Input size="sm" label="Name for pickup" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                                {phoneField}
+                            </>
+                        ) : (
+                            <>
+                                <div className="flex flex-col gap-1.5">
+                                    <span className="text-body-strong">Table</span>
+                                    <Select value={tableId} onValueChange={setTableId}>
+                                        <SelectTrigger aria-label="Table"><SelectValue placeholder="Pick a table" /></SelectTrigger>
+                                        <SelectContent>
+                                            {tables.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.name} · {t.area}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <Input size="sm" label="Guest name" value={seated ?? name} readOnly={seated !== null} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                                <div className="col-span-2">{phoneField}</div>
+                                {seated !== null && <p role="status" className="col-span-2 text-caption text-muted-foreground">{table?.paid ? `Paid bill · this order starts a new bill for ${seated}` : <>Open bill · this order is added to {seated}&apos;s bill</>}</p>}
+                            </>
+                        )}
+                    </div>
+                </>
+            )}
 
             <hr className="border-border" />
             <div className="-mx-1 flex min-h-24 flex-1 flex-col gap-3.5 overflow-y-auto px-1">
-                {cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
+                {bill && (
+                    <section aria-label="Already ordered" className="flex flex-col gap-2">
+                        <h3 className="text-body-strong">Already ordered</h3>
+                        {bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => (
+                            <div key={`${o.id}-${r.key}`} className={`flex items-center gap-2 text-body-sm ${r.child ? 'pl-5 text-muted-foreground' : ''}`}>
+                                <span className="min-w-0 flex-1">{r.qty} × {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
+                                {!r.child && <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>}
+                                {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
+                            </div>
+                        )))}
+                    </section>
+                )}
+                {bill && (cart.length > 0 || takeaway) && <h3 className="text-body-strong">New items</h3>}
+                {bill && takeaway && <p className="text-caption text-muted-foreground">A held takeaway is paid as it is; start a new order to add items.</p>}
+                {!bill && cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
                 {cart.map((l, i) => (
                     <div key={i} className="flex flex-col gap-1.5">
                         <div className="flex items-center gap-3">
@@ -171,16 +202,15 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay }
             {row('Total', formatRupiah(q.total), true)}
             {!shiftOpen && <NoShift />}
             <div className="flex gap-2.5">
-                {takeaway ? (
+                {bill && cart.length === 0 ? (
+                    <Button size="lg" className="flex-1" disabled={!shiftOpen} onClick={() => onPay(bill.id)}>{takeaway ? `Pay now · ${formatRupiah(q.total)}` : 'Pay bill'} <ArrowRightIcon /></Button>
+                ) : takeaway ? (
                     <>
                         <Button variant="secondary" size="lg" disabled={!canSend} onClick={() => send()}><PauseIcon /> Hold</Button>
                         <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send(true)}>Pay now · {formatRupiah(q.total)} <ArrowRightIcon /></Button>
                     </>
                 ) : (
-                    <>
-                        <Button variant="secondary" size="lg" disabled={!canSend} onClick={() => send(true)}>Pay</Button>
-                        <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send()}>Send to kitchen</Button>
-                    </>
+                    <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send()}>Send to kitchen</Button>
                 )}
             </div>
         </aside>

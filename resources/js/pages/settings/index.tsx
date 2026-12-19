@@ -30,6 +30,7 @@ type S = {
     outlet_instagram?: string;
     logo_url?: string | null;
     mark_url?: string | null;
+    qris_url?: string | null;
     tax_rate?: number;
     rounding?: number;
     service_rate?: number;
@@ -44,7 +45,7 @@ type S = {
     paper_width?: number;
     receipt_footer?: string;
 } & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
-type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
+type Key = Exclude<keyof S, 'logo_url' | 'mark_url' | 'qris_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
 
 /** Saved 0 shows empty with a 0 placeholder; empty is sent as 0. */
 const RATES = ['service_rate'] as string[];
@@ -57,6 +58,7 @@ const SECTIONS = [
     { id: 'general', title: 'General', hint: 'Name, logo, address, hours', sub: 'How the outlet appears in the app, on receipts and on the table QR tents.', outlet: true },
     { id: 'banner', title: 'Dashboard banner', hint: 'Carousel slides', sub: '', outlet: 'banner' },
     { id: 'printer', title: 'Printer & receipt', hint: 'Thermal printer, receipt layout', sub: 'Thermal printer at the cashier and what the receipt shows. The preview updates as you change options.', outlet: false },
+    { id: 'payment', title: 'Payment', hint: 'QRIS', sub: 'How guests can pay besides cash.', outlet: true },
     { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },
     { id: 'kitchen', title: 'Kitchen', hint: 'Late order alert', sub: 'When an order counts as late on the Kitchen Display.', outlet: true },
     { id: 'queue', title: 'Queue display', hint: 'TV link', sub: 'The link the pickup TV opens.', outlet: true },
@@ -77,7 +79,7 @@ const SAMPLE: ReceiptData = {
 };
 
 /** One logo slot of Settings > General: preview, words and a Replace button that picks a file (sent with Save changes). */
-function LogoCard({ field, title, hint, src, fallback, tile, error, onPick }: { field: string; title: string; hint: string; src?: string | null; fallback: React.ReactNode; tile?: boolean; error?: string; onPick: (f: File, url: string) => void }) {
+function LogoCard({ field, title, hint, src, fallback, tile, error, onPick, onRemove }: { onRemove?: () => void; field: string; title: string; hint: string; src?: string | null; fallback: React.ReactNode; tile?: boolean; error?: string; onPick: (f: File, url: string) => void }) {
     const input = useRef<HTMLInputElement>(null);
 
     return (
@@ -103,6 +105,11 @@ function LogoCard({ field, title, hint, src, fallback, tile, error, onPick }: { 
                 <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
                     <UploadIcon /> Replace
                 </Button>
+                {onRemove && src && (
+                    <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
+                        Remove
+                    </Button>
+                )}
                 {error && (
                     <span role="alert" className="text-caption text-destructive">
                         {error}
@@ -127,10 +134,10 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
     const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet === 'banner' ? can.banner : s.outlet ? can.outlet : can.printer));
     // ?section=notifications deep-links a section (the bell's "Notification settings").
     const [active, setActive] = useState(() => sections.find((s) => s.id === new URLSearchParams(window.location.search).get('section'))?.id ?? sections[0].id);
-    const { logo_url, mark_url, queue_display_token, ...values } = settings;
+    const { logo_url, mark_url, qris_url, queue_display_token, ...values } = settings;
     // Only the fields this user may edit come from the server, so only those are sent back.
-    const form = useForm<Record<string, string | number | boolean | number[] | File | null>>({ ...values, ...(Object.fromEntries(RATES.filter((k) => k in values).map((k) => [k, blankZero(values[k as 'tax_rate'])]))), logo: null, mark_logo: null, _method: 'put' } as Record<string, string | number | boolean | number[] | File | null>);
-    const [previews, setPreviews] = useState<{ logo?: string; mark_logo?: string }>({});
+    const form = useForm<Record<string, string | number | boolean | number[] | File | null>>({ ...values, ...(Object.fromEntries(RATES.filter((k) => k in values).map((k) => [k, blankZero(values[k as 'tax_rate'])]))), logo: null, mark_logo: null, ...(qris_url !== undefined && { qris_image: null, remove_qris: false }), _method: 'put' } as Record<string, string | number | boolean | number[] | File | null>);
+    const [previews, setPreviews] = useState<{ logo?: string; mark_logo?: string; qris_image?: string }>({});
     const section = sections.find((s) => s.id === active);
     const text = (key: Key, label: string, props: React.ComponentProps<typeof Input> = {}) => (
         <Input label={label} value={String(form.data[key] ?? '')} onChange={(e) => form.setData(key, e.target.value)} error={form.errors[key]} {...props} />
@@ -206,7 +213,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                 forceFormData: true,
                                 preserveScroll: true,
                                 onSuccess: () => {
-                                    form.setData((d) => ({ ...d, logo: null, mark_logo: null }));
+                                    form.setData((d) => ({ ...d, logo: null, mark_logo: null, ...('qris_image' in d && { qris_image: null, remove_qris: false }) }));
                                     setPreviews({});
                                 },
                             });
@@ -327,6 +334,28 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                 </Group>
                             </>
                         )}
+                        {active === 'payment' && (
+                            <Group title="QRIS">
+                                <LogoCard
+                                    field="qris_image"
+                                    title="QRIS image"
+                                    hint="The shop's QRIS code. Cashiers show it to the guest. PNG or JPG, up to 2 MB."
+                                    src={previews.qris_image ?? (form.data.remove_qris ? null : qris_url)}
+                                    fallback={<span className="text-caption text-muted-foreground">No image</span>}
+                                    error={form.errors.qris_image}
+                                    onPick={(f, url) => {
+                                        form.setData((d) => ({ ...d, qris_image: f, remove_qris: false }));
+                                        setPreviews((p) => ({ ...p, qris_image: url }));
+                                    }}
+                                    onRemove={() => {
+                                        form.setData((d) => ({ ...d, qris_image: null, remove_qris: true }));
+                                        setPreviews(({ qris_image: _, ...p }) => p);
+                                    }}
+                                />
+                                <p className="text-caption text-muted-foreground">Saving an image turns QRIS on at the till; removing it turns QRIS off.</p>
+                            </Group>
+                        )}
+
                         {active === 'tax' && (
                             <Group title="Tax and service">
                                 <div className="flex max-w-xl flex-col gap-4">

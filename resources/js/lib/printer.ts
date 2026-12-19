@@ -68,7 +68,8 @@ export function sendToPrinter(commands: string): Promise<void> {
 }
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : 'QZ Tray did not answer');
-const commandsOf = (p: ReceiptProps) => receiptCommands({ outlet: p.outlet, paperWidth: p.paper_width, footer: p.footer, receipt: p.receipt, options: p.options });
+const kickOf = (p: ReceiptProps, drawer: boolean) => (drawer && p.receipt.method !== 'QRIS' ? DRAWER : ''); // QRIS: nothing to put in the drawer
+const commandsOf = (p: ReceiptProps) => receiptCommands({ outlet: p.outlet, paperWidth: p.paper_width, footer: p.footer, receipt: p.receipt, options: p.options, method: p.receipt.method });
 
 /** The browser's print dialog, once the receipt's QR image is there: it is made after the first render. Without a QR at once; at the latest after 2 seconds. */
 async function printPage(): Promise<void> {
@@ -85,7 +86,8 @@ export async function printReceipt(props: ReceiptProps, { paper = true, drawer =
     if (printerPrefs().connection === 'browser') return paper ? printPage() : undefined;
     if (!paper && !drawer) return;
     try {
-        await sendToPrinter((drawer ? DRAWER : '') + (paper ? commandsOf(props) : ''));
+        const commands = kickOf(props, drawer) + (paper ? commandsOf(props) : '');
+        if (commands) await sendToPrinter(commands);
     } catch (e) {
         toast.error(`Direct printing failed: ${reason(e)}`);
         if (paper) await printPage();
@@ -94,7 +96,6 @@ export async function printReceipt(props: ReceiptProps, { paper = true, drawer =
 
 /**
  * Right after a payment that stays on the POS (takeaway, split): drawer and receipt through QZ Tray. Browser print needs the receipt page, so it does nothing here.
- * shortcut: every payment is cash today, so the drawer always opens; check the method when QRIS or debit goes live.
  */
 export async function printAfterPayment(paymentId: number): Promise<void> {
     const { connection, autoPrint, drawer } = printerPrefs();
@@ -102,7 +103,8 @@ export async function printAfterPayment(paymentId: number): Promise<void> {
     try {
         const res = await fetch(`/payments/${paymentId}/receipt`, { headers: headers(), cache: 'no-store' });
         if (!res.ok) throw new Error('The receipt could not be loaded');
-        await sendToPrinter((drawer ? DRAWER : '') + (autoPrint ? commandsOf(await res.json()) : ''));
+        const props: ReceiptProps = await res.json();
+        await sendToPrinter(kickOf(props, drawer) + (autoPrint ? commandsOf(props) : ''));
     } catch (e) {
         toast.error(`Direct printing failed: ${reason(e)}. Use Print receipt instead.`);
     }

@@ -55,6 +55,14 @@ function sharePay(Order $o, int $parts = 3, array $over = [])
     return test()->actingAs(test()->kasir)->postJson("/bills/{$o->bill_id}/shares", ['idempotency_key' => (string) Str::uuid(), 'parts' => $parts, 'received' => 500000, ...$over]);
 }
 
+/** A bill split equally before equal splits were retired (set up directly: the API no longer starts one). */
+function legacyEqual(Order $o, int $parts, int $total = 162800): Order
+{
+    $o->bill->forceFill(['split_mode' => 'equal', 'split_parts' => $parts, 'split_total' => $total])->save();
+
+    return $o;
+}
+
 it('pays lines per guest: each guest a normal payment, the bill closes with the last guest', function () {
     $o = splitOrder();
     [$b1, $b2, $o1, $o2, $c] = $o->lines;
@@ -80,7 +88,7 @@ it('refuses a guest paying twice, a bad guest number, discounts, a plain payment
     guestPay($o, 4, [$b2->id])->assertStatus(422)->assertJsonValidationErrors('guest');
     guestPay($o, 2, [$b2->id], 3, ['bill_discount' => ['type' => 'percent', 'value' => 10]])->assertStatus(422)->assertJsonValidationErrors('discount');
     payPlain($o, [$b2->id])->assertStatus(422)->assertJsonValidationErrors('bill');
-    sharePay($o)->assertStatus(422)->assertJsonValidationErrors('bill'); // split by item: no equal shares
+    sharePay($o)->assertStatus(422)->assertJsonValidationErrors(['bill' => 'Split by item instead.']); // split by item: no equal shares
     expect(Payment::count())->toBe(1);
 
     $t = splitOrder('takeaway');
@@ -93,8 +101,15 @@ function payPlain(Order $o, array $ids)
     return test()->actingAs(test()->kasir)->postJson("/bills/{$o->bill_id}/payments", ['idempotency_key' => (string) Str::uuid(), 'line_ids' => $ids, 'line_discounts' => [], 'bill_discount' => null, 'received' => 500000]);
 }
 
-it('splits equally: total ÷ guests in whole rupiah, the remainder on the last guest, one bill total', function () {
+it('refuses to start an equal split: split by item instead', function () {
     $o = splitOrder();
+
+    sharePay($o)->assertStatus(422)->assertJsonValidationErrors(['bill' => 'Split by item instead.']);
+    expect(Payment::count())->toBe(0)->and($o->bill->fresh()->split_mode)->toBeNull();
+});
+
+it('still finishes a bill split equally before: total ÷ guests in whole rupiah, the remainder on the last guest, one bill total', function () {
+    $o = legacyEqual(splitOrder(), 3);
 
     sharePay($o)->assertRedirect()->assertInertiaFlash('split_paid.closed', false);
     sharePay($o)->assertRedirect();
@@ -114,7 +129,7 @@ it('splits equally: total ÷ guests in whole rupiah, the remainder on the last g
 });
 
 it('never takes more than the balance: a retry returns the same share, a guest or a share beyond the split is refused', function () {
-    $o = splitOrder();
+    $o = legacyEqual(splitOrder(), 2);
     $key = (string) Str::uuid();
 
     sharePay($o, 2, ['idempotency_key' => $key])->assertRedirect();
@@ -128,17 +143,17 @@ it('never takes more than the balance: a retry returns the same share, a guest o
 });
 
 it('rejects a share when the cash is short, there is no shift, or the bill is not dine-in', function () {
-    $o = splitOrder();
+    $o = legacyEqual(splitOrder(), 3);
     sharePay($o, 3, ['received' => 54265])->assertStatus(422)->assertJsonValidationErrors('received');
     sharePay($o, 11)->assertStatus(422)->assertJsonValidationErrors('parts');
     sharePay($o, 1)->assertStatus(422)->assertJsonValidationErrors('parts');
-    expect(Payment::count())->toBe(0)->and($o->bill->fresh()->split_mode)->toBeNull();
+    expect(Payment::count())->toBe(0);
     ShiftService::close($this->shift, $this->kasir, 0, null);
     sharePay($o)->assertStatus(422)->assertJsonValidationErrors('shift');
 });
 
 it('lets two cashiers race for the last share: the second one is refused and nothing is overpaid', function () {
-    $o = splitOrder();
+    $o = legacyEqual(splitOrder(), 2);
     $second = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
     PaymentService::payShare($o->bill, 2, 500000, (string) Str::uuid(), $this->kasir);
 
@@ -165,6 +180,7 @@ it('recalculates the remaining guests when an unpaid line is voided after a gues
 it('blocks voids once an equal split has started (the bill total is locked)', function () {
     $o = splitOrder();
     OrderService::voidLines($o, [$o->lines[4]->id], 'Before the split', $this->kasir); // fine before the first share
+    legacyEqual($o, 2, 132000); // 120.000 + 10% tax
     sharePay($o, 2)->assertRedirect();
 
     expect(fn () => OrderService::voidLines($o, [$o->lines[3]->id], 'Late', $this->kasir))->toThrow(ValidationException::class);
@@ -180,6 +196,7 @@ it('cannot refund a split payment: refunds are for paid takeaways only, the bill
 
 it('counts a split bill once in the shift cash, the sales report and the order history', function (string $mode) {
     $o = splitOrder();
+    $mode === 'equal' && legacyEqual($o, 3);
     $mode === 'guest'
         ? collect([[1, [0, 1]], [2, [2]], [3, [3, 4]]])->each(fn ($g) => PaymentService::pay($o->bill, collect($g[1])->map(fn ($i) => $o->lines[$i]->id)->all(), [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => $g[0], 'parts' => 3]))
         : collect(range(1, 3))->each(fn () => PaymentService::payShare($o->bill, 3, 500000, (string) Str::uuid(), $this->kasir));
@@ -197,12 +214,23 @@ it('counts a split bill once in the shift cash, the sales report and the order h
         ->where('tabs', ['all' => 1, 'completed' => 1, 'open' => 0, 'voided' => 0, 'refunded' => 0])->where('summary.orders', 1)->where('summary.gross', $total));
 })->with(['by guest' => 'guest', 'equally' => 'equal']);
 
+it('lets a guest of a split by item pay their share by QRIS: exactly the share, no change', function () {
+    App\Models\Setting::put('qris_image_path', 'qris/test.png');
+    DB::table('payment_methods')->where('name', 'QRIS')->update(['is_active' => true]);
+    $o = splitOrder();
+    [$b1, $b2] = $o->lines;
+
+    guestPay($o, 1, [$b1->id, $b2->id], over: ['method' => 'qris'])->assertRedirect()->assertInertiaFlash('split_paid.method', 'QRIS')->assertInertiaFlash('split_paid.change', 0);
+    expect(Payment::sole())->total->toBe(77000)->received->toBe(77000)->change->toBe(0)->guest_no->toBe(1)
+        ->and(DB::table('payment_methods')->where('id', Payment::sole()->payment_method_id)->value('name'))->toBe('QRIS');
+});
+
 it('shows an open split bill as open, with who has paid, until the last guest', function () {
     $o = splitOrder();
     guestPay($o, 1, [$o->lines[0]->id])->assertRedirect();
 
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn (Assert $p) => $p
-        ->where('open_bills.0.split', ['mode' => 'guest', 'parts' => 3, 'total' => null, 'paid' => [['payment_id' => Payment::sole()->id, 'guest' => 1, 'total' => 38500]]]));
+        ->where('open_bills.0.split', ['mode' => 'guest', 'parts' => 3, 'total' => null, 'paid' => [['payment_id' => Payment::sole()->id, 'guest' => 1, 'total' => 38500, 'method' => 'Cash']]]));
     $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p->where('tabs.open', 1)->where('tabs.completed', 0));
     expect(Bill::sole()->status)->toBe('open');
 });
@@ -213,7 +241,7 @@ it('prints a receipt per guest, and an equal share as one line', function () {
     $p = Payment::sole();
     $this->actingAs($this->kasir)->get("/payments/{$p->id}/receipt")->assertInertia(fn (Assert $r) => $r->where('receipt.guest_name', 'Tazrin · Guest 2/3')->where('receipt.lines.0.name', 'Iced Orange')->where('receipt.total', 27500));
 
-    $e = splitOrder();
+    $e = legacyEqual(splitOrder(), 2);
     sharePay($e, 2)->assertRedirect();
     $s = Payment::latest('id')->first();
     $this->actingAs($this->kasir)->get("/payments/{$s->id}/receipt")->assertInertia(fn (Assert $r) => $r->where('receipt.lines.0.name', 'Equal share 1 of 2')->where('receipt.total', $s->total));
@@ -225,24 +253,52 @@ function orderOn(Order $o, ?User $by = null): Order
     return OrderService::place(['type' => 'dine_in', 'table_id' => $o->bill->table_id, 'guest_name' => 'Late', 'lines' => [['menu_item_id' => test()->cupcake->id, 'qty' => 1, 'choice_ids' => []]]], $by, (string) Str::uuid());
 }
 
-it('refuses new orders on a table whose bill is being split (cashier and QR), in guest and equal mode', function (string $mode) {
+it('keeps a split by item open for new orders: guest A pays and leaves, the table orders more (unassigned), guest B pays the rest, the bill closes and the table is free', function () {
     $o = splitOrder();
-    $mode === 'guest' ? guestPay($o, 1, [$o->lines[0]->id])->assertRedirect() : sharePay($o, 2)->assertRedirect();
+    guestPay($o, 1, [$o->lines[0]->id, $o->lines[2]->id], 2)->assertRedirect()->assertInertiaFlash('split_paid.closed', false);
+
+    $late = orderOn($o, $this->kasir); // B's table orders more once the split has started
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn (Assert $p) => $p
+        ->where('open_bills.0.split.mode', 'guest')->where('open_bills.0.orders', fn ($os) => collect($os)->pluck('id')->contains($late->id)));
+    expect($late->bill_id)->toBe($o->bill_id)->and($late->lines[0]->payment_id)->toBeNull();
+
+    guestPay($o, 2, [$o->lines[1]->id, $o->lines[3]->id, $o->lines[4]->id, $late->lines[0]->id], 2)->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
+    expect($o->bill->fresh()->status)->toBe('paid')->and(Payment::count())->toBe(2)->and(OrderLine::whereNull('payment_id')->count())->toBe(0);
+    $table = $o->bill->table_id;
+    expect(Bill::where('table_id', $table)->where('status', 'open')->exists())->toBeFalse();
+});
+
+it('adds a guest after the split started when the later lines have nobody to pay them', function () {
+    $o = splitOrder();
+    guestPay($o, 1, [$o->lines[0]->id, $o->lines[1]->id, $o->lines[2]->id, $o->lines[3]->id], 2)->assertRedirect();
+    $late = orderOn($o, $this->kasir)->lines[0]; // guest 1 took four lines and left; the table orders one more
+
+    guestPay($o, 3, [$late->id], 3)->assertRedirect();
+    expect($o->bill->fresh()->split_parts)->toBe(3)->and($o->bill->fresh()->status)->toBe('open');
+    guestPay($o, 2, [$o->lines[4]->id], 2)->assertRedirect()->assertInertiaFlash('split_paid.closed', true);
+});
+
+it('refuses new orders on a table whose bill is split equally (legacy; cashier and QR)', function () {
+    $o = legacyEqual(splitOrder(), 2);
+    sharePay($o, 2)->assertRedirect();
 
     foreach ([$this->kasir, null] as $by) {
         expect(fn () => orderOn($o, $by))->toThrow(ValidationException::class, 'being split');
     }
     expect(Order::count())->toBe(1);
-})->with(['guest' => 'guest', 'equal' => 'equal']);
+});
 
-it('refuses to accept a waiting order onto a bill that is being split', function () {
+it('refuses to accept a waiting order onto a legacy equal split, and accepts one onto a split by item', function () {
     $o = splitOrder();
     $waiting = orderOn($o); // QR-less cashier order on an unsplit bill is pending; make one waiting by hand
     $waiting->forceFill(['status' => 'waiting', 'source' => 'qr', 'accepted_by' => null, 'accepted_at' => null])->save();
-    $o->bill->forceFill(['split_mode' => 'guest', 'split_parts' => 2])->save();
+    $o->bill->forceFill(['split_mode' => 'equal', 'split_parts' => 2, 'split_total' => 1])->save();
 
     expect(fn () => OrderService::accept($waiting, $this->kasir))->toThrow(ValidationException::class, 'being split');
     expect($waiting->fresh()->status)->toBe('waiting');
+
+    $o->bill->forceFill(['split_mode' => 'guest', 'split_total' => null])->save();
+    expect(OrderService::accept($waiting, $this->kasir)->status)->toBe('pending');
 });
 
 it('refuses to start a split while a QR order waits on the bill', function () {
@@ -250,7 +306,6 @@ it('refuses to start a split while a QR order waits on the bill', function () {
     orderOn($o)->forceFill(['status' => 'waiting', 'source' => 'qr', 'accepted_by' => null, 'accepted_at' => null])->save();
 
     guestPay($o, 1, [$o->lines[0]->id])->assertStatus(422)->assertJsonValidationErrors(['bill' => 'Accept or reject pending QR orders first.']);
-    sharePay($o)->assertStatus(422)->assertJsonValidationErrors(['bill' => 'Accept or reject pending QR orders first.']);
     expect(Payment::count())->toBe(0)->and($o->bill->fresh()->split_mode)->toBeNull();
 });
 
@@ -262,7 +317,7 @@ it('still takes orders on a table with no split', function () {
 });
 
 it('shows an order of an equally split bill with its own figures, not the last share', function () {
-    $o = splitOrder();
+    $o = legacyEqual(splitOrder(), 3);
     collect(range(1, 3))->each(fn () => PaymentService::payShare($o->bill, 3, 500000, (string) Str::uuid(), $this->kasir));
 
     $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p

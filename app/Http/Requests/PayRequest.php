@@ -26,7 +26,8 @@ class PayRequest extends FormRequest
             ...$discount('line_discounts.*.'),
             'bill_discount' => ['nullable', 'array'],
             ...$discount('bill_discount.'),
-            'received' => ['required', 'integer', 'min:0', 'max:'.ShiftService::MAX_CASH],
+            'method' => ['nullable', Rule::in(['cash', 'qris'])],
+            'received' => ['required_unless:method,qris', 'nullable', 'integer', 'min:0', 'max:'.ShiftService::MAX_CASH],
             'split' => ['nullable', 'array'], // pay as one guest of a split bill
             'split.parts' => ['required_with:split', 'integer', 'min:2', 'max:10'],
             'split.guest' => ['required_with:split', 'integer', 'min:1', 'max:10'],

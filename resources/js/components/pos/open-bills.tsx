@@ -9,14 +9,15 @@ import { VoidDialog } from '@/components/pos/void-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { lineRows } from '@/lib/bundles';
+import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { OpenBill, OrderCard, PaidTakeaway } from '@/types/pos';
 import { timeOf } from '@/types/pos';
 
-const STATUS: Record<OrderCard['status'], string> = { waiting: 'Waiting', pending: 'Pending', cooking: 'Cooking', ready: 'Ready', served: 'Served', picked_up: 'Picked up' };
+export const STATUS: Record<OrderCard['status'], string> = { waiting: 'Waiting', pending: 'Pending', cooking: 'Cooking', ready: 'Ready', served: 'Served', picked_up: 'Picked up' };
 
-/** Dine-in tables with accepted orders and takeaways waiting for payment; open one to see its orders, void lines or pay. Paid takeaways still in progress sit underneath. */
-export function OpenBills({ bills, takeaways, open, onOpenChange, onPay }: { bills: OpenBill[]; takeaways: PaidTakeaway[]; open: boolean; onOpenChange: (open: boolean) => void; onPay: (bill: OpenBill) => void }) {
+/** Dine-in tables with accepted orders and takeaways waiting for payment; tap one to load it into the Order Summary (to add items or pay); the chevron shows its orders to void lines. Paid takeaways still in progress sit underneath. */
+export function OpenBills({ bills, takeaways, open, onOpenChange, onLoad }: { bills: OpenBill[]; takeaways: PaidTakeaway[]; open: boolean; onOpenChange: (open: boolean) => void; onLoad: (bill: OpenBill) => void }) {
     const [expanded, setExpanded] = useState<number | null>(null);
     const [voiding, setVoiding] = useState<OrderCard | null>(null);
     const [query, setQuery] = useState('');
@@ -32,16 +33,22 @@ export function OpenBills({ bills, takeaways, open, onOpenChange, onPay }: { bil
             {bills.length > 0 && shown.length === 0 && <EmptyState title="No open bills match" />}
             {shown.map((b) => (
                 <div key={b.id} className="rounded-lg border bg-card">
-                    <div className="flex items-center gap-3 p-3.5">
-                        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-info-soft text-info">{b.type === 'takeaway' ? <BagIcon size={20} /> : <QrIcon size={20} />}</span>
-                        <button className="flex min-w-0 flex-1 flex-col gap-0.5 text-left" aria-expanded={expanded === b.id} onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
-                            <span className="flex items-center gap-2 text-body-strong">{b.table ?? 'Takeaway'} <Badge tone="info">{b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}</Badge><ChevronDownIcon className={cn('size-4 transition-transform', expanded === b.id && 'rotate-180')} /></span>
-                            <span className="text-caption text-muted-foreground">{b.guest_name} · {b.orders.length} {b.orders.length === 1 ? 'order' : 'orders'} · since {timeOf(b.opened_at)}</span>
+                    {/* The card loads the bill into the Order Summary; the chevron (laid over the card's corner, not inside its button) only shows its orders, to void lines. */}
+                    <div className="relative">
+                        <button className="flex w-full items-center gap-3 rounded-lg p-3.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`Open bill ${b.table ?? 'Takeaway'} ${b.guest_name}, ${b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}, ${formatRupiah(b.total)}`} onClick={() => onLoad(b)}>
+                            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-info-soft text-info">{b.type === 'takeaway' ? <BagIcon size={20} /> : <QrIcon size={20} />}</span>
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span className="flex items-center gap-2 text-body-strong">{b.table ?? 'Takeaway'} <Badge tone="info">{b.type === 'takeaway' ? 'Unpaid' : 'Open bill'}</Badge></span>
+                                <span className="text-caption text-muted-foreground">{b.guest_name} · {b.orders.length} {b.orders.length === 1 ? 'order' : 'orders'} · since {timeOf(b.opened_at)}</span>
+                            </span>
+                            <span className="flex flex-col items-end gap-1.5">
+                                <Money amount={b.total} className="text-[13px] font-semibold" />
+                                <span className="h-[26px]" />
+                            </span>
                         </button>
-                        <div className="flex flex-col items-end gap-1.5">
-                            <Money amount={b.total} className="text-[13px] font-semibold" />
-                            <Button size="sm" onClick={() => onPay(b)}>Pay</Button>
-                        </div>
+                        <Button variant="ghost" size="sm" className="absolute right-3.5 bottom-3.5" aria-label={`Orders on ${b.table ?? 'Takeaway'} ${b.guest_name}`} aria-expanded={expanded === b.id} onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
+                            <ChevronDownIcon className={cn('transition-transform motion-reduce:transition-none', expanded === b.id && 'rotate-180')} />
+                        </Button>
                     </div>
                     {expanded === b.id && (
                         <div className="flex flex-col gap-3 border-t p-3">

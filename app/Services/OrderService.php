@@ -40,6 +40,7 @@ class OrderService
             'table_id' => ['required_if:type,dine_in', 'prohibited_if:type,takeaway', 'nullable', 'integer'],
             'guest_name' => ['required', 'string', 'max:100'],
             'guest_phone' => ['nullable', 'string', 'max:30'],
+            'hold' => ['boolean'],
             'lines' => ['required_without:bundles', 'array', 'max:50'],
             'lines.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
@@ -71,7 +72,7 @@ class OrderService
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
 
                 // Lock order everywhere: table → open shift → ingredients (id order), so this never deadlocks with accept/void.
-                $bill = $data['type'] === 'dine_in' ? self::openBillFor($data) : self::newBill($data);
+                $bill = $data['type'] === 'dine_in' ? self::openBillFor($data, $by !== null) : self::newBill($data);
                 $by && ShiftService::assertOpen(); // a guest's QR order may wait; accepting it needs the shift
                 // Stock leaves now for a cashier dine-in, so it holds the rows; others only check.
                 $cashierDineIn ? self::holdStock($needs) : Availability::assertCovers($needs);
@@ -92,7 +93,10 @@ class OrderService
                     self::deduct($order);
                 }
                 OrderUpdated::send($order);
-                self::announce($order, $cashierDineIn ? 'cook' : 'qr');
+                // A QR order only waits (it joins the bill when accepted); a takeaway is an open bill only when the cashier holds it, not on Pay now.
+                $by || self::announce($order, 'qr');
+                $cashierDineIn && self::announce($order, 'cook');
+                ($cashierDineIn || ($by && ($data['hold'] ?? false))) && self::announce($order, 'bill');
 
                 return $order;
             });
@@ -123,13 +127,14 @@ class OrderService
             if ($order->status !== 'waiting') {
                 return $order;
             }
-            $bill->split_mode && throw ValidationException::withMessages(['order' => self::SPLIT_REFUSAL]);
+            $bill->split_mode === 'equal' && throw ValidationException::withMessages(['order' => self::SPLIT_REFUSAL]);
             ShiftService::assertOpen();
             $order->forceFill(['status' => 'pending', 'accepted_by' => $by->id, 'accepted_at' => now()])->save();
             // No stock check: an accept may push stock negative (race for the last portion); the kitchen is never blocked.
             self::deduct($order);
             OrderUpdated::send($order);
             self::announce($order, 'cook');
+            self::announce($order, 'bill');
 
             return $order;
         });
@@ -307,7 +312,14 @@ class OrderService
         $where = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway'.($bill->pickup_number ? " {$bill->pickup_number}" : '');
         $items = $order->lines->whereNull('voided_at')->sum('qty');
         $subject = ['subject' => "order:{$order->id}"];
+        // k = this order's place among the bill's orders on it, in the order they joined (a held takeaway is not on it yet, so it is its own first).
+        $k = $what === 'bill' ? $bill->orders()->whereIn('status', ['pending', 'cooking', 'ready', 'served', 'picked_up'])->where('id', '!=', $order->id)->count() + 1 : 0;
+        $guest = $bill->guest_name;
+        $table = $bill->type === 'dine_in' ? ($bill->diningTable?->name ?? 'Dine in') : 'Takeaway';
         match ($what) {
+            'bill' => $k <= 1
+                ? Notify::event('bill_opened', [...$subject, 'title' => "Open bill · $table · $guest", 'detail' => "$items items"], "order:{$order->id}:bill")
+                : Notify::event('bill_items_added', [...$subject, 'title' => "Items added · $table · $guest", 'detail' => "+$items items (order $k)"], "order:{$order->id}:bill"),
             'qr' => Notify::event('qr_order_waiting', [...$subject, 'title' => "New QR order · $where", 'detail' => "{$bill->guest_name} · $items items · just now",
                 'popup_actions' => [['label' => 'View', 'url' => '/pos?panel=incoming', 'variant' => 'ghost', 'can' => 'pos.order'], ['label' => 'Accept', 'url' => "/orders/{$order->id}/accept", 'method' => 'post', 'can' => 'pos.accept_qr']]],
                 "order:{$order->id}:qr"),
@@ -416,7 +428,7 @@ class OrderService
     }
 
     /** Locks the table row so two first orders for one table end on one bill. */
-    private static function openBillFor(array $data): Bill
+    private static function openBillFor(array $data, bool $cashier): Bill
     {
         $table = Table::lockForUpdate()->find($data['table_id']);
         if (! $table?->is_active) {
@@ -425,11 +437,14 @@ class OrderService
 
         // Locked so an order cannot land on a bill a payment is closing (that payment holds the bill row).
         $bill = Bill::where('table_id', $table->id)->where('status', 'open')->lockForUpdate()->first();
-        // A split fixes what the guests owe; nothing may join the bill until it is paid (new orders would strand it open or change an equal share).
-        $bill?->split_mode && throw ValidationException::withMessages(['table_id' => self::SPLIT_REFUSAL]);
+        // An equal split fixes what the guests owe, so nothing may join it; a split by item takes new lines (unassigned) until every line is paid.
+        $bill?->split_mode === 'equal' && throw ValidationException::withMessages(['table_id' => self::SPLIT_REFUSAL]);
 
+        // Paid early and not served yet: the same guest may order more, on a new bill. Only the cashier's order takes the guest over; a QR guest typed their own.
         if (! $bill) {
-            return self::newBill($data, $table);
+            $early = $cashier ? Bill::holdingTable()->where('table_id', $table->id)->first() : null;
+
+            return self::newBill($early ? [...$data, 'guest_name' => $early->guest_name, 'guest_phone' => $data['guest_phone'] ?? $early->guest_phone] : $data, $table);
         }
         // A phone given later still makes the bill's guest a customer. Only under the same name: a friend at the table may order with their own phone.
         if (! $bill->guest_phone && ($data['guest_phone'] ?? null) && mb_strtolower(trim($data['guest_name'])) === mb_strtolower(trim($bill->guest_name))) {

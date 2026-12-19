@@ -48,14 +48,17 @@ class PosController extends Controller
                 ])->values(),
             'ratings' => fn () => ItemRating::summary(), // one aggregate for every card
             'bundles' => fn () => Bundles::sellable('pos'),
+            'qris_url' => fn () => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
             'tables' => function () {
-                $open = Bill::where('status', 'open')->whereNotNull('table_id')->get(['table_id', 'guest_name', 'guest_phone'])->keyBy('table_id');
+                // An open bill wins over one paid early that is still waiting on the kitchen.
+                $open = Bill::holdingTable()->get(['table_id', 'status', 'guest_name', 'guest_phone'])->unique('table_id')->keyBy('table_id');
 
                 return Table::where('is_active', true)->orderBy('name')->get(['id', 'name', 'area'])->map(fn (Table $t) => $t->only('id', 'name', 'area') + [
                     'guest' => $open[$t->id]?->guest_name ?? null,
                     'phone' => Customers::visiblePhone($open[$t->id]?->guest_phone ?? null, request()->user()),
+                    'paid' => ($open[$t->id]?->status ?? null) === 'paid', // held by a bill paid early: a new order starts a new bill
                 ]);
             },
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
@@ -71,13 +74,14 @@ class PosController extends Controller
                     'id' => $b->id,
                     'type' => $b->type,
                     'table' => $b->diningTable?->name,
+                    'table_id' => $b->table_id,
                     'guest_name' => $b->guest_name,
                     'opened_at' => $b->opened_at->toIso8601String(),
                     'orders' => $orders = $b->orders->map($this->card(...)),
                     'total' => $orders->sum('total'),
                     // A split bill the cashier can resume: who has paid so far.
                     'split' => $b->split_mode ? ['mode' => $b->split_mode, 'parts' => $b->split_parts, 'total' => $b->split_total,
-                        'paid' => $b->payments->whereNull('refunded_at')->whereNotNull('guest_no')->map(fn (Payment $p) => ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total])->values()] : null,
+                        'paid' => $b->payments->whereNull('refunded_at')->whereNotNull('guest_no')->map(fn (Payment $p) => ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name')])->values()] : null,
                 ]),
             'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding')],
             // Today's paid takeaways still in the kitchen or at the counter; each links to its receipt (cancel lives there).
