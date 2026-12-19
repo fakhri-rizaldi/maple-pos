@@ -4,7 +4,10 @@ use App\Models\User;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\MenuItem;
+use App\Models\Ingredient;
+use App\Models\Opname;
 use App\Models\Order;
+use App\Services\OpnameService;
 use App\Models\Table;
 use App\Services\BusinessDay;
 use App\Services\Numbers;
@@ -59,5 +62,74 @@ it('fits the guest menu and order status on a phone', function () {
     // "My orders" (this phone's orders, before tax) replaced the table's bill.
     OrderService::accept(Order::first(), actingAsDemo('tazrin'));
     $page->assertSee('My orders')->assertSee('Your total')->assertSee('Rp 40.000')->assertDontSee("My table's bill")->screenshot(false, 'guest-my-orders-390x844')
+        ->assertNoJavaScriptErrors();
+});
+
+it('gives the Owner phone-sized touch targets on the report and stock screens', function () {
+    actingAsDemo('hendra');
+    // Visible buttons, tabs and link-buttons in the page content (not the sidebar) must be at least 40px tall.
+    $small = <<<'JS'
+(() => [...document.querySelectorAll('main button, main [role=tab], main a[class*=button]')]
+    .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true]') && !e.closest('table'); })
+    .filter(e => e.getBoundingClientRect().height < 39.5).map(e => e.textContent.trim().slice(0, 20) + ' ' + e.getAttribute('aria-label') + ' ' + Math.round(e.getBoundingClientRect().height)).join('|'))()
+JS;
+
+    $page = visit('/dashboard')->resize(375, 812);
+    foreach (['dashboard', 'reports/insights', 'reports/sales', 'orders', 'stock-history', 'reports/attendance', 'customers', 'stock-opname', 'goods-receipts'] as $path) {
+        $page->navigate("/$path")->assertScript(NO_SIDEWAYS_SCROLL)->assertScript($small, '')->screenshot(false, 'owner-'.str_replace('/', '-', $path).'-375');
+    }
+    $page->assertNoJavaScriptErrors();
+});
+
+it('lets the Owner review and approve a stock count on a phone', function () {
+    $counter = actingAsDemo('budi');
+    $ing = Ingredient::where('is_active', true)->orderBy('name')->firstOrFail();
+    $o = OpnameService::start($counter, 'Phone count', 'all', [$ing->id]);
+    OpnameService::saveCount($o, [$o->lines()->firstOrFail()->id => ['counted_qty' => $ing->stock_qty - 2, 'note' => null]], true);
+    actingAsDemo('hendra');
+
+    visit("/stock-opname/{$o->id}")->resize(375, 812)
+        ->assertSee('System')->assertSee('Counted')->assertSee('Difference')->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(b => b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight)([...document.querySelectorAll('button')].find(e => e.textContent.includes('Approve and post')).getBoundingClientRect())")
+        ->resize(360, 800)->assertScript("[...document.querySelectorAll('button')].filter(e => /Recount items|Approve and post/.test(e.textContent)).length === 2 && [...document.querySelectorAll('button')].filter(e => /Recount items|Approve and post/.test(e.textContent)).every(e => e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth && e.scrollWidth <= e.clientWidth)")
+        ->resize(375, 812)->assertScript("document.querySelector('ul [aria-label=\"Reason for {$ing->name}\"]').getBoundingClientRect().height >= 39.5")
+        ->click("ul [aria-label=\"Reason for {$ing->name}\"]")->click('internal:role=option[name="Counting error"s]')
+        ->click('Approve and post')->assertSee('Posted')->screenshot(false, 'opname-review-375')->assertNoJavaScriptErrors();
+
+    expect($o->fresh()->status)->toBe('posted');
+});
+
+it('shows goods receipts on a phone: list fits, posted lines as cards', function () {
+    actingAsDemo('hendra');
+    $supplier = App\Models\Supplier::create(['name' => 'Perusahaan Dagang Sumber Rejeki Makmur Sentosa Abadi Jaya', 'lead_time_days' => 1]);
+    $receipt = GoodsReceipt::where('status', 'posted')->firstOrFail();
+    $receipt->update(['supplier_id' => $supplier->id]);
+    $line = $receipt->lines()->with('ingredient')->firstOrFail();
+
+    visit('/goods-receipts')->resize(375, 812)->assertSee('Posted')->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(b => b.left >= 0 && b.right <= innerWidth)(document.querySelector('[aria-label=\"Filter by supplier\"]').getBoundingClientRect())")
+        ->assertScript("[...document.querySelectorAll('td')].filter(c => c.textContent.includes('Sumber Rejeki')).every(c => c.getBoundingClientRect().height > 56)")
+        ->assertScript("(b => b.right <= innerWidth)(document.querySelector('table').closest('.rounded-xl').getBoundingClientRect())")
+        ->assertNoJavaScriptErrors();
+
+    visit("/goods-receipts/{$receipt->id}")->resize(375, 812)->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(l => l && l.textContent.includes('{$line->ingredient->name}') && l.textContent.includes('Rp') && l.getBoundingClientRect().right <= innerWidth)(document.querySelector('ul[aria-label=\"Receipt lines\"] li'))")
+        ->assertNoJavaScriptErrors();
+});
+
+it('fits attendance, shift cards and dashboard hour labels on a phone', function () {
+    actingAsDemo('hendra');
+
+    visit('/reports/attendance')->resize(375, 812)->assertSee('Attendance')->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(p => p.getBoundingClientRect().height <= 3 * parseFloat(getComputedStyle(p).lineHeight) + 1)(document.querySelector('h1').parentElement.querySelector('p') ?? [...document.querySelectorAll('p')].find(e => e.textContent.includes('late = more than')))")
+        ->assertScript("[...document.querySelectorAll('[aria-label=\"Previous week\"],[aria-label=\"Next week\"]')].every(b => b.getBoundingClientRect().height >= 39.5)")
+        ->assertNoJavaScriptErrors();
+
+    visit('/shifts')->resize(375, 812)->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(l => l && l.textContent.includes('Difference') && l.getBoundingClientRect().right <= innerWidth)(document.querySelector('ul[aria-label=\"Shifts\"] li'))")
+        ->assertNoJavaScriptErrors();
+
+    visit('/dashboard')->resize(375, 812)->wait(1)->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(n => n >= 2 && n <= 7)(document.querySelectorAll('[role=img][aria-label=\"Sales by hour\"] svg text').length)")
         ->assertNoJavaScriptErrors();
 });

@@ -202,8 +202,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                                     <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
                                                     {canRemove && o.status === 'pending' && !x.locked && (
                                                         <>
-                                                            {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
-                                                            <Button variant="outline" size="sm" className="w-[26px] px-0" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
+                                                            {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-md:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
+                                                            <Button variant="outline" size="sm" className="w-[26px] px-0 max-md:w-10" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
                                                         </>
                                                     )}
                                                 </div>

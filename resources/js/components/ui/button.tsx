@@ -19,11 +19,11 @@ const buttonVariants = cva(
         inverse: "bg-inverse text-inverse-foreground hover:bg-neutral-800 active:bg-neutral-700",
       },
       size: {
-        sm: "h-[26px] gap-1.5 px-3 text-body-sm font-semibold [&_svg]:size-3",
-        md: "h-[38px] gap-2 px-6 [&_svg]:size-4",
+        sm: "h-[26px] max-md:min-h-10 gap-1.5 px-3 text-body-sm font-semibold [&_svg]:size-3",
+        md: "h-[38px] max-md:min-h-10 gap-2 px-6 [&_svg]:size-4",
         lg: "h-11 gap-2 px-6 [&_svg]:size-4",
         // Starter layouts (sidebar trigger, mobile menu) use a bare icon button.
-        icon: "size-9 [&_svg]:size-5",
+        icon: "size-9 max-md:size-10 [&_svg]:size-5",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

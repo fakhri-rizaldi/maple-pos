@@ -28,11 +28,26 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
     const shown = lines.filter((l) => tab === 'all' || l.difference !== 0);
     const [label, badge] = STATUS[opname.status];
     const when = opname.posted_at ?? opname.submitted_at;
+    // One select for the table row and the phone card, so both write the same form state.
+    const reasonSelect = (l: Line, className: string, size?: 'sm') => (
+        <Select value={form.data.reasons[l.id] ?? ''} onValueChange={(v) => form.setData('reasons', { ...form.data.reasons, [l.id]: v })}>
+            <SelectTrigger size={size} className={className} aria-label={`Reason for ${l.ingredient}`} aria-invalid={errors[`reasons.${l.id}`] ? true : undefined}>
+                <SelectValue placeholder="Pick a reason" />
+            </SelectTrigger>
+            <SelectContent>
+                {reasons.map((r) => (
+                    <SelectItem key={r} value={r}>
+                        {r}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
 
     return (
         <>
             <Head title={`${opname.number} · ${opname.title}`} />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className={`flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px ${pending ? 'max-md:pb-28' : ''}`}>
                 <div className="flex items-center gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <h1 className="text-h1 text-foreground">
@@ -44,14 +59,15 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                         </p>
                     </div>
                     {pending ? (
-                        <>
-                            <Button variant="outline" onClick={() => confirm(`Send ${opname.number} back to the counter for a recount?`) && router.post(`/stock-opname/${opname.id}/reject`)}>
-                                <LoaderIcon /> Recount items
+                        // Below md the actions are a fixed bottom bar; from md they flow into the header row as before.
+                        <div className="flex gap-3 max-md:gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:bg-card max-md:p-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:border-t max-md:border-border md:contents">
+                            <Button className="max-md:min-w-0 max-md:flex-1 max-md:px-3" variant="outline" onClick={() => confirm(`Send ${opname.number} back to the counter for a recount?`) && router.post(`/stock-opname/${opname.id}/reject`)}>
+                                <LoaderIcon className="max-md:hidden" /> Recount items
                             </Button>
-                            <Button loading={form.processing} onClick={() => form.post(`/stock-opname/${opname.id}/approve`, { preserveScroll: true })}>
-                                <CheckIcon /> Approve and post
+                            <Button className="max-md:min-w-0 max-md:flex-1 max-md:px-3" loading={form.processing} onClick={() => form.post(`/stock-opname/${opname.id}/approve`, { preserveScroll: true })}>
+                                <CheckIcon className="max-md:hidden" /> Approve and post
                             </Button>
-                        </>
+                        </div>
                     ) : (
                         <Badge tone={badge} size="md">
                             {label}
@@ -81,7 +97,25 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                         </p>
                     </div>
                     {Object.values(errors).length > 0 && <p className="text-body-sm text-destructive">{errors.opname ?? 'Pick a reason for every difference.'}</p>}
-                    <div className="overflow-hidden rounded-md border border-border">
+                    <ul className="flex flex-col gap-3 md:hidden" aria-label="Count lines">
+                        {shown.map((l) => (
+                            <li key={l.id} className="flex flex-col gap-2 rounded-md border border-border p-3">
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <span className="text-body-strong">{l.ingredient}</span>
+                                    {l.left_empty && <Badge tone="neutral">Left empty</Badge>}
+                                </div>
+                                <p className="text-body-sm text-subtle-foreground">
+                                    System {qty(l.system)} {l.unit} → Counted {l.counted === null ? '—' : `${qty(l.counted)} ${l.unit}`}
+                                </p>
+                                <p className={`text-body-strong ${l.difference === 0 ? 'text-subtle-foreground' : tone(l.difference)}`}>
+                                    Difference {l.difference === 0 ? '—' : `${signed(l.difference, qty)} ${l.unit} · ${signed(l.value, formatRupiah)}`}
+                                </p>
+                                {l.difference !== 0 && (pending ? reasonSelect(l, 'w-full') : <p className="text-body-sm">{l.reason ?? '—'}</p>)}
+                                {l.note && <p className="text-body-sm text-muted-foreground">{l.note}</p>}
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="overflow-hidden rounded-md border border-border max-md:hidden">
                         <Table style={minTableWidth(COLS, 160)} className="table-fixed border-separate border-spacing-0">
                             <colgroup>
                                 {COLS.map((w, k) => (
@@ -120,18 +154,7 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                                             {l.difference === 0 ? (
                                                 <span className="text-subtle-foreground">—</span>
                                             ) : pending ? (
-                                                <Select value={form.data.reasons[l.id] ?? ''} onValueChange={(v) => form.setData('reasons', { ...form.data.reasons, [l.id]: v })}>
-                                                    <SelectTrigger size="sm" className="w-auto max-w-[240px]" aria-label={`Reason for ${l.ingredient}`} aria-invalid={errors[`reasons.${l.id}`] ? true : undefined}>
-                                                        <SelectValue placeholder="Pick a reason" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {reasons.map((r) => (
-                                                            <SelectItem key={r} value={r}>
-                                                                {r}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
+                                                reasonSelect(l, 'w-auto max-w-[240px]', 'sm')
                                             ) : (
                                                 <span>{l.reason ?? '—'}</span>
                                             )}

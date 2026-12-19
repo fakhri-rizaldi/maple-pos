@@ -143,7 +143,7 @@ export default function GoodsReceipts({
                 </div>
 
                 <div className="flex flex-1 gap-4">
-                    <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
+                    <div className="flex min-w-0 flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
                         <div className="flex flex-wrap items-center gap-3">
                             <Tabs
                                 label="Status"
@@ -155,9 +155,9 @@ export default function GoodsReceipts({
                                     { value: "posted", label: `Posted ${receipts.length - drafts.length}` },
                                 ]}
                             />
-                            <div className="ml-auto">
+                            <div className="ml-auto max-md:w-full">
                                 <Select value={supplier} onValueChange={setSupplier}>
-                                    <SelectTrigger className="w-auto" aria-label="Filter by supplier">
+                                    <SelectTrigger className="w-auto max-md:w-full" aria-label="Filter by supplier">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>

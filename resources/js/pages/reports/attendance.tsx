@@ -145,7 +145,7 @@ function Kpi({ label, value, delta, note, helper }: { label: string; value: Reac
         <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-[18px] bg-card p-4 shadow-e1">
             <span className="text-body-sm text-subtle-foreground">{label}</span>
             <span className="text-h2 font-bold text-foreground">{value}</span>
-            <span className="flex items-center gap-1 whitespace-nowrap">
+            <span className="flex items-center gap-1 whitespace-nowrap max-md:flex-wrap max-md:whitespace-normal">
                 {delta}
                 <span className="text-caption text-muted-foreground">vs previous period{note && ` · ${note}`}</span>
             </span>
@@ -177,10 +177,10 @@ export default function Attendance(p: Props) {
         <>
             <Head title="Attendance" />
             <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
-                <div className="flex items-center gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <h1 className="text-h1 text-foreground">Attendance</h1>
-                        <p className="text-body text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 max-md:contents">
+                        <h1 className="text-h1 text-foreground max-md:flex-1">Attendance</h1>
+                        <p className="text-body text-muted-foreground max-md:order-last max-md:basis-full">
                             {p.period.title}
                             {p.period.in_progress && ' · in progress'} · late = more than {p.period.late_minutes} minutes after the scheduled start
                         </p>
