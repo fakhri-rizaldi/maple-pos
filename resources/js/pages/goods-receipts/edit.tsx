@@ -280,7 +280,28 @@ export default function GoodsReceiptEdit({
                 </div>
 
                 <div className="flex flex-1 flex-col gap-4 rounded-xl bg-card p-5 shadow-e1">
-                    <div className="overflow-x-auto rounded-md border border-border">
+                    {!draft && (
+                        <ul className="flex flex-col gap-3 md:hidden" aria-label="Receipt lines">
+                            {form.data.lines.map((l, n) => {
+                                const ingredient = ingredients.find((i) => String(i.id) === l.ingredient_id);
+                                const unit = ingredient?.purchase_units.find((u) => String(u.id) === l.purchase_unit_id);
+                                const p = lines[n];
+                                return (
+                                    <li key={n} className="flex flex-col gap-1 rounded-md border border-border p-3">
+                                        <div className="flex items-baseline justify-between gap-2">
+                                            <span className="text-body-strong">{ingredient?.name ?? "—"}</span>
+                                            <Money amount={Math.round(Number(l.qty || 0) * Number(l.price || 0))} className="text-body-strong" />
+                                        </div>
+                                        <p className="text-body-sm text-subtle-foreground">
+                                            {num(Number(l.qty))} {unit && ingredient ? `${unit.name} · ${num(unit.contains_qty)} ${ingredient.unit}` : ""} × <Money amount={Number(l.price)} />
+                                        </p>
+                                        {p?.base_qty != null && <p className="text-body-sm text-success">+{num(p.base_qty)} {p.unit}</p>}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                    <div className={cn("overflow-x-auto rounded-md border border-border", !draft && "max-md:hidden")}>
                         <Table style={minTableWidth(widths, 160)} className="table-fixed border-separate border-spacing-0">
                             <colgroup>
                                 {widths.map((w, n) => (

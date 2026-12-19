@@ -97,3 +97,21 @@ it('lets the Owner review and approve a stock count on a phone', function () {
 
     expect($o->fresh()->status)->toBe('posted');
 });
+
+it('shows goods receipts on a phone: list fits, posted lines as cards', function () {
+    actingAsDemo('hendra');
+    $supplier = App\Models\Supplier::create(['name' => 'Perusahaan Dagang Sumber Rejeki Makmur Sentosa Abadi Jaya', 'lead_time_days' => 1]);
+    $receipt = GoodsReceipt::where('status', 'posted')->firstOrFail();
+    $receipt->update(['supplier_id' => $supplier->id]);
+    $line = $receipt->lines()->with('ingredient')->firstOrFail();
+
+    visit('/goods-receipts')->resize(375, 812)->assertSee('Posted')->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(b => b.left >= 0 && b.right <= innerWidth)(document.querySelector('[aria-label=\"Filter by supplier\"]').getBoundingClientRect())")
+        ->assertScript("[...document.querySelectorAll('td')].filter(c => c.textContent.includes('Sumber Rejeki')).every(c => c.getBoundingClientRect().height > 56)")
+        ->assertScript("(b => b.right <= innerWidth)(document.querySelector('table').closest('.rounded-xl').getBoundingClientRect())")
+        ->assertNoJavaScriptErrors();
+
+    visit("/goods-receipts/{$receipt->id}")->resize(375, 812)->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("(l => l && l.textContent.includes('{$line->ingredient->name}') && l.textContent.includes('Rp') && l.getBoundingClientRect().right <= innerWidth)(document.querySelector('ul[aria-label=\"Receipt lines\"] li'))")
+        ->assertNoJavaScriptErrors();
+});
