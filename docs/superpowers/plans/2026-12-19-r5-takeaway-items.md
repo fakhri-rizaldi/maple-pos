@@ -93,3 +93,15 @@ User decisions 2026-12-19 (mentor's concern: a table bill shown to guests reads 
 - Hand-over of takeaway packages before payment is an outlet SOP, not a feature (user decision).
 - Tests: guest card tap adds one line (qty 1) and a sold-out card adds none; guest marks a line Takeaway → stored flag + service excludes it; "My orders" shows only this phone's orders (a second phone's order at the same table is not listed) and no "My table's bill" button exists; POS bill mode shows "Order 2 · Andi · … · QR" for a QR order.
 - Commit `feat(guest): whole-card add, takeaway from the phone, my orders, ordered-by`.
+
+### Task 6: Pending lines editable in bill mode + menu card hover (reviewed)
+User decision 2026-12-19.
+
+**Files:** `app/Services/OrderService.php` (`voidLines` :189-, line lock :204 — reuse), `app/Http/Controllers/OrderController.php` (void route already `orders/{order}/void`, `can:pos.void_before_kitchen`), `resources/js/components/pos/order-summary.tsx` (bill-mode Already ordered rows), `resources/js/components/pos/menu-grid.tsx`, `resources/js/pages/guest/menu.tsx` (cards); tests feature + browser.
+
+- Bill mode, rows whose order is **pending** (accepted, kitchen not started) and line not paid/voided: a **−** button (reduce qty by 1) and a **remove** icon button (`aria-label="Remove {name}"`). Both go through the existing void-before-kitchen path (partial qty supported if the service supports it; otherwise add a `qty` to void one unit — keep stock restore exact). Reason defaults to "Guest changed mind" without a dialog. Bundles: remove the whole bundle only (no −).
+- Rows that are cooking/ready/served or paid: no −/remove (existing Void flow with approval stays in the drawer).
+- **Race safety (user concern):** the server re-checks status inside the existing row lock; if the order is no longer pending → 422 "The kitchen just started this item. Ask for a void instead." The UI changes only after the server succeeds (no optimistic removal) and shows that message as a toast. A repeated remove of an already-voided line is a no-op (stock restored once). OrderUpdated broadcasts so the KDS updates.
+- **Hover animation** on menu cards (POS menu-grid and guest QR menu): `hover:-translate-y-0.5 hover:shadow-e2 transition-[transform,box-shadow] duration-150 motion-reduce:transition-none motion-reduce:hover:translate-y-0`; none on sold-out/closed cards.
+- Tests: remove a pending line → voided, stock restored, KDS payload without it; − on qty 2 → qty 1 (or one unit voided) and stock restored for one; status flipped to cooking right before remove → 422 with the message and stock unchanged; double remove → stock restored once; cooking row shows no −/remove; browser: hover keeps layout (fidelity unchanged).
+- Commit `feat(pos): edit pending items in bill mode; menu card hover`.
