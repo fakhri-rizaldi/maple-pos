@@ -189,7 +189,7 @@ function RangePicker({ filters, today }: { filters: Props['filters']; today: str
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className="flex h-[38px] items-center gap-2 rounded-full border border-border bg-card px-3 text-body whitespace-nowrap text-foreground outline-none hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-expanded:border-maple-300 aria-expanded:bg-card aria-expanded:shadow-[inset_0_0_0_1px_var(--color-maple-300)]"
+                className="flex h-[38px] max-md:min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-body whitespace-nowrap text-foreground outline-none hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-expanded:border-maple-300 aria-expanded:bg-card aria-expanded:shadow-[inset_0_0_0_1px_var(--color-maple-300)]"
             >
                 <CalendarDIcon size={16} aria-hidden="true" />
                 {full(filters.from)} – {full(filters.to)}

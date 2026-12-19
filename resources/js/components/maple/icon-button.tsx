@@ -14,8 +14,8 @@ const iconButtonVariants = cva(
                 ghost: 'text-foreground hover:bg-accent active:bg-accent',
             },
             size: {
-                sm: 'size-6 [&_svg]:size-4',
-                md: 'size-9 [&_svg]:size-5',
+                sm: 'size-6 max-md:size-10 [&_svg]:size-4',
+                md: 'size-9 max-md:size-10 [&_svg]:size-5',
                 lg: 'size-12 [&_svg]:size-6',
             },
         },

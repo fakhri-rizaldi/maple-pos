@@ -129,7 +129,7 @@ function Panel({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonElement 
             <div role="tablist" aria-label="Show" className="flex gap-1 px-4 pb-2">
                 {([['all', 'All'], ['unread', `Unread ${counts.unread}`], ['action', `Needs action ${counts.needs_action}`]] as const).map(([v, label]) => (
                     <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
-                        className={cn('h-7 rounded-full px-3.5 text-body-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/30', tab === v ? 'bg-card text-foreground shadow-e1' : 'text-muted-foreground hover:bg-neutral-100')}>
+                        className={cn('h-7 max-md:h-10 rounded-full px-3.5 text-body-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/30', tab === v ? 'bg-card text-foreground shadow-e1' : 'text-muted-foreground hover:bg-neutral-100')}>
                         {label}
                     </button>
                 ))}

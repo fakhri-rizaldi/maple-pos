@@ -4,7 +4,8 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-const listVariants = cva("inline-flex items-center", {
+// Below md a long row scrolls sideways; the right-edge fade hints at the hidden tabs.
+const listVariants = cva("inline-flex items-center max-md:max-w-full max-md:overflow-x-auto max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]", {
   variants: {
     variant: {
       pill: "w-fit gap-2",
@@ -19,8 +20,8 @@ const triggerVariants = cva(
   {
     variants: {
       variant: {
-        pill: "h-8 rounded-full px-4 text-button text-subtle-foreground hover:bg-accent hover:text-accent-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-glow",
-        segmented: "h-7 rounded-full px-3.5 text-body-sm font-medium hover:bg-neutral-100 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-e1",
+        pill: "h-8 max-md:h-10 rounded-full px-4 text-button text-subtle-foreground hover:bg-accent hover:text-accent-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-glow",
+        segmented: "h-7 max-md:h-10 rounded-full px-3.5 text-body-sm font-medium hover:bg-neutral-100 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-e1",
         underline: "flex-col text-body-strong hover:text-foreground data-[state=active]:text-link after:block after:h-0.5 after:w-full after:rounded-full after:bg-transparent data-[state=active]:after:bg-primary",
       },
     },
@@ -56,7 +57,7 @@ function Tabs({
       value={value}
       defaultValue={value === undefined ? (defaultValue ?? items[0]?.value) : undefined}
       onValueChange={onValueChange}
-      className={cn("flex flex-col gap-4", className)}
+      className={cn("flex flex-col gap-4 max-md:max-w-full max-md:min-w-0", className)}
     >
       <TabsPrimitive.List aria-label={label} className={listVariants({ variant })}>
         {items.map((item) => (
