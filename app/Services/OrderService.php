@@ -273,24 +273,32 @@ class OrderService
     {
         $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
         $part = $units !== null && $units < $lines->first()->qty ? $lines->first() : null; // voidLines allows $units on one plain line only
-        $share = $part ? $units / $part->qty : 1;
 
-        // Reverse exactly what each line's sale moved (none while waiting) less what earlier part voids returned, in ingredient-id order to avoid deadlocks.
-        // A part void returns its share of what is still out and references the line it came from, so a later void of the rest nets to the exact total.
+        // A split line's copies (split_from_id) share the sale stock moved on their root. Per root, a void returns
+        // (what the group still holds out) × (units voided) / (units of the group not yet voided, paid or not): paid units keep
+        // their share out, and the group's last void returns exactly what is left. In ingredient-id order to avoid deadlocks.
+        $root = fn (OrderLine $l) => $l->split_from_id ?? $l->id;
+        $roots = $lines->map($root)->unique()->values();
+        $group = OrderLine::whereIn('id', $roots)->orWhereIn('split_from_id', $roots)->get();
         $moves = StockMovement::whereIn('type', ['sale', 'return_void'])->where('reference_type', (new OrderLine)->getMorphClass())
-            ->whereIn('reference_id', $lines->modelKeys())->orderBy('ingredient_id')->get();
+            ->whereIn('reference_id', $group->modelKeys())->orderBy('ingredient_id')->get();
         $ingredients = Ingredient::whereKey($moves->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-        foreach ($moves->where('type', 'sale') as $sale) {
-            $line = $lines->find($sale->reference_id);
-            $what = ($part ? $units : $line->qty)." × {$line->name}";
-            $out = -$moves->where('reference_id', $line->id)->where('ingredient_id', $sale->ingredient_id)->sum('qty_change');
-            $beforeKitchen
-                ? StockLedger::move($ingredients[$sale->ingredient_id], $out * $share, 'return_void', $line, "Return (void) · {$what}", $sale->unit_cost)
-                : StockLedger::move($ingredients[$sale->ingredient_id], 0, 'waste_void', $line, "Waste (void) · {$what}", $sale->unit_cost);
+        foreach ($roots as $r) {
+            $mine = $group->filter(fn (OrderLine $l) => $root($l) === $r)->modelKeys();
+            $at = $lines->first(fn (OrderLine $l) => $root($l) === $r);
+            $n = $part ? $units : $lines->filter(fn (OrderLine $l) => $root($l) === $r)->sum('qty');
+            $holding = $group->whereIn('id', $mine)->whereNull('voided_at')->sum('qty');
+            $what = "{$n} × {$at->name}";
+            foreach ($moves->whereIn('reference_id', $mine)->groupBy('ingredient_id') as $id => $ms) {
+                $sale = $ms->firstWhere('type', 'sale') ?? $ms->first();
+                $beforeKitchen
+                    ? StockLedger::move($ingredients[$id], -$ms->sum('qty_change') * $n / $holding, 'return_void', $at, "Return (void) · {$what}", $sale->unit_cost)
+                    : StockLedger::move($ingredients[$id], 0, 'waste_void', $at, "Waste (void) · {$what}", $sale->unit_cost);
+            }
         }
         if ($part) {
             // The voided units move to a copy of the line, as a split payment moves the units it pays (PaymentService::takeUnits).
-            $copy = $part->replicate()->forceFill(['qty' => $units]);
+            $copy = $part->replicate()->forceFill(['qty' => $units, 'split_from_id' => $root($part)]);
             $copy->save();
             $part->forceFill(['qty' => $part->qty - $units])->save();
             $lines = $lines->make([$copy]);

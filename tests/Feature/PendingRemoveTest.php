@@ -88,3 +88,29 @@ it('needs pos.void_before_kitchen', function () {
     $this->actingAs($this->dapur)->post("/orders/{$order->id}/void", ['line_ids' => [$order->lines[0]->id], 'reason' => 'Guest changed mind', 'before_kitchen' => true])->assertForbidden();
     expect($order->lines[0]->fresh()->voided_at)->toBeNull();
 });
+
+it('keeps the paid units\' stock out when the unpaid rest of a part-paid line is taken off', function () {
+    $order = pendingOrder(3); // 4.5 out
+    $line = $order->lines[0];
+    $payOne = fn () => \App\Services\PaymentService::pay($order->bill, [$line->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]);
+    $payOne();
+    $paid = OrderLine::whereNotNull('payment_id')->sole();
+    expect($paid)->qty->toBe(1)->split_from_id->toBe($line->id)->and($line->fresh()->qty)->toBe(2);
+
+    removePending($order, $line, 1)->assertSessionHasNoErrors();
+    expect($this->bun->fresh()->stock_qty)->toBe(47.0); // exactly one unit back
+
+    removePending($order, $line)->assertSessionHasNoErrors();
+    expect($this->bun->fresh()->stock_qty)->toBe(48.5) // the rest back; the paid unit's 1.5 stays out
+        ->and($paid->fresh()->voided_at)->toBeNull()
+        ->and(OrderLine::whereNotNull('voided_at')->pluck('split_from_id')->all())->toBe([$line->id, null]);
+});
+
+it('returns exactly two units when the unpaid rest of three goes at once', function () {
+    $order = pendingOrder(3);
+    $line = $order->lines[0];
+    \App\Services\PaymentService::pay($order->bill, [$line->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]);
+
+    removePending($order, $line)->assertSessionHasNoErrors();
+    expect($this->bun->fresh()->stock_qty)->toBe(48.5);
+});

@@ -10,7 +10,7 @@ class OrderLine extends Model
 {
     protected $guarded = ['*'];
 
-    protected $casts = ['qty' => 'int', 'unit_price' => 'int', 'bundle_units' => 'int', 'takeaway' => 'bool', 'options' => 'array', 'choice_ids' => 'array', 'voided_at' => 'datetime'];
+    protected $casts = ['qty' => 'int', 'split_from_id' => 'int', 'unit_price' => 'int', 'bundle_units' => 'int', 'takeaway' => 'bool', 'options' => 'array', 'choice_ids' => 'array', 'voided_at' => 'datetime'];
 
     public function order(): BelongsTo
     {

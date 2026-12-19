@@ -201,7 +201,7 @@ class PaymentService
 
     /**
      * Where a guest pays only some units of a line, move those units to a copy of the line and pay the copy; quantities and amounts add up to the original.
-     * Stock was taken when the order was accepted, so nothing moves here. Caller holds the bill, order and line locks.
+     * Stock was taken when the order was accepted, so nothing moves here: the copy points at its root line. Caller holds the bill, order and line locks.
      *
      * @param  \Illuminate\Support\Collection<int, OrderLine>  $paying
      * @param  array<int, int>  $units
@@ -221,7 +221,7 @@ class PaymentService
             if ($n === $l->qty) {
                 return $l;
             }
-            $part = $l->replicate()->forceFill(['qty' => $n]);
+            $part = $l->replicate()->forceFill(['qty' => $n, 'split_from_id' => $l->split_from_id ?? $l->id]); // its share of the sale stock stays on the root (OrderService::voidLocked)
             $part->save();
             $l->forceFill(['qty' => $l->qty - $n])->save();
 
