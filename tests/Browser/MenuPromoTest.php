@@ -94,6 +94,9 @@ it('previews a split guest\'s promo share as the server charges it', function ()
         ->click('internal:role=switch[name="Split bill"i]')
         ->click('internal:role=button[name="Assign Iced Tea (1 of 3) to Guest 1"s]')
         ->click('internal:role=button[name="Pay Guest 1"s]')->assertSee('Rp '.number_format($due, 0, ',', '.'))
+        ->assertSee('Promo discounts')->assertSee('−Rp 2.400')
+        // The recap rows (gross item, promo, service, tax, rounding) add up to what the guest pays.
+        ->assertScript("(() => { const n = (t) => (t.includes('−') ? -1 : 1) * Number(t.replace(/\\D/g, '')); const box = [...document.querySelectorAll('[role=dialog] div')].find((d) => d.textContent.startsWith('Guest 1 pays') && d.classList.contains('bg-secondary')); const rows = [...box.querySelectorAll(':scope > div.justify-between')]; return rows.reduce((s, r) => s + n(r.lastElementChild.textContent), 0) === {$due}; })()")
         ->click('Exact')->click('button:has-text("Confirm")')->assertSee('Paid · Cash')->assertNoJavaScriptErrors();
 
     expect(Payment::sole()->total)->toBe($due)->and(Bill::count())->toBe(1);

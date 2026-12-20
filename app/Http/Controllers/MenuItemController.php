@@ -45,6 +45,7 @@ class MenuItemController extends Controller
         // shortcut: the per-item part (shared ingredient cycles via perPortion) still costs a few queries per item; fine for a menu of tens, batch when it grows.
         $monthly = $sold = null;
         $canCosts = $canItems && $request->user()->can('costs.manage');
+        $seesCost = $canBundles || $request->user()->can('costs.manage'); // catalog cost feeds the bundle margin
         $canCosts && [$monthly, $sold] = [CostBreakdown::monthly(), CostBreakdown::sold()];
         $breakdowns = $canCosts ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m, $monthly, $sold)]) : null;
 
@@ -54,7 +55,7 @@ class MenuItemController extends Controller
             'bundles' => $canBundles ? Bundles::listing() : null,
             'discounts' => $canItems ? MenuDiscountController::listing() : null,
             // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
-            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => $m->recipeLines->isEmpty() ? null : $m->portionCost()]) : [],
+            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ! $seesCost || $m->recipeLines->isEmpty() ? null : $m->portionCost()]) : [],
             'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced, $ratings, $comments) {
                 $cost = $m->portionCost();
 

@@ -199,13 +199,14 @@ class SalesReportController extends Controller
             ->map($this->ranked(...))->all();
     }
 
-    /** Promo discounts given on sold lines (a split line's parts add up), biggest first; empty when no promo ran. */
+    /** Promo discounts per promo, same lines as the "Promo discounts" row (payments created in the window, refunded ones included: the refund shows once in Refunds). Biggest first. */
     private function promos(array $w): array
     {
-        return $this->soldLines($w)->join('menu_discounts', 'menu_discounts.id', '=', 'order_lines.menu_discount_id')
+        return DB::table('order_lines')->join('payments', 'payments.id', '=', 'order_lines.payment_id')->join('menu_discounts', 'menu_discounts.id', '=', 'order_lines.menu_discount_id')
+            ->where('payments.created_at', '>=', $w[0])->where('payments.created_at', '<', $w[1])
             ->groupBy('menu_discounts.id', 'menu_discounts.name')->orderByRaw('sum(order_lines.discount_amount) desc, menu_discounts.id')
-            ->selectRaw('menu_discounts.name, sum(order_lines.qty) as qty, sum(order_lines.discount_amount) as discount')->get()
-            ->map(fn ($p) => ['name' => $p->name, 'qty' => (int) $p->qty, 'discount' => (int) $p->discount])->all();
+            ->selectRaw('menu_discounts.id, menu_discounts.name, sum(order_lines.qty) as qty, sum(order_lines.discount_amount) as discount')->get()
+            ->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'qty' => (int) $p->qty, 'discount' => (int) $p->discount])->all();
     }
 
     /** Top 5 menu items from the order lines of paid orders. */

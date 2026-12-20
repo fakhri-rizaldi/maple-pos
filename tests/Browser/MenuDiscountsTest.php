@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\MenuDiscount;
+use App\Models\MenuItem;
 use Database\Seeders\DemoSeeder;
 
 beforeEach(function () {
@@ -12,7 +13,7 @@ it('adds a discount in the Menu List and shows it as a row', function () {
     $page = visit('/menu')->resize(1440, 960)->click('role=tab[name=/Discounts/]')->assertSee('No discounts yet')
         ->click('button:has-text("Add discount")')
         ->fill('internal:label="Name"s', 'Happy hour')->fill('internal:label="Value"s', '20')
-        ->click('internal:label="Iced Orange"i')->assertSee('1 items selected')
+        ->click('internal:label="Iced Orange"i')->assertSee('1 item selected')
         ->click('[aria-label="Saturday"]')->click('[aria-label="Sunday"]')
         ->click('[aria-label="Hours"]')->click('internal:role=option[name="From – to"s]')
         ->fill('internal:label="From"s', '14:00')->fill('internal:label="To"s', '17:00')
@@ -31,4 +32,20 @@ it('stays tappable on a tablet', function () {
     $page->assertScript("[...document.querySelectorAll('[role=dialog] input:not([type=checkbox]), [role=dialog] [role=combobox], [role=dialog] [role=radio], [role=dialog] button[type=submit], [role=dialog] button[aria-pressed]')].every((e) => e.getBoundingClientRect().height >= 40)")
         ->assertScript("[...document.querySelectorAll('[role=dialog] [role=checkbox], [role=dialog] [role=switch]')].every((e) => e.closest('label, div').getBoundingClientRect().height >= 40)")
         ->assertNoJavaScriptErrors();
+});
+
+it('edits and saves a promo whose item was archived later, and confirms before deleting', function () {
+    $orange = MenuItem::firstWhere('name', 'Iced Orange');
+    $d = MenuDiscount::create(['name' => 'Juice day', 'type' => 'percent', 'value' => 10, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+    $d->items()->attach([$orange->id, MenuItem::firstWhere('name', 'French Fries')->id]);
+    $orange->update(['archived_at' => now()]);
+
+    visit('/menu')->resize(1440, 960)->click('role=tab[name=/Discounts/]')->click('[aria-label="Edit Juice day"]')
+        ->assertSee('Iced Orange')->assertSee('· archived')->assertSee('1 item selected')
+        ->click('[role=dialog] button[type=submit]')->assertSee('Discount saved')
+        ->click('[aria-label="Edit Juice day"]')->click('button:has-text("Delete discount")')
+        ->assertSee('If it is on past orders it is switched off instead.')->click('button:has-text("Cancel")')
+        ->assertNoJavaScriptErrors();
+
+    expect($d->fresh()->items->pluck('name')->all())->toBe(['French Fries'])->and(MenuDiscount::count())->toBe(1);
 });

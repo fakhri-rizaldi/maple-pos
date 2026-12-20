@@ -6,6 +6,7 @@ import { ScheduleFields } from '@/components/menu/schedule-fields';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { SearchBar } from '@/components/maple/search-bar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -36,12 +37,17 @@ export function DiscountForm({ discount, catalog, categories, onClose }: { disco
     const [category, setCategory] = useState('all');
     const [query, setQuery] = useState('');
     const [busy, setBusy] = useState(false);
+    const [confirming, setConfirming] = useState(false);
+    // A promo can still list an item archived later: show it so it can be unticked, and never send it (the server only accepts live items).
+    const live = new Set(catalog.filter((i) => !i.archived).map((i) => i.id));
+    const stale = catalog.filter((i) => i.archived && data.menu_item_ids.includes(i.id));
+    const liveCount = data.menu_item_ids.filter((id) => live.has(id)).length;
     const shown = catalog.filter((i) => !i.archived && (category === 'all' || String(i.menu_category_id) === category) && i.name.toLowerCase().includes(query.trim().toLowerCase()));
     const toggle = (id: number, on: boolean) => setData('menu_item_ids', on ? [...data.menu_item_ids, id] : data.menu_item_ids.filter((x) => x !== id));
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        form.transform(({ all_day, ...d }) => ({ ...d, starts_at: all_day ? null : d.starts_at, ends_at: all_day ? null : d.ends_at }));
+        form.transform(({ all_day, ...d }) => ({ ...d, menu_item_ids: d.menu_item_ids.filter((id) => live.has(id)), starts_at: all_day ? null : d.starts_at, ends_at: all_day ? null : d.ends_at }));
         (discount ? form.put : form.post)(discount ? `/menu-discounts/${discount.id}` : '/menu-discounts', { preserveScroll: true, onSuccess: onClose });
     };
 
@@ -78,9 +84,17 @@ export function DiscountForm({ discount, catalog, categories, onClose }: { disco
                             </label>
                         </li>
                     ))}
-                    {shown.length === 0 && <li className="py-3 text-body-sm text-muted-foreground">No items match</li>}
+                    {stale.map((i) => (
+                        <li key={i.id} className="border-t border-border first:border-t-0">
+                            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 py-1.5 text-body select-none">
+                                <Checkbox checked onCheckedChange={(v) => toggle(i.id, v === true)} />
+                                <span>{i.name}<span className="text-destructive"> · archived</span></span>
+                            </label>
+                        </li>
+                    ))}
+                    {shown.length === 0 && stale.length === 0 && <li className="py-3 text-body-sm text-muted-foreground">No items match</li>}
                 </ul>
-                <span className="text-caption text-muted-foreground">{data.menu_item_ids.length} items selected</span>
+                <span className="text-caption text-muted-foreground">{liveCount} {liveCount === 1 ? 'item' : 'items'} selected</span>
                 {err.menu_item_ids && <span role="alert" className="text-caption text-destructive">{err.menu_item_ids}</span>}
 
                 <ScheduleFields data={data} setData={setData} err={err} />
@@ -89,7 +103,7 @@ export function DiscountForm({ discount, catalog, categories, onClose }: { disco
                 <div className="sticky -bottom-7 z-10 -mx-7 mt-auto -mb-7 flex flex-wrap items-center gap-2.5 bg-card px-7 py-7 pt-3.5">
                     {discount && (
                         <Button type="button" variant="ghost" loading={busy}
-                            onClick={() => router.delete(`/menu-discounts/${discount.id}`, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}>
+                            onClick={() => setConfirming(true)}>
                             <TrashIcon /> Delete discount
                         </Button>
                     )}
@@ -97,6 +111,23 @@ export function DiscountForm({ discount, catalog, categories, onClose }: { disco
                     <Button type="submit" loading={form.processing}><CheckIcon /> Save</Button>
                 </div>
             </form>
+            {discount && confirming && (
+                <Dialog open onOpenChange={(o) => !o && setConfirming(false)}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Delete {discount.name}?</DialogTitle>
+                            <DialogDescription>Delete this discount? If it is on past orders it is switched off instead.</DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
+                            <Button type="button" variant="destructive" loading={busy}
+                                onClick={() => router.delete(`/menu-discounts/${discount.id}`, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}>
+                                Delete discount
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
         </PosSheet>
     );
 }

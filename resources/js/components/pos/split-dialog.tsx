@@ -59,7 +59,8 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const quoteOf = (us: Unit[]) => {
         const units = new Map<OrderCardLine, number>();
         us.forEach((u) => units.set(u.line, (units.get(u.line) ?? 0) + 1));
-        return quote([...units.entries()].map(([l, n]) => ({ amount: l.unit_price * n, discount: Math.floor((l.discount_amount * n) / l.qty), takeaway: l.takeaway ?? false })), null, rates);
+        const parts = [...units.entries()].map(([l, n]) => ({ amount: l.unit_price * n, discount: Math.floor((l.discount_amount * n) / l.qty), takeaway: l.takeaway ?? false }));
+        return { ...quote(parts, null, rates), promo: parts.reduce((n, p) => n + p.discount, 0) };
     };
     const guests = Array.from({ length: parts }, (_, i) => i + 1);
 
@@ -155,6 +156,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                         {q ? (
                             <>
                                 {mine.map((u) => <Row key={`${u.line.id}-${u.i}`} label={<>{u.line.name} ({nth(u)}){u.line.bundle_name && <span className="block text-caption text-muted-foreground">{u.line.bundle_name}</span>}</>} amount={u.line.unit_price} />)}
+                                {q.promo > 0 && <Row label="Promo discounts" amount={-q.promo} signed />}
                                 {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} />}
                                 <Row label={`Tax ${rates.tax}%`} amount={q.tax} />
                                 {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed />}

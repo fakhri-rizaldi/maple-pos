@@ -26,7 +26,7 @@ type Props = {
     chart: Point[];
     top_items: { qty: Item[]; revenue: Item[] };
     bundles: Item[];
-    promos: { name: string; qty: number; discount: number }[];
+    promos: { id: number; name: string; qty: number; discount: number }[];
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -437,7 +437,7 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                                 </thead>
                                 <tbody>
                                     {promos.map((p) => (
-                                        <tr key={p.name} className="border-t border-border"><td className="py-2">{p.name}</td><td className="py-2 text-right">{p.qty}</td><td className="py-2 text-right">{formatRupiah(p.discount)}</td></tr>
+                                        <tr key={p.id} className="border-t border-border"><td className="py-2">{p.name}</td><td className="py-2 text-right">{p.qty}</td><td className="py-2 text-right">{formatRupiah(p.discount)}</td></tr>
                                     ))}
                                 </tbody>
                             </table>
