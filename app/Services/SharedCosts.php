@@ -75,9 +75,20 @@ class SharedCosts
     /** Portions of these menu items (null: all menus) on live orders in [from, to): not voided, not refunded; bundle components and split lines count as stored. */
     public static function portions(?iterable $menuIds, $from, $to): int
     {
-        return (int) DB::table('order_lines as l')->join('orders as o', 'o.id', '=', 'l.order_id')->leftJoin('payments as p', 'p.id', '=', 'l.payment_id')
+        return (int) self::soldQuery($menuIds, $from, $to)->sum('l.qty');
+    }
+
+    /** The same portions grouped by menu item: [menu_item_id => qty]. */
+    public static function portionsByMenu($from, $to): array
+    {
+        return self::soldQuery(null, $from, $to)->groupBy('l.menu_item_id')->selectRaw('l.menu_item_id, sum(l.qty) as qty')->pluck('qty', 'menu_item_id')->map(fn ($v) => (int) $v)->all();
+    }
+
+    private static function soldQuery(?iterable $menuIds, $from, $to)
+    {
+        return DB::table('order_lines as l')->join('orders as o', 'o.id', '=', 'l.order_id')->leftJoin('payments as p', 'p.id', '=', 'l.payment_id')
             ->when($menuIds !== null, fn ($q) => $q->whereIn('l.menu_item_id', collect($menuIds)))->whereNull('l.voided_at')->whereNull('p.refunded_at')->whereIn('o.status', self::LIVE)
-            ->where('o.created_at', '>=', $from)->where('o.created_at', '<', $to)->sum('l.qty');
+            ->where('o.created_at', '>=', $from)->where('o.created_at', '<', $to);
     }
 
     /** Average cost per portion over the last three cycles that sold something. */

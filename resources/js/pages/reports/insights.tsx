@@ -45,6 +45,7 @@ type Props = {
         accuracy_pct: number | null;
     } | null;
     refresh: { state: 'idle' | 'queued' | 'running' | 'failed'; slow: boolean; can: boolean };
+    profit: { from: string; to: string; net_sales: number; hpp: number; operating: number; net_profit: number; break_even_portions: number | null; portions: number } | null;
     schedule: string;
     can: { schedule: boolean; receive: boolean };
 };
@@ -156,7 +157,7 @@ function StaffRow({ block }: { block: Block }) {
     );
 }
 
-export default function Insights({ today, run, overview, ingredients, refresh, schedule, can }: Props) {
+export default function Insights({ today, run, overview, ingredients, refresh, profit, schedule, can }: Props) {
     const busy = refresh.state === 'queued' || refresh.state === 'running';
     const [sending, setSending] = useState(false);
     const { start, stop } = usePoll(3000, { only: ['run', 'overview', 'refresh'] }, { autoStart: false });
@@ -175,6 +176,17 @@ export default function Insights({ today, run, overview, ingredients, refresh, s
         </Button>
     );
     const runningOut = ingredients && <RunningOut rows={ingredients} today={today} canReceive={can.receive} />;
+    const profitPanel = profit && (
+        <Card title="Monthly profit" aside={<span className="text-caption text-muted-foreground">{dayMonth(profit.from)} to {dayMonth(profit.to)}</span>}>
+            <dl className="grid grid-cols-2 gap-4 md:grid-cols-5">
+                <Stat label="Net sales" value={jt(profit.net_sales)} helper="Before tax and service" />
+                <Stat label="HPP" value={jt(profit.hpp)} helper={`${profit.portions} portions sold`} />
+                <Stat label="Operating costs" value={jt(profit.operating)} helper="Prorated by days" />
+                <Stat label="Net profit" value={jt(profit.net_profit)} helper="After HPP and operating costs" />
+                <Stat label="Break-even" value={profit.break_even_portions === null ? '—' : `${profit.break_even_portions} portions`} helper="To cover operating costs" />
+            </dl>
+        </Card>
+    );
     const made = run && `${longDate(run.at.slice(0, 10))} ${run.at.slice(11)}`;
     // Nothing at all to draw yet: one clear message instead of four empty cards.
     const blank = !run || !overview || (run.missing && run.heatmap.missing);
@@ -273,6 +285,7 @@ export default function Insights({ today, run, overview, ingredients, refresh, s
                         </div>
 
                         {runningOut}
+                        {profitPanel}
 
                         <div className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-5 xl:grid-cols-[minmax(0,1fr)_360px]">
                             <Card title={`Busy hours · average orders per hour${run.heatmap.weeks > 0 ? `, last ${run.heatmap.weeks} ${run.heatmap.weeks === 1 ? 'week' : 'weeks'}` : ''}`} aside={!run.heatmap.missing && <HeatLegend levels={run.heatmap.levels} />}>
@@ -302,6 +315,7 @@ export default function Insights({ today, run, overview, ingredients, refresh, s
                 )}
                 {/* Needs stock, not sales history, so it also shows before the first forecast. */}
                 {blank && runningOut}
+                {blank && profitPanel}
 
                 <p className="flex items-center gap-2 text-caption text-muted-foreground">
                     <InfoIcon size={14} className="shrink-0" aria-hidden="true" />
