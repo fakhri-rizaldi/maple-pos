@@ -36,11 +36,19 @@ it('blocks payment above 100%', function () {
         ->assertSee('Max 100%')->assertDisabled('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
 });
 
-it('one toggle sets the mode of every field and switching clears them all', function () {
+it('one toggle converts every field instead of clearing it, and switching back restores the typed value', function () {
     discountDialog()->fill(LINE, '5000')->assertValue(LINE, '5.000')->fill(BILL, '2000')
-        ->click(PERCENT)->assertValue(LINE, '')->assertValue(BILL, '')
-        ->fill(LINE, '10')->assertSee('Rp 45.000')->fill(BILL, '10')->assertSeeIn('main, body', '−Rp 4.500') // bill % reads as % too: 10% of Rp 45.000
-        ->click(TYPE.' [role=radio]:has-text("Rp")')->assertValue(LINE, '')->assertValue(BILL, '')->assertNoJavaScriptErrors();
+        ->click(PERCENT)->assertValue(LINE, '10')->assertValue(BILL, '4.44') // 5.000 of 50.000; 2.000 of 45.000
+        ->click(TYPE.' [role=radio]:has-text("Rp")')->assertValue(LINE, '5.000')->assertValue(BILL, '2.000')->assertNoJavaScriptErrors();
+});
+
+it('shows a percent discount in rupiah after the toggle and records the percent that was typed', function () {
+    discountDialog()->click(PERCENT)->fill(LINE, '10')->assertSee('Rp 45.000')
+        ->click(TYPE.' [role=radio]:has-text("Rp")')->assertValue(LINE, '5.000')
+        ->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
+
+    $line = OrderLine::firstOrFail();
+    expect($line->discount_type)->toBe('percent')->and($line->discount_value)->toBe(10)->and($line->discount_amount)->toBe(5_000);
 });
 
 it('records percent line and bill discounts', function () {

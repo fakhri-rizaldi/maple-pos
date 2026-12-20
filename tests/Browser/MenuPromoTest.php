@@ -12,6 +12,7 @@ use App\Services\OrderService;
 use App\Services\ShiftService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -121,3 +122,61 @@ it('picks up a promo that starts after the POS page loaded, in the card and in a
         ->assertScript("document.querySelector('aside[aria-label=\"Order summary\"]').textContent.includes('Rp 9.600')")
         ->assertNoJavaScriptErrors();
 });
+
+/** Opens the payment dialog of T4's open bill as the cashier. */
+function promoPay(int $width = 1280)
+{
+    return visit('/pos')->resize($width, 900)->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')
+        ->click('internal:role=button[name="Pay bill"s]')->click('Take payment');
+}
+
+const PROMO_LINE = '[aria-label="Discount for Iced Tea"]';
+const PROMO_TYPE = '[aria-label="Discount type"] [role=radio]';
+
+function promoOrder(MenuItem $item, int $qty = 1): void
+{
+    OrderService::place(['type' => 'dine_in', 'table_id' => test()->t4->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => $item->id, 'qty' => $qty, 'choice_ids' => []]]], test()->tazrin, (string) Str::uuid());
+}
+
+it('quotes the stored promo in the payment dialog: the shown total is the total charged', function () {
+    promoOrder(promoted('Iced Tea', 12_000, 'percent', 20), 3);
+    $due = BillMath::quote([['amount' => 36_000, 'discount' => 7_200]], null, 0, 10, 0, 100)['total'];
+
+    promoPay()->assertValue(PROMO_LINE, '7.200')->click(PROMO_TYPE.':has-text("%")')->assertValue(PROMO_LINE, '20')->click(PROMO_TYPE.':has-text("Rp")')->assertSee('Promo · Happy hour')->assertSee('Pay Rp '.number_format($due, 0, ',', '.'))
+        ->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
+
+    expect(Payment::sole()->total)->toBe($due)->and(OrderLine::sole()->menu_discount_id)->not->toBeNull();
+});
+
+it('converts an Rp promo to % and back without drifting, and pays the stored rupiah', function () {
+    promoOrder(promoted('Iced Tea', 14_000, 'amount', 3_000));
+
+    promoPay()->assertValue(PROMO_LINE, '3.000')
+        ->click(PROMO_TYPE.':has-text("%")')->assertValue(PROMO_LINE, '21.43')
+        ->click(PROMO_TYPE.':has-text("Rp")')->assertValue(PROMO_LINE, '3.000')
+        ->click(PROMO_TYPE.':has-text("%")')->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
+
+    $line = OrderLine::sole();
+    expect([$line->discount_type, $line->discount_value, $line->discount_amount])->toBe(['amount', 3_000, 3_000])->and($line->menu_discount_id)->not->toBeNull();
+});
+
+it('turns a cleared promo field into no discount', function () {
+    promoOrder(promoted('Iced Tea', 12_000, 'percent', 20));
+
+    promoPay()->fill(PROMO_LINE, '')->assertDontSee('Promo · Happy hour')->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
+
+    $line = OrderLine::sole();
+    expect($line->discount_amount)->toBe(0)->and($line->menu_discount_id)->toBeNull();
+});
+
+it('shows a cashier without the discount permission the promo as a locked row and lets them pay', function (int $width) {
+    Role::findByName('Kasir')->revokePermissionTo('pos.discount');
+    promoOrder(promoted('Iced Tea', 12_000, 'percent', 20), 2); // 24.000 less 4.800
+    $due = BillMath::quote([['amount' => 24_000, 'discount' => 4_800]], null, 0, 10, 0, 100)['total'];
+
+    promoPay($width)->assertSee('Promo discounts')->assertSee('−Rp 4.800')->assertMissing(PROMO_LINE)->assertSee('Rp '.number_format($due, 0, ',', '.'))
+        ->click('Exact')->click('button:has-text("Confirm cash payment")')->assertMissing('button:has-text("Confirm cash payment")')->assertNoJavaScriptErrors();
+
+    expect(Payment::sole()->total)->toBe($due);
+})->with([1280, 800]);

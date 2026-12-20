@@ -10,12 +10,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Switch } from '@/components/ui/switch';
-import { formatRupiah, lineDiscount, parseDiscount, quote } from '@/lib/money';
+import { formatRupiah, lineDiscount, quote } from '@/lib/money';
 import { printAfterPayment, printKitchenTickets } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, Rates } from '@/types/pos';
 
 type Mode = 'amount' | 'percent';
+/** A discount field: its type and value; `edited` is false while it is still the stored promo (then the server keeps the stored rupiah). */
+type Field = { type: Mode; value: number; edited?: boolean } | null;
+
+/** What the field reads in the current Rp / % mode: the same discount converted, % with up to 2 decimals. */
+const show = (f: Field, mode: Mode, base: number, rupiah: number | null) =>
+    !f ? '' : f.type === mode ? String(f.value) : mode === 'amount' ? String(rupiah ?? '') : String(Math.round((f.value / base) * 10000) / 100);
 
 const HINT = 'Pick Rp or % in the Discount header. Max 100% or the price; nothing goes below Rp 0 (checked on screen and on the server).';
 
@@ -26,10 +32,8 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
     const canSplit = bill.type === 'dine_in' && lines.reduce((n, l) => n + l.qty, 0) > 1;
     const [mode, setMode] = useState<Mode>('amount'); // one Rp / % mode for every discount field
-    const [lineText, setLineText] = useState<Record<number, string>>({});
-    const [billDisc, setBillDisc] = useState('');
-    const asText = (t: string) => (mode === 'percent' && t ? `${t}%` : t); // the "10%" / "7000" string parseDiscount reads
-    const billText = asText(billDisc);
+    const [fields, setFields] = useState<Record<number, Field>>(() => Object.fromEntries(lines.map((l) => [l.id, l.promo && l.discount_type ? { type: l.discount_type, value: l.discount_value } : null])));
+    const [billField, setBillField] = useState<Field>(null);
     const [receivedText, setReceivedText] = useState('');
     const [method, setMethod] = useState<'cash' | 'qris' | null>('cash');
     const [paying, setPaying] = useState(false);
@@ -39,15 +43,16 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
 
     const rows = lines.map((l) => {
         const amount = l.qty * l.unit_price;
-        const text = asText(lineText[l.id] ?? '');
-        const d = text === '' || text === '0' ? null : parseDiscount(text);
-        const discount = text === '' || text === '0' ? 0 : d ? lineDiscount(amount, d) : null;
-        return { line: l, amount, d, discount };
+        const f = fields[l.id];
+        const discount = !f ? 0 : f.edited ? lineDiscount(amount, f) : l.discount_amount; // an untouched promo is the stored rupiah
+        return { line: l, amount, f, discount };
     });
     const paid = rows;
-    const billD = billText.trim() === '' || billText.trim() === '0' ? null : parseDiscount(billText);
+    const sub = rows.reduce((n, r) => n + r.amount - (r.discount ?? 0), 0);
+    const billD = billField;
     const q = quote(paid.map((r) => ({ amount: r.amount, discount: r.discount ?? 0, takeaway: r.line.takeaway ?? false })), billD, bill.type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
-    const billBad = (billText.trim() !== '' && billText.trim() !== '0' && !billD) || q.billDiscount === null;
+    const billBad = q.billDiscount === null;
+    const promoSum = rows.reduce((n, r) => n + (r.discount ?? 0), 0);
     const received = Number(receivedText || 0);
     const bad = rows.some((r) => r.discount === null) || billBad;
     const items = lines.reduce((n, l) => n + l.qty, 0);
@@ -65,8 +70,8 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
             {
                 idempotency_key: key.current,
                 line_ids: lines.map((l) => l.id),
-                line_discounts: paid.filter((r) => r.d).map((r) => ({ line_id: r.line.id, ...r.d })),
-                bill_discount: billD,
+                line_discounts: paid.map((r) => ({ line_id: r.line.id, type: r.f?.type ?? null, value: r.f?.value ?? 0 })), // untouched promos send their stored type/value
+                bill_discount: billD && { type: billD.type, value: billD.value },
                 received: qris ? q.total : received,
                 method,
             },
@@ -114,7 +119,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                         <div className="flex items-center gap-3 text-overline font-medium text-muted-foreground">
                             <span className="flex-1">Item</span><span className="flex w-[160px] items-center justify-between">Discount
                                 <SegmentedToggle size="sm" aria-label="Discount type" value={mode}
-                                    onValueChange={(m) => { if (m === mode) return; touch(); setMode(m); setLineText({}); setBillDisc(''); }}
+                                    onValueChange={(m) => { if (m !== mode) setMode(m); }} // display only: fields keep their stored type/value
                                     options={[{ value: 'amount', label: 'Rp' }, { value: 'percent', label: '%' }]} className="-my-2 [&>button]:px-2" /></span><span className="w-[100px] text-right">Total</span>
                         </div>
                         {rows.map((r) => (
@@ -122,9 +127,10 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                                 <div className="min-w-0 flex-1">
                                     <p className="text-body-strong">{r.line.name}</p>
                                     <p className="text-caption text-muted-foreground">{r.line.qty} × {formatRupiah(r.line.unit_price)}{r.line.bundle_name && ` · ${r.line.bundle_name}`}</p>
+                                    {r.line.promo && r.f && !r.f.edited && <p className="text-caption text-success">Promo · {r.line.promo}</p>}
                                 </div>
-                                <Cell aria-label={`Discount for ${r.line.name}`} value={lineText[r.line.id] ?? ''} mode={mode} error={r.discount === null}
-                                    onChange={(v) => { touch(); setLineText({ ...lineText, [r.line.id]: v }); }} />
+                                <Cell aria-label={`Discount for ${r.line.name}`} value={show(r.f, mode, r.amount, r.discount)} mode={mode} error={r.discount === null}
+                                    onChange={(v) => { touch(); setFields({ ...fields, [r.line.id]: v ? { type: mode, value: Number(v), edited: true } : null }); }} />
                                 <div className="flex w-[100px] flex-col items-end">
                                     <Money amount={r.amount - (r.discount ?? 0)} className="text-body-strong" />
                                     {!!r.discount && <s className="text-caption text-subtle-foreground">{formatRupiah(r.amount)}</s>}
@@ -138,7 +144,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                                 <p className="text-body-strong">Discount (whole bill)</p>
                                 <p className="text-caption text-muted-foreground">Applied after item discounts</p>
                             </div>
-                            <Cell aria-label="Discount for the whole bill" value={billDisc} mode={mode} error={billBad} onChange={(v) => { touch(); setBillDisc(v); }} />
+                            <Cell aria-label="Discount for the whole bill" value={show(billField, mode, sub, q.billDiscount)} mode={mode} error={billBad} onChange={(v) => { touch(); setBillField(v ? { type: mode, value: Number(v), edited: true } : null); }} />
                             <span className="w-[100px] text-right text-body-strong text-success tabular-nums">−{formatRupiah(q.billDiscount ?? 0)}</span>
                         </div>
                         <hr className="border-border" />
@@ -160,7 +166,8 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                                 <Money amount={r.amount} />
                             </div>
                         ))}
-                        <Row label="Subtotal" amount={q.subtotal} muted />
+                        <Row label="Subtotal" amount={q.subtotal + promoSum} muted />
+                        {promoSum > 0 && <Row label="Promo discounts" amount={-promoSum} signed muted />}
                         {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} muted />}
                         <Row label={`Tax ${rates.tax}%`} amount={q.tax} muted />
                         {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed muted />}
@@ -219,7 +226,7 @@ function Cell({ value, mode, onChange, error, 'aria-label': label }: { value: st
         <div className="flex w-[160px] shrink-0 flex-col gap-0.5">
             <div data-invalid={error || undefined}
                 className={cn('flex h-9 max-xl:h-10 items-center rounded-sm bg-card px-3 focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive', value ? 'border-2 border-primary' : 'border border-input')}>
-                <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} aria-invalid={error || undefined} aria-describedby={tooBig ? `${modeId} ${capId}` : modeId}
+                <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} onFocus={(e) => e.target.select()} aria-invalid={error || undefined} aria-describedby={tooBig ? `${modeId} ${capId}` : modeId}
                     onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
                     className={cn('min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle-foreground', value && 'text-body-strong')} />
                 <span id={modeId} className="sr-only">{mode === 'amount' ? 'in Rp' : 'in %'}</span>
