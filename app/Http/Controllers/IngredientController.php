@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ingredient;
+use App\Models\MenuItem;
 use App\Models\ParameterValue;
 use App\Models\PurchaseUnit;
 use App\Models\StockMovement;
@@ -34,7 +35,7 @@ class IngredientController extends Controller
         $liveUsers = Ingredient::liveRecipeUsersFor(Ingredient::pluck('id')->all());
 
         return Inertia::render('ingredients/index', [
-            'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier'])->orderBy('id')->get()->map(fn (Ingredient $i) => [
+            'ingredients' => Ingredient::with(['baseUnit', 'purchaseUnits', 'supplier', 'sharedMenuItems:id'])->orderBy('id')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
                 'archived' => $i->archived_at !== null,
                 // Tells the confirm dialog what Delete will do; destroy() decides the same way.
@@ -57,11 +58,15 @@ class IngredientController extends Controller
                 'effective_lead_time' => $i->effectiveLeadTime(),
                 'buy_every_days' => $i->buy_every_days,
                 'is_active' => $i->is_active,
+                'shared_batch_qty' => $i->shared_batch_qty,
+                'shared_menu_item_ids' => $i->sharedMenuItems->pluck('id'),
                 'purchase_units' => $i->purchaseUnits->map(fn (PurchaseUnit $p) => $p->only('id', 'name', 'contains_qty', 'last_price')),
             ]),
             'category_options' => ParameterValue::options('ingredient_category'),
             'units' => Unit::where('is_active', true)->orderBy('id')->get(['id', 'name', 'symbol', 'type', 'factor', 'is_base']),
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'lead_time_days']),
+            // Shared-by-cycle settings are Owner-only (costs.manage).
+            'menu_items' => auth()->user()->can('costs.manage') ? MenuItem::whereNull('archived_at')->orderBy('name')->get(['id', 'name']) : null,
         ]);
     }
 
@@ -145,6 +150,11 @@ class IngredientController extends Controller
             'lead_time_days' => ['nullable', 'integer', 'min:0', 'max:60'],
             'buy_every_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:90'],
             'is_active' => ['required', 'boolean'],
+            ...(($request->user()->can('costs.manage')) ? [
+                'shared_batch_qty' => ['nullable', 'numeric', 'gt:0', 'max:99999999'],
+                'shared_menu_item_ids' => ['nullable', 'array'],
+                'shared_menu_item_ids.*' => ['integer', Rule::exists('menu_items', 'id')->whereNull('archived_at')],
+            ] : []),
             'purchase_units' => ['present', 'array'],
             'purchase_units.*.id' => ['nullable', 'integer'],
             'purchase_units.*.name' => ['required', 'string', 'max:100'],
@@ -158,6 +168,10 @@ class IngredientController extends Controller
 
         // A purchase unit is counted in units of the base unit's type (weight never turns into volume).
         $validator->after(function (Validator $v) use ($ingredient) {
+            // A shared ingredient is costed by cycle; a recipe that still uses it would charge it twice.
+            if ($ingredient && ($v->getData()['shared_batch_qty'] ?? null) && ($users = $ingredient->liveRecipeUsers())->isNotEmpty()) {
+                $v->errors()->add('shared_batch_qty', 'Used in recipes: '.$users->take(3)->implode(', ').'. Remove it from those recipes first.');
+            }
             // Stock, average cost and min stock are stored in base units; changing the unit would misstate them.
             if ($ingredient && (int) ($v->getData()['base_unit_id'] ?? 0) !== $ingredient->base_unit_id) {
                 if ($ingredient->stock_qty != 0) {
@@ -194,6 +208,12 @@ class IngredientController extends Controller
     private function save(Ingredient $ingredient, array $data): Ingredient
     {
         $ingredient->fill($data)->save();
+        // Absent = no costs.manage: leave the shared setting as it is. Unshared ingredients keep no links.
+        if (array_key_exists('shared_menu_item_ids', $data)) {
+            $ingredient->sharedMenuItems()->sync($ingredient->shared_batch_qty ? $data['shared_menu_item_ids'] ?? [] : []);
+        } elseif (array_key_exists('shared_batch_qty', $data) && ! $ingredient->shared_batch_qty) {
+            $ingredient->sharedMenuItems()->sync([]);
+        }
 
         $units = Unit::whereIn('id', collect($data['purchase_units'])->pluck('unit_id'))->get()->keyBy('id');
         $kept = [];

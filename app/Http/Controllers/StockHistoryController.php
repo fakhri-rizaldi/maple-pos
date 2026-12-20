@@ -25,7 +25,7 @@ class StockHistoryController extends Controller
         'in' => ['goods_receipt', 'return_void'],
         'sales' => ['sale'],
         'waste' => ['waste_void', 'waste_spoiled'],
-        'adjustments' => ['adjustment'],
+        'adjustments' => ['adjustment', 'shared_replace'],
     ];
 
     /** Just the code of the source document, linked when this user may open it; a spoiled-waste entry has no document, so it shows its reason. */

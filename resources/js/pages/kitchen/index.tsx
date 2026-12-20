@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
 import { Volume2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useEffect, useRef, useState } from 'react';
 import { BellIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
@@ -9,6 +10,7 @@ import { KitchenTicket, ticketId, ticketWhere } from '@/components/maple/kitchen
 import type { Ticket } from '@/components/maple/kitchen-ticket';
 import { Logo } from '@/components/maple/logo';
 import { Toast } from '@/components/maple/toast';
+import { PosDialog } from '@/components/pos/pos-panel';
 import { WasteDialog } from '@/components/pos/waste-dialog';
 import type { WasteForm } from '@/components/pos/waste-dialog';
 import { Button } from '@/components/ui/button';
@@ -27,7 +29,7 @@ const COLUMNS = [['pending', 'Pending', 'warning'], ['cooking', 'Cooking', 'prim
 const reload = () => router.reload({ only: ['orders'] });
 const zone = 'Asia/Jakarta';
 
-export default function Kitchen({ orders, late_minutes, now: serverNow, waste }: { orders: Ticket[]; late_minutes: number; now: string; waste: WasteForm | null }) {
+export default function Kitchen({ orders, late_minutes, now: serverNow, waste, shared }: { orders: Ticket[]; late_minutes: number; now: string; waste: WasteForm | null; shared: { id: number; name: string }[] }) {
     const { brand } = usePage().props;
     const { auth: { user }, notifications } = usePage().props;
     const receives = !!notifications?.receives.includes('new_order_to_cook');
@@ -38,6 +40,16 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
     const offset = useRef(new Date(serverNow).getTime() - Date.now());
     const [now, setNow] = useState(() => new Date(serverNow).getTime());
     const [logging, setLogging] = useState(false);
+    const [replacing, setReplacing] = useState<{ id: number; name: string } | null>(null);
+    const [sending, setSending] = useState(false);
+    // The server flashes the new replacement; the toast offers Undo for the length of the undo window.
+    const replace = () => replacing && router.post('/shared-replacements', { ingredient_id: replacing.id }, {
+        preserveScroll: true, onStart: () => setSending(true), onFinish: () => { setSending(false); setReplacing(null); },
+        onSuccess: (page) => {
+            const r = page.flash.replacement as { id: number; name: string; minutes: number } | undefined;
+            r && toast.success(`${r.name} replaced`, { duration: r.minutes * 60000, action: { label: 'Undo', onClick: () => router.post(`/shared-replacements/${r.id}/undo`, {}, { preserveScroll: true }) } });
+        },
+    });
     const [busy, setBusy] = useState<number | null>(null);
     const [fresh, setFresh] = useState<number[]>([]);
     const [arrival, setArrival] = useState<string | null>(null);
@@ -101,6 +113,15 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
                             <p className="text-caption text-muted-foreground">{`${date.toLocaleDateString('en-US', { weekday: 'long', timeZone: zone })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone })}`}</p>
                         </div>
                         {waste && <Button variant="outline" onClick={() => setLogging(true)}>Log waste</Button>}
+                        {shared.length === 1 && <Button variant="outline" onClick={() => setReplacing(shared[0])}>Replace {shared[0].name.toLowerCase()}</Button>}
+                        {shared.length > 1 && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild><Button variant="outline">Replace shared</Button></DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="min-w-48 rounded-lg">
+                                    {shared.map((i) => <DropdownMenuItem key={i.id} className="cursor-pointer max-xl:min-h-10" onSelect={() => setReplacing(i)}>Replace {i.name.toLowerCase()}</DropdownMenuItem>)}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
                         <IconButton variant="outline" aria-label="Play the new-order sound" icon={<BellIcon />} onClick={() => { chime(); setMuted(false); }} />
                         {user && (
                             <DropdownMenu>
@@ -140,6 +161,14 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
                         );
                     })}
                 </div>
+                {replacing && (
+                    <PosDialog onOpenChange={(o) => !o && setReplacing(null)} width={420} title={`Replace ${replacing.name.toLowerCase()}?`} subtitle="Takes a full batch out of stock. You can undo it for 10 minutes.">
+                        <div className="flex justify-end gap-2">
+                            <Button variant="outline" onClick={() => setReplacing(null)}>Cancel</Button>
+                            <Button loading={sending} onClick={replace}>Replace</Button>
+                        </div>
+                    </PosDialog>
+                )}
                 {waste && logging && <WasteDialog {...waste} onClose={() => setLogging(false)} />}
                 {arrival && <div className="fixed right-6 bottom-6 z-40"><Toast tone="warning">{arrival}</Toast></div>}
             </div>

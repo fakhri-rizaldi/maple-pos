@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Notify;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 
@@ -36,6 +37,12 @@ class MenuItem extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(MenuCategory::class, 'menu_category_id');
+    }
+
+    /** Shared ingredients (frying oil...) whose cycle cost this item carries. */
+    public function sharedIngredients(): BelongsToMany
+    {
+        return $this->belongsToMany(Ingredient::class, 'shared_ingredient_menu_item')->whereNotNull('ingredients.shared_batch_qty');
     }
 
     public function recipeLines(): HasMany

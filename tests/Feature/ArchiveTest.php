@@ -195,6 +195,17 @@ it('refuses updates to archived rows and archived ingredients in recipes', funct
     ])->assertJsonValidationErrors('recipe.0.ingredient_id');
 });
 
+it('refuses to restore a menu item whose recipe uses an ingredient made shared meanwhile', function () {
+    $oil = stocked('Oil', 5);
+    $item = dish('Fries', [$oil->id => 1]);
+    $item->forceFill(['archived_at' => now()])->save();
+    $oil->forceFill(['shared_batch_qty' => 10])->save();
+
+    $this->actingAs($this->owner)->postJson("/menu/{$item->id}/restore")->assertUnprocessable()
+        ->assertJsonPath('errors.shared.0', 'Shared ingredients are costed by cycle, not in recipes.');
+    expect($item->fresh()->archived_at)->not->toBeNull();
+});
+
 it('refuses to restore a menu item while an ingredient in its recipe or options is archived', function () {
     $a = stocked('Cheese', 5);
     $b = stocked('Sauce', 5);

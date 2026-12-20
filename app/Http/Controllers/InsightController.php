@@ -7,6 +7,7 @@ use App\Models\InsightCard;
 use App\Models\InsightRun;
 use App\Models\User;
 use App\Services\BusinessDay;
+use App\Services\CostBreakdown;
 use App\Services\Insights\Forecast;
 use App\Services\Insights\Params;
 use App\Services\Insights\Staffing;
@@ -68,6 +69,8 @@ class InsightController extends Controller
             // Live, not from the run: the same rows as Goods Receipt. Days left give the stock away, so they need stock.history.
             'ingredients' => $user->can('stock.history') ? Restock::suggestions() : null,
             'refresh' => self::refreshState() + ['can' => $user->can('reports.insights_refresh')],
+            // Owner only; the page has no period picker, so it is this month so far.
+            'profit' => fn () => $user->can('costs.manage') ? ['from' => $today->startOfMonth()->toDateString(), 'to' => $today->toDateString()] + CostBreakdown::forPeriod($today->startOfMonth(), $today) : null,
             'schedule' => ucfirst($params->get('schedule.weekly_day')).' '.$params->get('schedule.weekly_time'),
             'can' => ['schedule' => $user->can('staff.attendance'), 'receive' => $user->can('stock.receive')],
         ]);

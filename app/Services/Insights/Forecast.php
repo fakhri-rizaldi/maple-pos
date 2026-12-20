@@ -313,7 +313,7 @@ class Forecast
      *
      * @return array<string, int>
      */
-    private static function salesByDay(CarbonImmutable $from, CarbonImmutable $to): array
+    public static function salesByDay(CarbonImmutable $from, CarbonImmutable $to): array
     {
         [$start, $end] = SalesFigures::window($from, $to);
         $date = self::dayOf('created_at');

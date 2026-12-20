@@ -13,6 +13,7 @@ use App\Models\RecipeLine;
 use App\Models\Unit;
 use App\Services\Audit;
 use App\Services\Bundles;
+use App\Services\CostBreakdown;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,13 @@ class MenuItemController extends Controller
         // Ratings and comments are for people who manage the menu; plain text, newest first, at most 50 comments per item.
         $ratings = $canItems ? ItemRating::selectRaw('menu_item_id, avg(stars) as avg, count(*) as n')->groupBy('menu_item_id')->get()->keyBy('menu_item_id') : collect();
         $comments = $canItems ? ItemRating::whereNotNull('comment')->latest('created_at')->latest('id')->get(['menu_item_id', 'stars', 'comment', 'created_at'])->groupBy('menu_item_id') : collect();
+
+        // Owner only: other roles never get the prop. The two overhead inputs are the same for every item, so they are read once.
+        // shortcut: the per-item part (shared ingredient cycles via perPortion) still costs a few queries per item; fine for a menu of tens, batch when it grows.
+        $monthly = $sold = null;
+        $canCosts = $canItems && $request->user()->can('costs.manage');
+        $canCosts && [$monthly, $sold] = [CostBreakdown::monthly(), CostBreakdown::sold()];
+        $breakdowns = $canCosts ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m, $monthly, $sold)]) : null;
 
         return Inertia::render('menu/index', [
             // The server clock decides what "Today" means in the Updated column, not the device's.
@@ -78,8 +86,9 @@ class MenuItemController extends Controller
                     ])->values(),
                 ];
             }),
+            'breakdowns' => $breakdowns,
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
-            'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->orderBy('name')->get()->map(fn (Ingredient $i) => [
+            'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->whereNull('shared_batch_qty')->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
                 'name' => $i->name,
                 'base_unit_id' => $i->base_unit_id,
@@ -150,6 +159,12 @@ class MenuItemController extends Controller
             ->orWhereIn('id', OptionRecipeLine::whereHas('choice.group', fn ($g) => $g->where('menu_item_id', $menuItem->id))->select('ingredient_id')))
             ->orderBy('name')->pluck('name');
         $archived->isNotEmpty() && throw ValidationException::withMessages(['archived' => 'Restore these ingredients first: '.$archived->take(3)->implode(', ').'.']);
+
+        // Made shared while this item was archived: its recipe would charge the ingredient twice.
+        Ingredient::whereNotNull('shared_batch_qty')->where(fn ($q) => $q
+            ->whereIn('id', RecipeLine::where('menu_item_id', $menuItem->id)->select('ingredient_id'))
+            ->orWhereIn('id', OptionRecipeLine::whereHas('choice.group', fn ($g) => $g->where('menu_item_id', $menuItem->id))->select('ingredient_id')))->exists()
+            && throw ValidationException::withMessages(['shared' => 'Shared ingredients are costed by cycle, not in recipes.']);
 
         $menuItem->update(['archived_at' => null]);
         Audit::log('menu.item_restored', $menuItem, ['name' => $menuItem->name]);
@@ -231,12 +246,15 @@ class MenuItemController extends Controller
         return $validator->validate();
     }
 
-    /** Each line's unit must measure the same thing as the ingredient's base unit, and must not round away to nothing. */
+    /** Each line must not be a shared ingredient, its unit must measure the same thing as the ingredient's base unit, and must not round away to nothing. */
     private function checkUnits(Validator $v, array $lines, string $prefix): void
     {
         $units = Unit::whereIn('id', collect($lines)->pluck('unit_id')->filter()->all())->get()->keyBy('id');
         $ingredients = Ingredient::with('baseUnit')->whereIn('id', collect($lines)->pluck('ingredient_id')->filter()->all())->get()->keyBy('id');
         foreach ($lines as $n => $l) {
+            if (($ingredients[$l['ingredient_id'] ?? null] ?? null)?->shared_batch_qty) {
+                $v->errors()->add("$prefix.$n.ingredient_id", 'Shared ingredients are costed by cycle, not in recipes.');
+            }
             $unit = $units[$l['unit_id'] ?? null] ?? null;
             $base = ($ingredients[$l['ingredient_id'] ?? null] ?? null)?->baseUnit;
             if (! $unit || ! $base || ! is_numeric($l['qty'] ?? null)) {

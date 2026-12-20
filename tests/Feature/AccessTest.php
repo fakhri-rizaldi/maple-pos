@@ -14,15 +14,15 @@ function withRole(string $role): User
     return tap(User::factory()->create(), fn ($u) => $u->assignRole($role));
 }
 
-it('seeds exactly 36 permissions and the three roles', function () {
-    expect(Permission::count())->toBe(36)
-        ->and(Role::findByName('Owner')->permissions)->toHaveCount(36)
+it('seeds exactly 38 permissions and the three roles', function () {
+    expect(Permission::count())->toBe(38)
+        ->and(Role::findByName('Owner')->permissions)->toHaveCount(38)
         ->and(Role::findByName('Kasir')->permissions->pluck('name')->sort()->values()->all())->toBe(collect([
             'pos.order', 'pos.accept_qr', 'pos.mark_served', 'pos.void_before_kitchen', 'pos.discount', 'pos.shift',
             'reports.orders', 'reports.dashboard', 'settings.printer',
         ])->sort()->values()->all())
         ->and(Role::findByName('Dapur')->permissions->pluck('name')->sort()->values()->all())->toBe(collect([
-            'kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname',
+            'kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname', 'stock.replace_shared',
         ])->sort()->values()->all());
 });
 
@@ -31,7 +31,7 @@ it('owner role always has every permission and cannot be edited', function () {
         ->put('/access', ['roles' => ['Owner' => ['pos.order']]])
         ->assertForbidden();
 
-    expect(Role::findByName('Owner')->permissions)->toHaveCount(36);
+    expect(Role::findByName('Owner')->permissions)->toHaveCount(38);
 });
 
 it('owner ticks a permission for Kasir', function () {
@@ -76,7 +76,7 @@ it('shares only the sidebar items the user may open', function () {
     };
     $titles = fn (User $u) => collect($leaves($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav']))->pluck('title')->all();
 
-    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Order History', 'Shift Logs', 'Sales Report', 'Attendance', 'Insights & Forecast', 'Master Ingredients', 'Suppliers', 'Users', 'Customers', 'Tables', 'User Access (RBAC)', 'Parameters', 'Goods Receipt', 'Stock Opname', 'Stock History', 'Settings'])
+    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Order History', 'Shift Logs', 'Sales Report', 'Attendance', 'Insights & Forecast', 'Operating costs', 'Master Ingredients', 'Suppliers', 'Users', 'Customers', 'Tables', 'User Access (RBAC)', 'Parameters', 'Goods Receipt', 'Stock Opname', 'Stock History', 'Settings'])
         ->and($titles(withRole('Kasir')))->toBe(['Dashboard', 'POS Menu', 'Order History', 'Shift Logs', 'Settings'])
         ->and($titles(withRole('Dapur')))->toBe(['Dashboard', 'Kitchen Display', 'Goods Receipt', 'Stock Opname', 'Settings']);
 });

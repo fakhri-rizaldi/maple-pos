@@ -36,7 +36,7 @@ type Movement = {
     ingredient: string;
     unit: string;
     type:
-        "goods_receipt" | "sale" | "return_void" | "waste_void" | "waste_spoiled" | "adjustment";
+        "goods_receipt" | "sale" | "return_void" | "waste_void" | "waste_spoiled" | "adjustment" | "shared_replace";
     reference: string | null;
     reference_url: string | null;
     qty_change: number;
@@ -59,6 +59,7 @@ const TYPES = {
     waste_void: ["Waste (void)", "danger"],
     waste_spoiled: ["Waste (spoiled)", "danger"],
     adjustment: ["Opname adjustment", "info"],
+    shared_replace: ["Shared replacement", "info"],
 } as const;
 const num = (n: number) =>
     n.toLocaleString("id-ID", { maximumFractionDigits: 3 });
