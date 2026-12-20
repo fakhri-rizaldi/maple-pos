@@ -4,7 +4,7 @@ use App\Events\NotificationPushed;
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
-use App\Models\Opname;
+use App\Models\Order;
 use App\Models\ParameterValue;
 use App\Models\Setting;
 use App\Models\Supplier;
@@ -24,11 +24,12 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
-use Spatie\Permission\Models\Role;
+use Illuminate\Validation\ValidationException;
 
 // 2026-12-14 is a Monday. Times are Jakarta.
 beforeEach(function () {
@@ -56,7 +57,7 @@ function nAt(string $t): CarbonImmutable
     return $at;
 }
 
-function nSell(array $dishes, ?User $by = null, string $type = 'dine_in'): App\Models\Order
+function nSell(array $dishes, ?User $by = null, string $type = 'dine_in'): Order
 {
     return OrderService::place(['type' => $type, 'table_id' => $type === 'dine_in' ? test()->table->id : null, 'guest_name' => 'Rina',
         'lines' => collect($dishes)->map(fn ($d) => ['menu_item_id' => $d->id, 'qty' => 1, 'choice_ids' => []])->all()], $by ?? test()->kasir, (string) Str::uuid());
@@ -71,7 +72,7 @@ function nWork(User $u, string $start, string $end, array $off = []): User
 
 // ---- orders -----------------------------------------------------------------------------------------------------------
 
-it('tells the kitchen when an item is voided after cooking started, once per void, and nothing before the kitchen', function () {
+it('tells the kitchen when a cooking item is wasted as a restaurant mistake, once per action, and nothing for a void before the kitchen', function () {
     openShift($this->kasir);
     $burger = dish('Burger', [stocked('Bun', 20)->id => 1]);
     $fries = dish('Fries', [stocked('Potato', 20)->id => 1]);
@@ -82,12 +83,12 @@ it('tells the kitchen when an item is voided after cooking started, once per voi
 
     $order = nSell([$burger, $fries]);
     OrderService::advance($order, 'cooking', $this->kasir);
-    OrderService::voidLines($order, [$order->lines->first()->id], 'Guest left', $this->kasir, $this->owner);
+    OrderService::wasteMistake($order, [$order->lines->first()->id], 'Wrong item cooked', $this->kasir);
 
     $rows = ($this->rows)(null, 'item_voided_after_cooking');
     expect($rows->pluck('notifiable_id')->sort()->values()->all())->toBe(collect([$this->owner->id, $this->dapur->id])->sort()->values()->all()) // ticked: Owner, Dapur; the cashier who did it is skipped
-        ->and(($this->data)($rows->first()))->toMatchArray(['title' => "Item voided · {$order->number}", 'popup' => true]);
-    expect(($this->data)($rows->first())['detail'])->toContain('1 × Burger')->toContain('Guest left');
+        ->and(($this->data)($rows->first()))->toMatchArray(['title' => "Item wasted · {$order->number}", 'popup' => true]);
+    expect(($this->data)($rows->first())['detail'])->toContain('1 × Burger')->toContain('Restaurant mistake · Wrong item cooked')->toContain("by {$this->kasir->name}");
 });
 
 it('tells the Owner once when one cashier passes the voids limit in the open shift, and counts cashiers separately', function () {
@@ -317,7 +318,7 @@ it('tells about a locked account, and closes it when the PIN is reset or the acc
         foreach (range(1, User::MAX_PIN_ATTEMPTS) as $_) {
             try {
                 User::attemptPin('rafi', '000000', 'pin', 'Wrong PIN');
-            } catch (Illuminate\Validation\ValidationException) {
+            } catch (ValidationException) {
             }
         }
     };
@@ -371,7 +372,7 @@ it('respects the matrix for scheduled notices', function () {
     dish('Burger', [stocked('Bun', 50)->id => 1]);
     $this->actingAs($this->kasir);
     nSell([MenuItem::first()]);
-    Setting::put('notify_matrix', [...App\Services\NotifyEvents::matrix(), 'order_late' => ['Dapur']]);
+    Setting::put('notify_matrix', [...NotifyEvents::matrix(), 'order_late' => ['Dapur']]);
     ScheduledNotices::run('order-late', nAt('2026-12-14 12:20:00'));
     expect(($this->rows)(null, 'order_late')->pluck('notifiable_id')->all())->toBe([$this->dapur->id]);
 });
@@ -595,6 +596,7 @@ it('never breaks the action when delivering or building a notice fails, and keep
     $moved = DB::transaction(function () use ($cheese) {
         $m = StockLedger::move($cheese, -2, 'sale');
         DB::table('settings')->insert(['key' => 'probe', 'value' => '1']); // would fail in an aborted transaction
+
         return $m;
     });
     DB::statement('alter table menu_categories_gone rename to menu_categories');
@@ -624,7 +626,7 @@ it('adds only a small, bounded number of queries to a busy sale', function () {
     $queries = $watch();
     $crossing = $queries->filter(fn ($q) => str_contains($q, 'from "recipe_lines" as "r" inner join "menu_items"'))->count();
     expect($crossing)->toBe(16)                                                    // one small check per stock movement, never more
-        ->and($queries->filter(fn ($q) => str_contains($q, '"notifications"'))->count())->toBeLessThanOrEqual(4); // the kitchen's "new order" sound and the bill notice (Owner + other Kasir) 
+        ->and($queries->filter(fn ($q) => str_contains($q, '"notifications"'))->count())->toBeLessThanOrEqual(4); // the kitchen's "new order" sound and the bill notice (Owner + other Kasir)
 
     // Now every movement crosses its minimum and sells an item out: notices cost a fixed number of queries each, not a growing amount.
     foreach (Ingredient::all() as $i) {
@@ -639,7 +641,7 @@ it('adds only a small, bounded number of queries to a busy sale', function () {
 });
 
 it('schedules every job in Jakarta time and refuses an unknown one', function () {
-    $events = collect(app(Illuminate\Console\Scheduling\Schedule::class)->events())->filter(fn ($e) => str_contains($e->command, 'notifications:run'));
+    $events = collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains($e->command, 'notifications:run'));
     expect($events->map(fn ($e) => trim(Str::after($e->command, 'notifications:run')).' '.$e->expression)->sort()->values()->all())
         ->toBe(['order-late * * * * *', 'staff */5 * * * *', 'summary */5 * * * *', 'suppliers */5 * * * *'])
         ->and($events->pluck('timezone')->unique()->all())->toBe(['Asia/Jakarta']);
@@ -648,7 +650,7 @@ it('schedules every job in Jakarta time and refuses an unknown one', function ()
 });
 
 it('lets the lock of a killed scheduled job expire within minutes, not a day', function () {
-    $jobs = collect(app(Illuminate\Console\Scheduling\Schedule::class)->events())->filter(fn ($e) => str_contains($e->command, 'notifications:run'));
+    $jobs = collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains($e->command, 'notifications:run'));
 
     expect($jobs)->toHaveCount(4)->and($jobs->every(fn ($e) => $e->withoutOverlapping && $e->expiresAt <= 10))->toBeTrue();
 });

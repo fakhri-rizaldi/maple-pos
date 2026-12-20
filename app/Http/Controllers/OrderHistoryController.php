@@ -12,6 +12,7 @@ use App\Services\BillMath;
 use App\Services\BusinessDay;
 use App\Services\Csv;
 use App\Services\Customers;
+use App\Services\OrderService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -248,10 +249,10 @@ class OrderHistoryController extends Controller
             ...$payments->map(fn (Payment $p) => $step($p->created_at, 'Paid', 'by '.$name($p->user_id), $methods[$p->payment_method_id]))->all(),
             ...$payments->whereNotNull('refunded_at')->map(fn (Payment $p) => $step($p->refunded_at, 'Refunded', 'by '.$name($p->refunded_by), $p->refund_reason))->all(),
             $order->status === 'rejected' ? $step($order->updated_at, 'Rejected', null, $order->reject_reason) : null,
-            $voided && $status !== 'refunded' ? $step($voided->voided_at, 'Voided', 'by '.$name($voided->voided_by), trim($voided->void_reason.($voided->void_approved_by ? ' · approved by '.$name($voided->void_approved_by) : ''), ' ·')) : null,
+            $voided && $status !== 'refunded' ? $step($voided->voided_at, str_starts_with((string) $voided->void_reason, OrderService::MISTAKE) ? 'Wasted' : 'Voided', 'by '.$name($voided->voided_by), trim($voided->void_reason.($voided->void_approved_by ? ' · approved by '.$name($voided->void_approved_by) : ''), ' ·')) : null,
         ]);
         usort($steps, fn ($a, $b) => $a['at'] <=> $b['at']);
-        $steps = array_map(fn ($s) => ['label' => $s['label'], 'meta' => $s['meta'], 'state' => in_array($s['label'], ['Voided', 'Rejected', 'Refunded'], true) ? 'voided' : 'done'], $steps);
+        $steps = array_map(fn ($s) => ['label' => $s['label'], 'meta' => $s['meta'], 'state' => in_array($s['label'], ['Voided', 'Wasted', 'Rejected', 'Refunded'], true) ? 'voided' : 'done'], $steps);
 
         if ($status === 'open') {
             $others = $bill->orders->whereNotIn('status', ['voided', 'rejected'])->count();
@@ -261,13 +262,13 @@ class OrderHistoryController extends Controller
         return $steps;
     }
 
-    /** Only what this user may do to this order now; the endpoints check the same rules again (and the approver PIN). */
+    /** Only what this user may do to this order now; the endpoints check the same rules again. Void only before the kitchen starts. */
     private function actions(Order $order, Bill $bill, Collection $payments, string $status, User $user): array
     {
         $first = $payments->first();
         $partlyPaid = $order->lines->whereNotNull('payment_id')->pluck('bundle_group')->filter();
         $voidable = $order->lines->whereNull('voided_at')->whereNull('payment_id')->reject(fn (OrderLine $l) => $partlyPaid->contains($l->bundle_group)); // a bundle is voided as a whole or not at all
-        $canVoid = $user->can('pos.void_before_kitchen') && in_array($order->status, ['waiting', 'pending', 'cooking', 'ready', 'served', 'picked_up'], true) && $voidable->isNotEmpty();
+        $canVoid = $user->can('pos.void_before_kitchen') && in_array($order->status, ['waiting', 'pending'], true) && $voidable->isNotEmpty();
         // Same rule as ReceiptController's can_cancel and PaymentService::cancelTakeaway.
         $canRefund = $user->can('pos.order') && $first && $bill->type === 'takeaway' && $first->refunded_at === null && $bill->status === 'paid'
             && $bill->orders->whereNotIn('status', ['rejected', 'voided'])->every(fn (Order $o) => $o->status === 'pending');
@@ -276,7 +277,6 @@ class OrderHistoryController extends Controller
             'reprint' => $first && $user->can('pos.order') ? route('payments.receipt', $first, absolute: false) : null,
             'refund' => $canRefund ? ['payment_id' => $first->id, 'total' => $first->total, 'pickup_number' => $bill->pickup_number, 'is_cash' => (bool) DB::table('payment_methods')->where('id', $first->payment_method_id)->value('is_cash')] : null,
             'void' => $canVoid ? [
-                'after_kitchen' => ! in_array($order->status, ['waiting', 'pending'], true),
                 'status' => ucfirst(str_replace('_', ' ', $order->status)),
                 'lines' => $voidable->map(fn (OrderLine $l) => $l->only('bundle_group', 'bundle_name', 'bundle_units') + ['id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'amount' => $l->qty * $l->unit_price])->values(),
             ] : null,

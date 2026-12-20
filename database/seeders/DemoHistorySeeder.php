@@ -347,7 +347,7 @@ class DemoHistorySeeder extends Seeder
             $this->at($date, $minute + 2);
             OrderService::advance($order, 'cooking', $cashier);
             $this->at($date, $minute + 5);
-            OrderService::voidLines($order, $order->lines->modelKeys(), 'Customer left', $cashier, $owner);
+            OrderService::wasteMistake($order, $order->lines->modelKeys(), 'Wrong item cooked', $cashier);
 
             return;
         }

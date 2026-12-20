@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/maple/empty-state';
 import { Money } from '@/components/maple/money';
 import { SearchBar } from '@/components/maple/search-bar';
 import { PosSheet } from '@/components/pos/pos-panel';
-import { VoidDialog } from '@/components/pos/void-dialog';
+import { IN_KITCHEN, VoidDialog } from '@/components/pos/void-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { lineRows } from '@/lib/bundles';
@@ -56,7 +56,7 @@ export function OpenBills({ bills, takeaways, open, onOpenChange, onLoad }: { bi
                                 <div key={o.id} className="flex flex-col gap-1 text-body-sm">
                                     <div className="flex items-center justify-between">
                                         <span className="text-body-strong">{o.number} <span className="font-normal text-muted-foreground">· {STATUS[o.status]}</span></span>
-                                        <Button size="sm" variant="outline" onClick={() => setVoiding(o)}>Void</Button>
+                                        <Button size="sm" variant="outline" onClick={() => setVoiding(o)}>{IN_KITCHEN.includes(o.status) ? 'Waste: restaurant mistake' : 'Void'}</Button>
                                     </div>
                                     {lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => (
                                         <div key={r.key} className={cn('flex justify-between', l?.paid && 'text-muted-foreground', r.child && 'pl-5')}>

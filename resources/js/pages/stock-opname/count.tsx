@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
+import { useCompact } from '@/hooks/use-compact';
 import { clock, qty, signed, STATUS, type OpnameHead } from '@/lib/opname';
 import { cn } from '@/lib/utils';
 
@@ -20,6 +21,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
     const form = useForm({ lines: lines.map((l) => ({ id: l.id, counted_qty: l.counted === null ? '' : String(l.counted), note: l.note ?? '' })) });
     const [tab, setTab] = useState('all');
     const [query, setQuery] = useState('');
+    const compact = useCompact();
     const [active, setActive] = useState<number | null>(null);
 
     const state = (id: number) => form.data.lines.find((l) => l.id === id)!;
@@ -37,7 +39,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
     return (
         <>
             <Head title={`${opname.number} · ${opname.title}`} />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="flex items-center gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <h1 className="text-h1 text-foreground">
@@ -91,7 +93,56 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                     </div>
                     {errors.lines && <p className="text-body-sm text-destructive">{errors.lines}</p>}
                     {errors.opname && <p className="text-body-sm text-destructive">{errors.opname}</p>}
-                    <div className="overflow-hidden rounded-md border border-border">
+                    {compact && (
+                        <ul className="flex flex-col gap-3" aria-label="Count lines">
+                            {shown.map((l) => (
+                                <li key={l.id} className={cn('flex flex-col gap-3 rounded-md border border-border p-3', active === l.id && 'bg-accent')}>
+                                    <div className="flex items-baseline justify-between gap-2">
+                                        <span className="flex flex-col">
+                                            <span className="text-body-strong">{l.ingredient}</span>
+                                            {l.hint && <span className="text-caption text-muted-foreground">{l.hint}</span>}
+                                        </span>
+                                        <span className="text-body-sm text-subtle-foreground">System {qty(l.system)} {l.unit}</span>
+                                    </div>
+                                    <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+                                        {editable ? (
+                                            <FormattedInput
+                                                aria-label={`Counted ${l.ingredient}`}
+                                                className="text-body-strong placeholder:font-normal"
+                                                placeholder={qty(l.system)}
+                                                value={state(l.id).counted_qty}
+                                                format={qty}
+                                                onValue={(v) => set(l.id, { counted_qty: v })}
+                                                onFocus={() => setActive(l.id)}
+                                                onBlur={() => setActive(null)}
+                                                error={errors[`lines.${form.data.lines.findIndex((x) => x.id === l.id)}.counted_qty`] ?? false}
+                                            />
+                                        ) : (
+                                            <span className="text-body-strong">{l.counted === null ? '—' : qty(l.counted)}</span>
+                                        )}
+                                        <span className={`text-body-strong ${diff(l) > 0 ? 'text-success' : diff(l) < 0 ? 'text-destructive' : 'text-subtle-foreground'}`}>
+                                            Difference {diff(l) === 0 ? '0' : signed(diff(l), qty)}
+                                        </span>
+                                    </div>
+                                    {editable ? (
+                                        <input
+                                            aria-label={`Note for ${l.ingredient}`}
+                                            maxLength={255}
+                                            placeholder="Note"
+                                            value={state(l.id).note}
+                                            onChange={(e) => set(l.id, { note: e.target.value })}
+                                            onFocus={() => setActive(l.id)}
+                                            onBlur={() => setActive(null)}
+                                            className="h-10 w-full rounded-md border border-border bg-card px-3 text-body outline-none focus-visible:border-ring"
+                                        />
+                                    ) : (
+                                        l.note && <span className="text-caption text-muted-foreground">{l.note}</span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {!compact && <div className="overflow-hidden rounded-md border border-border">
                         <Table style={minTableWidth(COLS, 160)} className="table-fixed border-separate border-spacing-0">
                             <colgroup>
                                 {COLS.map((w, k) => (
@@ -158,7 +209,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                 ))}
                             </TableBody>
                         </Table>
-                    </div>
+                    </div>}
                     <div className="flex items-center gap-3">
                         <p className="flex-1 text-caption text-muted-foreground">Count what is on the shelf in the base unit. Opened packs count too. Leave a note for anything unusual.</p>
                         {editable && (

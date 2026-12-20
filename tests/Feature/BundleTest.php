@@ -14,7 +14,6 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -265,13 +264,14 @@ it('refuses to void a bundle with any paid line, also after a split by units', f
     expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0);
 });
 
-it('lets the kitchen and PIN rules stand for a bundle', function () {
+it('voids no bundle after cooking and wastes a mistaken bundle whole', function () {
     $order = bundleOrder([comboReq()]);
     OrderService::advance($order, 'cooking', $this->kasir);
 
-    expect(fn () => OrderService::voidLines($order, [$order->lines[0]->id], 'Late', $this->kasir))->toThrow(AuthorizationException::class);
-    OrderService::voidLines($order, [$order->lines[0]->id], 'Late', $this->kasir, $this->owner);
-    expect(StockMovement::where('type', 'waste_void')->count())->toBe(2);
+    expect(fn () => OrderService::voidLines($order, [$order->lines[0]->id], 'Late', $this->owner))->toThrow(ValidationException::class);
+    OrderService::wasteMistake($order, [$order->lines[0]->id], 'Dropped / damaged', $this->kasir); // one line picked: the whole bundle goes
+    expect(StockMovement::where('type', 'waste_void')->count())->toBe(2)
+        ->and($order->lines()->whereNull('voided_at')->count())->toBe(0);
 });
 
 it('cancels a paid takeaway bundle as a whole', function () {

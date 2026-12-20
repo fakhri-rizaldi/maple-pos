@@ -29,4 +29,4 @@ it('matches the design: void items', function () {
         ->click('label:has-text("French Fries")')->fill('internal:label="Note (optional)"i', 'Guest changed their mind')
         ->typeSlowly('input[aria-label="Digit 1 of 6"]', '123');
     Fidelity::assertMatches($page, 'orders-void');
-});
+})->skip('Retired by the 20 Dec 2026 decision: no void from Cooking on, no approver PIN. The reference draws exactly that (a cooking order voided with a PIN), so no build can match it; a pending void has no reference.');

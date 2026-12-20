@@ -187,22 +187,21 @@ it('voids a pending line and returns its stock', function () {
     expect(AuditLog::where('action', 'order.void')->count())->toBe(2);
 });
 
-it('needs an approver PIN holder to void after cooking and keeps stock', function () {
+it('voids nothing after cooking, and wastes a restaurant mistake keeping its stock out', function () {
     $order = OrderService::advance(placeOrder(dineIn([burgerLine()]), $this->kasir), 'cooking', $this->kasir);
     $line = $order->lines->first();
 
-    expect(fn () => OrderService::voidLines($order, [$line->id], 'Burnt', $this->kasir))->toThrow(AuthorizationException::class);
-    expect(fn () => OrderService::voidLines($order, [$line->id], 'Burnt', $this->kasir, $this->kasir))->toThrow(AuthorizationException::class);
+    expect(fn () => OrderService::voidLines($order, [$line->id], 'Burnt', $this->owner))->toThrow(ValidationException::class, "This item is already being cooked and can't be voided.");
 
-    OrderService::voidLines($order, [$line->id], 'Burnt', $this->kasir, $this->owner);
+    OrderService::wasteMistake($order, [$line->id], 'Quality issue', $this->kasir);
 
     expect(stockOf($this->bun))->toBe(9.0)->and(stockOf($this->cheddar))->toBe(9.0);
     $waste = StockMovement::where('type', 'waste_void')->get();
     expect($waste)->toHaveCount(2)->and($waste->pluck('qty_change')->unique()->all())->toBe([0.0])
-        ->and($waste->first()->note)->toBe('Waste (void) · 1 × Cheese Burger');
-    expect($line->fresh())->void_approved_by->toBe($this->owner->id);
+        ->and($waste->first()->note)->toBe('Restaurant mistake · Quality issue · 1 × Cheese Burger');
+    expect($line->fresh())->void_approved_by->toBeNull();
     expect($order->fresh()->status)->toBe('voided');
-    expect(AuditLog::where('action', 'order.void')->first()->data)->toMatchArray(['reason' => 'Burnt', 'approved_by' => $this->owner->id]);
+    expect(AuditLog::where('action', 'order.waste_mistake')->first()->data)->toMatchArray(['reason' => 'Restaurant mistake · Quality issue', 'approved_by' => null]);
 });
 
 it('accepts concurrently without crashing when stock runs short', function () {

@@ -43,7 +43,7 @@ it('tells the cashier when the kitchen started first and keeps the row', functio
 
     $page = openJoko();
     OrderService::advance($fries, 'cooking', $this->tazrin); // on the kitchen screen, after the page loaded
-    $page->click('aside[aria-label="Order summary"]:visible [aria-label="Remove French Fries"]')->assertSee('The kitchen just started this item. Ask for a void instead.')
+    $page->click('aside[aria-label="Order summary"]:visible [aria-label="Remove French Fries"]')->assertSee("This item is already being cooked and can't be voided.")
         ->assertScript(SUMMARY_TEXT.".includes('2 × French Fries')", true)->assertNoJavaScriptErrors();
     expect(Order::find($fries->id)->lines()->whereNull('voided_at')->value('qty'))->toBe(2);
 });

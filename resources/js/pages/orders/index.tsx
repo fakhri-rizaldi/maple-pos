@@ -1,10 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { AlertIcon, ArrowRightIcon, CheckIcon, ChevronRightIcon, PrinterIcon, TrashIcon, UserIcon } from '@/components/icons';
+import { AlertIcon, ArrowRightIcon, CheckIcon, ChevronRightIcon, PrinterIcon, TrashIcon } from '@/components/icons';
 import { EmptyState } from '@/components/maple/empty-state';
 import { ExportButton } from '@/components/maple/export-button';
 import { Money } from '@/components/maple/money';
-import { PinInput } from '@/components/maple/pin-input';
 import { SearchBar } from '@/components/maple/search-bar';
 import { SummaryCard } from '@/components/maple/summary-card';
 import { PosDialog, PosSheet } from '@/components/pos/pos-panel';
@@ -33,7 +32,7 @@ type Detail = {
     actions: {
         reprint: string | null;
         refund: { payment_id: number; total: number; pickup_number: string | null; is_cash: boolean } | null;
-        void: { after_kitchen: boolean; status: string; lines: (BundleTag & { id: number; qty: number; name: string; amount: number })[] } | null;
+        void: { status: string; lines: (BundleTag & { id: number; qty: number; name: string; amount: number })[] } | null;
         go_to_bill: string | null;
     };
 };
@@ -374,19 +373,18 @@ function TimelineStep({ step, last }: { step: Step; last: boolean }) {
 }
 
 /**
- * The void endpoint's rules apply as they are: before the kitchen starts the stock goes back; from Cooking on it is written off as waste
- * and a PIN from a user who can approve voids is required. The reason and note travel as one reason; the username is what the PIN check needs.
+ * Offered only before the kitchen starts (the stock goes back); from Cooking on nothing is voided. The reason and note travel as one reason.
  */
 function VoidDialog({ order: o, onClose }: { order: Row; onClose: () => void }) {
     const v = o.detail.actions.void!;
     const [reason, setReason] = useState(REASONS[0]);
     const [note, setNote] = useState('');
-    const form = useForm({ line_ids: [] as number[], reason: '', approver_username: '', approver_pin: '' });
+    const form = useForm({ line_ids: [] as number[], reason: '' });
     const picked = v.lines.filter((l) => form.data.line_ids.includes(l.id));
     const rows = lineRows(v.lines, (l) => l.amount).filter((r) => !r.child); // a bundle is one choice: the server voids it as a whole
     const toggle = (ids: number[]) => form.setData('line_ids', form.data.line_ids.includes(ids[0]) ? form.data.line_ids.filter((x) => !ids.includes(x)) : [...form.data.line_ids, ...ids]);
     const names = picked.map((l) => l.name).join(', ') || 'the items';
-    const other = Object.entries(form.errors).filter(([k]) => !['reason', 'approver_username', 'approver_pin'].includes(k));
+    const other = Object.entries(form.errors).filter(([k]) => k !== 'reason');
 
     return (
         <PosDialog onOpenChange={(open) => !open && onClose()} width={600} title="Void items" subtitle={`Order ${o.number} · ${o.where} · status ${v.status}`}>
@@ -437,34 +435,8 @@ function VoidDialog({ order: o, onClose }: { order: Row; onClose: () => void }) 
                 </div>
                 <div className="flex items-start gap-2.5 rounded-xl bg-warning-soft p-3.5 text-body-sm text-warning">
                     <AlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    <p>
-                        {v.after_kitchen
-                            ? `Already cooking: the stock for ${names} stays deducted and is logged as Waste (void) in Stock History. Voids while Pending return the stock.`
-                            : `Not cooked yet: the stock for ${names} goes back to Stock History.`}
-                    </p>
+                    <p>Not cooked yet: the stock for {names} goes back to Stock History.</p>
                 </div>
-                {v.after_kitchen && (
-                    <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary p-4">
-                        <h3 className="flex items-center gap-2 text-body-strong">
-                            <UserIcon className="size-4 text-primary" aria-hidden="true" /> Approval needed
-                        </h3>
-                        <p className="text-caption text-muted-foreground">PIN of the Owner or of a staff member with the Approve void permission (set in User Access).</p>
-                        <div className="flex items-end gap-4">
-                            <PinInput
-                                label={
-                                    <span className="flex w-[340px] items-baseline justify-between">
-                                        Approver PIN <span className="text-caption font-normal text-muted-foreground">6 digits</span>
-                                    </span>
-                                }
-                                value={form.data.approver_pin}
-                                onChange={(p) => form.setData('approver_pin', p)}
-                                error={!!form.errors.approver_pin}
-                                helper={form.errors.approver_pin}
-                            />
-                            <Input label="Approver username" autoComplete="off" value={form.data.approver_username} error={form.errors.approver_username} onChange={(e) => form.setData('approver_username', e.target.value)} />
-                        </div>
-                    </div>
-                )}
                 {/* Service errors (lines, status) arrive under keys this form does not have. */}
                 {other.map(([k, e]) => (
                     <p key={k} role="alert" className="text-body-sm text-destructive">

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\ParameterValue;
 use App\Models\Setting;
-use App\Models\User;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -80,28 +80,31 @@ class OrderController extends Controller
         return $this->done($data['takeaway'] ? 'Marked as takeaway' : 'Marked as dine-in');
     }
 
+    /** Before the kitchen only (OrderService refuses from Cooking on). before_kitchen: the bill's remove/−, safe to repeat. */
     public function void(Request $request, Order $order): RedirectResponse
     {
-        // before_kitchen: the bill's remove/− on a line the kitchen has not started; no approver, refused if the kitchen got there first.
-        $afterKitchen = ! $request->boolean('before_kitchen') && ! in_array($order->status, ['waiting', 'pending'], true);
         $data = $request->validate([
             'line_ids' => ['required', 'array', 'min:1', 'max:50'],
             'line_ids.*' => ['integer', 'distinct'],
             'reason' => ['required', 'string', 'max:200'],
             'units' => ['nullable', 'integer', 'min:1'],
-            'approver_username' => [Rule::requiredIf($afterKitchen), 'nullable', 'string'],
-            'approver_pin' => [Rule::requiredIf($afterKitchen), 'nullable', 'digits:6'],
         ]);
-
-        $approver = null;
-        if ($afterKitchen) {
-            // PIN first (counted and locked like sign in), then the permission: voidLines trusts the approver it gets.
-            $approver = User::attemptPin($data['approver_username'], $data['approver_pin'], 'approver_pin', 'Approver PIN is incorrect', approver: true);
-            abort_unless($approver->is_active && $approver->can('pos.approve_void'), 403, 'This user cannot approve voids');
-        }
-        OrderService::voidLines($order, $data['line_ids'], $data['reason'], $request->user(), $approver, $request->boolean('before_kitchen'), $data['units'] ?? null);
+        OrderService::voidLines($order, $data['line_ids'], $data['reason'], $request->user(), $request->boolean('before_kitchen'), $data['units'] ?? null);
 
         return $this->done('Void saved');
+    }
+
+    /** "Waste: restaurant mistake" on an item the kitchen started: no PIN, a reason from Parameters. */
+    public function wasteMistake(Request $request, Order $order): RedirectResponse
+    {
+        $data = $request->validate([
+            'line_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'line_ids.*' => ['integer', 'distinct'],
+            'reason' => ['required', 'string', ParameterValue::rule('mistake_reason')],
+        ]);
+        OrderService::wasteMistake($order, $data['line_ids'], $data['reason'], $request->user());
+
+        return $this->done('Logged as waste: restaurant mistake');
     }
 
     /** Only guest QR orders wait for the cashier; a cashier takeaway waits for payment instead. */

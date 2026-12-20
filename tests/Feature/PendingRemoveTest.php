@@ -6,6 +6,7 @@ use App\Models\OrderLine;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\PaymentService;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -66,7 +67,7 @@ it('refuses when the kitchen started first, changing nothing', function () {
     $order = pendingOrder(2);
     OrderService::advance($order, 'cooking', $this->dapur); // the kitchen wins the race
 
-    removePending($order, $order->lines[0])->assertSessionHasErrors(['lines' => 'The kitchen just started this item. Ask for a void instead.']);
+    removePending($order, $order->lines[0])->assertSessionHasErrors(['lines' => "This item is already being cooked and can't be voided."]);
     removePending($order, $order->lines[0], 1)->assertSessionHasErrors('lines');
 
     expect($order->lines[0]->fresh())->qty->toBe(2)->voided_at->toBeNull();
@@ -92,7 +93,7 @@ it('needs pos.void_before_kitchen', function () {
 it('keeps the paid units\' stock out when the unpaid rest of a part-paid line is taken off', function () {
     $order = pendingOrder(3); // 4.5 out
     $line = $order->lines[0];
-    $payOne = fn () => \App\Services\PaymentService::pay($order->bill, [$line->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]);
+    $payOne = fn () => PaymentService::pay($order->bill, [$line->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]);
     $payOne();
     $paid = OrderLine::whereNotNull('payment_id')->sole();
     expect($paid)->qty->toBe(1)->split_from_id->toBe($line->id)->and($line->fresh()->qty)->toBe(2);
@@ -109,7 +110,7 @@ it('keeps the paid units\' stock out when the unpaid rest of a part-paid line is
 it('returns exactly two units when the unpaid rest of three goes at once', function () {
     $order = pendingOrder(3);
     $line = $order->lines[0];
-    \App\Services\PaymentService::pay($order->bill, [$line->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]);
+    PaymentService::pay($order->bill, [$line->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]);
 
     removePending($order, $line)->assertSessionHasNoErrors();
     expect($this->bun->fresh()->stock_qty)->toBe(48.5);
