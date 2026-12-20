@@ -228,7 +228,7 @@ it('leaves the kitchen ticket off by default and never blocks the order when pri
     // Option on, QZ Tray not running: a toast, and the order is in the kitchen.
     $page->script(KITCHEN_ON);
     $page->script('window.qzOff = true');
-    $page->click('[aria-label="Add French Fries"]')->click('[aria-label="Table"]')->click('internal:role=option[name="T5 · Main hall"s]')->click('Send to kitchen')->assertSee('Kitchen ticket not printed');
+    $page->click('[aria-label="Add French Fries"]')->click('[aria-label="Table"]')->click('internal:role=option[name="T5 ● Rina"s]')->click('Send to kitchen')->assertSee('Kitchen ticket not printed');
     expect(Order::count())->toBe(2);
 });
 

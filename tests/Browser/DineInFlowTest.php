@@ -47,7 +47,7 @@ it('takes a guest QR order through the kitchen to a split cash payment', functio
         ->click('button:has-text("Ready")')->click('Mark as served')->assertSee('Nothing ready')
         ->keys('[role=dialog]', 'Escape')
         ->click('[aria-label="Add French Fries"]')
-        ->click('[aria-label="Table"]')->click('internal:role=option[name="T4 · Main hall"s]')
+        ->click('[aria-label="Table"]')->click('internal:role=option[name="T4 ● Rina"s]')
         ->assertSee("Open bill · this order is added to Rina's bill") // T4 is Rina's: no name to type
         ->click('Send to kitchen')->assertSee('Add menu items to start an order.');
 
@@ -142,17 +142,17 @@ it('shows QRIS and Debit as disabled methods next to Cash, with and without disc
     $page->screenshot(false, 'payment-methods-'.($discount ? 'discount' : 'recap'));
 })->with(['with discounts' => true, 'without' => false]);
 
-it('fills in the guest of a table with an open bill and lets go of it on a free table', function () {
+it('fills and locks the guest of a table in use, and frees them on a free table', function () {
     $this->seed(DemoSeeder::class);
     ShiftService::open($tazrin = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
     OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T1')->id, 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1, 'choice_ids' => []]]], $tazrin, (string) Str::uuid());
     $field = "document.querySelector('aside input[maxlength=\"100\"]')";
-    $pick = fn ($page, string $table) => $page->click('[aria-label="Table"]')->click('internal:role=option[name="'.$table.' ·"i]');
+    $pick = fn ($page, string $table) => $page->click('[aria-label="Table"]')->click('internal:role=option[name="'.$table.'"s]');
 
-    $page = $pick(visit('/pos')->resize(1440, 900), 'T1')
-        ->assertScript("$field.value === 'Rina' && $field.readOnly")->assertSee("added to Rina's bill");
-    $pick($page, 'T2')->assertScript("$field.value === '' && !$field.readOnly")->assertDontSee('is added to');
-    $pick($page, 'T1')->click('[aria-label="Add Garden Salad"]')->click('Send to kitchen')->assertSee('Add menu items to start an order.');
+    $page = $pick(visit('/pos')->resize(1440, 900), 'T1 ● Rina')
+        ->assertScript("$field.value === 'Rina' && $field.disabled")->assertSee("added to Rina's bill");
+    $pick($page, 'T2 · Main hall')->assertScript("$field.value === '' && !$field.disabled")->assertDontSee('is added to');
+    $pick($page, 'T1 ● Rina')->click('[aria-label="Add Garden Salad"]')->click('Send to kitchen')->assertSee('Add menu items to start an order.');
 
     expect(Bill::where('status', 'open')->sole()->orders()->count())->toBe(2);
 });
@@ -168,7 +168,7 @@ it('takes an optional phone for a dine-in guest and shows it on the next order',
         ->click('[aria-label="Add Garden Salad"]')->click('Send to kitchen')->assertSee('Add menu items to start an order.');
     expect(App\Models\Customer::firstWhere('phone', '6281277889900')->name)->toBe('Fakhri');
 
-    $page->click('[aria-label="Table"]')->click('internal:role=option[name="T1 ·"i]')->assertScript("$value.value === '•••• 9900' && $value.readOnly");
+    $page->click('[aria-label="Table"]')->click('internal:role=option[name="T1 ● Fakhri"s]')->assertScript("$value.value === '•••• 9900' && $value.disabled");
 });
 
 it('keeps every menu card in line, and shows the category icon for items without a photo', function () {
