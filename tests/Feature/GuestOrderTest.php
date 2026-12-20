@@ -207,4 +207,10 @@ it('shows a promo line and total net of the discount, equal to the POS card', fu
     $this->withCookie('maple_guest_device', 'phone-p')->get("/t/{$this->table->qr_token}")->assertInertia(fn ($p) => $p->where('my_orders.0.total', $net)->where('my_orders.0.lines.0.discount_amount', $order->lines[0]->discount_amount));
     $this->get("/t/{$this->table->qr_token}/orders/{$order->id}")->assertInertia(fn ($p) => $p->where('order.lines.0.discount_amount', $order->lines[0]->discount_amount));
     $this->actingAs($kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('incoming.0.total', $net)->where('incoming.0.lines.0.promo', 'Burger week'));
+    // Accepted, then paid: the payment charges exactly what the guest saw.
+    $order->forceFill(['status' => 'pending'])->save();
+    $res = $this->actingAs($kasir)->postJson("/bills/{$order->bill_id}/payments", ['idempotency_key' => (string) Str::uuid(), 'line_ids' => $order->lines->modelKeys(), 'line_discounts' => [], 'bill_discount' => null, 'received' => 500000]);
+    $res->assertRedirect();
+    $p = \App\Models\Payment::sole();
+    expect($p->subtotal)->toBe($net)->and($p->total)->toBeGreaterThanOrEqual($net);
 });
