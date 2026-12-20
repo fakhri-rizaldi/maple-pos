@@ -108,7 +108,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         const when = closedAt ? new Date(closedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
         return (
             <Dialog open onOpenChange={(o) => !o && onClose()}>
-                <DialogContent close={false} style={{ maxWidth: 520 }} className="top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7">
+                <DialogContent close={false} style={{ maxWidth: 'min(520px, calc(100% - 2rem))' }} className="pos-touch top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7">
                     <div className="flex flex-col items-center gap-2 text-center">
                         <span className="grid size-16 place-items-center rounded-full bg-success-soft text-success"><CheckCircleIcon size={24} /></span>
                         <DialogTitle className="text-h3">{place} bill is paid</DialogTitle>
@@ -204,7 +204,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const stepper = (
         <div className="flex items-center gap-3">
             <span className="text-body-strong">{mode === 'equal' ? 'Parts' : 'Guests'}</span>
-            <QuantityStepper size="md" value={parts} min={Math.max(2, bill.split?.parts ?? 2)} max={10} itemLabel="guest" disabled={locked} onChange={changeParts} />
+            <QuantityStepper size="md" value={parts} min={Math.max(2, bill.split?.parts ?? 2)} max={10} itemLabel="guest" className="max-xl:h-11 max-xl:[&_button]:size-10" disabled={locked} onChange={changeParts} />
         </div>
     );
     const footer = (
@@ -258,7 +258,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                 {guests.map((g) => (
                                     <button key={g} type="button" aria-pressed={guestOf(u) === g} aria-label={`Assign ${u.line.name} (${nth(u)}) to Guest ${g}`} disabled={isPaid(u) || !!paid[g]}
                                         onClick={() => assignTo(u, g)}
-                                        className={cn('grid size-8 place-items-center rounded-full text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default',
+                                        className={cn('grid size-8 max-xl:size-10 place-items-center rounded-full text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default',
                                             guestOf(u) === g ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-muted-foreground')}>{g}</button>
                                 ))}
                             </div>

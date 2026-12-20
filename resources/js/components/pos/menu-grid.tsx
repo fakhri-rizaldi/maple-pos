@@ -48,15 +48,15 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
             {items.length === 0 ? (
                 <EmptyState kind="no-results" title="No menu items match" description="Try another name or category." />
             ) : (
-                <div className="flex flex-wrap gap-5">
+                <div className="flex flex-wrap gap-3 lg:gap-5">
                     {items.map((i) => (
                         <div key={i.id} onClick={() => !i.sold_out && onAdd(i)}
-                            className={cn('relative flex h-[234px] w-[182px] flex-col overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
+                            className={cn('relative flex h-[234px] max-xl:h-[246px] w-[156px] flex-col lg:w-[182px] overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {!i.bundle && (
                                 <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={(e) => { e.stopPropagation(); onFavourite(i, !favourites.includes(i.id)); }}
-                                    className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
-                                    <HeartIcon size={14} filled={favourites.includes(i.id)} className={favourites.includes(i.id) ? 'text-crimson-600' : 'text-foreground'} />
+                                    className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full outline-none max-xl:top-0.5 max-xl:right-px max-xl:size-10 focus-visible:ring-3 focus-visible:ring-ring/30">
+                                    <span className="grid size-6 place-items-center rounded-full bg-card"><HeartIcon size={14} filled={favourites.includes(i.id)} className={favourites.includes(i.id) ? 'text-crimson-600' : 'text-foreground'} /></span>
                                 </button>
                             )}
                             <div className="flex flex-1 flex-col gap-0.5 px-2.5 pt-2 pb-1.5">
@@ -74,7 +74,8 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                                         <Badge aria-label={`${i.name} is sold out`}>Sold out</Badge>
                                     ) : (
                                         <Button size="sm" aria-label={`Add ${i.name}`}>
-                                            Add <PlusIcon />
+                                            {/* The compact card keeps the price on one line: + only (the name stays in aria-label). */}
+                                            <span className="max-lg:hidden">Add</span> <PlusIcon />
                                         </Button>
                                     )}
                                 </div>

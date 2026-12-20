@@ -44,7 +44,7 @@ export function SearchBar({
         <form
             role="search"
             className={cn(
-                'flex h-[38px] w-full items-center gap-3 rounded-full border border-transparent bg-card pr-2.5 pl-4 shadow-e1 transition-colors focus-within:ring-3 focus-within:ring-ring/30 hover:border-input',
+                'flex h-[38px] max-xl:h-10 w-full items-center gap-3 rounded-full border border-transparent bg-card pr-2.5 pl-4 shadow-e1 transition-colors focus-within:ring-3 focus-within:ring-ring/30 hover:border-input',
                 className,
             )}
             onSubmit={(event) => {

@@ -125,7 +125,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     );
 
     return (
-        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[380px]" aria-label="Order summary">
+        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 max-md:[--shell-header:76px] min-[744px]:sticky min-[744px]:top-[19px] min-[744px]:h-[calc(100dvh-35px-var(--shell-header,0px))] min-[744px]:w-[300px] lg:w-[380px] max-xl:overflow-y-auto" aria-label="Order summary">
             {bill ? (
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-h4">{bill.table ?? 'Takeaway'} · {bill.guest_name} · Open bill</h2>
@@ -202,8 +202,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                                     <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
                                                     {canRemove && o.status === 'pending' && !x.locked && (
                                                         <>
-                                                            {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-md:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
-                                                            <Button variant="outline" size="sm" className="w-[26px] px-0 max-md:w-10" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
+                                                            {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-xl:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
+                                                            <Button variant="outline" size="sm" className="w-[26px] px-0 max-xl:w-10" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
                                                         </>
                                                     )}
                                                 </div>
@@ -220,17 +220,17 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 {!bill && cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
                 {cart.map((l, i) => (
                     <div key={i} className="flex flex-col gap-1.5">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 max-xl:flex-wrap">
                             <MenuPhoto src={l.item.photo_url} category={l.item.category} className="size-11 rounded-md" />
-                            <div className="min-w-0 flex-1">
+                            <div className="min-w-0 flex-1 max-xl:min-w-32">
                                 <p className="text-body-strong">{l.item.name}</p>
                                 <Money amount={unit(l)} className="block text-caption text-muted-foreground" />
                                 {l.choiceIds.length > 0 && (
                                     <p className="text-caption text-muted-foreground">{l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).map((c) => c.name).join(', ')}</p>
                                 )}
                             </div>
-                            <QuantityStepper value={l.qty} min={0} max={99} itemLabel={l.item.name} onChange={(n) => setLine(i, n === 0 ? null : { qty: n })} />
-                            <Money amount={unit(l) * l.qty} className="w-[76px] shrink-0 text-right text-[13px] font-semibold" />
+                            <QuantityStepper value={l.qty} min={0} max={99} itemLabel={l.item.name} className="max-xl:ml-14 max-xl:h-11 max-xl:[&_button]:size-10" onChange={(n) => setLine(i, n === 0 ? null : { qty: n })} />
+                            <Money amount={unit(l) * l.qty} className="w-[76px] shrink-0 text-right text-[13px] font-semibold max-xl:ml-auto" />
                         </div>
                         {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} className="ml-14" />}
                         {!takeaway && <span className="ml-14 self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => setLine(i, { takeaway: v })} /></span>}
@@ -259,12 +259,14 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
             {!shiftOpen && <NoShift />}
-            <div className="flex gap-2.5">
+            {/* Short tablet screens: the whole summary scrolls and Send/Pay stay pinned at its bottom. */}
+            <div className="flex gap-2.5 max-xl:sticky max-xl:-bottom-5 max-xl:-mx-5 max-xl:-my-2 max-xl:-mb-5 max-xl:bg-card max-xl:px-5 max-xl:py-2 max-xl:pb-5">
                 {bill && cart.length === 0 ? (
                     <Button size="lg" className="flex-1" disabled={!shiftOpen} onClick={() => onPay(bill.id)}>{takeaway ? `Pay now · ${formatRupiah(q.total)}` : 'Pay bill'} <ArrowRightIcon /></Button>
                 ) : takeaway ? (
                     <>
-                        <Button variant="secondary" size="lg" disabled={!canSend} onClick={() => send()}><PauseIcon /> Hold</Button>
+                        {/* Icon only beside the narrow tablet summary, so Pay now and its total fit. */}
+                        <Button variant="secondary" size="lg" className="max-lg:px-3" disabled={!canSend} onClick={() => send()}><PauseIcon /> <span className="max-lg:sr-only">Hold</span></Button>
                         <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send(true)}>Pay now · {formatRupiah(q.total)} <ArrowRightIcon /></Button>
                     </>
                 ) : (

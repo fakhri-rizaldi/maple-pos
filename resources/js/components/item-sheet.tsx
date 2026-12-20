@@ -58,7 +58,7 @@ export function ItemSheet({ item, onClose, onAdd }: { item: Item; onClose: () =>
 
     return (
         <Sheet open onOpenChange={(o) => !o && onClose()}>
-            <SheetContent side="bottom" className="mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
+            <SheetContent side="bottom" className="pos-touch mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
                 <SheetHeader>
                     <SheetTitle>{item.name}</SheetTitle>
                     <SheetDescription>{item.description ?? <Money amount={item.price} />}</SheetDescription>
@@ -68,7 +68,7 @@ export function ItemSheet({ item, onClose, onAdd }: { item: Item; onClose: () =>
                     {item.allow_notes && <Textarea label="Note (optional)" maxLength={140} value={note} onChange={(e) => setNote(e.target.value)} />}
                     <div className="flex items-center justify-between">
                         <span className="text-body-strong">Quantity</span>
-                        <QuantityStepper size="md" value={qty} min={1} max={20} itemLabel={item.name} onChange={setQty} />
+                        <QuantityStepper size="md" value={qty} min={1} max={20} itemLabel={item.name} className="max-xl:h-11 max-xl:[&_button]:size-10" onChange={setQty} />
                     </div>
                 </div>
                 <SheetFooter>
