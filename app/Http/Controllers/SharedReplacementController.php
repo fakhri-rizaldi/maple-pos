@@ -16,9 +16,10 @@ class SharedReplacementController extends Controller
     public function index(): Response
     {
         return Inertia::render('costs/shared', [
-            'ingredients' => Ingredient::whereNotNull('shared_batch_qty')->orderBy('name')->get()->map(fn (Ingredient $i) => [
+            'ingredients' => Ingredient::whereNotNull('shared_batch_qty')->with('baseUnit')->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id, 'name' => $i->name,
-                'per_portion' => SharedCosts::perPortion($i),
+                'per_portion' => SharedCosts::perPortion($i), 'unit' => $i->baseUnit->symbol, 'batch_qty' => $i->shared_batch_qty,
+                'current' => ($c = SharedCosts::current($i)) ? [...$c, 'from' => $c['from']->toIso8601String()] : null,
                 'cycles' => SharedCosts::cycles($i)->map(fn ($c) => [...$c, 'from' => $c['from']->toIso8601String(), 'to' => $c['to']->toIso8601String()])->all(),
             ]),
         ]);
@@ -28,6 +29,8 @@ class SharedReplacementController extends Controller
     {
         $i = Ingredient::whereNotNull('shared_batch_qty')->findOrFail($request->validate(['ingredient_id' => ['required', 'integer']])['ingredient_id']);
         $r = SharedCosts::replace($i, $request->user());
+        // Like sales, a replace may take stock below zero; the kitchen is told to book the purchase.
+        $i->refresh()->stock_qty < 0 && Inertia::flash('toast', ['type' => 'warning', 'message' => "Stock for {$i->name} is now below zero. Record the purchase in Goods receipts."]);
         Inertia::flash('replacement', ['id' => $r->id, 'name' => $i->name, 'minutes' => SharedCosts::UNDO_MINUTES]);
 
         return back();

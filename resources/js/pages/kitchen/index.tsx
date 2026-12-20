@@ -118,7 +118,7 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste, s
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild><Button variant="outline">Replace shared</Button></DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="min-w-48 rounded-lg">
-                                    {shared.map((i) => <DropdownMenuItem key={i.id} className="cursor-pointer" onSelect={() => setReplacing(i)}>Replace {i.name.toLowerCase()}</DropdownMenuItem>)}
+                                    {shared.map((i) => <DropdownMenuItem key={i.id} className="cursor-pointer max-xl:min-h-10" onSelect={() => setReplacing(i)}>Replace {i.name.toLowerCase()}</DropdownMenuItem>)}
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         )}

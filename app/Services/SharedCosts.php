@@ -22,10 +22,6 @@ class SharedCosts
         return DB::transaction(function () use ($i, $by) {
             $locked = Ingredient::lockForUpdate()->findOrFail($i->id);
             $locked->shared_batch_qty !== null || throw ValidationException::withMessages(['ingredient' => "{$locked->name} is not a shared ingredient."]);
-            // Same rule as logging waste: stock never goes below zero by hand.
-            if ($locked->stock_qty < $locked->shared_batch_qty) {
-                throw ValidationException::withMessages(['ingredient' => "Not enough {$locked->name} in stock for a full batch."]);
-            }
             $r = SharedReplacement::create(['ingredient_id' => $locked->id, 'batch_qty' => $locked->shared_batch_qty, 'unit_cost' => (int) round($locked->shared_batch_qty * $locked->avg_cost), 'user_id' => $by->id, 'replaced_at' => now()]);
             $m = StockLedger::move($locked, -$locked->shared_batch_qty, 'shared_replace', $r, 'Replaced');
             $r->update(['stock_movement_id' => $m->id]);
@@ -49,10 +45,18 @@ class SharedCosts
         });
     }
 
-    /** Completed cycles between consecutive live replacements, newest first. */
-    public static function cycles(Ingredient $i): Collection
+    /** The latest live replacement: its cycle is still open, so it has no completed row yet. */
+    public static function current(Ingredient $i): ?array
     {
-        $reps = SharedReplacement::where('ingredient_id', $i->id)->whereNull('undone_at')->with('user:id,name')->orderBy('replaced_at')->orderBy('id')->get();
+        $r = SharedReplacement::where('ingredient_id', $i->id)->whereNull('undone_at')->with('user:id,name')->orderByDesc('replaced_at')->orderByDesc('id')->first();
+
+        return $r ? ['id' => $r->id, 'from' => $r->replaced_at, 'cost' => $r->unit_cost, 'by' => $r->user->name] : null;
+    }
+
+    /** Completed cycles between consecutive live replacements, newest first. $latest limits the work to the newest N replacements. */
+    public static function cycles(Ingredient $i, ?int $latest = null): Collection
+    {
+        $reps = SharedReplacement::where('ingredient_id', $i->id)->whereNull('undone_at')->with('user:id,name')->orderByDesc('replaced_at')->orderByDesc('id')->when($latest, fn ($q) => $q->limit($latest))->get()->reverse()->values();
         $menuIds = $i->sharedMenuItems()->pluck('menu_items.id');
         $rows = $reps->slice(1)->values()->map(function (SharedReplacement $to, $n) use ($reps, $menuIds) {
             $from = $reps[$n];
@@ -73,7 +77,7 @@ class SharedCosts
     /** Average cost per portion over the last three cycles that sold something. */
     public static function perPortion(Ingredient $i): array
     {
-        $used = self::cycles($i)->filter(fn ($c) => $c['portions'] > 0)->take(3);
+        $used = self::cycles($i, 10)->filter(fn ($c) => $c['portions'] > 0)->take(3);
 
         return ['amount' => $used->isEmpty() ? 0 : (int) round($used->avg('per_portion')), 'cycles' => $used->count()];
     }

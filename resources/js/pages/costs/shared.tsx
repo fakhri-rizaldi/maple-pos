@@ -1,21 +1,25 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { TrashIcon } from '@/components/icons';
-import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
+import { PosDialog } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatRupiah } from '@/lib/money';
 
 type Cycle = { id: number; from: string; to: string; cost: number; portions: number; per_portion: number | null; by: string; early: boolean };
-type Shared = { id: number; name: string; per_portion: { amount: number; cycles: number }; cycles: Cycle[] };
+type Current = { id: number; from: string; cost: number; by: string };
+type Shared = { id: number; name: string; unit: string; batch_qty: number; per_portion: { amount: number; cycles: number }; current: Current | null; cycles: Cycle[] };
+type Row = { id: number; from: string; to: string | null; cost: number; portions: number | null; per_portion: number | null; by: string; early: boolean };
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
 const day = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function CostsShared({ ingredients }: { ingredients: Shared[] }) {
-    const [deleting, setDeleting] = useState<Cycle | null>(null);
+    const [deleting, setDeleting] = useState<{ row: Row; i: Shared } | null>(null);
+    const [busy, setBusy] = useState(false);
 
     return (
         <>
@@ -38,7 +42,7 @@ export default function CostsShared({ ingredients }: { ingredients: Shared[] }) 
                             <h2 className="text-h3">{i.name}</h2>
                             <p className="text-body text-muted-foreground">{i.per_portion.cycles ? `${formatRupiah(i.per_portion.amount)} per portion · last ${i.per_portion.cycles} cycles` : 'No completed cycle yet'}</p>
                         </div>
-                        {i.cycles.length > 0 && (
+                        {(i.current || i.cycles.length > 0) && (
                             <div className="overflow-hidden rounded-md border border-border">
                                 <Table className="border-separate border-spacing-0">
                                     <TableHeader>
@@ -48,17 +52,17 @@ export default function CostsShared({ ingredients }: { ingredients: Shared[] }) 
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {i.cycles.map((c) => (
+                                        {(i.current ? [{ ...i.current, to: null, portions: null, per_portion: null, early: false } as Row, ...i.cycles] : (i.cycles as Row[])).map((c) => (
                                             <TableRow key={c.id}>
                                                 <TableCell className={cell}>
-                                                    {day(c.from)} → {day(c.to)} {c.early && <Badge tone="warning">Early</Badge>}
+                                                    {day(c.from)} → {c.to ? day(c.to) : 'now'} {c.early && <Badge tone="warning">Early</Badge>}
                                                 </TableCell>
                                                 <TableCell className={cell}>{c.by}</TableCell>
                                                 <TableCell className={cell}>{formatRupiah(c.cost)}</TableCell>
-                                                <TableCell className={cell}>{c.portions}</TableCell>
+                                                <TableCell className={cell}>{c.portions ?? '—'}</TableCell>
                                                 <TableCell className={cell}>{c.per_portion === null ? '—' : formatRupiah(c.per_portion)}</TableCell>
                                                 <TableCell className={`${cell} text-right`}>
-                                                    <IconButton variant="ghost" size="sm" aria-label={`Delete cycle ${day(c.from)}`} icon={<TrashIcon />} onClick={() => setDeleting(c)} />
+                                                    <IconButton variant="ghost" size="sm" aria-label={`Delete cycle ${day(c.from)}`} icon={<TrashIcon />} onClick={() => setDeleting({ row: c, i })} />
                                                 </TableCell>
                                             </TableRow>
                                         ))}
@@ -70,7 +74,12 @@ export default function CostsShared({ ingredients }: { ingredients: Shared[] }) 
                 ))}
             </div>
             {deleting && (
-                <DeleteOrArchiveDialog name={`the replacement of ${day(deleting.from)}`} kind="replacement" referenced={false} url={`/shared-replacements/${deleting.id}`} onClose={() => setDeleting(null)} />
+                <PosDialog onOpenChange={(o) => !o && setDeleting(null)} width={440} title={`Remove the replacement of ${day(deleting.row.from)}?`} subtitle={`Adds ${deleting.i.batch_qty.toLocaleString('id-ID')} ${deleting.i.unit} back to stock and merges this cycle into the previous one.`}>
+                    <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={() => setDeleting(null)}>Cancel</Button>
+                        <Button variant="destructive" loading={busy} onClick={() => router.delete(`/shared-replacements/${deleting.row.id}`, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => { setBusy(false); setDeleting(null); } })}>Remove replacement</Button>
+                    </div>
+                </PosDialog>
             )}
         </>
     );

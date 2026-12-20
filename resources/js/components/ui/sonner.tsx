@@ -22,7 +22,7 @@ function Toaster({ ...props }: ToasterProps) {
                 } as React.CSSProperties
             }
             icons={{ success: <ToastDot tone="success" />, warning: <ToastDot tone="warning" />, error: <ToastDot tone="danger" />, info: <ToastDot /> }}
-            toastOptions={{ classNames: { toast: toastSurface, description: 'opacity-80' } }}
+            toastOptions={{ classNames: { toast: toastSurface, description: 'opacity-80', actionButton: 'max-xl:min-h-10! max-xl:px-4!' } }}
             {...props}
         />
     );

@@ -2,9 +2,9 @@
 
 use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
+use App\Models\MenuItem;
 use App\Models\Opname;
 use App\Models\Supplier;
-use App\Models\MenuItem;
 use App\Models\Table;
 use App\Services\OrderService;
 use App\Services\ShiftService;
@@ -104,3 +104,15 @@ it('shows the kitchen display on a tablet with reachable statuses and clear acti
     }
     $page->assertNoJavaScriptErrors();
 })->with([[744, 1133], [800, 1280], [1024, 768], [1280, 800]]);
+
+it('offers Undo after a replacement as a 40px button on a tablet', function () {
+    $oil = Ingredient::firstOrFail();
+    $oil->forceFill(['shared_batch_qty' => 1, 'stock_qty' => 10])->save();
+    actingAsDemo('budi');
+
+    visit('/kitchen')->resize(800, 1280)
+        ->click('header button:has-text("Replace")')->click('[role=dialog] button:has-text("Replace")')
+        ->assertSee('replaced')
+        ->assertScript(sprintf(MIN_40, '[data-sonner-toast] [data-button]', '[data-sonner-toast] [data-button]'))
+        ->assertNoJavaScriptErrors();
+});

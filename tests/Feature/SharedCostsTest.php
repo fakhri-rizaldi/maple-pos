@@ -50,11 +50,27 @@ it('replaces: batch out of stock at average cost, snapshot on the row', function
         ->and($r->unit_cost)->toBe(100000)->and($r->batch_qty)->toBe(5000.0)->and($r->stock_movement_id)->toBe($m->id);
 });
 
-it('refuses a full batch the stock cannot cover, and a non-shared ingredient', function () {
-    $this->oil->forceFill(['stock_qty' => 4999])->save();
-    expect(fn () => SharedCosts::replace($this->oil, $this->dapur))->toThrow(ValidationException::class);
+it('replaces even when stock falls below zero and warns; a non-shared ingredient is refused', function () {
+    $this->oil->forceFill(['stock_qty' => 4000])->save();
+    $this->actingAs($this->dapur)->post('/shared-replacements', ['ingredient_id' => $this->oil->id])->assertRedirect();
+
+    expect($this->oil->fresh()->stock_qty)->toBe(-1000.0)->and(session('inertia.flash_data.toast'))
+        ->toBe(['type' => 'warning', 'message' => 'Stock for Frying oil is now below zero. Record the purchase in Goods receipts.']);
     $plain = stocked('Salt', 10);
     expect(fn () => SharedCosts::replace($plain, $this->dapur))->toThrow(ValidationException::class);
+});
+
+it('lets the Owner remove the latest replacement: completed cycles stay, stock comes back once', function () {
+    cycle([10]);
+    cycle([20]);
+    $third = SharedReplacement::latest('id')->first();
+    Carbon::setTestNow(now()->addMinutes(11));
+    $this->actingAs($this->owner)->get('/reports/costs/shared')->assertInertia(fn (Assert $p) => $p->where('ingredients.0.current.id', $third->id));
+    $this->actingAs($this->owner)->delete("/shared-replacements/{$third->id}")->assertRedirect();
+    $this->actingAs($this->owner)->delete("/shared-replacements/{$third->id}")->assertRedirect();
+
+    expect($this->oil->fresh()->stock_qty)->toBe(100000.0 - 10000)->and(SharedCosts::cycles($this->oil))->toHaveCount(1)
+        ->and(SharedCosts::current($this->oil)['id'])->not->toBe($third->id);
 });
 
 it('builds a cycle with portions, cost and per portion; voided, refunded and unlinked lines stay out', function () {
