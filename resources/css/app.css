@@ -6,6 +6,8 @@
 /* Below md a wide scroller fades its right edge only while more content is hidden (scroll-driven; no fade when nothing overflows). */
 @property --fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes scroll-cue { from { --fade: 24px } to { --fade: 0px } }
+/* Menu card tap feedback (used behind motion-safe). */
+@keyframes card-pulse { from { scale: 0.97 } to { scale: 1 } }
 @utility scroll-cue {
   mask-image: linear-gradient(to right, black calc(100% - var(--fade)), transparent);
   animation: scroll-cue linear both;

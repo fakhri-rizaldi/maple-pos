@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import { printKitchenTickets } from '@/lib/printer';
-import { uuid } from '@/lib/utils';
+import { cn, uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
 import { timeOf } from '@/types/pos';
 import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
@@ -30,7 +30,7 @@ const TONE: Record<OrderCard['status'], 'neutral' | 'warning' | 'success' | 'inf
  * Cart, order type and guest details. Prices shown here are a preview: the server prices every line again.
  * Bill mode (`bill` set, the parent remounts per bill): table and guest are the bill's, its orders show read-only, the cart is new items for it.
  */
-export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, bill = null, onExit }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void; bill?: OpenBill | null; onExit?: () => void }) {
+export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, bill = null, onExit, inSheet = false, onQuote, onSent }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void; bill?: OpenBill | null; onExit?: () => void; inSheet?: boolean; onQuote?: (total: number) => void; onSent?: () => void }) {
     const [type, setType] = useState<'dine_in' | 'takeaway'>(bill?.type ?? 'dine_in');
     const [tableId, setTableId] = useState(bill?.table_id ? String(bill.table_id) : '');
     const [name, setName] = useState('');
@@ -49,8 +49,11 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const seated = table?.guest ?? null;
     const knownPhone = table?.phone ?? null; // already on the bill: shown, not sent again
     const guest = bill?.guest_name ?? seated ?? name.trim();
-    const ordered = bill?.orders.flatMap((o) => o.lines) ?? [];
+    const isPaid = (l: { paid?: boolean; payment_id: number | null }) => l.paid || l.payment_id !== null;
+    // Only unpaid lines still count: the same set the Payment dialog pays (the bill's orders are all payable ones).
+    const ordered = bill?.orders.flatMap((o) => o.lines).filter((l) => !isPaid(l)) ?? [];
     const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: l.discount_amount, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: promoOff(l), takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
+    useEffect(() => onQuote?.(q.total), [q.total, onQuote]);
     const phoneBad = seated === null && phone !== '' && !PHONE.test(phone);
     const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -73,18 +76,19 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 idempotency_key: key.current,
                 type,
                 table_id: type === 'dine_in' ? Number(tableId) : null,
+                bill_id: bill && type === 'takeaway' ? bill.id : null, // more items for a held takeaway
                 guest_name: guest,
                 guest_phone: seated === null && phone ? phone : null,
                 hold: !thenPay && type === 'takeaway', // a held takeaway is an open bill; Pay now closes it at once
                 ...orderPayload(cart),
             },
-            { preserveScroll: true, onSuccess: (page) => { clear(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
+            { preserveScroll: true, onSuccess: (page) => { clear(); onSent?.(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
         );
     };
 
     const takeaway = type === 'takeaway';
     // Dine-in only: ordered rows the kitchen has not served and nobody paid for can still change, unless an equal split fixed the shares; the server checks it again.
-    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some((l) => l.paid || l.payment_id) ? 'Paid' : null })));
+    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : r.lines.every(isPaid) ? 'Paid' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some(isPaid) ? 'Paid' : null })));
     const open = rows.filter((x) => !x.locked);
     const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
     const allOn = (cart.length > 0 || open.length > 0) && cart.every((l) => l.takeaway) && open.every(on);
@@ -127,7 +131,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     );
 
     return (
-        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 max-md:[--shell-header:76px] min-[744px]:sticky min-[744px]:top-[19px] min-[744px]:h-[calc(100dvh-35px-var(--shell-header,0px))] min-[744px]:w-[300px] lg:w-[380px] max-xl:overflow-y-auto" aria-label="Order summary">
+        <aside className={cn('flex w-full flex-col gap-3.5 bg-card p-5', inSheet ? 'min-h-0 flex-1 overflow-y-auto' : 'shrink-0 rounded-[20px] shadow-e1 lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[340px] xl:w-[380px] max-xl:overflow-y-auto')} aria-label="Order summary">
             {bill ? (
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-h4">{bill.table ?? 'Takeaway'} · {bill.guest_name} · Open bill</h2>
@@ -193,17 +197,17 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                 {lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).map(({ line: l, ...r }) => {
                                     const x = rows.find((y) => y.o === o && y.r.key === r.key);
                                     return (
-                                        <div key={`${o.id}-${r.key}`} className={`flex flex-col gap-1 ${r.child ? 'pl-5 text-muted-foreground' : ''}`}>
+                                        <div key={`${o.id}-${r.key}`} className={`flex flex-col gap-1 ${r.child ? 'pl-5 text-muted-foreground' : ''} ${r.lines.every(isPaid) ? 'opacity-60' : ''}`}>
                                             <div className="flex items-center gap-2 text-body-sm">
                                                 <span className="min-w-0 flex-1">{r.qty} × {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
-                                                {!r.child && <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>}
+                                                {!r.child && (r.lines.every(isPaid) ? <Badge tone="success">Paid</Badge> : <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>)}
                                                 {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
                                             </div>
                                             {x && (
                                                 <div className="flex items-center gap-1.5">
                                                     <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
                                                     {/* Served rows are locked for the takeaway switch only: a mistake found at the table is still written off. */}
-                                                    {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && !x.r.lines.some((l) => l.paid || l.payment_id) && (
+                                                    {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && !x.r.lines.some(isPaid) && (
                                                         <Button variant="outline" size="sm" className="max-xl:min-h-10" aria-label={`Waste: restaurant mistake, ${r.name}`} onClick={() => setWasting({ o, ids: x.r.lines.map((l) => l.id) })}>Waste: restaurant mistake</Button>
                                                     )}
                                                     {canRemove && o.status === 'pending' && !x.locked && (
@@ -221,8 +225,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                         ))}
                     </section>
                 )}
-                {bill && (cart.length > 0 || takeaway) && <h3 className="text-body-strong">New items</h3>}
-                {bill && takeaway && <p className="text-caption text-muted-foreground">A held takeaway is paid as it is; start a new order to add items.</p>}
+                {bill && cart.length > 0 && <h3 className="text-body-strong">New items</h3>}
                 {!bill && cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
                 {cart.map((l, i) => {
                     const off = promoOff(l);
@@ -270,12 +273,16 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             {row(`Tax ${rates.tax}%`, formatRupiah(q.tax))}
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
-            {!shiftOpen && <NoShift />}
+            {!shiftOpen && !inSheet && <NoShift />}
+            {!shiftOpen && inSheet && <p role="status" className="text-center text-caption text-muted-foreground">Start a shift to send or pay</p>}
             {wasting && <VoidDialog key={wasting.ids[0]} order={wasting.o} lineIds={wasting.ids} onClose={() => setWasting(null)} />}
             {/* Short tablet screens: the whole summary scrolls and Send/Pay stay pinned at its bottom. */}
             <div className="flex gap-2.5 max-xl:sticky max-xl:-bottom-5 max-xl:-mx-5 max-xl:-my-2 max-xl:-mb-5 max-xl:bg-card max-xl:px-5 max-xl:py-2 max-xl:pb-5">
                 {bill && cart.length === 0 ? (
-                    <Button size="lg" className="flex-1" disabled={!shiftOpen} onClick={() => onPay(bill.id)}>{takeaway ? `Pay now · ${formatRupiah(q.total)}` : 'Pay bill'} <ArrowRightIcon /></Button>
+                    <div className="flex flex-1 flex-col gap-1.5">
+                        <Button size="lg" className="w-full" disabled={!shiftOpen || ordered.length === 0} onClick={() => onPay(bill.id)}>{takeaway ? `Pay now · ${formatRupiah(q.total)}` : 'Pay bill'} <ArrowRightIcon /></Button>
+                        {ordered.length === 0 && <p role="status" className="text-center text-caption text-muted-foreground">Nothing to pay yet{bill.waiting_qr > 0 && ' · Accept the new QR order first (Incoming)'}</p>}
+                    </div>
                 ) : takeaway ? (
                     <>
                         {/* Icon only beside the narrow tablet summary, so Pay now and its total fit. */}

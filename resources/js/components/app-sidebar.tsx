@@ -1,7 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
-import { XIcon } from '@/components/icons';
+import { ChevronLeftIcon, ChevronRightIcon, XIcon } from '@/components/icons';
 import { NavClock } from '@/components/nav-clock';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -11,7 +11,6 @@ import {
     SidebarContent,
     SidebarFooter,
     SidebarHeader,
-    SidebarTrigger,
     useSidebar,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
@@ -41,25 +40,35 @@ export function AppSidebar() {
 
 /** Logo lockup, the nav, then the signed-in user at the bottom. `sheet` is the mobile sheet (also forced by the kit), which adds a close button. */
 export function SidebarInner({ nav, sheet = false }: { nav: ServerNavItem[]; sheet?: boolean }) {
-    const { isMobile, setOpenMobile } = useSidebar();
+    const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
+    const collapsed = state === 'collapsed';
 
     return (
         <>
-            <SidebarHeader className="gap-0 p-0 px-3 pt-7 pb-9 group-data-[collapsible=icon]:items-center">
+            <SidebarHeader className="relative gap-0 p-0 px-3 pt-7 pb-9 group-data-[collapsible=icon]:items-center">
                 <div className="group/brand relative flex items-center justify-between">
                     <Link href={dashboard()} prefetch className="flex items-center gap-2.5 pl-1 group-data-[collapsible=icon]:mr-3 group-data-[collapsible=icon]:pl-0">
-                        <AppLogo swap={!sheet && !isMobile} />
+                        <AppLogo />
                     </Link>
-                    {/* the toggle sits on the logo row and only takes clicks while the row is hovered or focused (always on touch screens) */}
-                    {!sheet && !isMobile && (
-                        <SidebarTrigger className="pointer-events-none absolute top-1/2 left-1 size-12 -translate-y-1/2 opacity-0 transition-opacity group-hover/brand:pointer-events-auto group-hover/brand:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 group-data-[collapsible=icon]:left-0 group-data-[collapsible=icon]:size-11 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100" />
-                    )}
                     {(sheet || isMobile) && (
                         <button type="button" aria-label="Close menu" onClick={() => setOpenMobile(false)} className="text-muted-foreground">
                             <XIcon className="size-5" />
                         </button>
                     )}
                 </div>
+            {/* always-visible toggle: a half-circle on the sidebar edge, level with the logo row (the header is not clipped, so it can stick out); fidelity hides it */}
+            {!sheet && !isMobile && (
+                <button
+                    type="button"
+                    data-sidebar="trigger"
+                    data-fidelity-hide
+                    aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    onClick={toggleSidebar}
+                    className="absolute top-7 -right-3 z-20 flex h-12 w-6 items-center justify-center rounded-r-full border border-l-0 border-sidebar-border bg-sidebar text-muted-foreground shadow-e1 outline-hidden before:absolute before:-inset-x-2 before:inset-y-0 hover:text-foreground focus-visible:ring-3 focus-visible:ring-sidebar-ring motion-safe:transition-colors"
+                >
+                    {collapsed ? <ChevronRightIcon className="size-4" /> : <ChevronLeftIcon className="size-4" />}
+                </button>
+            )}
             </SidebarHeader>
 
             <SidebarContent className="gap-0 px-3 pb-4">

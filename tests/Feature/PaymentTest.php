@@ -440,3 +440,28 @@ it('gives a voided unit of a promo line its share of the discount', function () 
     expect(OrderLine::whereNotNull('voided_at')->sole())->qty->toBe(1)->discount_amount->toBe(1600)
         ->and($line->fresh())->qty->toBe(2)->discount_amount->toBe(3200);
 });
+
+it('adds an order to a held takeaway; one payment pays both and the kitchen gets both then', function () {
+    $first = designOrder('takeaway');
+    $place = fn (array $over = []) => $this->actingAs($this->kasir)->postJson('/orders', [
+        'idempotency_key' => (string) Str::uuid(), 'type' => 'takeaway', 'guest_name' => 'Dimas', 'bill_id' => $first->bill_id,
+        'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]], ...$over,
+    ]);
+
+    $place()->assertRedirect();
+    $bill = $first->bill->fresh();
+    expect($bill->orders)->toHaveCount(2)->and($bill->orders->pluck('status')->unique()->all())->toBe(['waiting'])
+        ->and(StockMovement::count())->toBe(0);
+
+    // A dine-in bill is not reachable this way.
+    $dine = designOrder();
+    $place(['bill_id' => $dine->bill_id])->assertUnprocessable()->assertJsonValidationErrors('bill_id');
+
+    $this->postJson("/bills/{$bill->id}/payments", [
+        'idempotency_key' => (string) Str::uuid(), 'line_ids' => $bill->orders->flatMap->lines->pluck('id')->all(),
+        'line_discounts' => [], 'bill_discount' => null, 'received' => 500000,
+    ])->assertRedirect();
+    expect($bill->orders()->pluck('status')->unique()->all())->toBe(['pending'])->and(Payment::count())->toBe(1);
+
+    $place()->assertUnprocessable()->assertJsonValidationErrors(['bill_id' => 'This takeaway is already paid. Start a new takeaway.']);
+});

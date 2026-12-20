@@ -72,6 +72,7 @@ class PosController extends Controller
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
+                ->withCount(['orders as waiting_qr' => fn ($q) => $q->where('status', 'waiting')->where('source', 'qr')])
                 ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->orderBy('id')->with('bill.diningTable', 'lines.menuDiscount')])->get()
                 ->map(fn (Bill $b) => [
                     'id' => $b->id,
@@ -80,6 +81,7 @@ class PosController extends Controller
                     'table_id' => $b->table_id,
                     'guest_name' => $b->guest_name,
                     'opened_at' => $b->opened_at->toIso8601String(),
+                    'waiting_qr' => $b->waiting_qr, // QR orders on this bill not accepted yet (they show in Incoming)
                     'orders' => $orders = $b->orders->map($this->card(...)),
                     'total' => $orders->sum('total'),
                     // A split bill the cashier can resume: who has paid so far.

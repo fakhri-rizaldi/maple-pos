@@ -15,6 +15,11 @@ function hasButton(string $scope, string $text): string
     return "[...document.querySelectorAll('$scope button')].some((b) => b.textContent.trim() === '$text')";
 }
 
+/** JS: the Total shown in the visible Order Summary. */
+const SUMMARY_TOTAL = <<<'JS'
+[...[...document.querySelectorAll('aside[aria-label="Order summary"]')].find((a) => a.getClientRects().length).querySelectorAll('span')].find((s) => s.textContent === 'Total').nextElementSibling.textContent
+JS;
+
 beforeEach(function () {
     $this->seed(DemoSeeder::class);
     alwaysOpen();
@@ -61,14 +66,19 @@ it('sets the unsent cart aside while a bill is loaded and brings it back on clos
         ->assertNoJavaScriptErrors();
 });
 
-it('loads a held takeaway and pays it with Pay now; the menu cannot add to it', function () {
+it('adds an item to a held takeaway, then one payment pays both orders', function () {
     OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]]], $this->tazrin, (string) Str::uuid());
+    $summary = 'aside[aria-label="Order summary"]:visible';
 
-    visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
-        ->assertSee('Takeaway · Budi · Open bill')->assertSee('Waiting')->assertSee('A held takeaway is paid as it is; start a new order to add items.')
-        ->click('[aria-label="Add Garden Salad"]')->assertDontSeeIn('aside[aria-label="Order summary"]:visible', 'Garden Salad')
-        ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')
+    $page = visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
+        ->assertSee('Takeaway · Budi · Open bill')->assertSee('Waiting')->assertDontSee('paid as it is')
+        ->click('[aria-label="Add Garden Salad"]')->assertSeeIn($summary, 'Garden Salad')
+        ->click('button:has-text("Hold")')->assertSee('saved, waiting for payment');
+    expect(Bill::firstWhere('guest_name', 'Budi')->orders()->count())->toBe(2);
+
+    $page->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')
         ->assertNoJavaScriptErrors();
+    expect(Bill::firstWhere('guest_name', 'Budi')->orders()->pluck('status')->unique()->all())->toBe(['pending']);
 });
 
 it('leaves bill mode with a notice when the bill is paid on another device', function () {
@@ -79,4 +89,25 @@ it('leaves bill mode with a notice when the bill is paid on another device', fun
     PaymentService::pay($order->bill->fresh(), $order->lines()->pluck('id')->all(), [], null, 500_000, (string) Str::uuid(), $this->tazrin);
 
     $page->wait(6)->assertSee('This bill was closed on another device.')->assertSee('Order Summary')->assertNoJavaScriptErrors();
+});
+
+it('ignores paid lines in the summary and offers nothing to pay while a QR order waits', function () {
+    $first = ($this->joko)();
+    $qr = OrderService::place(['type' => 'dine_in', 'table_id' => $first->bill->table_id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $this->tazrin, (string) Str::uuid());
+    $qr->forceFill(['source' => 'qr', 'status' => 'waiting'])->save();
+    $first->forceFill(['status' => 'served'])->save();
+    PaymentService::pay($first->bill->fresh(), $first->lines()->pluck('id')->all(), [], null, 500_000, (string) Str::uuid(), $this->tazrin);
+    $summary = 'aside[aria-label="Order summary"]:visible';
+
+    $page = visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
+        ->assertSeeIn($summary, 'Paid')->assertDontSeeIn($summary, 'Served')
+        ->assertSeeIn($summary, 'Nothing to pay yet')->assertSeeIn($summary, 'Accept the new QR order first (Incoming)')
+        ->assertScript("[...document.querySelectorAll('aside[aria-label=\"Order summary\"] button')].find((b) => b.textContent.trim() === 'Pay bill').disabled", true);
+
+    $page->assertScript(SUMMARY_TOTAL, 'Rp 0'); // the paid lines and the waiting QR order add nothing
+
+    // Accepted on another device: the summary picks it up and Pay bill pays that line only.
+    OrderService::accept($qr->fresh(), $this->tazrin);
+    $page->wait(6)->assertDontSeeIn($summary, 'Nothing to pay yet')->assertScript(SUMMARY_TOTAL.' !== "Rp 0"', true)->click('internal:role=button[name="Pay bill"s]')->assertSee('Not served yet')->click('Take payment')->assertSeeIn('[role=dialog]', 'Garden Salad')->assertDontSeeIn('[role=dialog]', 'French Fries')->assertNoJavaScriptErrors();
 });

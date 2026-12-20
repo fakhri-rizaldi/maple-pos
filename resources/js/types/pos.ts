@@ -24,7 +24,7 @@ export type OrderCard = {
 /** A bill being paid in parts; mode, number of guests and who has paid are fixed by the server once the first part is in. */
 export type BillSplit = { mode: 'guest' | 'equal'; parts: number; total: number | null; paid: { payment_id: number; guest: number; total: number; method?: string }[] };
 
-export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; table_id: number | null; guest_name: string; opened_at: string; orders: OrderCard[]; total: number; split: BillSplit | null };
+export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; table_id: number | null; guest_name: string; opened_at: string; orders: OrderCard[]; waiting_qr: number; total: number; split: BillSplit | null };
 
 export type Rates = { tax: number; service: number; rounding: number; service_takeaway: boolean; service_takeaway_orders: boolean };
 
