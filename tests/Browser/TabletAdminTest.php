@@ -37,3 +37,29 @@ it('leaves the desktop sizes unchanged at 1440', function () {
         ->assertScript('(() => { const b = [...document.querySelectorAll("main button")].find((x) => x.textContent.includes("Add")); return Math.round(b.getBoundingClientRect().height) === 38; })()')
         ->assertScript('[...document.querySelectorAll("main [role=tab]")].every((t) => Math.round(t.getBoundingClientRect().height) === 28)');
 });
+
+const TABLE_BOX = 'document.querySelector("main table").parentElement';
+
+it('signals the sideways scroll of wide master tables on a tablet and keeps rows editable', function (string $url, int $width, int $height) {
+    actingAsDemo('hendra');
+
+    $page = visit($url)->resize($width, $height)
+        ->assertScript('(() => { const w = '.TABLE_BOX.'; return w.scrollWidth > w.clientWidth && getComputedStyle(w).maskImage !== "none"; })()')
+        // Scrolled to the end, the first row's Edit button is on screen and opens the sheet.
+        ->assertScript('(() => { const w = '.TABLE_BOX.'; w.scrollLeft = w.scrollWidth; const b = document.querySelector("main tbody [aria-label^=\"Edit \"]").getBoundingClientRect(); return b.right <= innerWidth && b.left >= 0; })()')
+        ->click('main tbody [aria-label^="Edit "] >> nth=0')
+        ->assertVisible('[role=dialog]');
+    $page->assertScript('document.querySelector("[role=dialog]").getBoundingClientRect().left >= 144');
+
+    // A tap on the name cell opens the sheet too.
+    visit($url)->resize($width, $height)
+        ->click('main tbody tr:has([aria-label^="Edit "]) >> nth=0 >> td:first-child')
+        ->assertVisible('[role=dialog]')
+        ->assertNoJavaScriptErrors();
+})->with(['/menu', '/ingredients', '/suppliers', '/users', '/parameters'])->with([[800, 1280], [1024, 768]]);
+
+it('leaves the table wrapper unmasked at 1440', function (string $url) {
+    actingAsDemo('hendra');
+
+    visit($url)->resize(1440, 960)->assertScript('getComputedStyle('.TABLE_BOX.').maskImage === "none"');
+})->with(['/menu', '/ingredients', '/suppliers', '/users', '/parameters']);
