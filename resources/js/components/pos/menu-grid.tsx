@@ -19,7 +19,6 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
     const [tab, setCat] = useState<number | null>(initialCategory);
     const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
     const [query, setQuery] = useState('');
-    const [taps, setTaps] = useState(0); // keys the card, so a second quick tap restarts the pulse
     const [pulse, setPulse] = useState<number | null>(null); // the card just tapped, until its 150 ms pulse ends
     const q = query.trim().toLowerCase();
     const items = (cat === null ? menu : categories.filter((c) => c.id === cat)).flatMap((c) => c.items).filter((i) => !q || i.name.toLowerCase().includes(q));
@@ -55,7 +54,7 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                     {items.map((i) => {
                         const promo = promoFor(i.promos, i.price, 1);
                         return (
-                        <div key={pulse === i.id ? `${i.id}-${taps}` : i.id} onClick={() => { if (!i.sold_out) { setPulse(i.id); setTaps((n) => n + 1); onAdd(i); } }} onAnimationEnd={(e) => { e.target === e.currentTarget && setPulse(null); }}
+                        <div key={i.id} onClick={() => { if (!i.sold_out) { setPulse(i.id); onAdd(i); } }} onAnimationEnd={(e) => { e.target === e.currentTarget && setPulse(null); }}
                             className={cn(pulse === i.id && 'motion-safe:animate-[card-pulse_150ms_ease-out]', 'relative flex h-[234px] max-xl:h-[246px] w-[156px] flex-col lg:w-[182px] overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {promo && <Badge tone="info" className="absolute top-2.5 left-2 max-w-[calc(100%-3.5rem)] max-xl:top-1.5"><span className="truncate">{promo.promo.name}</span></Badge>}
