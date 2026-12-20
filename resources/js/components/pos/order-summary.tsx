@@ -2,7 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, BagIcon, EditIcon, MinusIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { unit } from '@/components/item-sheet';
+import { promoOff, unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
 import { PartList } from '@/components/maple/bundle-lines';
 import { MenuPhoto } from '@/components/maple/menu-photo';
@@ -50,7 +50,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const knownPhone = table?.phone ?? null; // already on the bill: shown, not sent again
     const guest = bill?.guest_name ?? seated ?? name.trim();
     const ordered = bill?.orders.flatMap((o) => o.lines) ?? [];
-    const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: 0, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: 0, takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
+    const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: l.discount_amount, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: promoOff(l), takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
     const phoneBad = knownPhone === null && phone !== '' && !PHONE.test(phone);
     const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -84,7 +84,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
 
     const takeaway = type === 'takeaway';
     // Dine-in only: ordered rows the kitchen has not served and nobody paid for can still change, unless an equal split fixed the shares; the server checks it again.
-    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some((l) => l.paid || l.payment_id) ? 'Paid' : null })));
+    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some((l) => l.paid || l.payment_id) ? 'Paid' : null })));
     const open = rows.filter((x) => !x.locked);
     const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
     const allOn = (cart.length > 0 || open.length > 0) && cart.every((l) => l.takeaway) && open.every(on);
@@ -190,7 +190,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                             // Who placed each order: anyone with the table's QR can order on this bill.
                             <div key={o.id} className="flex flex-col gap-2">
                                 <p className="text-caption text-muted-foreground">Order {k + 1} · {o.ordered_by} · {timeOf(o.created_at)} · {o.source === 'qr' ? 'QR' : 'Cashier'}</p>
-                                {lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => {
+                                {lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).map(({ line: l, ...r }) => {
                                     const x = rows.find((y) => y.o === o && y.r.key === r.key);
                                     return (
                                         <div key={`${o.id}-${r.key}`} className={`flex flex-col gap-1 ${r.child ? 'pl-5 text-muted-foreground' : ''}`}>
@@ -224,7 +224,9 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 {bill && (cart.length > 0 || takeaway) && <h3 className="text-body-strong">New items</h3>}
                 {bill && takeaway && <p className="text-caption text-muted-foreground">A held takeaway is paid as it is; start a new order to add items.</p>}
                 {!bill && cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
-                {cart.map((l, i) => (
+                {cart.map((l, i) => {
+                    const off = promoOff(l);
+                    return (
                     <div key={i} className="flex flex-col gap-1.5">
                         <div className="flex items-center gap-3 max-xl:flex-wrap">
                             <MenuPhoto src={l.item.photo_url} category={l.item.category} className="size-11 rounded-md" />
@@ -236,7 +238,10 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                 )}
                             </div>
                             <QuantityStepper value={l.qty} min={0} max={99} itemLabel={l.item.name} className="max-xl:ml-14 max-xl:h-11 max-xl:[&_button]:size-10" onChange={(n) => setLine(i, n === 0 ? null : { qty: n })} />
-                            <Money amount={unit(l) * l.qty} className="w-[76px] shrink-0 text-right text-[13px] font-semibold max-xl:ml-auto" />
+                            <span className="flex w-[76px] shrink-0 flex-col items-end max-xl:ml-auto">
+                                <Money amount={unit(l) * l.qty - off} className="text-right text-[13px] font-semibold" />
+                                {off > 0 && <s className="text-caption text-muted-foreground"><Money amount={unit(l) * l.qty} /></s>}
+                            </span>
                         </div>
                         {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} className="ml-14" />}
                         {!takeaway && <span className="ml-14 self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => setLine(i, { takeaway: v })} /></span>}
@@ -249,7 +254,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                             </button>
                         ))}
                     </div>
-                ))}
+                );
+                })}
             </div>
 
             {errors.length > 0 && (

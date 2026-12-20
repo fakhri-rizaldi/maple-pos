@@ -53,7 +53,7 @@ function IncomingCard({ order, reasons, shiftOpen }: { order: OrderCard; reasons
                 </p>
             )}
             <ul className="flex flex-col gap-2 rounded-md bg-secondary p-3">
-                {lineRows(order.lines, (l) => l.qty * l.unit_price).map(({ line, ...r }) => (
+                {lineRows(order.lines, (l) => l.qty * l.unit_price - l.discount_amount).map(({ line, ...r }) => (
                     <li key={r.key} className={cn('flex items-start gap-2 text-body', r.child && 'pl-6')}>
                         <b className={cn('text-link', r.child ? 'font-normal' : 'text-body-strong')}>{r.qty}x</b>
                         <span className="min-w-0 flex-1">

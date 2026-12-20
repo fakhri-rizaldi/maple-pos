@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Bill;
+use App\Models\MenuDiscount;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
@@ -69,7 +70,7 @@ it('computes gross, discounts, tax and net from the stored payments, not from me
     $this->burger->update(['price' => 1]);                                                                        // later price edits change nothing
 
     salesReport(['range' => 'today'])->assertOk()->assertInertia(fn (Assert $p) => $p->component('reports/sales')
-        ->where('breakdown', ['gross' => 190000, 'discounts' => 12000, 'service' => 0, 'tax' => 9500 + 8300, 'rounding' => 0, 'total' => 91300 + 104500, 'refunds' => 104500, 'net' => 91300])
+        ->where('breakdown', ['gross' => 190000, 'discounts' => 12000, 'promo_discounts' => 0, 'service' => 0, 'tax' => 9500 + 8300, 'rounding' => 0, 'total' => 91300 + 104500, 'refunds' => 104500, 'net' => 91300])
         ->where('kpis.gross.value', 190000)->where('kpis.net.value', 91300)->where('kpis.orders.value', 2)->where('kpis.average.value', 45650)
         ->where('kpis.refunds', ['value' => 104500, 'count' => 1])
         ->where('methods', [['name' => 'Cash', 'total' => 195800, 'share' => 100]]));
@@ -186,4 +187,54 @@ it('stays within a fixed number of queries however many payments there are', fun
     $many = $count();
 
     expect($many)->toBeLessThanOrEqual($few)->and($many)->toBeLessThanOrEqual(20);
+});
+
+/** A tea promo (20%) on 3 × 8.000 = 4.800 off, as a takeaway order. */
+function promoSalesOrder(string $type = 'takeaway'): Order
+{
+    $tea = App\Models\MenuItem::firstWhere('name', 'Promo Tea') ?? tap(dish('Promo Tea', []))->update(['price' => 8000]);
+    MenuDiscount::firstOrCreate(['name' => 'Tea week'], ['type' => 'percent', 'value' => 20, 'days' => [1, 2, 3, 4, 5, 6, 7]])->items()->syncWithoutDetaching($tea->id);
+
+    return OrderService::place(['type' => $type, 'table_id' => $type === 'dine_in' ? Table::create(['name' => 'P'.++test()->n, 'area' => 'Main', 'seats' => 4])->id : null, 'guest_name' => 'G',
+        'lines' => [['menu_item_id' => $tea->id, 'qty' => 3, 'choice_ids' => []]]], test()->kasir, (string) Str::uuid());
+}
+
+it('splits discounts into promo and other: a promo line, a manual line and a bill discount', function () {
+    $o = promoSalesOrder();
+    $b = salesOrder();
+    $line = $b->lines->firstWhere('menu_item_id', $this->burger->id)->id;
+    salesPay($o);
+    salesPay($b, [], [$line => ['type' => 'percent', 'value' => 10]], ['type' => 'amount', 'value' => 5000]); // 7.000 manual + 5.000 bill
+
+    salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p
+        ->where('breakdown.discounts', 4800 + 12000)->where('breakdown.promo_discounts', 4800)
+        ->where('promos.0.name', 'Tea week')->where('promos.0.qty', 3)->where('promos.0.discount', 4800)->has('promos', 1));
+    $csv = $this->get('/reports/sales/export?range=today')->streamedContent();
+    expect($csv)->toContain('"Promo discounts",4800')->toContain("Promos\nPromo,Items,\"Discount (Rp)\"\n\"Tea week\",3,4800");
+});
+
+it('counts a promo line split between two guests once', function () {
+    $o = promoSalesOrder('dine_in');
+    $id = $o->lines[0]->id;
+    PaymentService::pay($o->bill, [$id], [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$id => 1]]);
+    PaymentService::pay($o->bill, [$id], [], null, 500000, (string) Str::uuid(), $this->kasir, ['guest' => 2, 'parts' => 2, 'units' => []]);
+
+    salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p
+        ->where('breakdown.promo_discounts', 4800)->where('breakdown.discounts', 4800)->where('promos.0.name', 'Tea week')->where('promos.0.qty', 3)->where('promos.0.discount', 4800)->has('promos', 1));
+});
+
+it('keeps the promo of a refunded takeaway in discounts, refunds and the promo list (the list sums to the row)', function () {
+    $paid = salesPay(promoSalesOrder());
+    PaymentService::cancelTakeaway($paid, 'Changed mind', $this->kasir, $this->manager, true);
+
+    salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p
+        ->where('breakdown.promo_discounts', 4800)->where('breakdown.discounts', 4800)->where('kpis.refunds.count', 1)->where('promos.0.discount', 4800)->has('promos', 1)
+        ->where('promos', fn ($l) => collect($l)->sum('discount') === 4800));
+});
+
+it('shows no promo rows when no promo ran', function () {
+    salesPay(salesOrder());
+
+    salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p->where('breakdown.promo_discounts', 0)->where('promos', []));
+    expect($this->get('/reports/sales/export?range=today')->streamedContent())->not->toContain('Promo');
 });

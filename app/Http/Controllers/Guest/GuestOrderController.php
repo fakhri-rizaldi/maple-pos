@@ -13,6 +13,7 @@ use App\Models\Table;
 use App\Services\Availability;
 use App\Services\Bundles;
 use App\Services\BusinessDay;
+use App\Services\MenuDiscounts;
 use App\Services\OpeningHours;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,8 @@ class GuestOrderController extends Controller
         $categories = MenuCategory::where('is_active', true)->orderBy('sort')
             ->with(['items' => fn ($q) => $q->whereNull('archived_at')->where('show_in_qr', true)->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get();
 
+        $promos = MenuDiscounts::forMenu();
+
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
@@ -52,6 +55,7 @@ class GuestOrderController extends Controller
                     'name' => $i->name,
                     'description' => $i->description,
                     'price' => $i->price,
+                    'promos' => $promos[$i->id] ?? [],
                     'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null,
                     'allow_notes' => $i->allow_notes,
                     'sold_out' => in_array($i->id, $soldOut, true),
@@ -114,7 +118,7 @@ class GuestOrderController extends Controller
                 'reject_reason' => $order->reject_reason,
                 // The link to rate the food, once the bill is paid (a refund makes it 'cancelled'). Today's bills only: order ids can be guessed by anyone with the table's QR.
                 'feedback_url' => $order->bill->status === 'paid' && $order->bill->business_date->toDateString() === BusinessDay::date()->toDateString() ? BillFeedback::forBill($order->bill)->url() : null,
-                'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
+                'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'discount_amount', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
             'my_orders' => $this->myOrders($table, $this->device($request)),
         ]);
@@ -129,8 +133,8 @@ class GuestOrderController extends Controller
             ->map(fn (Order $o) => [
                 ...$o->only('id', 'number', 'status'),
                 'created_at' => $o->created_at->toIso8601String(),
-                'lines' => $o->lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'options', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
-                'total' => $o->lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
+                'lines' => $o->lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'discount_amount', 'options', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
+                'total' => $o->lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price - $l->discount_amount),
             ])->all();
     }
 

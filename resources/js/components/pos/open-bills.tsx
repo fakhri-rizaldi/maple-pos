@@ -58,7 +58,7 @@ export function OpenBills({ bills, takeaways, open, onOpenChange, onLoad }: { bi
                                         <span className="text-body-strong">{o.number} <span className="font-normal text-muted-foreground">· {STATUS[o.status]}</span></span>
                                         <Button size="sm" variant="outline" onClick={() => setVoiding(o)}>{IN_KITCHEN.includes(o.status) ? 'Waste: restaurant mistake' : 'Void'}</Button>
                                     </div>
-                                    {lineRows(o.lines, (l) => l.qty * l.unit_price).map(({ line: l, ...r }) => (
+                                    {lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).map(({ line: l, ...r }) => (
                                         <div key={r.key} className={cn('flex justify-between', l?.paid && 'text-muted-foreground', r.child && 'pl-5')}>
                                             <span>{l?.paid && <Badge tone="success">Paid</Badge>} {r.qty}x {r.name}{!!l?.options.length && <span className="text-muted-foreground"> · {l.options.join(', ')}</span>}</span>
                                             {r.amount !== null && <Money amount={r.amount} />}

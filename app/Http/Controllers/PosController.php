@@ -16,6 +16,7 @@ use App\Services\Availability;
 use App\Services\Bundles;
 use App\Services\BusinessDay;
 use App\Services\Customers;
+use App\Services\MenuDiscounts;
 use App\Services\ShiftService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -48,6 +49,7 @@ class PosController extends Controller
                 ])->values(),
             'ratings' => fn () => ItemRating::summary(), // one aggregate for every card
             'bundles' => fn () => Bundles::sellable('pos'),
+            'promos' => fn () => MenuDiscounts::forMenu(), // live: a happy hour starts and ends while the page is open
             'qris_url' => fn () => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
@@ -65,12 +67,12 @@ class PosController extends Controller
             'sold_out_ids' => fn () => Availability::soldOutItemIds(),
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),
             'incoming' => fn () => Order::where('status', 'waiting')->where('source', 'qr')->oldest()
-                ->with(['bill' => fn ($q) => $q->withCount(['orders as orders_on_bill' => fn ($o) => $o->whereIn('status', self::ON_BILL)])], 'bill.diningTable', 'lines')
+                ->with(['bill' => fn ($q) => $q->withCount(['orders as orders_on_bill' => fn ($o) => $o->whereIn('status', self::ON_BILL)])], 'bill.diningTable', 'lines.menuDiscount')
                 ->get()->map(fn (Order $o) => $this->card($o) + ['new_table' => $o->bill->orders_on_bill === 0, 'bill_orders' => $o->bill->orders_on_bill]),
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
-                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->orderBy('id')->with('bill.diningTable', 'lines')])->get()
+                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->orderBy('id')->with('bill.diningTable', 'lines.menuDiscount')])->get()
                 ->map(fn (Bill $b) => [
                     'id' => $b->id,
                     'type' => $b->type,
@@ -97,7 +99,7 @@ class PosController extends Controller
                     'total' => $p->total,
                     'status' => $p->bill->orders->first()->status,
                 ]),
-            'ready' => fn () => Order::where('status', 'ready')->oldest('ready_at')->with('bill.diningTable', 'lines')->get()->map($this->card(...)),
+            'ready' => fn () => Order::where('status', 'ready')->oldest('ready_at')->with('bill.diningTable', 'lines.menuDiscount')->get()->map($this->card(...)),
         ]);
     }
 
@@ -113,8 +115,8 @@ class PosController extends Controller
             'ordered_by' => $o->ordered_by ?? $o->bill->guest_name, // orders from before ordered_by existed
             'pickup_number' => $o->bill->pickup_number,
             'created_at' => $o->created_at->toIso8601String(),
-            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
-            'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
+            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units', 'discount_type', 'discount_value', 'discount_amount'), 'promo' => $l->menuDiscount?->name, 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
+            'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price - $l->discount_amount),
         ];
     }
 }

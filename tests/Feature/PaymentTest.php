@@ -2,6 +2,7 @@
 
 use App\Events\OrderUpdated;
 use App\Models\Bill;
+use App\Models\MenuDiscount;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Payment;
@@ -316,3 +317,126 @@ it('charges service on a whole takeaway order only while service_on_takeaway_ord
     expect($t->service)->toBe($takeawayService)->and($d->service)->toBe(7400); // 5% of 148.000
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('rates.service_takeaway_orders', $on));
 })->with([[true, 7400], [false, 0]]);
+
+/** 3 × Promo Tea at Rp 8.000 with 20% off at order time: line 24.000, discount 4.800. */
+function promoBill(string $type = 'dine_in'): Order
+{
+    $tea = tap(dish('Promo Tea', []))->update(['price' => 8000]);
+    MenuDiscount::create(['name' => 'Tea week', 'type' => 'percent', 'value' => 20, 'days' => [1, 2, 3, 4, 5, 6, 7]])->items()->attach($tea->id);
+
+    return OrderService::place([
+        'type' => $type, 'table_id' => $type === 'dine_in' ? test()->table->id : null, 'guest_name' => 'Dimas',
+        'lines' => [['menu_item_id' => $tea->id, 'qty' => 3, 'choice_ids' => []]],
+    ], test()->kasir, (string) Str::uuid())->load('lines');
+}
+
+function waiter(): User
+{
+    return tap(User::factory()->create(), fn ($u) => $u->assignRole(Role::create(['name' => 'Waiter'])->givePermissionTo('pos.order')));
+}
+
+it('keeps the order-time promo when the line is left out of the payment, even after the promo is switched off', function () {
+    $order = promoBill();
+    MenuDiscount::query()->update(['is_active' => false]);
+    payPost($order)->assertRedirect();
+
+    $l = $order->lines[0]->fresh();
+    expect($l->only('discount_type', 'discount_value', 'discount_amount'))->toBe(['discount_type' => 'percent', 'discount_value' => 20, 'discount_amount' => 4800])
+        ->and($l->menu_discount_id)->not->toBeNull()
+        ->and(Payment::sole()->subtotal)->toBe(24000 - 4800);
+});
+
+it('lets a cashier without pos.discount pay a promo line unchanged or omitted, and forbids any change', function () {
+    $w = waiter();
+    $order = promoBill();
+    $id = $order->lines[0]->id;
+    $send = fn (array $d, array $over = []) => payPost($order, ['line_discounts' => $d] + $over, $w);
+
+    $send([['line_id' => $id, 'type' => 'percent', 'value' => 30]])->assertForbidden();
+    $send([['line_id' => $id, 'type' => null, 'value' => 0]])->assertForbidden();
+    $send([['line_id' => $id, 'type' => 'amount', 'value' => 1000]])->assertForbidden();
+    $send([], ['bill_discount' => ['type' => 'percent', 'value' => 5]])->assertForbidden();
+    expect(Payment::count())->toBe(0)->and($order->lines[0]->fresh())->discount_amount->toBe(4800)->menu_discount_id->not->toBeNull();
+
+    $send([['line_id' => $id, 'type' => 'percent', 'value' => 20]])->assertRedirect();
+    expect(Payment::sole()->subtotal)->toBe(19200);
+
+    $o2 = promoBill();
+    payPost($o2, [], $w)->assertRedirect();
+    expect(Payment::latest('id')->first()->subtotal)->toBe(19200);
+});
+
+it('turns a promo line into a manual discount when a cashier with pos.discount changes or clears it', function () {
+    $order = promoBill();
+    $id = $order->lines[0]->id;
+    payPost($order, ['line_discounts' => [['line_id' => $id, 'type' => 'amount', 'value' => 1000]]])->assertRedirect();
+    expect($order->lines[0]->fresh()->only('discount_type', 'discount_amount', 'menu_discount_id'))->toBe(['discount_type' => 'amount', 'discount_amount' => 1000, 'menu_discount_id' => null]);
+
+    $o2 = promoBill();
+    payPost($o2, ['line_discounts' => [['line_id' => $o2->lines[0]->id, 'type' => null, 'value' => 0]]])->assertRedirect();
+    expect($o2->lines[0]->fresh()->only('discount_type', 'discount_amount', 'menu_discount_id'))->toBe(['discount_type' => null, 'discount_amount' => 0, 'menu_discount_id' => null])
+        ->and(Payment::latest('id')->first()->subtotal)->toBe(24000);
+});
+
+it('pays a promo line by units at its stored shares, adding up to the original', function () {
+    $order = promoBill();
+    $line = $order->lines[0];
+    // The browser sends the stored % for the line: the copy keeps its stored share, never recomputed from the %.
+    $pay = fn (int $guest, array $units, array $d = []) => payPost($order, ['line_ids' => [$line->id], 'line_discounts' => $d, 'split' => ['guest' => $guest, 'parts' => 2, 'units' => $units]]);
+
+    $pay(1, [$line->id => 1], [['line_id' => $line->id, 'type' => 'percent', 'value' => 20]])->assertRedirect();
+    expect(Payment::sole()->subtotal)->toBe(8000 - 1600)
+        ->and($line->fresh())->qty->toBe(2)->discount_amount->toBe(3200);
+
+    $pay(2, [])->assertRedirect();
+    expect(Payment::latest('id')->first()->subtotal)->toBe(16000 - 3200)
+        ->and(OrderLine::where('order_id', $order->id)->sum('discount_amount'))->toBe(4800)
+        ->and(Payment::sum('subtotal'))->toBe(24000 - 4800);
+});
+
+it('pays a promo line by item split with its remaining discount', function () {
+    $order = promoBill();
+    $line = $order->lines[0];
+    OrderService::splitLine($line, 1);
+    $copy = OrderLine::where('split_from_id', $line->id)->sole();
+    payPost($order, ['line_ids' => [$copy->id], 'split' => ['guest' => 1, 'parts' => 2]])->assertRedirect();
+    payPost($order, ['line_ids' => [$line->id], 'split' => ['guest' => 2, 'parts' => 2]])->assertRedirect();
+
+    expect(Payment::orderBy('id')->pluck('subtotal')->all())->toBe([6400, 12800]);
+});
+
+it('rejects a changed discount on a split bill but pays the stored promo', function () {
+    $order = promoBill();
+    $line = $order->lines[0];
+    payPost($order, ['line_ids' => [$line->id], 'line_discounts' => [['line_id' => $line->id, 'type' => 'percent', 'value' => 10]], 'split' => ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]])
+        ->assertStatus(422)->assertJsonValidationErrors('discount');
+    expect(OrderLine::where('order_id', $order->id)->count())->toBe(1);
+});
+
+it('refunds a paid takeaway with a promo for exactly what was paid', function () {
+    $order = promoBill('takeaway');
+    payPost($order)->assertRedirect();
+    $p = Payment::sole();
+    expect($p->subtotal)->toBe(19200);
+
+    $manager = tap(User::factory()->create(), fn ($u) => $u->assignRole(Role::create(['name' => 'Supervisor'])->givePermissionTo('pos.approve_refund')));
+    $this->actingAs($this->kasir)->postJson("/payments/{$p->id}/refund", ['reason' => 'Guest changed their mind', 'approver_username' => $manager->username, 'approver_pin' => '123456'])->assertRedirect();
+    expect($p->fresh())->refunded_at->not->toBeNull()->total->toBe($p->total)
+        ->and($order->lines[0]->fresh())->discount_amount->toBe(4800);
+});
+
+it('counts payment subtotal net of promo lines in the net sales figure', function () {
+    payPost(promoBill())->assertRedirect();
+    $day = now()->toDateString();
+    $sales = \App\Services\Insights\Forecast::salesByDay(\Carbon\CarbonImmutable::parse($day)->subDay(), \Carbon\CarbonImmutable::parse($day)->addDay());
+    expect(array_sum($sales))->toBe(19200);
+});
+
+it('gives a voided unit of a promo line its share of the discount', function () {
+    $order = promoBill();
+    $line = $order->lines[0];
+    $this->actingAs($this->kasir)->post("/orders/{$order->id}/void", ['line_ids' => [$line->id], 'reason' => 'Guest changed mind', 'before_kitchen' => true, 'units' => 1])->assertSessionHasNoErrors();
+
+    expect(OrderLine::whereNotNull('voided_at')->sole())->qty->toBe(1)->discount_amount->toBe(1600)
+        ->and($line->fresh())->qty->toBe(2)->discount_amount->toBe(3200);
+});

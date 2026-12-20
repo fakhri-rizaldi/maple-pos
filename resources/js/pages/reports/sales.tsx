@@ -21,11 +21,12 @@ type Props = {
     range: { from: string; to: string; days: number };
     previous: { from: string; to: string };
     kpis: { gross: Stat; net: Stat; orders: Stat; average: Stat; refunds: { value: number; count: number }; dine_in: number; takeaway: number };
-    breakdown: { gross: number; discounts: number; service: number; tax: number; rounding: number; total: number; refunds: number; net: number };
+    breakdown: { gross: number; discounts: number; promo_discounts: number; service: number; tax: number; rounding: number; total: number; refunds: number; net: number };
     methods: { name: string; total: number; share: number }[];
     chart: Point[];
     top_items: { qty: Item[]; revenue: Item[] };
     bundles: Item[];
+    promos: { id: number; name: string; qty: number; discount: number }[];
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -323,7 +324,7 @@ function Ranking({ label, rows }: { label: 'Item' | 'Bundle'; rows: Item[] }) {
     );
 }
 
-export default function SalesReport({ today, filters, range, previous, kpis, breakdown, methods, chart, top_items, bundles }: Props) {
+export default function SalesReport({ today, filters, range, previous, kpis, breakdown, methods, chart, top_items, bundles, promos }: Props) {
     const [by, setBy] = useState<'qty' | 'revenue'>('qty');
     const items = top_items[by];
 
@@ -403,7 +404,14 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                     <Card title="Sales breakdown" className={cn(bundles.length > 0 && 'xl:row-span-2')}>
                         <div className="flex flex-col">
                             <Row label="Gross sales" value={breakdown.gross} />
-                            <Row label="Discounts" value={breakdown.discounts} minus />
+                            {breakdown.promo_discounts > 0 ? (
+                                <>
+                                    <Row label="Promo discounts" value={breakdown.promo_discounts} minus />
+                                    <Row label="Other discounts" value={breakdown.discounts - breakdown.promo_discounts} minus />
+                                </>
+                            ) : (
+                                <Row label="Discounts" value={breakdown.discounts} minus />
+                            )}
                             <Row label="Service" value={breakdown.service} />
                             <Row label="Tax" value={breakdown.tax} />
                             <Row label="Rounding" value={breakdown.rounding} />
@@ -419,6 +427,20 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                     {bundles.length > 0 && (
                         <Card title="Bundles" aside={<span className="text-caption text-muted-foreground">The items inside also count in Top items</span>}>
                             <Ranking label="Bundle" rows={bundles} />
+                        </Card>
+                    )}
+                    {promos.length > 0 && (
+                        <Card title="Promos">
+                            <table className="w-full text-body-sm">
+                                <thead>
+                                    <tr className="text-left text-caption text-muted-foreground"><th className="pb-2 font-medium">Promo</th><th className="pb-2 text-right font-medium">Items</th><th className="pb-2 text-right font-medium">Discount</th></tr>
+                                </thead>
+                                <tbody>
+                                    {promos.map((p) => (
+                                        <tr key={p.id} className="border-t border-border"><td className="py-2">{p.name}</td><td className="py-2 text-right">{p.qty}</td><td className="py-2 text-right">{formatRupiah(p.discount)}</td></tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </Card>
                     )}
                 </div>

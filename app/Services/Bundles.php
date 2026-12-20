@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Bundle;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
-use App\Models\Setting;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -87,20 +86,8 @@ class Bundles
         if (! $b->is_active || ! $b->{"show_$channel"}) {
             return false;
         }
-        $t = CarbonImmutable::instance($at ?? now())->setTimezone(Setting::get('timezone'));
-        $day = $t;
-        if ($b->starts_at !== null && $b->ends_at !== null) {
-            [$now, $from, $to] = [$t->hour * 60 + $t->minute, self::minutes($b->starts_at), self::minutes($b->ends_at)];
-            if ($to > $from ? $now < $from || $now >= $to : $now < $from && $now >= $to) {
-                return false;
-            }
-            if ($to <= $from && $now < $to) {
-                $day = $t->subDay();
-            }
-        }
-        $date = $day->toDateString();
 
-        return in_array($day->dayOfWeekIso, $b->days) && (! $b->starts_on || $date >= $b->starts_on) && (! $b->ends_on || $date <= $b->ends_on);
+        return Schedule::matches($b, $at);
     }
 
     /** Bundles with a fixed item gone, or a group with no option left. Several picks of one option are allowed, so one option is enough. @return list<int> */
@@ -172,11 +159,6 @@ class Bundles
     private static function gone(MenuItem $i, array $out): bool
     {
         return $i->archived_at !== null || in_array($i->id, $out, true);
-    }
-
-    private static function minutes(string $time): int
-    {
-        return (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
     }
 
     /** @return list<int> */

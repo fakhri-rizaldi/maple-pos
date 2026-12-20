@@ -6,6 +6,7 @@ import { ImageUpload } from '@/components/maple/image-upload';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { figures, pickPrice } from '@/components/menu/bundle-list';
 import type { CatalogItem } from '@/components/menu/bundle-list';
+import { ScheduleFields } from '@/components/menu/schedule-fields';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,7 +20,6 @@ type Fixed = { menu_item_id: number; qty: number | string };
 /** `category` (whose items are offered) and `open` (name, pick and upcharges showing) are for the form only. */
 type Group = { name: string; pick: number; options: { menu_item_id: number; upcharge: number | string }[]; category: number; open: boolean };
 
-const DAYS = [['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday'], ['Su', 'Sunday']];
 const digits = (s: string) => s.replace(/\D/g, '');
 
 /** Side panel to add or edit a bundle: fixed items, choice groups, the live figures, when and where it is sold. */
@@ -179,43 +179,13 @@ export function BundleForm({ bundle, catalog, categories, onClose, onDelete }: {
                     <Figure label="Margin" value={f.margin === null ? '—' : `${f.margin}%`} className={f.margin === null ? undefined : f.margin < 0 ? 'text-destructive' : 'text-success'} />
                 </dl>
 
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div role="group" aria-label="Available on" className="flex flex-col gap-1.5">
-                        <span className="text-body-strong">Available on</span>
-                        <div className="flex gap-1">
-                            {DAYS.map(([short, long], i) => {
-                                const on = data.days.includes(i + 1);
-                                return (
-                                    <button key={short} type="button" aria-pressed={on} aria-label={long} onClick={() => setData('days', on ? data.days.filter((d) => d !== i + 1) : [...data.days, i + 1].sort())}
-                                        className={cn('h-10 w-[34px] rounded-[10px] text-body-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/30', on ? 'bg-primary text-primary-foreground' : 'border border-input bg-card text-subtle-foreground hover:bg-accent')}>{short}</button>
-                                );
-                            })}
-                        </div>
-                    </div>
-                    <div className="flex w-[150px] flex-col gap-1.5">
-                        <span className="text-body-strong">Hours</span>
-                        <Select value={data.all_day ? 'all' : 'range'} onValueChange={(v) => setData('all_day', v === 'all')}>
-                            <SelectTrigger aria-label="Hours"><SelectValue /></SelectTrigger>
-                            <SelectContent><SelectItem value="all">All day</SelectItem><SelectItem value="range">From – to</SelectItem></SelectContent>
-                        </Select>
-                    </div>
-                </div>
-                {err.days && <span role="alert" className="text-caption text-destructive">Choose at least one day</span>}
-                {!data.all_day && (
-                    <div className="grid grid-cols-2 items-start gap-3">
-                        <Input label="From" type="time" value={data.starts_at} onChange={(e) => setData('starts_at', e.target.value)} error={err.starts_at && 'Set both times'} />
-                        <Input label="To" type="time" value={data.ends_at} onChange={(e) => setData('ends_at', e.target.value)} error={err.ends_at && 'Set both times'} helper={data.ends_at && data.ends_at <= data.starts_at ? 'Ends the next day' : undefined} />
-                    </div>
-                )}
+                <ScheduleFields data={data} setData={setData} err={err}>
                 <div role="group" aria-label="Show in" className="flex flex-wrap gap-x-5 gap-y-2">
                     {([['show_pos', 'POS'], ['show_qr', 'QR menu'], ['show_banner', 'Dashboard banner']] as const).map(([k, label]) => (
                         <Checkbox key={k} checked={data[k]} onCheckedChange={(v) => setData(k, v === true)} label={label} />
                     ))}
                 </div>
-                <div className="grid grid-cols-2 items-start gap-3">
-                    <Input label="First day (optional)" type="date" value={data.starts_on} onChange={(e) => setData('starts_on', e.target.value)} error={err.starts_on} />
-                    <Input label="Last day (optional)" type="date" min={data.starts_on || undefined} value={data.ends_on} onChange={(e) => setData('ends_on', e.target.value)} error={err.ends_on && 'Choose a day after the first day'} />
-                </div>
+                </ScheduleFields>
                 <span className="text-body-strong">Photo</span>
                 <ImageUpload zoneClassName="h-40" value={preview} error={err.photo} onFile={(photo) => setData((d) => ({ ...d, photo, remove_photo: false }))} onRemove={() => setData((d) => ({ ...d, photo: null, remove_photo: true }))} />
 

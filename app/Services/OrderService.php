@@ -77,6 +77,9 @@ class OrderService
             return DB::transaction(function () use ($data, $by, $idempotencyKey) {
                 $requests = [...array_map(fn ($r, $i) => [$r, null, "lines.$i"], $data['lines'], array_keys($data['lines'])), ...self::expandBundles($data['bundles'], $by ? 'pos' : 'qr')];
                 $lines = array_map(fn ($r) => self::priceLine(...$r), $requests);
+                // Priced now, at order time: a promo that ends before payment (or a QR order's acceptance) does not change the line.
+                $active = MenuDiscounts::active();
+                $lines = array_map(fn ($l) => MenuDiscounts::apply($l, $active), $lines);
                 // A takeaway bill is takeaway as a whole: the per-line flag only means something on dine-in.
                 $data['type'] === 'takeaway' && $lines = array_map(fn ($l) => [...$l, 'takeaway' => false], $lines);
                 $needs = self::sumNeeds(array_map(fn ($l) => [$l['item'], $l['choice_ids'], $l['qty']], $lines));
@@ -308,6 +311,26 @@ class OrderService
     }
 
     /**
+     * Move $n units of a line to a copy (pointing at the root line) and return the copy; its promo/discount share is intdiv(d×n, qty), the original keeps the rest.
+     * Caller holds the locks.
+     */
+    public static function splitLine(OrderLine $l, int $n): OrderLine
+    {
+        $d = (int) $l->discount_amount;
+        $share = intdiv($d * $n, $l->qty);
+        $copy = $l->replicate()->forceFill(['qty' => $n, 'split_from_id' => $l->split_from_id ?? $l->id, 'discount_amount' => $share]);
+        $l->forceFill(['qty' => $l->qty - $n, 'discount_amount' => $d - $share]);
+        if ($l->discount_type === 'amount') {
+            $copy->discount_value = $share;
+            $l->discount_value = $d - $share;
+        }
+        $copy->save();
+        $l->save();
+
+        return $copy;
+    }
+
+    /**
      * Void lines and move their stock: return_void before the kitchen started; waste_void after, which only wasteMistake() reaches.
      * Caller holds the transaction and the bill, order and line locks, and has checked who may do it.
      *
@@ -325,9 +348,7 @@ class OrderService
         if ($part) {
             // The voided units move to a copy of the line, as a split payment moves the units it pays (PaymentService::takeUnits).
             // Made before the stock moves so they point at the voided copy (still in its root's group).
-            $copy = $part->replicate()->forceFill(['qty' => $units, 'split_from_id' => $root($part)]);
-            $copy->save();
-            $part->forceFill(['qty' => $part->qty - $units])->save();
+            $copy = self::splitLine($part, $units);
             $lines = $lines->make([$copy]);
         }
         $roots = $lines->map($root)->unique()->values();

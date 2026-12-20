@@ -22,6 +22,18 @@ export function parseDiscount(input: string): { type: 'percent' | 'amount'; valu
     return null
 }
 
+export type Promo = { id: number; name: string; type: 'percent' | 'amount'; value: number }
+
+/** Mirror of MenuDiscounts::apply for one line: largest rupiah wins, a tie goes to the lowest id; an Rp promo is per unit, capped at the unit price. */
+export function promoFor(promos: Promo[] | undefined, unit: number, qty: number): { promo: Promo; amount: number } | null {
+    let best: { promo: Promo; amount: number } | null = null
+    for (const p of [...(promos ?? [])].sort((a, b) => a.id - b.id)) {
+        const amount = p.type === 'percent' ? Math.floor((unit * qty * p.value) / 100) : Math.min(p.value, unit) * qty
+        if (amount > (best?.amount ?? 0)) best = { promo: p, amount }
+    }
+    return best
+}
+
 export type Discount = { type: 'percent' | 'amount'; value: number } | null
 
 /** Preview mirror of App\Services\BillMath (the server recomputes; this is display only). Null when a discount is over its limit. */

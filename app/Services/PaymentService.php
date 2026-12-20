@@ -37,16 +37,12 @@ class PaymentService
         if (! $by->can('pos.order')) {
             throw new AuthorizationException('You cannot take payments');
         }
-        $discounted = ($billDiscount['value'] ?? 0) !== 0 || collect($lineDiscounts)->contains(fn ($d) => ($d['value'] ?? 0) !== 0);
-        if ($discounted && ! $by->can('pos.discount')) {
-            throw new AuthorizationException('You cannot give discounts');
-        }
 
-        return self::idempotent($bill, $key, function (Bill $bill) use ($lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $discounted, $split, $method) {
+        return self::idempotent($bill, $key, function (Bill $bill) use ($lineIds, $lineDiscounts, $billDiscount, $received, $key, $by, $split, $method) {
             if ($bill->status !== 'open') {
                 throw ValidationException::withMessages(['bill' => 'This bill is already closed']);
             }
-            self::guardGuest($bill, $split, $discounted);
+            self::guardGuest($bill, $split);
             $orders = $bill->orders()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $lines = OrderLine::whereIn('order_id', $orders->keys())->orderBy('id')->lockForUpdate()->get();
 
@@ -62,16 +58,30 @@ class PaymentService
             if (array_diff(array_keys($lineDiscounts), $ids) !== []) {
                 throw ValidationException::withMessages(['line_discounts' => 'A discount is for a line not in this payment']);
             }
+            // A line entry equal to the stored discount (or none) keeps the order-time price, promo included; anything else is a manual discount.
+            $changed = $paying->filter(function (OrderLine $l) use ($lineDiscounts) {
+                $d = $lineDiscounts[$l->id] ?? null;
+
+                return $d !== null && [$l->discount_type, (int) $l->discount_value] !== [$d['value'] !== 0 ? $d['type'] : null, $d['value']];
+            })->modelKeys();
+            $discounted = ($billDiscount['value'] ?? 0) !== 0 || $changed !== [];
+            if ($discounted && ! $by->can('pos.discount')) {
+                throw new AuthorizationException('You cannot give discounts');
+            }
+            if ($split !== null && $discounted) {
+                throw ValidationException::withMessages(['discount' => 'No discounts once the bill is split: give them before splitting']);
+            }
             $shift = Shift::whereNull('closed_at')->lockForUpdate()->first()
                 ?? throw ValidationException::withMessages(['shift' => 'Open a shift first']);
             $paying = self::takeUnits($paying, $split['units'] ?? []);
 
             try {
-                $quoteLines = $paying->map(function (OrderLine $l) use ($lineDiscounts) {
-                    $d = $lineDiscounts[$l->id] ?? null;
-                    $type = ($d['value'] ?? 0) !== 0 ? ($d['type'] ?? null) : null;
+                $quoteLines = $paying->map(function (OrderLine $l) use ($lineDiscounts, $changed) {
                     $amount = $l->qty * $l->unit_price;
-                    $l->forceFill(['discount_type' => $type, 'discount_value' => $d['value'] ?? 0, 'discount_amount' => BillMath::lineDiscount($amount, $d['type'] ?? null, $d['value'] ?? 0)]);
+                    if (in_array($l->id, $changed, true)) {
+                        $d = $lineDiscounts[$l->id];
+                        $l->forceFill(['discount_type' => $d['value'] !== 0 ? $d['type'] : null, 'discount_value' => $d['value'], 'discount_amount' => BillMath::lineDiscount($amount, $d['type'], $d['value']), 'menu_discount_id' => null]);
+                    }
 
                     return ['amount' => $amount, 'discount' => $l->discount_amount, 'takeaway' => (bool) ($l->takeaway ?? false)];
                 })->all();
@@ -221,11 +231,8 @@ class PaymentService
             if ($n === $l->qty) {
                 return $l;
             }
-            $part = $l->replicate()->forceFill(['qty' => $n, 'split_from_id' => $l->split_from_id ?? $l->id]); // its share of the sale stock stays on the root (OrderService::voidLocked)
-            $part->save();
-            $l->forceFill(['qty' => $l->qty - $n])->save();
 
-            return $part;
+            return OrderService::splitLine($l, $n); // its share of the sale stock stays on the root (OrderService::voidLocked)
         });
     }
 
@@ -251,7 +258,7 @@ class PaymentService
     }
 
     /** Rules of paying lines as a guest of a split bill; the first guest payment fixes the mode and number of guests. Caller holds the bill lock. */
-    private static function guardGuest(Bill $bill, ?array $split, bool $discounted): void
+    private static function guardGuest(Bill $bill, ?array $split): void
     {
         if ($split === null) {
             if ($bill->split_mode !== null) {
@@ -266,9 +273,6 @@ class PaymentService
         }
         if ($parts < 2 || $parts > 10 || $split['guest'] < 1 || $split['guest'] > $parts) {
             throw ValidationException::withMessages(['guest' => 'Pick a guest between 1 and '.$parts]);
-        }
-        if ($discounted) {
-            throw ValidationException::withMessages(['discount' => 'No discounts once the bill is split: give them before splitting']);
         }
         if (Payment::where('bill_id', $bill->id)->where('guest_no', $split['guest'])->whereNull('refunded_at')->exists()) {
             throw ValidationException::withMessages(['guest' => "Guest {$split['guest']} has already paid"]);
