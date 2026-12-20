@@ -44,6 +44,8 @@ class OrderService
         $data = Validator::make($data, [
             'type' => ['required', Rule::in(['dine_in', 'takeaway'])],
             'table_id' => ['required_if:type,dine_in', 'prohibited_if:type,takeaway', 'nullable', 'integer'],
+            // A held cashier takeaway takes more orders by its bill; dine-in joins its bill through the table.
+            'bill_id' => ['nullable', 'integer', 'prohibited_if:type,dine_in'],
             'guest_name' => ['required', 'string', 'max:100'],
             'guest_phone' => ['nullable', 'string', 'max:30'],
             'hold' => ['boolean'],
@@ -86,7 +88,7 @@ class OrderService
                 $cashierDineIn = $by && $data['type'] === 'dine_in';
 
                 // Lock order everywhere: table → open shift → ingredients (id order), so this never deadlocks with accept/void.
-                $bill = $data['type'] === 'dine_in' ? self::openBillFor($data, $by !== null) : self::newBill($data);
+                $bill = $data['type'] === 'dine_in' ? self::openBillFor($data, $by !== null) : (($data['bill_id'] ?? null) ? self::heldTakeaway((int) $data['bill_id'], $by) : self::newBill($data));
                 $by && ShiftService::assertOpen(); // a guest's QR order may wait; accepting it needs the shift
                 // Stock leaves now for a cashier dine-in, so it holds the rows; others only check.
                 $cashierDineIn ? self::holdStock($needs) : Availability::assertCovers($needs);
@@ -113,7 +115,7 @@ class OrderService
                 // A QR order only waits (it joins the bill when accepted); a takeaway is an open bill only when the cashier holds it, not on Pay now.
                 $by || self::announce($order, 'qr');
                 $cashierDineIn && self::announce($order, 'cook');
-                ($cashierDineIn || ($by && ($data['hold'] ?? false))) && self::announce($order, 'bill');
+                ($cashierDineIn || ($by && (($data['hold'] ?? false) || ($data['bill_id'] ?? null)))) && self::announce($order, 'bill');
 
                 return $order;
             });
@@ -580,6 +582,21 @@ class OrderService
         if (! $bill->guest_phone && ($data['guest_phone'] ?? null) && mb_strtolower(trim($data['guest_name'])) === mb_strtolower(trim($bill->guest_name))) {
             $bill->forceFill(['guest_phone' => $data['guest_phone']])->save();
             Customers::link($bill);
+        }
+
+        return $bill;
+    }
+
+    /** The open, unpaid takeaway a cashier adds to; locked like openBillFor so a payment closing it cannot interleave. */
+    private static function heldTakeaway(int $id, ?User $by): Bill
+    {
+        $by || throw ValidationException::withMessages(['bill_id' => 'Only the cashier can add to a held takeaway']);
+        $bill = Bill::whereKey($id)->lockForUpdate()->first();
+        if (! $bill || $bill->type !== 'takeaway') {
+            throw ValidationException::withMessages(['bill_id' => 'This is not a held takeaway']);
+        }
+        if ($bill->status !== 'open' || $bill->payments()->exists()) {
+            throw ValidationException::withMessages(['bill_id' => 'This takeaway is already paid. Start a new takeaway.']);
         }
 
         return $bill;

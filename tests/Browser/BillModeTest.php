@@ -61,14 +61,19 @@ it('sets the unsent cart aside while a bill is loaded and brings it back on clos
         ->assertNoJavaScriptErrors();
 });
 
-it('loads a held takeaway and pays it with Pay now; the menu cannot add to it', function () {
+it('adds an item to a held takeaway, then one payment pays both orders', function () {
     OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]]], $this->tazrin, (string) Str::uuid());
+    $summary = 'aside[aria-label="Order summary"]:visible';
 
-    visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
-        ->assertSee('Takeaway · Budi · Open bill')->assertSee('Waiting')->assertSee('A held takeaway is paid as it is; start a new order to add items.')
-        ->click('[aria-label="Add Garden Salad"]')->assertDontSeeIn('aside[aria-label="Order summary"]:visible', 'Garden Salad')
-        ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')
+    $page = visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
+        ->assertSee('Takeaway · Budi · Open bill')->assertSee('Waiting')->assertDontSee('paid as it is')
+        ->click('[aria-label="Add Garden Salad"]')->assertSeeIn($summary, 'Garden Salad')
+        ->click('button:has-text("Hold")')->assertSee('saved, waiting for payment');
+    expect(Bill::firstWhere('guest_name', 'Budi')->orders()->count())->toBe(2);
+
+    $page->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')
         ->assertNoJavaScriptErrors();
+    expect(Bill::firstWhere('guest_name', 'Budi')->orders()->pluck('status')->unique()->all())->toBe(['pending']);
 });
 
 it('leaves bill mode with a notice when the bill is paid on another device', function () {
