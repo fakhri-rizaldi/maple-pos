@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import { printKitchenTickets } from '@/lib/printer';
-import { uuid } from '@/lib/utils';
+import { cn, uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
 import { timeOf } from '@/types/pos';
 import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
@@ -30,7 +30,7 @@ const TONE: Record<OrderCard['status'], 'neutral' | 'warning' | 'success' | 'inf
  * Cart, order type and guest details. Prices shown here are a preview: the server prices every line again.
  * Bill mode (`bill` set, the parent remounts per bill): table and guest are the bill's, its orders show read-only, the cart is new items for it.
  */
-export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, bill = null, onExit }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void; bill?: OpenBill | null; onExit?: () => void }) {
+export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, bill = null, onExit, inSheet = false, onQuote, onSent }: { cart: CartLine[]; onChange: (cart: CartLine[]) => void; tables: PosTable[]; rates: Rates; shiftOpen: boolean; onPay: (billId: number) => void; bill?: OpenBill | null; onExit?: () => void; inSheet?: boolean; onQuote?: (total: number) => void; onSent?: () => void }) {
     const [type, setType] = useState<'dine_in' | 'takeaway'>(bill?.type ?? 'dine_in');
     const [tableId, setTableId] = useState(bill?.table_id ? String(bill.table_id) : '');
     const [name, setName] = useState('');
@@ -51,6 +51,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const guest = bill?.guest_name ?? seated ?? name.trim();
     const ordered = bill?.orders.flatMap((o) => o.lines) ?? [];
     const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: l.discount_amount, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: promoOff(l), takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
+    useEffect(() => onQuote?.(q.total), [q.total, onQuote]);
     const phoneBad = seated === null && phone !== '' && !PHONE.test(phone);
     const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -78,7 +79,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 hold: !thenPay && type === 'takeaway', // a held takeaway is an open bill; Pay now closes it at once
                 ...orderPayload(cart),
             },
-            { preserveScroll: true, onSuccess: (page) => { clear(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
+            { preserveScroll: true, onSuccess: (page) => { clear(); onSent?.(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
         );
     };
 
@@ -127,7 +128,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     );
 
     return (
-        <aside className="flex w-full shrink-0 flex-col gap-3.5 rounded-[20px] bg-card p-5 shadow-e1 max-md:[--shell-header:76px] min-[744px]:sticky min-[744px]:top-[19px] min-[744px]:h-[calc(100dvh-35px-var(--shell-header,0px))] min-[744px]:w-[300px] lg:w-[380px] max-xl:overflow-y-auto" aria-label="Order summary">
+        <aside className={cn('flex w-full flex-col gap-3.5 bg-card p-5', inSheet ? 'min-h-0 flex-1 overflow-y-auto' : 'shrink-0 rounded-[20px] shadow-e1 max-md:[--shell-header:76px] lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[340px] xl:w-[380px] max-xl:overflow-y-auto')} aria-label="Order summary">
             {bill ? (
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-h4">{bill.table ?? 'Takeaway'} · {bill.guest_name} · Open bill</h2>

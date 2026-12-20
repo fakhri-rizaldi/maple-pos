@@ -1,7 +1,8 @@
 import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { echoIsConfigured, useEcho } from '@laravel/echo-react';
-import { CheckCircleIcon, QrIcon, ReceiptIcon } from '@/components/icons';
-import { useEffect, useRef, useState } from 'react';
+import { CheckCircleIcon, QrIcon, ReceiptIcon, XIcon } from '@/components/icons';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { BundleSheet } from '@/components/bundle-sheet';
 import { ItemSheet } from '@/components/item-sheet';
@@ -9,7 +10,10 @@ import type { CartLine, Category, Item } from '@/components/item-sheet';
 import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
 import { OpenBills } from '@/components/pos/open-bills';
+import { OrderBar } from '@/components/pos/order-bar';
 import { OrderSummary } from '@/components/pos/order-summary';
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { useMedia, useWide } from '@/hooks/use-wide';
 import { ConfirmUnserved, unserved } from '@/components/pos/confirm-unserved';
 import { PickupDialog, type PaidTakeaway as JustPaid } from '@/components/pos/pickup-dialog';
 import { PaymentDialog } from '@/components/pos/payment-dialog';
@@ -182,8 +186,27 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
         </div>
     );
 
-    // Phones stack the summary under the menu: a loaded bill would sit off-screen, so bring it into view.
-    useEffect(() => { billId !== null && !matchMedia('(min-width: 744px)').matches && [...document.querySelectorAll('aside[aria-label="Order summary"]')].pop()?.scrollIntoView(); }, [billId]);
+    // Below 1024 the Order Summary lives in a sheet opened from the order bar. It stays mounted in a holder element that moves into the sheet,
+    // so closing the sheet keeps the table, guest and takeaway choices as well as the cart.
+    const wide = useWide();
+    const phone = !useMedia('(min-width: 744px)');
+    const [orderOpen, setOrderOpen] = useState(false);
+    const [total, setTotal] = useState(0);
+    const [holder] = useState(() => Object.assign(document.createElement('div'), { className: 'pos-touch flex min-h-0 flex-1 flex-col' }));
+    const attach = useCallback((el: HTMLElement | null) => { el && holder.parentElement !== el && el.appendChild(holder); }, [holder]);
+    const count = lines.reduce((n, l) => n + l.qty, 0) + (bill?.orders.flatMap((o) => o.lines).filter((l) => !l.paid && !l.payment_id).reduce((n, l) => n + l.qty, 0) ?? 0);
+    useEffect(() => { count === 0 && setOrderOpen(false); }, [count]);
+    const barShown = !wide && (count > 0 || total > 0);
+
+    const sent = () => setOrderOpen(false);
+    const summaries = (
+        <>
+            <div className={bill ? 'hidden' : 'contents'}>
+                <OrderSummary cart={fresh(cart)} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} inSheet={!wide} onQuote={bill ? undefined : setTotal} onSent={sent} />
+            </div>
+            {bill && <OrderSummary key={bill.id} cart={fresh(billCart)} onChange={setBillCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} bill={bill} onExit={() => loadBill(null)} inSheet={!wide} onQuote={setTotal} onSent={sent} />}
+        </>
+    );
 
     const PickSheet = picked?.bundle ? BundleSheet : ItemSheet;
 
@@ -191,24 +214,34 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
         <>
             <Head title="POS" />
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
-            <div className="pos-touch flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px min-[744px]:flex-row min-[744px]:items-start">
+            <div className={cn('pos-touch flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start', barShown && 'pb-24 md:pb-24')}>
                 <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
-                <div className={bill ? 'hidden' : 'contents'}>
-                    <OrderSummary cart={fresh(cart)} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} />
-                </div>
-                {bill && <OrderSummary key={bill.id} cart={fresh(billCart)} onChange={setBillCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} bill={bill} onExit={() => loadBill(null)} />}
+                {wide ? summaries : createPortal(summaries, holder)}
             </div>
+            {barShown && <OrderBar count={count} total={total} onOpen={() => setOrderOpen(true)} />}
+            {!wide && (
+                <Sheet open={orderOpen} onOpenChange={setOrderOpen}>
+                    <SheetContent side={phone ? 'bottom' : 'right'} close={false} aria-describedby={undefined}
+                        className={phone ? 'max-h-[90dvh] rounded-t-2xl' : 'w-[min(420px,calc(100vw-24px))] sm:max-w-none'}>
+                        <div className="flex items-center justify-between px-5 pt-3">
+                            <SheetTitle className="sr-only">Order summary</SheetTitle>
+                            <SheetClose asChild><Button variant="ghost" size="icon" className="ml-auto size-10" aria-label="Close order"><XIcon /></Button></SheetClose>
+                        </div>
+                        <div ref={attach} className="flex min-h-0 flex-1 flex-col" />
+                    </SheetContent>
+                </Sheet>
+            )}
 
             {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setLines([...lines, l]); setPicked(null); }} />}
             <IncomingOrders orders={incoming} reasons={reject_reasons} shiftOpen={shift_open} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
-            <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onLoad={(b) => { setPanel(null); loadBill(b); }} />
+            <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onLoad={(b) => { setPanel(null); loadBill(b); setOrderOpen(true); }} />
             {startingBill && unserved(startingBill).n > 0 && <ConfirmUnserved bill={startingBill} onCancel={() => setStarting(null)} onConfirm={() => proceed(startingBill)} />}
             {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}
             {splitBill && <SplitDialog key={splitBill.id} bill={splitBill} rates={rates} photos={photos} onClose={() => setSplitting(null)} />}
             {prompt && <ClockInDialog onClose={() => setPrompt(false)} />}
             {justPaid && <PickupDialog paid={justPaid} onClose={() => setJustPaid(null)} />}
             {readyToast && (
-                <div className="fixed bottom-6 left-[calc(var(--sidebar-width)+42px)] z-40 max-md:left-4"><Toast tone="success">{readyToast}</Toast></div>
+                <div className={cn('fixed bottom-6 left-[calc(var(--sidebar-width)+42px)] z-40 max-md:left-4', barShown && 'bottom-24')}><Toast tone="success">{readyToast}</Toast></div>
             )}
             <ReadyToServe orders={ready} open={panel === 'ready'} onOpenChange={(o) => setPanel(o ? 'ready' : null)} />
         </>

@@ -56,7 +56,48 @@ it('shows menu and Order Summary side by side on a tablet', function (int $width
         ->click('internal:role=button[name="Takeaway"s]')->assertSee('Pay now')
         ->assertScript(buttonsInView('Hold|Pay now'))
         ->assertNoJavaScriptErrors();
-})->with([[744, 1133], [800, 1280], [1024, 768]]);
+})->with([[1024, 768]]);
+
+// The order bar, then the Order Summary in a drawer (744-1023) or a bottom sheet (phone); the menu keeps the full width.
+const SUMMARY_SHOWN = "[...document.querySelectorAll('aside[aria-label=\"Order summary\"]')].some((a) => a.getClientRects().length > 0)";
+
+it('keeps the Order Summary behind an order bar and opens it as a drawer below 1024', function (int $width, int $height) {
+    ($this->shift)();
+    $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED)->assertMissing('[aria-label="Order"]')
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')->assertScript(TWO_PER_ROW)->assertScript(TOOLBAR_ROW)
+        ->click('[aria-label="Add French Fries"]')
+        ->assertPresent('[aria-label="Order"]')->assertSeeIn('[aria-label="Order"]', '1 item · Rp')->assertScript(SUMMARY_SHOWN, false)
+        ->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)
+        ->assertScript(SUMMARY_SHOWN)->assertScript(buttonsInView('Send to kitchen'))->assertScript(inView('[aria-label="Quantity of French Fries"]'))
+        ->assertScript("document.querySelector('[data-slot=sheet-content]').getBoundingClientRect().".($width < 744 ? 'top > 0' : 'left > 0'))
+        ->screenshot(false, "order-drawer-{$width}x{$height}")
+        ->click('[aria-label="Table"]')->click('internal:role=option[name="T1 ·"i]')->fill('internal:label="Guest name"i', 'Dimas')
+        ->click('[aria-label="Close order"]')->assertScript(SETTLED)->assertScript(SUMMARY_SHOWN, false)->assertPresent('[aria-label="Order"]')
+        // The poll (5s) and closing keep the cart and the guest fields.
+        ->wait(6)->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)->assertValue('internal:label="Guest name"i', 'Dimas')->assertPresent('[aria-label="Quantity of French Fries"]')
+        ->click('button:has-text("Send to kitchen")')->assertScript(SETTLED)
+        ->assertScript(SUMMARY_SHOWN, false)->assertMissing('[aria-label="Order"]')->assertNoJavaScriptErrors();
+})->with([[375, 812], [744, 1133], [800, 1280]]);
+
+it('shows the Order Summary inline at 1024 and 1440 without an order bar', function (int $width, int $height, int $summary) {
+    ($this->shift)();
+    visit('/pos')->resize($width, $height)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]')->assertMissing('[aria-label="Order"]')
+        ->assertScript("Math.round(document.querySelector('aside[aria-label=\"Order summary\"]').getBoundingClientRect().width) === {$summary}")
+        ->assertNoJavaScriptErrors();
+})->with([[1024, 768, 340], [1440, 900, 380]]);
+
+it('opens a loaded bill in the drawer below 1024', function (int $width, int $height) {
+    ($this->shift)();
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
+
+    visit('/pos')->resize($width, $height)->assertScript(SETTLED)
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')->assertScript(SETTLED)
+        ->assertSee('Already ordered')->assertScript(SUMMARY_SHOWN)->assertScript(inView('section[aria-label="Already ordered"] h3'))->assertScript(buttonsInView('Pay bill'))
+        ->assertSeeIn('[data-slot=sheet-content]', 'T3 · Joko · Open bill')
+        ->screenshot(false, "order-drawer-bill-{$width}x{$height}")
+        ->assertNoJavaScriptErrors();
+})->with([[390, 844], [800, 1280]]);
 
 it('shows a loaded bill beside the menu on a tablet', function (int $width, int $height) {
     ($this->shift)();
@@ -68,18 +109,7 @@ it('shows a loaded bill beside the menu on a tablet', function (int $width, int 
         ->assertSee('Already ordered')->assertScript(inView('section[aria-label="Already ordered"] h3'))->assertScript(SIDE_BY_SIDE)
         ->screenshot(false, "tablet-bill-{$width}x{$height}")
         ->assertNoJavaScriptErrors();
-})->with([[744, 1133], [800, 1280], [1024, 768]]);
-
-it('scrolls a loaded bill into view on a phone', function () {
-    ($this->shift)();
-    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
-        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
-
-    visit('/pos')->resize(390, 844)
-        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
-        ->assertSee('Already ordered')->assertScript("document.querySelector('section[aria-label=\"Already ordered\"] h3').getBoundingClientRect().top < innerHeight")
-        ->assertNoJavaScriptErrors();
-});
+})->with([[1024, 768]]);
 
 it('keeps Send in view when the summary is at its tallest', function (int $width, int $height, bool $overflows) {
     // No shift (banner shown), dine-in table/guest/phone fields, and more lines than fit: only the lines region scrolls.
@@ -94,10 +124,21 @@ it('keeps Send in view when the summary is at its tallest', function (int $width
         ->assertScript("(() => { const l = document.querySelector('[aria-label=\"Quantity of French Fries\"]').closest('.overflow-y-auto'); return l.clientHeight > 0 && l.scrollHeight > l.clientHeight; })()", $overflows)
         ->screenshot(false, "tablet-tallest-{$width}x{$height}")
         ->assertNoJavaScriptErrors();
-})->with([[1024, 768, true], [744, 1133, true], [1024, 600, true], [800, 600, true]]);
+})->with([[1024, 768, true], [1024, 600, true]]);
+
+it('keeps Send in view in the drawer when the summary is at its tallest', function (int $width, int $height) {
+    $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED)->click('[role=dialog] button:has-text("Cancel")');
+    foreach (['French Fries', 'Garden Salad', 'Strawberry Cupcake', 'Chicken Biryani', 'Margherita Pizza'] as $name) {
+        $page->click("[aria-label=\"Add $name\"]");
+    }
+    $page->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)->assertSee('No shift is open')->assertScript(buttonsInView('Send to kitchen'))
+        ->assertScript("(() => { const a = document.querySelector('aside[aria-label=\"Order summary\"]'), r = document.querySelector('[data-slot=sheet-content]').getBoundingClientRect(); return a.getBoundingClientRect().bottom <= innerHeight && r.bottom <= innerHeight && (a.scrollHeight <= Math.ceil(a.clientHeight) || getComputedStyle(a).overflowY === 'auto'); })()")
+        ->screenshot(false, "drawer-tallest-{$width}x{$height}")
+        ->assertNoJavaScriptErrors();
+})->with([[744, 1133], [800, 600], [375, 812]]);
 
 // The open dialog keeps at least 16px to both viewport edges.
-const DIALOG_MARGIN = "(() => { const r = document.querySelector('[role=dialog]').getBoundingClientRect(); return r.left >= 16 && innerWidth - r.right >= 16; })()";
+const DIALOG_MARGIN = "(() => { const r = [...document.querySelectorAll('[role=dialog]')].pop().getBoundingClientRect(); return r.left >= 16 && innerWidth - r.right >= 16; })()";
 
 it('keeps a margin around the payment and split dialogs on a tablet', function (int $width, int $height) {
     ($this->shift)();
@@ -127,8 +168,11 @@ it('gives every POS control a 40px touch target on a tablet', function (int $wid
     $none = fn ($p) => $p->assertScript(SMALL_TARGETS, '');
     $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED);
     // Start shift dialog.
-    $page->click('[role=dialog] button:has-text("Cancel")')->click('button:has-text("Start shift")')->assertSee('Opening cash');
-    $none($page)->keys('[role=dialog]', 'Escape');
+    $page->click('[role=dialog] button:has-text("Cancel")');
+    // Below 1024 the no-shift banner sits in the drawer: add an item to bring the order bar.
+    $width < 1024 && $page->click('[aria-label="Add French Fries"]')->click('[aria-label="Order"] button:has-text("View order")');
+    $page->click('button:has-text("Start shift")')->assertSee('Opening cash');
+    $none($page)->keys('[role=dialog][data-state=open]:last-of-type', 'Escape');
 
     ($this->shift)();
     OrderService::place($dine('T4', 'Rina'), null, (string) Str::uuid()); // a guest order, waiting to be accepted
@@ -136,12 +180,19 @@ it('gives every POS control a 40px touch target on a tablet', function (int $wid
     OrderService::advance($ready, 'cooking', $this->tazrin);
     OrderService::advance($ready, 'ready', $this->tazrin);
 
-    $page->navigate('/pos')->assertSee('Order Summary')->assertScript(SETTLED);
-    $none($page)->click('[aria-label="Add French Fries"]')->click('[aria-label="Add Garden Salad"]')->assertScript(inView('[aria-label="Quantity of French Fries"]'));
+    $page->navigate('/pos')->assertSee('Open bills')->assertScript(SETTLED);
+    // Below 1024 the summary is in the drawer: open it to look, close it to reach the menu again.
+    $drawer = fn ($open) => $width < 1024 ? $page->click($open ? '[aria-label="Order"] button:has-text("View order")' : '[aria-label="Close order"]')->assertScript(SETTLED) : $page;
+    $none($page)->click('[aria-label="Add French Fries"]')->click('[aria-label="Add Garden Salad"]');
+    $drawer(true);
+    $none($page)->assertScript(inView('[aria-label="Quantity of French Fries"]'));
+    $drawer(false);
     // The pick sheet (options + quantity), then the takeaway cart.
     $none($page)->click('[aria-label="Add Iced Orange"]')->assertSee('Quantity');
     $none($page)->click('[role=dialog] button:has-text("Iced")')->click('[role=dialog] button:has-text("Add ·")');
+    $drawer(true);
     $none($page)->click('internal:role=button[name="Takeaway"s]')->assertSee('Pay now');
+    $drawer(false);
     $none($page)->click('button:has-text("Incoming")')->assertSee('Rina · first order');
     $none($page)->click('[role=dialog][data-state=open] [aria-label="Close"]')->assertScript(SETTLED)->click('button:has-text("Ready")')->assertSee('Mark as served');
     $none($page)->click('[role=dialog][data-state=open] [aria-label="Close"]')->assertScript(SETTLED)->click('button:has-text("Open bills")')->assertSee('Budi');
@@ -155,7 +206,9 @@ it('gives every POS control a 40px touch target on a tablet', function (int $wid
 
 it('gives the pickup dialog and the receipt a 40px touch target on a tablet', function (int $width, int $height) {
     ($this->shift)();
-    $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]')->click('internal:role=button[name="Takeaway"s]')
+    $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]');
+    $width < 1024 && $page->click('[aria-label="Order"] button:has-text("View order")');
+    $page->click('internal:role=button[name="Takeaway"s]')
         ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
     $page->assertScript(SMALL_TARGETS, '');
     $page->navigate('/payments/'.Payment::firstOrFail()->id.'/receipt')->assertSee('Back to POS')->assertScript(SMALL_TARGETS, '')->assertNoJavaScriptErrors();

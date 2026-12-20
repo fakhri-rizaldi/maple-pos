@@ -37,7 +37,7 @@ it('lays out the staff screens without sideways scrolling', function (int $width
     $draft->lines()->create(GoodsReceiptLine::first()->only('ingredient_id', 'purchase_unit_id', 'qty', 'price', 'line_total', 'base_qty'));
 
     $page = visit('/dashboard')->resize($width, $height);
-    foreach ([['dashboard', 'dashboard', 'Dashboard'], ['pos', 'pos', 'Order Summary'], ['kitchen', 'kitchen', 'Kitchen Display'], ['menu', 'menu', 'Cheese Burger'],
+    foreach ([['dashboard', 'dashboard', 'Dashboard'], ['pos', 'pos', 'Open bills'], ['kitchen', 'kitchen', 'Kitchen Display'], ['menu', 'menu', 'Cheese Burger'],
         ['ingredients', 'ingredients', 'Cheddar slice'], ["goods-receipts/{$draft->id}", 'goods-receipt-form', $draft->number], ['tables', 'tables', 'T12'], ['users', 'users', 'Tazrin Nahar']] as [$path, $name, $text]) {
         $page->navigate("/$path")->assertSee($text)->assertScript(NO_SIDEWAYS_SCROLL)->screenshot(true, "$name-$size");
     }
