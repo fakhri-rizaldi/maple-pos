@@ -80,7 +80,7 @@ class MenuItemController extends Controller
                 ];
             }),
             // Owner only: other roles never get the prop. shortcut: a few queries per item, fine for a menu of tens; batch when it grows.
-            'breakdowns' => $request->user()->can('costs.manage') && $canItems ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m)]) : null,
+            'breakdowns' => $request->user()->can('costs.manage') && $canItems ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m, $monthly ??= CostBreakdown::monthly(), $sold ??= CostBreakdown::sold())]) : null,
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
             'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->whereNull('shared_batch_qty')->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,

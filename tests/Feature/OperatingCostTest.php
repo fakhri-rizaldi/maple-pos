@@ -138,6 +138,12 @@ describe('menu cost breakdown', function () {
         expect(CostBreakdown::forItem($this->drink)['shared'])->toBe([]);
     });
 
+    it('spreads overhead over portions of all menus, not just this item', function () {
+        soldOrder(now()->subDays(2)->toDateTimeString(), [$this->fries->id => 125, $this->drink->id => 125]);
+        expect(CostBreakdown::forItem($this->fries)['overhead'])->toBe(12000)
+            ->and(CostBreakdown::forItem($this->drink, 3000000, 250)['overhead'])->toBe(12000);
+    });
+
     it('has no overhead without portions; the page shows it to the Owner only', function () {
         $b = CostBreakdown::forItem($this->fries);
         expect($b)->toMatchArray(['hpp' => 6000, 'overhead' => null, 'full' => null, 'net' => null])->and($b['shared'][0]['cycles'])->toBe(0);

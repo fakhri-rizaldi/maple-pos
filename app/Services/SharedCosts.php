@@ -60,7 +60,7 @@ class SharedCosts
         $menuIds = $i->sharedMenuItems()->pluck('menu_items.id');
         $rows = $reps->slice(1)->values()->map(function (SharedReplacement $to, $n) use ($reps, $menuIds) {
             $from = $reps[$n];
-            $portions = self::portions($menuIds, $from->replaced_at, $to->replaced_at);
+            $portions = $menuIds->isEmpty() ? 0 : self::portions($menuIds, $from->replaced_at, $to->replaced_at);
 
             return ['id' => $from->id, 'from' => $from->replaced_at, 'to' => $to->replaced_at, 'cost' => $from->unit_cost, 'portions' => $portions,
                 'per_portion' => $portions > 0 ? intdiv($from->unit_cost, $portions) : null, 'by' => $from->user->name, 'early' => false];
@@ -72,13 +72,11 @@ class SharedCosts
         return $rows->sortByDesc('from')->values();
     }
 
-    /** Portions of these menu items on live orders in [from, to): not voided, not refunded; bundle components and split lines count as stored. */
-    public static function portions(iterable $menuIds, $from, $to): int
+    /** Portions of these menu items (null: all menus) on live orders in [from, to): not voided, not refunded; bundle components and split lines count as stored. */
+    public static function portions(?iterable $menuIds, $from, $to): int
     {
-        $ids = collect($menuIds);
-
-        return $ids->isEmpty() ? 0 : (int) DB::table('order_lines as l')->join('orders as o', 'o.id', '=', 'l.order_id')->leftJoin('payments as p', 'p.id', '=', 'l.payment_id')
-            ->whereIn('l.menu_item_id', $ids)->whereNull('l.voided_at')->whereNull('p.refunded_at')->whereIn('o.status', self::LIVE)
+        return (int) DB::table('order_lines as l')->join('orders as o', 'o.id', '=', 'l.order_id')->leftJoin('payments as p', 'p.id', '=', 'l.payment_id')
+            ->when($menuIds !== null, fn ($q) => $q->whereIn('l.menu_item_id', collect($menuIds)))->whereNull('l.voided_at')->whereNull('p.refunded_at')->whereIn('o.status', self::LIVE)
             ->where('o.created_at', '>=', $from)->where('o.created_at', '<', $to)->sum('l.qty');
     }
 
