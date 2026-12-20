@@ -182,6 +182,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::post('ingredients', [IngredientController::class, 'store'])->name('ingredients.store');
         Route::put('ingredients/{ingredient}', [IngredientController::class, 'update'])->name('ingredients.update');
         Route::delete('ingredients/{ingredient}', [IngredientController::class, 'destroy'])->name('ingredients.destroy');
+        Route::post('ingredients/{ingredient}/purchase-units', [IngredientController::class, 'addPurchaseUnit'])->name('ingredients.purchase-units.store');
         Route::post('ingredients/{ingredient}/restore', [IngredientController::class, 'restore'])->name('ingredients.restore');
     });
 

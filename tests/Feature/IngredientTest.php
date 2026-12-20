@@ -154,3 +154,25 @@ it('backfills a base-unit purchase unit for existing ingredients that have none'
 
     expect($bare->purchaseUnits()->pluck('contains_qty')->all())->toBe([1.0]);
 });
+
+it('adds a purchase unit from the goods receipt line, once per name', function () {
+    $i = Ingredient::create(['name' => 'Flour', 'base_unit_id' => $this->g->id]);
+
+    $this->post("/ingredients/{$i->id}/purchase-units", ['name' => 'Box', 'contains_qty' => 12])->assertRedirect();
+    expect($i->purchaseUnits()->where('name', 'Box')->sole()->contains_qty)->toBe(12.0);
+
+    $this->post("/ingredients/{$i->id}/purchase-units", ['name' => 'box', 'contains_qty' => 5])
+        ->assertSessionHasErrors(['name' => 'This ingredient already has a unit called box.']);
+    $this->post("/ingredients/{$i->id}/purchase-units", ['name' => 'Sack', 'contains_qty' => 0])->assertSessionHasErrors('contains_qty');
+    expect($i->purchaseUnits()->count())->toBe(1);
+});
+
+it('keeps adding a purchase unit from the receipt line to people who can edit ingredients', function () {
+    $i = Ingredient::create(['name' => 'Flour', 'base_unit_id' => $this->g->id]);
+    $gr = GoodsReceipt::create(['number' => 'GR-1', 'received_on' => now()->toDateString(), 'user_id' => $this->owner->id]);
+    $this->get("/goods-receipts/{$gr->id}")->assertInertia(fn ($p) => $p->where('can_add_unit', true));
+
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')));
+    $this->post("/ingredients/{$i->id}/purchase-units", ['name' => 'Box', 'contains_qty' => 12])->assertForbidden();
+    $this->get("/goods-receipts/{$gr->id}")->assertInertia(fn ($p) => $p->where('can_add_unit', false));
+});

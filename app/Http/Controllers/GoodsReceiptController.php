@@ -97,6 +97,7 @@ class GoodsReceiptController extends Controller
                 'user' => $gr->user->name,
             ],
             'lines' => $this->preview($lines, $draft, $discount),
+            'can_add_unit' => $request->user()->can('master.ingredients'),
             'suppliers' => Supplier::where('is_active', true)->orWhere('id', $gr->supplier_id)->orderBy('name')->get(['id', 'name']),
             'ingredients' => Ingredient::with('baseUnit:id,symbol', 'purchaseUnits:id,ingredient_id,name,contains_qty,last_price')
                 ->where('is_active', true)->orderBy('name')->get()
