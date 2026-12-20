@@ -79,6 +79,25 @@ it('keeps the Order Summary behind an order bar and opens it as a drawer below 1
         ->assertScript(SUMMARY_SHOWN, false)->assertMissing('[aria-label="Order"]')->assertNoJavaScriptErrors();
 })->with([[375, 812], [744, 1133], [800, 1280]]);
 
+it('shows a quantity badge on the menu card while its item is in the cart', function () {
+    ($this->shift)();
+    $badge = "(() => document.querySelector('[aria-label=\"Add French Fries\"]').closest('.shadow-e1').querySelector('[aria-label$=\" in order\"]')?.textContent)()";
+    $page = visit('/pos')->resize(1440, 900)->assertScript(SETTLED)->assertScript($badge, null)
+        ->click('[aria-label="Add French Fries"]')->click('[aria-label="Add French Fries"]')->assertScript($badge, '2×')
+        // The badge sits clear of the favourite heart.
+        ->assertScript("(() => { const c = document.querySelector('[aria-label=\"Add French Fries\"]').closest('.shadow-e1'), b = c.querySelector('[aria-label$=\" in order\"]').getBoundingClientRect(), h = c.querySelector('[aria-label^=\"Favourite\"]').getBoundingClientRect(); return b.right <= h.left || b.bottom <= h.top; })()")
+        ->click('button:has-text("Clear")')->assertScript($badge, null)->assertNoJavaScriptErrors();
+});
+
+// Pest browser cannot emulate prefers-reduced-motion, so the guard is checked in the class: the pulse only exists behind motion-safe.
+it('pulses a tapped menu card only behind motion-safe', function () {
+    ($this->shift)();
+    visit('/pos')->resize(1440, 900)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]')
+        ->assertScript("document.getAnimations().some((a) => a.animationName === 'card-pulse') || document.querySelector('[aria-label=\"Add French Fries\"]').closest('.shadow-e1').className.includes('motion-safe:animate-')")
+        ->assertScript("![...document.querySelectorAll('.shadow-e1')].some((c) => c.className.split(' ').some((k) => k.startsWith('animate-[card-pulse')))")
+        ->assertNoJavaScriptErrors();
+});
+
 it('shows the Order Summary inline at 1024 and 1440 without an order bar', function (int $width, int $height, int $summary) {
     ($this->shift)();
     visit('/pos')->resize($width, $height)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]')->assertMissing('[aria-label="Order"]')

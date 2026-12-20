@@ -79,6 +79,8 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
     // Cart lines follow the current promo, not the one live when they were added (bundles never get one).
     const fresh = (ls: CartLine[]) => ls.map((l) => (l.item.bundle ? l : { ...l, item: { ...l.item, promos: promos[l.item.id] ?? [] } }));
     const lines = bill ? billCart : cart;
+    const inCart: Record<number, number> = {};
+    for (const l of lines) inCart[l.item.id] = (inCart[l.item.id] ?? 0) + l.qty;
     const setLines = bill ? setBillCart : setCart;
     const loadBill = (b: OpenBill | null) => { setBillCart([]); setBillId(b?.id ?? null); };
     const startingBill = open_bills.find((b) => b.id === starting);
@@ -219,7 +221,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
             {echoIsConfigured() && <Live receives={receives('qr_order_waiting')} />}
             <div className={cn('pos-touch flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px lg:flex-row lg:items-start', barShown && 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]')}>
                 {!wide && !shift_open && <NoShift />}
-                <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
+                <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} inCart={inCart} />
                 {wide && <div ref={attach} className="contents" />}
                 {createPortal(summaries, holder)}
             </div>

@@ -12,13 +12,14 @@ import { promoFor } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 /** Category tiles, search and product cards; Add hands the item up (the page opens the option sheet when it has groups). */
-export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, toolbar, initialCategory = null }: { categories: Category[]; favourites: number[]; onFavourite: (item: Item, on: boolean) => void; onAdd: (item: Item) => void; toolbar: ReactNode; initialCategory?: number | null }) {
+export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, toolbar, initialCategory = null, inCart = {} }: { categories: Category[]; favourites: number[]; onFavourite: (item: Item, on: boolean) => void; onAdd: (item: Item) => void; toolbar: ReactNode; initialCategory?: number | null; /** Quantity in the new cart by item id (bundles have negative ids). */ inCart?: Record<number, number> }) {
     // The signed-in user's hearts as the first tile (id -1, only while there is one); kept out of All Items so nothing shows twice.
     const hearted = menu.flatMap((c) => c.items).filter((i) => !i.bundle && favourites.includes(i.id));
     const categories = hearted.length ? [{ id: -1, name: 'Favourites', items: hearted }, ...menu] : menu;
     const [tab, setCat] = useState<number | null>(initialCategory);
     const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
     const [query, setQuery] = useState('');
+    const [pulse, setPulse] = useState<number | null>(null); // the card just tapped, until its 150 ms pulse ends
     const q = query.trim().toLowerCase();
     const items = (cat === null ? menu : categories.filter((c) => c.id === cat)).flatMap((c) => c.items).filter((i) => !q || i.name.toLowerCase().includes(q));
 
@@ -53,10 +54,11 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                     {items.map((i) => {
                         const promo = promoFor(i.promos, i.price, 1);
                         return (
-                        <div key={i.id} onClick={() => !i.sold_out && onAdd(i)}
-                            className={cn('relative flex h-[234px] max-xl:h-[246px] w-[156px] flex-col lg:w-[182px] overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
+                        <div key={i.id} onClick={() => { if (!i.sold_out) { setPulse(i.id); onAdd(i); } }} onAnimationEnd={() => setPulse(null)}
+                            className={cn(pulse === i.id && 'motion-safe:animate-[card-pulse_150ms_ease-out]', 'relative flex h-[234px] max-xl:h-[246px] w-[156px] flex-col lg:w-[182px] overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {promo && <Badge tone="info" className="absolute top-2.5 left-2 max-w-[calc(100%-3.5rem)] max-xl:top-1.5"><span className="truncate">{promo.promo.name}</span></Badge>}
+                            {inCart[i.id] > 0 && <Badge tone="info" className="absolute top-[6.25rem] left-2" aria-label={`${inCart[i.id]} in order`}>{inCart[i.id]}×</Badge>}
                             {!i.bundle && (
                                 <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={(e) => { e.stopPropagation(); onFavourite(i, !favourites.includes(i.id)); }}
                                     className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full outline-none max-xl:top-0.5 max-xl:right-px max-xl:size-10 focus-visible:ring-3 focus-visible:ring-ring/30">
