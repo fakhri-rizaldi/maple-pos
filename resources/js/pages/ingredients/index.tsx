@@ -104,9 +104,9 @@ export default function Ingredients({
     return (
         <>
             <Head title="Master Ingredients" />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
-                <div className="flex items-center gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+                <div className="flex items-center gap-3 max-sm:flex-wrap">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 max-sm:basis-full">
                         <h1 className="text-h1 text-foreground">Master Ingredients</h1>
                         <p className="text-body text-muted-foreground">Raw materials used in recipes · stock, units, cost and suppliers</p>
                     </div>
@@ -142,8 +142,8 @@ export default function Ingredients({
                                 ...(archived || tab === 'archived' ? [{ value: 'archived', label: `Archived ${archived}` }] : []),
                             ]}
                         />
-                        <div className="ml-auto flex items-center gap-3">
-                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search ingredients..." className="w-60" />
+                        <div className="ml-auto flex items-center gap-3 max-sm:w-full">
+                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search ingredients..." className="w-60 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" />
                             <Select value={category} onValueChange={setCategory}>
                                 <SelectTrigger className="w-auto" aria-label="Filter by category">
                                     <SelectValue />

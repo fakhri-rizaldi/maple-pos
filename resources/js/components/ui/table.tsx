@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 /** Cells keep money and units on one line; when the columns do not fit, the wrapper scrolls sideways instead of the page. */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div className="w-full overflow-x-auto max-md:scroll-cue">
+    <div className="w-full overflow-x-auto max-xl:scroll-cue">
       <table data-slot="table" className={cn("w-full caption-bottom border-collapse text-body", className)} {...props} />
     </div>
   )

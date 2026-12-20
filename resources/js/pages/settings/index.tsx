@@ -187,13 +187,13 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
     return (
         <>
             <Head title="Settings" />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="-mb-px flex flex-col gap-[5px]">
                     <h1 className="text-h1 text-foreground">Settings</h1>
                     <p className="text-body text-muted-foreground">Outlet settings · changes apply to every device after saving</p>
                 </div>
-                <div className="flex flex-1 flex-col gap-4 md:flex-row">
-                    <nav aria-label="Settings sections" className="flex shrink-0 flex-row gap-1 overflow-x-auto rounded-xl bg-card p-3 shadow-e1 md:w-[260px] md:flex-col">
+                <div className="flex flex-1 flex-col gap-4 xl:flex-row">
+                    <nav aria-label="Settings sections" className="flex shrink-0 flex-row gap-1 overflow-x-auto rounded-xl bg-card p-3 shadow-e1 max-xl:scroll-cue max-xl:[scrollbar-width:none] xl:w-[260px] xl:flex-col">
                         {sections.map((s) => (
                             <button
                                 key={s.id}
@@ -309,11 +309,11 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                                 </SelectContent>
                                             </Select>
                                         </Field>
-                                        <div role="group" aria-labelledby="open-days" className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                        <div role="group" aria-labelledby="open-days" className="flex min-w-fit flex-1 flex-col gap-1.5">
                                             <span id="open-days" className="text-body-strong text-foreground">
                                                 Open days
                                             </span>
-                                            <div className="flex gap-1">
+                                            <div className="flex flex-wrap gap-1">
                                                 {DAYS.map((d, i) => {
                                                     const days = (form.data.open_days as number[]) ?? [];
                                                     const on = days.includes(i + 1);

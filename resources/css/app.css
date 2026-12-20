@@ -12,10 +12,10 @@
   animation-timeline: scroll(self inline);
 }
 
-/* POS surfaces on a tablet or small laptop (below 1280) give taps a 40px minimum height; switches and checkboxes keep their own size. */
+/* POS, kitchen and admin surfaces on a tablet or small laptop (below 1280) give taps a 40px minimum height; switches and checkboxes keep their own size. */
 @utility pos-touch {
   @media (max-width: 1279px) {
-    & :is(button:not([role=switch], [role=checkbox]), [role=tab], [role=radio], input:not([type=checkbox], [type=radio])) { min-height: 2.5rem; }
+    & :is(button:not([role=switch], [role=checkbox]), [role=tab], [role=radio], a[data-slot=button], input:not([type=checkbox], [type=radio])) { min-height: 2.5rem; }
     & button:has(> svg:only-child) { min-width: 2.5rem; }
   }
 }
