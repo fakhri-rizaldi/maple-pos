@@ -6,6 +6,7 @@ use App\Models\MenuItem;
 use App\Models\OperatingCost;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\CostBreakdown;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -108,4 +109,40 @@ it('leaves the shared setting alone when the user lacks costs.manage', function 
 
     $this->put("/ingredients/{$oil->id}", ['name' => 'Frying oil 2', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'min_stock' => 0, 'is_active' => true, 'purchase_units' => [], 'shared_batch_qty' => null])->assertSessionHasNoErrors();
     expect($oil->fresh()->shared_batch_qty)->toBe(5000.0)->and($oil->name)->toBe('Frying oil');
+});
+
+describe('menu cost breakdown', function () {
+    beforeEach(function () {
+        $this->owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+        $this->flour = Ingredient::create(['name' => 'Flour', 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);
+        $this->flour->forceFill(['avg_cost' => 3000])->save();
+        $this->oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => Unit::where('symbol', 'ml')->value('id'), 'yield_pct' => 100, 'shared_batch_qty' => 5000]);
+        $this->oil->forceFill(['stock_qty' => 100000, 'avg_cost' => 20])->save();
+        $this->fries = dish('Fries', [$this->flour->id => 2]); // recipe 6.000
+        $this->drink = dish('Tea', []);
+        $this->oil->sharedMenuItems()->attach($this->fries->id);
+        OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3000000, 'active_from' => today()->subYear()]);
+        OperatingCost::create(['name' => 'Old', 'category' => 'other', 'monthly_amount' => 999, 'active_from' => today()->subYear(), 'active_until' => today()->subDay()]);
+    });
+
+    it('adds the shared ingredient to HPP and spreads active overhead over 30-day portions', function () {
+        // one finished cycle: 100000 rupiah batch over 125 portions = 800 per portion
+        DB::table('shared_replacements')->insert([
+            ['ingredient_id' => $this->oil->id, 'batch_qty' => 5000, 'unit_cost' => 100000, 'user_id' => $this->owner->id, 'replaced_at' => now()->subDays(3)],
+            ['ingredient_id' => $this->oil->id, 'batch_qty' => 5000, 'unit_cost' => 100000, 'user_id' => $this->owner->id, 'replaced_at' => now()->subDay()],
+        ]);
+        soldOrder(now()->subDays(2)->toDateTimeString(), [$this->fries->id => 125]);
+        $b = CostBreakdown::forItem($this->fries);
+        expect($b)->toMatchArray(['recipe' => 6000, 'hpp' => 6800, 'hpp_pct' => 19.4, 'overhead' => 24000, 'full' => 30800, 'net' => 4200])
+            ->and($b['shared'])->toBe([['name' => 'Frying oil', 'amount' => 800, 'cycles' => 1]]);
+        expect(CostBreakdown::forItem($this->drink)['shared'])->toBe([]);
+    });
+
+    it('has no overhead without portions; the page shows it to the Owner only', function () {
+        $b = CostBreakdown::forItem($this->fries);
+        expect($b)->toMatchArray(['hpp' => 6000, 'overhead' => null, 'full' => null, 'net' => null])->and($b['shared'][0]['cycles'])->toBe(0);
+        $this->actingAs($this->owner)->get('/menu')->assertInertia(fn ($p) => $p->where("breakdowns.{$this->fries->id}.hpp", 6000));
+        $manager = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo('master.menu'));
+        $this->actingAs($manager)->get('/menu')->assertInertia(fn ($p) => $p->where('breakdowns', null));
+    });
 });

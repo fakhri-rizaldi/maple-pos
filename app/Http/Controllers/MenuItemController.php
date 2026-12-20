@@ -13,6 +13,7 @@ use App\Models\RecipeLine;
 use App\Models\Unit;
 use App\Services\Audit;
 use App\Services\Bundles;
+use App\Services\CostBreakdown;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,8 @@ class MenuItemController extends Controller
                     ])->values(),
                 ];
             }),
+            // Owner only: other roles never get the prop. shortcut: a few queries per item, fine for a menu of tens; batch when it grows.
+            'breakdowns' => $request->user()->can('costs.manage') && $canItems ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m)]) : null,
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
             'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->whereNull('shared_batch_qty')->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,

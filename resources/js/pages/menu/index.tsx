@@ -48,6 +48,7 @@ type Item = {
     recipe: Line[];
     option_groups: Group[];
 };
+type Breakdown = { recipe: number; shared: { name: string; amount: number; cycles: number }[]; hpp: number; hpp_pct: number | null; overhead: number | null; full: number | null; net: number | null };
 type Category = { id: number; name: string };
 type Ingredient = { id: number; name: string; base_unit_id: number; unit: string; stock_qty: number; low_stock: boolean; recipe_cost: number };
 type UnitRow = { id: number; symbol: string; type: string; factor: number };
@@ -78,7 +79,7 @@ function updatedLabel(iso: string, now: string) {
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
-type Props = { now: string; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[]; catalog: CatalogItem[] };
+type Props = { now: string; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[]; catalog: CatalogItem[]; breakdowns: Record<number, Breakdown> | null };
 
 /** Items and Bundles; a user with only one of the two permissions gets that list and no switch. */
 export default function MenuPage({ items, bundles, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null }) {
@@ -92,7 +93,7 @@ export default function MenuPage({ items, bundles, catalog, ...props }: Props & 
     return items && <Items {...props} items={items} views={views} />;
 }
 
-function Items({ now, items, categories, ingredients, units, views }: Omit<Props, 'catalog'> & { items: Item[]; views: React.ReactNode }) {
+function Items({ now, items, categories, ingredients, units, breakdowns, views }: Omit<Props, 'catalog'> & { items: Item[]; views: React.ReactNode }) {
     const [tab, setTab] = useState('all');
     const [status, setStatus] = useState('all');
     const [query, setQuery] = useState('');
@@ -263,6 +264,7 @@ function Items({ now, items, categories, ingredients, units, views }: Omit<Props
                     item={editing === 'new' ? null : editing}
                     categories={categories}
                     catalog={{ ingredients, units }}
+                    breakdown={editing === 'new' ? null : breakdowns?.[editing.id] ?? null}
                     onClose={() => setEditing(null)}
                 />
             )}
@@ -270,7 +272,7 @@ function Items({ now, items, categories, ingredients, units, views }: Omit<Props
     );
 }
 
-function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; categories: Category[]; catalog: Catalog; onClose: () => void }) {
+function ItemSheet({ item, categories, catalog, breakdown, onClose }: { item: Item | null; categories: Category[]; catalog: Catalog; breakdown: Breakdown | null; onClose: () => void }) {
     const [tab, setTab] = useState('details');
     const form = useForm({
         menu_category_id: item?.menu_category_id ?? ('' as number | string),
@@ -413,6 +415,7 @@ function ItemSheet({ item, categories, catalog, onClose }: { item: Item | null; 
                                                 className="text-success"
                                             />
                                         </div>
+                                        {breakdown && <CostSection b={breakdown} />}
                                     </div>
                                 ),
                             },
@@ -531,6 +534,27 @@ function TabLabel({ text, bad }: { text: string; bad: boolean }) {
             {text}
             {bad && <span className="size-2 rounded-full bg-destructive" role="img" aria-label="has errors" />}
         </>
+    );
+}
+
+/** Owner only (the prop is absent otherwise): recipe + shared ingredients = HPP, then overhead per portion and net profit. */
+function CostSection({ b }: { b: Breakdown }) {
+    const row = (label: string, value: string, strong = false, className = '') => (
+        <div key={label} className={`flex items-center justify-between gap-3 py-1.5 ${strong ? 'text-body-strong' : 'text-body-sm'} ${className}`}>
+            <span>{label}</span>
+            <span className="tabular-nums">{value}</span>
+        </div>
+    );
+    return (
+        <section aria-label="Cost" className="flex flex-col divide-y divide-border rounded-lg border border-border px-4 py-2">
+            <h3 className="py-1.5 text-body-strong">Cost</h3>
+            {row('Recipe ingredients', formatRupiah(b.recipe))}
+            {b.shared.map((s) => row(`${s.name} (${s.cycles > 0 ? `from ${s.cycles} ${s.cycles === 1 ? 'cycle' : 'cycles'}` : 'not enough data'})`, formatRupiah(s.amount)))}
+            {row(`HPP${b.hpp_pct !== null ? ` (${b.hpp_pct}% of price)` : ''}`, formatRupiah(b.hpp), true)}
+            {row('Overhead per portion', b.overhead === null ? '—' : formatRupiah(b.overhead))}
+            {row('Full cost', b.full === null ? '—' : formatRupiah(b.full), true)}
+            {row('Net profit per portion', b.net === null ? '—' : formatRupiah(b.net), true, b.net !== null && b.net < 0 ? 'text-destructive' : '')}
+        </section>
     );
 }
 

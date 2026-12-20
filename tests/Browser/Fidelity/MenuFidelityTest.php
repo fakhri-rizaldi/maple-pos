@@ -28,7 +28,9 @@ it('matches the design: edit item, details', function () {
 });
 
 it('matches the design: edit item, recipe', function () {
-    Fidelity::assertMatches(menuList('menu-edit-recipe')->click('[aria-label="Edit Cheese Burger"]')->click('role=tab[name="Recipe"]'), 'menu-edit-recipe');
+    $page = menuList('menu-edit-recipe')->click('[aria-label="Edit Cheese Burger"]')->click('role=tab[name="Recipe"]');
+    $page->script("document.querySelector('section[aria-label=Cost]').style.display = 'none'"); // hidden: Operating costs
+    Fidelity::assertMatches($page, 'menu-edit-recipe');
 });
 
 it('matches the design: bundles', function () {
