@@ -13,6 +13,7 @@ use App\Models\Table;
 use App\Services\Availability;
 use App\Services\Bundles;
 use App\Services\BusinessDay;
+use App\Services\MenuDiscounts;
 use App\Services\OpeningHours;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,8 @@ class GuestOrderController extends Controller
         $categories = MenuCategory::where('is_active', true)->orderBy('sort')
             ->with(['items' => fn ($q) => $q->whereNull('archived_at')->where('show_in_qr', true)->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get();
 
+        $promos = MenuDiscounts::forMenu();
+
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
@@ -52,6 +55,7 @@ class GuestOrderController extends Controller
                     'name' => $i->name,
                     'description' => $i->description,
                     'price' => $i->price,
+                    'promos' => $promos[$i->id] ?? [],
                     'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null,
                     'allow_notes' => $i->allow_notes,
                     'sold_out' => in_array($i->id, $soldOut, true),

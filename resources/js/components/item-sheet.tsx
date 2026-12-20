@@ -6,16 +6,21 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Textarea } from '@/components/ui/textarea';
 import { bundleUnit, noPicks } from '@/lib/bundles';
 import type { Bundle, Picks } from '@/lib/bundles';
+import { promoFor } from '@/lib/money';
+import type { Promo } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 export type Choice = { id: number; name: string; price_delta: number; disabled: boolean };
 export type Group = { id: number; name: string; min_select: number; max_select: number; choices: Choice[] };
-export type Item = { id: number; name: string; description: string | null; price: number; photo_url: string | null; /** Category name, for the icon when there is no photo. */ category?: string; allow_notes: boolean; sold_out: boolean; /** Average and count from 3 ratings up (POS only). */ rating?: { avg: number; count: number } | null; option_groups: Group[]; /** Set on the entries of the Bundles category. */ bundle?: Bundle };
+export type Item = { id: number; name: string; description: string | null; price: number; photo_url: string | null; /** Category name, for the icon when there is no photo. */ category?: string; allow_notes: boolean; sold_out: boolean; /** Active promos on this item (none on bundles). */ promos?: Promo[]; /** Average and count from 3 ratings up (POS only). */ rating?: { avg: number; count: number } | null; option_groups: Group[]; /** Set on the entries of the Bundles category. */ bundle?: Bundle };
 export type Category = { id: number; name: string; photo_url?: string | null; items: Item[] };
 export type CartLine = { item: Item; choiceIds: number[]; note: string; qty: number; /** Of a bundle. */ picks?: Picks; takeaway?: boolean };
 
 /** Unit price with chosen option deltas; the server recomputes it, this is only for display. */
 export const unit = (l: CartLine) => l.item.bundle ? bundleUnit(l.item.bundle, l.picks ?? noPicks) : Math.max(0, l.item.price + l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).reduce((n, c) => n + c.price_delta, 0));
+
+/** Rupiah the active promo takes off a cart line (0 for bundles); the server prices again. */
+export const promoOff = (l: CartLine) => (l.item.bundle ? 0 : promoFor(l.item.promos, unit(l), l.qty)?.amount ?? 0);
 
 /** The first group that still needs a choice. */
 export const missingGroup = (groups: Group[], ids: number[]) => groups.find((g) => g.min_select > ids.filter((id) => g.choices.some((c) => c.id === id)).length);
@@ -73,7 +78,7 @@ export function ItemSheet({ item, onClose, onAdd }: { item: Item; onClose: () =>
                 </div>
                 <SheetFooter>
                     <Button size="lg" disabled={!!missing} onClick={() => onAdd(line)}>
-                        {missing ? `Choose ${missing.name}` : <>Add · <Money amount={unit(line) * qty} /></>}
+                        {missing ? `Choose ${missing.name}` : <>Add · <Money amount={unit(line) * qty - promoOff(line)} /></>}
                     </Button>
                 </SheetFooter>
             </SheetContent>
