@@ -51,7 +51,7 @@ class OpnameService
     }
 
     /**
-     * Counted quantities and notes. $submit also moves the count to review; a line left empty is taken as the system quantity.
+     * Counted quantities and notes. $submit also moves the count to review; a line not changed by the counter (null) is taken as the system quantity.
      *
      * @param  array<int, array{counted_qty: mixed, note: ?string}>  $lines  by line id
      */

@@ -93,7 +93,7 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                             ]}
                         />
                         <p className="ml-auto text-body-sm text-muted-foreground">
-                            {stats.items - stats.left_empty} counted, {stats.left_empty} left empty (taken as system)
+                            {stats.items - stats.left_empty} counted, {stats.left_empty} confirmed as system
                         </p>
                     </div>
                     {Object.values(errors).length > 0 && <p className="text-body-sm text-destructive">{errors.opname ?? 'Pick a reason for every difference.'}</p>}
@@ -102,7 +102,7 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                             <li key={l.id} className="flex flex-col gap-2 rounded-md border border-border p-3">
                                 <div className="flex items-baseline justify-between gap-2">
                                     <span className="text-body-strong">{l.ingredient}</span>
-                                    {l.left_empty && <Badge tone="neutral">Left empty</Badge>}
+                                    {l.left_empty && <Badge tone="neutral">As system</Badge>}
                                 </div>
                                 <p className="text-body-sm text-subtle-foreground">
                                     System {qty(l.system)} {l.unit} → Counted {l.counted === null ? '—' : `${qty(l.counted)} ${l.unit}`}
@@ -142,7 +142,7 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                                             {l.counted === null ? '—' : `${qty(l.counted)} ${l.unit}`}
                                             {l.left_empty && (
                                                 <Badge tone="neutral" className="ml-2 align-middle">
-                                                    Left empty
+                                                    As system
                                                 </Badge>
                                             )}
                                         </TableCell>
