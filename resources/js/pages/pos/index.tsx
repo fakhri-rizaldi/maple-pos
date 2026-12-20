@@ -243,7 +243,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
             <IncomingOrders orders={incoming} reasons={reject_reasons} shiftOpen={shift_open} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
             <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onLoad={(b) => { setPanel(null); loadBill(b); !wide && setOrderOpen(true); }} />
             {startingBill && unserved(startingBill).n > 0 && <ConfirmUnserved bill={startingBill} onCancel={() => setStarting(null)} onConfirm={() => proceed(startingBill)} />}
-            {paying && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}
+            {paying && paying.orders.some((o) => o.lines.some((l) => !l.paid)) /* never a Rp 0 payment */ && <PaymentDialog key={paying.id} bill={paying} rates={rates} onClose={() => setPayingId(null)} onPaidTakeaway={setJustPaid} onSplit={() => { setSplitting(paying); setPayingId(null); }} />}
             {splitBill && <SplitDialog key={splitBill.id} bill={splitBill} rates={rates} photos={photos} onClose={() => setSplitting(null)} />}
             {prompt && <ClockInDialog onClose={() => setPrompt(false)} />}
             {justPaid && <PickupDialog paid={justPaid} onClose={() => setJustPaid(null)} />}

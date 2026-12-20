@@ -80,3 +80,22 @@ it('leaves bill mode with a notice when the bill is paid on another device', fun
 
     $page->wait(6)->assertSee('This bill was closed on another device.')->assertSee('Order Summary')->assertNoJavaScriptErrors();
 });
+
+it('ignores paid lines in the summary and offers nothing to pay while a QR order waits', function () {
+    $first = ($this->joko)();
+    $qr = OrderService::place(['type' => 'dine_in', 'table_id' => $first->bill->table_id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $this->tazrin, (string) Str::uuid());
+    $qr->forceFill(['source' => 'qr', 'status' => 'waiting'])->save();
+    $first->forceFill(['status' => 'served'])->save();
+    PaymentService::pay($first->bill->fresh(), $first->lines()->pluck('id')->all(), [], null, 500_000, (string) Str::uuid(), $this->tazrin);
+    $summary = 'aside[aria-label="Order summary"]:visible';
+
+    $page = visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
+        ->assertSeeIn($summary, 'Paid')->assertDontSeeIn($summary, 'Served')
+        ->assertSeeIn($summary, 'Nothing to pay yet')->assertSeeIn($summary, 'Accept the new QR order first (Incoming)')
+        ->assertScript("[...document.querySelectorAll('aside[aria-label=\"Order summary\"] button')].find((b) => b.textContent.trim() === 'Pay bill').disabled", true);
+
+    // Accepted on another device: the summary picks it up and Pay bill pays that line only.
+    OrderService::accept($qr->fresh(), $this->tazrin);
+    $page->wait(6)->assertDontSeeIn($summary, 'Nothing to pay yet')->click('internal:role=button[name="Pay bill"s]')->assertSee('Not served yet')->click('Take payment')->assertSeeIn('[role=dialog]', 'Garden Salad')->assertDontSeeIn('[role=dialog]', 'French Fries')->assertNoJavaScriptErrors();
+});

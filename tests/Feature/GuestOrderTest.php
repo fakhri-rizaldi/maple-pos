@@ -185,6 +185,16 @@ it('tells the cashier who placed each order on a bill', function () {
         ->where('open_bills.0.orders.1.ordered_by', 'Andi')->where('open_bills.0.orders.1.source', 'qr'));
 });
 
+it('tells the cashier a QR order is still waiting on an open bill', function () {
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], $kasir, (string) Str::uuid());
+    guestPost($this->table, ['guest_name' => 'Andi']);
+
+    $this->actingAs($kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('open_bills.0.waiting_qr', 1)->has('open_bills.0.orders', 1));
+    OrderService::accept(Order::where('source', 'qr')->first(), $kasir);
+    $this->actingAs($kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('open_bills.0.waiting_qr', 0)->has('open_bills.0.orders', 2));
+});
+
 it('throttles guest orders', function () {
     foreach (range(1, 10) as $_) {
         guestPost($this->table, ['guest_name' => ''])->assertUnprocessable();
