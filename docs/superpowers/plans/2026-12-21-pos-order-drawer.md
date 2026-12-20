@@ -42,3 +42,30 @@
 - ≥1280: badge appears only when the cart has the item — fidelity seeds' carts are empty or must stay unchanged; if a fidelity screen has a cart with items, hide the badge there with reason "POS drawer: quantity badge" (no masks).
 - Tests: tap a plain item twice → card shows `2×`; remove from summary → badge gone; reduced motion → no animation class.
 - Commit `feat(pos): quantity badge and tap feedback on menu cards`.
+
+### Task 3: Order summary — paid lines, Paid label, nothing-to-pay state (reviewed)
+User bug 2026-12-21 (staging bill #5276, T2): order 1 served and paid (Rp 44.000), order 2 a QR order still `waiting`. The summary showed Total Rp 44.000, the row read "Served", and **Pay bill** opened a Payment dialog with no rows and "Pay Rp 0".
+**Files:** `resources/js/components/pos/order-summary.tsx` (ordered quote ~:53 and row lock ~:87), `resources/js/pages/pos/index.tsx` (Pay bill → PaymentDialog), `resources/js/components/pos/payment-dialog.tsx` (guard), browser test in `tests/Browser/BillModeTest.php` (or a new `PaidLinesTest.php`).
+- The ordered-lines quote counts only lines that are unpaid (`!l.paid && !l.payment_id`) and on a payable order (status in pending|cooking|ready|served|picked_up, or a cashier takeaway `waiting`) — the same set the Payment dialog pays. Paid lines still list, muted, with a `Paid` badge.
+- Row lock label precedence: `Paid` before `Served` (a paid line always reads Paid; "Split equally" stays first).
+- When the bill has nothing payable: **Pay bill** disabled, with caption "Nothing to pay yet" and, when the bill has a QR order in `waiting`, "Accept the new QR order first (Incoming)". PaymentDialog never opens with zero rows (return null / close if `lines.length === 0`).
+- Test: bill with a paid served order + a waiting QR order → summary total shows only unpaid payable lines (Rp 0), row shows "Paid", Pay bill disabled with the Incoming caption; accept the QR order → total updates and Pay works for that line only.
+- Commit `fix(pos): summary ignores paid lines; no Rp 0 payment`.
+
+### Task 4: Add items to a held (unpaid) takeaway (reviewed)
+User decision 2026-12-21: a held takeaway that is not paid can take more items, like a dine-in open bill; a paid takeaway stays closed.
+**Files:** `resources/js/pages/pos/index.tsx` (~:154 `if (bill?.type === 'takeaway') return;` and the summary's "paid as it is" copy), `app/Services/OrderService.php` / `OrderController` (place an order onto an existing open takeaway bill: request `bill_id` for a held cashier takeaway; server checks the bill is open, type takeaway, unpaid, cashier source), tests `tests/Feature/` (OrderTest or TakeawayTest) + browser (`tests/Browser/TakeawayFlowTest.php`).
+- Loading a held takeaway enters bill mode: new items go to the cart, "Already ordered" shows the held items, **Send** adds them as a new order on the same bill (held, not sent to the kitchen — same rule as the held takeaway: the kitchen gets it at payment), **Pay** pays everything.
+- Server refuses adding to a paid/closed takeaway or a dine-in bill via `bill_id` (dine-in keeps using `table_id`) with 422 "This takeaway is already paid. Start a new takeaway." 
+- Menu cards are never "dead": with a paid takeaway loaded (if that state exists) cards show disabled with that reason.
+- Tests: hold takeaway (1 item) → load → add 2nd item → Send → bill has 2 orders, one payment pays both, the kitchen gets both at payment; adding to a paid takeaway → 422.
+- Commit `feat(pos): add items to a held takeaway`.
+
+### Task 5: Sidebar toggle as a visible half-circle tab (reviewed)
+User request 2026-12-21: no hover-only toggle; a half-circle that sticks out of the sidebar edge, always visible.
+**Files:** `resources/js/components/app-sidebar.tsx` (~:53-56 hover trigger), `resources/js/components/app-logo.tsx` (drop the `swap` hover behaviour), `resources/js/components/ui/sidebar.tsx` only if needed for overflow, tests (`tests/Browser/ShellTest.php` or Responsive) + Shell/Access fidelity.
+- A 24×48 px half-circle tab (rounded on the outer side) on the sidebar's right edge, vertically aligned with the logo row, sticking out ~12 px; chevron `‹` when expanded, `›` when collapsed; `aria-label="Collapse sidebar"` / `"Expand sidebar"`; keyboard focusable; hit area ≥40 px (invisible padding); not shown on phones (<768, the sheet has its own close).
+- The logo no longer swaps to the trigger on hover.
+- 1440 fidelity: the tab is a new element on every screen — hide only it in the fidelity harness (one shared place, e.g. a `data-fidelity-hide` attribute the Fidelity helper hides) with reason "Sidebar toggle tab"; no masks.
+- Test: tab visible without hover at 1440 and 1024, toggles collapsed/expanded, focusable via keyboard.
+- Commit `feat(shell): always-visible sidebar toggle tab`.
