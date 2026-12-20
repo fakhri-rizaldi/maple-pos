@@ -32,6 +32,8 @@ class Fidelity
         $page->script("(async () => { await document.fonts.ready; $blur return true })()");
         // User-approved shell revision (2026-12-16): the app dropped the references' 76px desktop header and shows the user at the sidebar bottom. Undo both here, so the rest stays comparable; ShellFidelityTest covers the real shell.
         $page->script("(() => { const m = document.querySelector('[data-slot=sidebar-inset]'); if (!m || innerWidth < 768) return; document.documentElement.style.setProperty('--shell-header', '76px'); m.style.paddingTop = parseFloat(getComputedStyle(m).paddingTop) + 76 + 'px'; document.querySelectorAll('[data-sidebar=footer]').forEach((f) => f.style.visibility = 'hidden'); })()");
+        // Generic hook for decorative chrome the references never had (reason: Sidebar toggle tab); not a mask, the rest of the page still compares.
+        $page->script("document.querySelectorAll('[data-fidelity-hide]').forEach((e) => e.style.visibility = 'hidden')");
         $page->screenshot(false, "fidelity-$key");
         $actual = Screenshot::path("fidelity-$key");
 

@@ -54,16 +54,31 @@ it('fills the screen with the POS order panel', function () {
     expect($bottom)->toBeBetween(940, 946);
 });
 
-it('toggles the sidebar from the logo, only while it is hovered', function () {
+it('shows the sidebar toggle tab without hover and toggles it', function (int $w) {
     $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
-    $opacity = "getComputedStyle(document.querySelector('[data-sidebar=header] [data-sidebar=trigger]')).pointerEvents";
+    $tab = "document.querySelector('[data-sidebar=header] [data-sidebar=trigger]')";
+    $state = "document.querySelector('[data-slot=sidebar]').dataset.state";
 
-    $page = visit('/dashboard')->resize(1440, 960);
-    expect($page->script($opacity))->toBe('none');
-    $page->hover('[data-sidebar=header] a')->assertScript("$opacity === 'auto'")
-        ->click('[data-sidebar=header] [data-sidebar=trigger]')
-        ->assertScript("document.querySelector('[data-slot=sidebar]').dataset.state === 'collapsed'");
-});
+    $page = visit('/dashboard')->resize($w, 960);
+    $page->script('new Promise((r) => setTimeout(r, 400))');
+    $initial = $page->script("$state");
+    $m = json_decode($page->script("(() => { const r = $tab.getBoundingClientRect(); const s = document.querySelector('[data-sidebar=sidebar]').getBoundingClientRect(); return JSON.stringify({ w: r.width, h: r.height, out: Math.round(r.right - s.right), op: getComputedStyle($tab).opacity, vis: getComputedStyle($tab).visibility }); })()"), true);
+    expect($m)->toMatchArray(['w' => 24, 'h' => 48, 'out' => 12, 'op' => '1', 'vis' => 'visible']);
+    $label = $page->script("$tab.getAttribute('aria-label')");
+    expect($label)->toBe($initial === 'expanded' ? 'Collapse sidebar' : 'Expand sidebar');
+
+    $page->click('[data-sidebar=header] [data-sidebar=trigger]');
+    $page->script('new Promise((r) => setTimeout(r, 400))');
+    expect($page->script("$state"))->not->toBe($initial);
+    expect($page->script("$tab.getAttribute('aria-label')"))->not->toBe($label);
+
+    // keyboard: focusable, Enter toggles back
+    $page->script("$tab.focus()");
+    expect($page->script("document.activeElement === $tab"))->toBeTrue();
+    $page->keys('[data-sidebar=header] [data-sidebar=trigger]', 'Enter');
+    $page->script('new Promise((r) => setTimeout(r, 400))');
+    expect($page->script("$state"))->toBe($initial);
+})->with([1440, 1024]);
 
 it('collapses the sidebar to icons on tablets and opens it as a sheet on phones', function (int $w, int $h) {
     $this->actingAs(User::firstWhere('username', 'tazrin.nahar'));
