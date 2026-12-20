@@ -211,6 +211,8 @@ class IngredientController extends Controller
         // Absent = no costs.manage: leave the shared setting as it is. Unshared ingredients keep no links.
         if (array_key_exists('shared_menu_item_ids', $data)) {
             $ingredient->sharedMenuItems()->sync($ingredient->shared_batch_qty ? $data['shared_menu_item_ids'] ?? [] : []);
+        } elseif (array_key_exists('shared_batch_qty', $data) && ! $ingredient->shared_batch_qty) {
+            $ingredient->sharedMenuItems()->sync([]);
         }
 
         $units = Unit::whereIn('id', collect($data['purchase_units'])->pluck('unit_id'))->get()->keyBy('id');

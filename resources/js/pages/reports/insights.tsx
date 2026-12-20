@@ -183,7 +183,7 @@ export default function Insights({ today, run, overview, ingredients, refresh, p
                 <Stat label="HPP" value={jt(profit.hpp)} helper={`${profit.portions} portions sold`} />
                 <Stat label="Operating costs" value={jt(profit.operating)} helper="Prorated by days" />
                 <Stat label="Net profit" value={jt(profit.net_profit)} helper="After HPP and operating costs" />
-                <Stat label="Break-even" value={profit.break_even_portions === null ? '—' : `${profit.break_even_portions} portions`} helper="To cover operating costs" />
+                <Stat label="Break-even this month" value={profit.break_even_portions === null ? '—' : `${profit.break_even_portions} portions`} helper={`${profit.portions} sold so far`} />
             </dl>
         </Card>
     );

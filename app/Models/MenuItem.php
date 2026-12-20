@@ -42,7 +42,7 @@ class MenuItem extends Model
     /** Shared ingredients (frying oil...) whose cycle cost this item carries. */
     public function sharedIngredients(): BelongsToMany
     {
-        return $this->belongsToMany(Ingredient::class, 'shared_ingredient_menu_item');
+        return $this->belongsToMany(Ingredient::class, 'shared_ingredient_menu_item')->whereNotNull('ingredients.shared_batch_qty');
     }
 
     public function recipeLines(): HasMany

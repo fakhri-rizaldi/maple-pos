@@ -70,7 +70,7 @@ class InsightController extends Controller
             'ingredients' => $user->can('stock.history') ? Restock::suggestions() : null,
             'refresh' => self::refreshState() + ['can' => $user->can('reports.insights_refresh')],
             // Owner only; the page has no period picker, so it is this month so far.
-            'profit' => $user->can('costs.manage') ? ['from' => $today->startOfMonth()->toDateString(), 'to' => $today->toDateString()] + CostBreakdown::forPeriod($today->startOfMonth(), $today) : null,
+            'profit' => fn () => $user->can('costs.manage') ? ['from' => $today->startOfMonth()->toDateString(), 'to' => $today->toDateString()] + CostBreakdown::forPeriod($today->startOfMonth(), $today) : null,
             'schedule' => ucfirst($params->get('schedule.weekly_day')).' '.$params->get('schedule.weekly_time'),
             'can' => ['schedule' => $user->can('staff.attendance'), 'receive' => $user->can('stock.receive')],
         ]);

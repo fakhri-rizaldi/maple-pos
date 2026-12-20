@@ -160,6 +160,12 @@ class MenuItemController extends Controller
             ->orderBy('name')->pluck('name');
         $archived->isNotEmpty() && throw ValidationException::withMessages(['archived' => 'Restore these ingredients first: '.$archived->take(3)->implode(', ').'.']);
 
+        // Made shared while this item was archived: its recipe would charge the ingredient twice.
+        Ingredient::whereNotNull('shared_batch_qty')->where(fn ($q) => $q
+            ->whereIn('id', RecipeLine::where('menu_item_id', $menuItem->id)->select('ingredient_id'))
+            ->orWhereIn('id', OptionRecipeLine::whereHas('choice.group', fn ($g) => $g->where('menu_item_id', $menuItem->id))->select('ingredient_id')))->exists()
+            && throw ValidationException::withMessages(['shared' => 'Shared ingredients are costed by cycle, not in recipes.']);
+
         $menuItem->update(['archived_at' => null]);
         Audit::log('menu.item_restored', $menuItem, ['name' => $menuItem->name]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Menu item restored']);
