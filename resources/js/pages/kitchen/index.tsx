@@ -123,7 +123,7 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
                     </button>
                 )}
                 {/* Portrait tablet (below 1024): one status at a time via tabs. */}
-                <Tabs label="Status" className="hidden shrink-0 portrait:max-[1023px]:flex" value={tab} onValueChange={setTab}
+                <Tabs label="Status" className="sticky top-0 z-30 hidden shrink-0 bg-background py-2 portrait:max-[1023px]:flex" value={tab} onValueChange={setTab}
                     items={COLUMNS.map(([status, title]) => ({ value: status, label: `${title} ${shown.filter((o) => o.status === status).length}` }))} />
                 {/* Landscape tablet and desktop: three columns that scroll on their own. Portrait: one status column, two tickets per row when 340px each fit. */}
                 <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 landscape:grid-cols-3">

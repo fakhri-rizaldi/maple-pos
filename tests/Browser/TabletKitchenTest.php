@@ -87,9 +87,16 @@ it('shows the kitchen display on a tablet with reachable statuses and clear acti
         ->assertScript($width < 1280 ? sprintf(MIN_40, 'header button, header [role=tab]', 'header button, header [role=tab]') : 'true')
         // The Start button sits wholly inside the viewport and the sound banner (if any) is not on top of it.
         ->assertScript('(() => { const b = [...document.querySelectorAll("[aria-label=Pending] button")].find((x) => x.textContent.includes("Start")), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.contains(t); })()');
+    // Muted until a tap: the banner is shown (a fresh headless page has had no user activation).
+    $page->assertSee('Tap to enable sound for new orders');
     if ($portrait) {
+        // The last Start/Ready button, scrolled to the bottom, is not under the sound banner or anything else.
+        $page->script('window.scrollTo(0, document.body.scrollHeight)');
+        $page->assertScript('(() => { const bs = [...document.querySelectorAll("[aria-label=Pending] button")].filter((x) => /Start|Ready/.test(x.textContent)), b = bs.at(-1), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom <= innerHeight && b.contains(t); })()');
         $page->assertScript(sprintf(MIN_40, '[role=tab]', '[role=tab]'))
             ->assertScript('[...document.querySelectorAll("section[aria-label=Pending], section[aria-label=Cooking], section[aria-label=Ready]")].filter((s) => s.getClientRects().length).length === 1')
+            ->click('[role=tab]:has-text("Ready")')
+            ->assertScript('[...document.querySelectorAll("[aria-label=Status] [role=tab]")].map((t) => t.textContent).join() === "Pending 1,Cooking 0,Ready 0"')
             ->click('[role=tab]:has-text("Cooking")')
             ->assertScript('[...document.querySelectorAll("section[aria-label=Pending], section[aria-label=Cooking], section[aria-label=Ready]")].filter((s) => s.getClientRects().length).map((s) => s.ariaLabel).join() === "Cooking"');
     } else {

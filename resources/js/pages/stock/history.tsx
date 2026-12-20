@@ -164,7 +164,7 @@ export default function StockHistory({
                     <SummaryCard
                         label="Waste"
                         value={signed(stats.waste_void.value + spoiled.value, formatRupiah)}
-                        caption={`${stats.waste_void.count ?? 0} voids after cooking${spoiled.count ? ` · ${spoiled.count} spoiled` : ""}`}
+                        caption={`${stats.waste_void.count ?? 0} restaurant mistakes${spoiled.count ? ` · ${spoiled.count} spoiled` : ""}`}
                         tone="destructive"
                     />
                     <SummaryCard

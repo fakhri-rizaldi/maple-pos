@@ -351,7 +351,7 @@ class OrderService
         OrderLine::whereKey($lines->modelKeys())->update([
             'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $approver?->id,
         ]);
-        $beforeKitchen || Notify::safely(fn () => self::announceWaste($order, $lines, $reason));
+        $beforeKitchen || Notify::safely(fn () => self::announceWaste($order, $lines, $reason, $by));
         if (! $order->lines()->whereNull('voided_at')->exists()) {
             $order->forceFill(['status' => 'voided'])->save();
         }
@@ -379,10 +379,10 @@ class OrderService
     }
 
     /** Lines the kitchen had, written off as a restaurant mistake: stop cooking, it is logged as waste. One notice per action. */
-    private static function announceWaste(Order $order, Collection $lines, string $reason): void
+    private static function announceWaste(Order $order, Collection $lines, string $reason, User $by): void
     {
         $what = $lines->map(fn (OrderLine $l) => "{$l->qty} × {$l->name}")->implode(', ');
-        Notify::event('item_voided_after_cooking', ['title' => "Item wasted · {$order->number}", 'detail' => "$what · $reason", 'subject' => "order:{$order->id}"], 'void:'.$lines->min('id'));
+        Notify::event('item_voided_after_cooking', ['title' => "Item wasted · {$order->number}", 'detail' => "$what · $reason · by {$by->name}", 'subject' => "order:{$order->id}"], 'void:'.$lines->min('id'));
     }
 
     /**

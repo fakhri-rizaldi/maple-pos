@@ -33,6 +33,7 @@ class ParameterValue extends Model
         'opname_reason' => ['Counting error', 'Spillage or breakage', 'Theft or loss', 'Not recorded', 'Other'],
         'void_reason' => ['Wrong item', 'Guest changed mind', 'Out of stock', 'Waited too long', 'Other'],
         'reject_reason' => ['Item sold out', 'Table is wrong', 'Duplicate order', 'Other'],
+        'mistake_reason' => ['Wrong item cooked', 'Dropped / damaged', 'Quality issue'],
         'shift_template' => ['08:00–16:00', '12:00–20:00', '16:00–23:00'],
         'payment_term' => ['Cash', 'Transfer · 7 days', 'Transfer · 14 days', 'Transfer · 30 days'],
     ];

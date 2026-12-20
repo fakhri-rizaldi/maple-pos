@@ -329,6 +329,7 @@ export default function GoodsReceiptEdit({
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                        {err("ingredient_id") && <span className="text-caption text-destructive">{err("ingredient_id")}</span>}
                                         {up && p.last_price && (
                                             <span className="flex items-center gap-1 text-caption text-warning">
                                                 <AlertIcon size={12} /> +{p.price_change_pct}% vs last purchase ({formatRupiah(p.last_price)})

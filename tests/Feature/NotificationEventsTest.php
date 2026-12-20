@@ -88,7 +88,7 @@ it('tells the kitchen when a cooking item is wasted as a restaurant mistake, onc
     $rows = ($this->rows)(null, 'item_voided_after_cooking');
     expect($rows->pluck('notifiable_id')->sort()->values()->all())->toBe(collect([$this->owner->id, $this->dapur->id])->sort()->values()->all()) // ticked: Owner, Dapur; the cashier who did it is skipped
         ->and(($this->data)($rows->first()))->toMatchArray(['title' => "Item wasted · {$order->number}", 'popup' => true]);
-    expect(($this->data)($rows->first())['detail'])->toContain('1 × Burger')->toContain('Restaurant mistake · Wrong item cooked');
+    expect(($this->data)($rows->first())['detail'])->toContain('1 × Burger')->toContain('Restaurant mistake · Wrong item cooked')->toContain("by {$this->kasir->name}");
 });
 
 it('tells the Owner once when one cashier passes the voids limit in the open shift, and counts cashiers separately', function () {

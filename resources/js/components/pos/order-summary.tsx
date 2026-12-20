@@ -203,7 +203,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                                 <div className="flex items-center gap-1.5">
                                                     <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
                                                     {/* Served rows are locked for the takeaway switch only: a mistake found at the table is still written off. */}
-                                                    {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && (
+                                                    {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && !x.r.lines.some((l) => l.paid || l.payment_id) && (
                                                         <Button variant="outline" size="sm" className="max-xl:min-h-10" aria-label={`Waste: restaurant mistake, ${r.name}`} onClick={() => setWasting({ o, ids: x.r.lines.map((l) => l.id) })}>Waste: restaurant mistake</Button>
                                                     )}
                                                     {canRemove && o.status === 'pending' && !x.locked && (

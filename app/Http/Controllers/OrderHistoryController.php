@@ -12,6 +12,7 @@ use App\Services\BillMath;
 use App\Services\BusinessDay;
 use App\Services\Csv;
 use App\Services\Customers;
+use App\Services\OrderService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -248,10 +249,10 @@ class OrderHistoryController extends Controller
             ...$payments->map(fn (Payment $p) => $step($p->created_at, 'Paid', 'by '.$name($p->user_id), $methods[$p->payment_method_id]))->all(),
             ...$payments->whereNotNull('refunded_at')->map(fn (Payment $p) => $step($p->refunded_at, 'Refunded', 'by '.$name($p->refunded_by), $p->refund_reason))->all(),
             $order->status === 'rejected' ? $step($order->updated_at, 'Rejected', null, $order->reject_reason) : null,
-            $voided && $status !== 'refunded' ? $step($voided->voided_at, 'Voided', 'by '.$name($voided->voided_by), trim($voided->void_reason.($voided->void_approved_by ? ' · approved by '.$name($voided->void_approved_by) : ''), ' ·')) : null,
+            $voided && $status !== 'refunded' ? $step($voided->voided_at, str_starts_with((string) $voided->void_reason, OrderService::MISTAKE) ? 'Wasted' : 'Voided', 'by '.$name($voided->voided_by), trim($voided->void_reason.($voided->void_approved_by ? ' · approved by '.$name($voided->void_approved_by) : ''), ' ·')) : null,
         ]);
         usort($steps, fn ($a, $b) => $a['at'] <=> $b['at']);
-        $steps = array_map(fn ($s) => ['label' => $s['label'], 'meta' => $s['meta'], 'state' => in_array($s['label'], ['Voided', 'Rejected', 'Refunded'], true) ? 'voided' : 'done'], $steps);
+        $steps = array_map(fn ($s) => ['label' => $s['label'], 'meta' => $s['meta'], 'state' => in_array($s['label'], ['Voided', 'Wasted', 'Rejected', 'Refunded'], true) ? 'voided' : 'done'], $steps);
 
         if ($status === 'open') {
             $others = $bill->orders->whereNotIn('status', ['voided', 'rejected'])->count();

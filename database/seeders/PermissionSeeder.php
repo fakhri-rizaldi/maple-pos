@@ -17,7 +17,7 @@ class PermissionSeeder extends Seeder
             'pos.mark_served' => ['Mark served / picked up', 'Ready to serve list'],
             'pos.void_before_kitchen' => ['Void before kitchen', 'With a reason, no approval'],
             'pos.discount' => ['Give discount', 'Per item and per bill, up to 100%'],
-            'pos.approve_void' => ['Approve void', 'PIN for voids after the order reached the kitchen'],
+            'pos.approve_void' => ['Approve void', 'Gets the many-voids alert'],
             'pos.approve_refund' => ['Approve refund', 'PIN for refunds after payment'],
             'pos.shift' => ['Open and close shift', 'Cash drawer count'],
         ],
