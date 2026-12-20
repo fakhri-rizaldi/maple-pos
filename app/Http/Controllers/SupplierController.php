@@ -22,7 +22,9 @@ class SupplierController extends Controller
     public function index(): Response
     {
         $month = BusinessDay::date()->startOfMonth();
-        $bought = GoodsReceipt::where('status', 'posted')->whereBetween('received_on', [$month, $month->endOfMonth()])
+        $monthPosted = GoodsReceipt::where('status', 'posted')->whereBetween('received_on', [$month, $month->endOfMonth()]);
+        $other = (clone $monthPosted)->whereNull('supplier_id')->selectRaw('coalesce(sum(total), 0) as total, count(*) as receipts')->first();
+        $bought = (clone $monthPosted)->whereNotNull('supplier_id')
             ->groupBy('supplier_id')->selectRaw('supplier_id, sum(total) as total, count(*) as receipts')->get()->keyBy('supplier_id');
         $prices = $this->lastPrices();
         $today = BusinessDay::date()->toDateString();
@@ -57,6 +59,7 @@ class SupplierController extends Controller
                 'soon' => ['count' => $soon->count(), 'amount' => (int) $soon->sum('total')],
                 'next' => $next ? ['supplier' => $suppliers->firstWhere('id', $next->supplier_id)?->name, 'due_on' => $next->due_on?->toDateString()] : null,
             ],
+            'other_stores' => ['total' => (int) $other->total, 'receipts' => (int) $other->receipts],
             'term_options' => ParameterValue::options('payment_term'),
             'today' => $today,
             'month_total' => (int) $bought->sum('total'),

@@ -300,3 +300,36 @@ it('keeps the photo endpoint behind stock.receive', function () {
     $this->actingAs($kasir)->post("/goods-receipts/{$gr->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')])->assertForbidden();
     expect($gr->fresh()->photo_path)->toBeNull();
 });
+
+it('receives from another store: stock in, no supplier, paid at the shop, never a payable or the top supplier', function () {
+    // Two registered-supplier receipts and then more other-store ones: the real top supplier must still win.
+    foreach ([1, 2] as $n) {
+        $gr = draftReceipt();
+        $this->post("/goods-receipts/{$gr->id}/post", receiptPayload(['received_on' => today()->toDateString(), 'idempotency_key' => (string) Str::uuid()]))->assertSessionHasNoErrors();
+    }
+    foreach ([1, 2, 3] as $n) {
+        $other = draftReceipt();
+        $this->post("/goods-receipts/{$other->id}/post", receiptPayload(['supplier_id' => 'other', 'store_name' => '  Toko Sinar ', 'received_on' => today()->toDateString(), 'idempotency_key' => (string) Str::uuid()]))->assertSessionHasNoErrors();
+    }
+    $other = GoodsReceipt::latest('id')->first();
+
+    expect($other->fresh())->status->toBe('posted')->supplier_id->toBeNull()->store_name->toBe('Toko Sinar')->paid_at->not->toBeNull()->paid_by->toBe($this->dapur->id)
+        ->and((float) $this->beef->fresh()->stock_qty)->toBe(2050.0 + 5 * 3000);
+
+    \App\Services\ScheduledNotices::run('suppliers', \Carbon\CarbonImmutable::now());
+    expect(\Illuminate\Support\Facades\DB::table('notifications')->where('event', 'supplier_payment_due')->where('subject', "payable:{$other->id}")->count())->toBe(0);
+
+    $this->get('/goods-receipts')->assertInertia(fn ($p) => $p
+        ->where('receipts.0.supplier', null)->where('receipts.0.store_name', 'Toko Sinar')->where('stats.top_supplier', 'Pasar Induk'));
+    $this->get("/goods-receipts/{$other->id}")->assertInertia(fn ($p) => $p->where('receipt.store_name', 'Toko Sinar')->where('receipt.supplier_id', null));
+});
+
+it('needs the store name to post an other-store receipt but not to save the draft', function () {
+    $gr = draftReceipt();
+    $this->post("/goods-receipts/{$gr->id}/post", receiptPayload(['supplier_id' => 'other', 'idempotency_key' => (string) Str::uuid()]))
+        ->assertSessionHasErrors(['store_name' => 'Enter the store name.']);
+    expect($gr->fresh()->status)->toBe('draft');
+
+    $this->put("/goods-receipts/{$gr->id}", receiptPayload(['supplier_id' => 'other']))->assertSessionHasNoErrors();
+    expect($gr->fresh())->supplier_id->toBeNull()->store_name->toBeNull();
+});

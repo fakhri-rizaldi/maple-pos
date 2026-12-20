@@ -73,6 +73,7 @@ export default function Suppliers({
     month_total,
     month_receipts,
     price_increases,
+    other_stores,
     term_options,
 }: {
     suppliers: Row[];
@@ -81,6 +82,7 @@ export default function Suppliers({
     month_total: number;
     month_receipts: number;
     price_increases: number;
+    other_stores: { total: number; receipts: number };
     term_options: string[];
 }) {
     const [tab, setTab] = useState('active');
@@ -199,6 +201,11 @@ export default function Suppliers({
                                 </TableBody>
                             </Table>
                         </div>
+                    )}
+                    {other_stores.receipts > 0 && (
+                        <p className="text-body text-muted-foreground">
+                            Other stores · {other_stores.receipts} {other_stores.receipts === 1 ? 'receipt' : 'receipts'} · {formatRupiah(other_stores.total)} this month
+                        </p>
                     )}
                     <div className="flex items-center gap-2">
                         <InfoIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />

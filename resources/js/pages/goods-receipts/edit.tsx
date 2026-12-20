@@ -33,6 +33,7 @@ type Receipt = {
     id: number;
     number: string;
     supplier_id: number | null;
+    store_name: string | null;
     supplier_note_no: string | null;
     status: "draft" | "posted";
     total: number;
@@ -133,7 +134,8 @@ export default function GoodsReceiptEdit({
     const [key] = useState(uuid);
     const [posting, setPosting] = useState(false);
     const form = useForm({
-        supplier_id: receipt.supplier_id ? String(receipt.supplier_id) : "",
+        supplier_id: receipt.supplier_id ? String(receipt.supplier_id) : receipt.store_name !== null ? "other" : "",
+        store_name: receipt.store_name ?? "",
         received_on: receipt.received_on,
         supplier_note_no: receipt.supplier_note_no ?? "",
         discount: String(receipt.discount),
@@ -251,8 +253,21 @@ export default function GoodsReceiptEdit({
                                         {s.name}
                                     </SelectItem>
                                 ))}
+                                <SelectSeparator />
+                                <SelectItem value="other">Other store</SelectItem>
                             </SelectContent>
                         </Select>
+                        {form.data.supplier_id === "other" && (
+                            <Input
+                                label="Store name"
+                                placeholder="e.g. Toko Sinar"
+                                maxLength={100}
+                                disabled={!draft}
+                                value={form.data.store_name}
+                                onChange={(e) => form.setData("store_name", e.target.value)}
+                                error={form.errors.store_name}
+                            />
+                        )}
                         {form.errors.supplier_id && <span className="text-caption text-destructive">{form.errors.supplier_id}</span>}
                     </div>
                     <DateField
