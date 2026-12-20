@@ -41,6 +41,13 @@ class MenuItemController extends Controller
         $ratings = $canItems ? ItemRating::selectRaw('menu_item_id, avg(stars) as avg, count(*) as n')->groupBy('menu_item_id')->get()->keyBy('menu_item_id') : collect();
         $comments = $canItems ? ItemRating::whereNotNull('comment')->latest('created_at')->latest('id')->get(['menu_item_id', 'stars', 'comment', 'created_at'])->groupBy('menu_item_id') : collect();
 
+        // Owner only: other roles never get the prop. The two overhead inputs are the same for every item, so they are read once.
+        // shortcut: the per-item part (shared ingredient cycles via perPortion) still costs a few queries per item; fine for a menu of tens, batch when it grows.
+        $monthly = $sold = null;
+        $canCosts = $canItems && $request->user()->can('costs.manage');
+        $canCosts && [$monthly, $sold] = [CostBreakdown::monthly(), CostBreakdown::sold()];
+        $breakdowns = $canCosts ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m, $monthly, $sold)]) : null;
+
         return Inertia::render('menu/index', [
             // The server clock decides what "Today" means in the Updated column, not the device's.
             'now' => now()->toIso8601String(),
@@ -79,8 +86,7 @@ class MenuItemController extends Controller
                     ])->values(),
                 ];
             }),
-            // Owner only: other roles never get the prop. shortcut: a few queries per item, fine for a menu of tens; batch when it grows.
-            'breakdowns' => $request->user()->can('costs.manage') && $canItems ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m, $monthly ??= CostBreakdown::monthly(), $sold ??= CostBreakdown::sold())]) : null,
+            'breakdowns' => $breakdowns,
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
             'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->whereNull('shared_batch_qty')->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
