@@ -128,7 +128,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     );
 
     return (
-        <aside className={cn('flex w-full flex-col gap-3.5 bg-card p-5', inSheet ? 'min-h-0 flex-1 overflow-y-auto' : 'shrink-0 rounded-[20px] shadow-e1 max-md:[--shell-header:76px] lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[340px] xl:w-[380px] max-xl:overflow-y-auto')} aria-label="Order summary">
+        <aside className={cn('flex w-full flex-col gap-3.5 bg-card p-5', inSheet ? 'min-h-0 flex-1 overflow-y-auto' : 'shrink-0 rounded-[20px] shadow-e1 lg:sticky lg:top-[19px] lg:h-[calc(100dvh-35px-var(--shell-header,0px))] lg:w-[340px] xl:w-[380px] max-xl:overflow-y-auto')} aria-label="Order summary">
             {bill ? (
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-h4">{bill.table ?? 'Takeaway'} · {bill.guest_name} · Open bill</h2>
@@ -271,7 +271,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             {row(`Tax ${rates.tax}%`, formatRupiah(q.tax))}
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
-            {!shiftOpen && <NoShift />}
+            {!shiftOpen && !inSheet && <NoShift />}
             {wasting && <VoidDialog key={wasting.ids[0]} order={wasting.o} lineIds={wasting.ids} onClose={() => setWasting(null)} />}
             {/* Short tablet screens: the whole summary scrolls and Send/Pay stay pinned at its bottom. */}
             <div className="flex gap-2.5 max-xl:sticky max-xl:-bottom-5 max-xl:-mx-5 max-xl:-my-2 max-xl:-mb-5 max-xl:bg-card max-xl:px-5 max-xl:py-2 max-xl:pb-5">

@@ -169,10 +169,8 @@ it('gives every POS control a 40px touch target on a tablet', function (int $wid
     $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED);
     // Start shift dialog.
     $page->click('[role=dialog] button:has-text("Cancel")');
-    // Below 1024 the no-shift banner sits in the drawer: add an item to bring the order bar.
-    $width < 1024 && $page->click('[aria-label="Add French Fries"]')->click('[aria-label="Order"] button:has-text("View order")');
     $page->click('button:has-text("Start shift")')->assertSee('Opening cash');
-    $none($page)->keys('[role=dialog][data-state=open]:last-of-type', 'Escape');
+    $none($page)->keys('[role=dialog][data-state=open]', 'Escape');
 
     ($this->shift)();
     OrderService::place($dine('T4', 'Rina'), null, (string) Str::uuid()); // a guest order, waiting to be accepted
@@ -226,3 +224,9 @@ it('keeps the 40px Add button and price inside a rated menu card', function (int
         ->assertScript("(() => { const b = document.querySelector('[aria-label=\"Add Cheese Burger\"]'), c = b.closest('.shadow-e1'), p = c.querySelector('.text-price'); return b.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom && p.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom && b.getBoundingClientRect().height >= 40; })()")
         ->assertNoJavaScriptErrors();
 })->with([[800, 1280], [375, 812]]);
+
+it('shows the no-shift banner and a way to start one with an empty cart below 1024', function () {
+    visit('/pos')->resize(800, 1280)->assertScript(SETTLED)->click('[role=dialog] button:has-text("Cancel")')
+        ->assertSee('No shift is open')->assertMissing('[aria-label="Order"]')->assertScript("document.querySelectorAll('main button').length > 0 && [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('Start shift')).length === 1")
+        ->click('button:has-text("Start shift")')->assertSee('Opening cash')->assertNoJavaScriptErrors();
+});
