@@ -4,7 +4,12 @@ use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\Opname;
 use App\Models\Supplier;
+use App\Models\MenuItem;
+use App\Models\Table;
+use App\Services\OrderService;
+use App\Services\ShiftService;
 use Database\Seeders\DemoSeeder;
+use Illuminate\Support\Str;
 
 // Every visible interactive element in the main area is wholly inside the viewport horizontally.
 const NO_OVERFLOW = 'document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("main input, main button, main [role=combobox]")].filter((e) => e.getClientRects().length).every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })';
@@ -66,3 +71,29 @@ it('counts stock on cards on a tablet', function (int $width, int $height) {
 
     expect(Opname::firstOrFail()->lines()->where('note', 'spilled')->count())->toBe(1);
 })->with([[744, 1133], [800, 1280], [1024, 768]]);
+
+it('shows the kitchen display on a tablet with reachable statuses and clear actions', function (int $width, int $height) {
+    $cashier = actingAsDemo('tazrin');
+    ShiftService::open($cashier, 500_000, (string) Str::uuid());
+    OrderService::place([
+        'type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1, 'choice_ids' => []]],
+    ], $cashier, (string) Str::uuid());
+    actingAsDemo('budi');
+
+    $portrait = $width < 1024;
+    $page = visit('/kitchen')->resize($width, $height)->assertSee('Kitchen Display')
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->assertScript($width < 1280 ? sprintf(MIN_40, 'header button, header [role=tab]', 'header button, header [role=tab]') : 'true')
+        // The Start button sits wholly inside the viewport and the sound banner (if any) is not on top of it.
+        ->assertScript('(() => { const b = [...document.querySelectorAll("[aria-label=Pending] button")].find((x) => x.textContent.includes("Start")), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && b.contains(t); })()');
+    if ($portrait) {
+        $page->assertScript(sprintf(MIN_40, '[role=tab]', '[role=tab]'))
+            ->assertScript('[...document.querySelectorAll("section[aria-label=Pending], section[aria-label=Cooking], section[aria-label=Ready]")].filter((s) => s.getClientRects().length).length === 1')
+            ->click('[role=tab]:has-text("Cooking")')
+            ->assertScript('[...document.querySelectorAll("section[aria-label=Pending], section[aria-label=Cooking], section[aria-label=Ready]")].filter((s) => s.getClientRects().length).map((s) => s.ariaLabel).join() === "Cooking"');
+    } else {
+        $page->assertScript('[...document.querySelectorAll("section[aria-label=Pending], section[aria-label=Cooking], section[aria-label=Ready]")].filter((s) => s.getClientRects().length).length === 3');
+    }
+    $page->assertNoJavaScriptErrors();
+})->with([[744, 1133], [800, 1280], [1024, 768], [1280, 800]]);

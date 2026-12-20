@@ -33,6 +33,7 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
     const receives = !!notifications?.receives.includes('new_order_to_cook');
     const getInitials = useInitials();
     const [filter, setFilter] = useState('all');
+    const [tab, setTab] = useState<string>('pending');
     // The server clock leads: the page keeps its offset so counters and the clock agree with the outlet, not the tablet.
     const offset = useRef(new Date(serverNow).getTime() - Date.now());
     const [now, setNow] = useState(() => new Date(serverNow).getTime());
@@ -85,7 +86,7 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
             <Head title="Kitchen" />
             {echoIsConfigured() && <Live />}
             <NotificationHost placement="kitchen" />
-            <div className="flex min-h-dvh flex-col gap-4 bg-background p-6 font-sans text-foreground landscape:h-dvh landscape:overflow-hidden" onClick={() => muted && setMuted(false)}>
+            <div className={`pos-touch flex min-h-dvh flex-col gap-4 bg-background p-6 font-sans text-foreground landscape:h-dvh landscape:overflow-hidden ${muted ? 'max-xl:pb-28' : ''}`} onClick={() => muted && setMuted(false)}>
                 <header className="flex shrink-0 flex-wrap items-center gap-4">
                     <Logo className="size-10" />
                     <div>
@@ -121,13 +122,16 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste }:
                         <Volume2 className="size-5" /> Tap to enable sound for new orders
                     </button>
                 )}
-                {/* Landscape tablet and desktop: three columns that scroll on their own. Portrait: one scrolling column. */}
+                {/* Portrait tablet (below 1024): one status at a time via tabs. */}
+                <Tabs label="Status" className="hidden shrink-0 portrait:max-[1023px]:flex" value={tab} onValueChange={setTab}
+                    items={COLUMNS.map(([status, title]) => ({ value: status, label: `${title} ${shown.filter((o) => o.status === status).length}` }))} />
+                {/* Landscape tablet and desktop: three columns that scroll on their own. Portrait: one status column, two tickets per row when 340px each fit. */}
                 <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 landscape:grid-cols-3">
                     {COLUMNS.map(([status, title, tone]) => {
                         const list = shown.filter((o) => o.status === status);
                         return (
-                            <section key={status} className="flex min-h-0 flex-col gap-3 rounded-[20px] bg-secondary p-3 landscape:overflow-y-auto" aria-label={title}>
-                                <h2 className="flex items-center gap-2 px-1 pt-1 text-h4">{title} <Badge tone={tone} appearance="solid" size="md" className="ml-auto">{list.length}</Badge></h2>
+                            <section key={status} className={`flex min-h-0 flex-col gap-3 rounded-[20px] bg-secondary p-3 landscape:overflow-y-auto portrait:max-[1023px]:grid portrait:max-[1023px]:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] portrait:max-[1023px]:content-start ${status === tab ? '' : 'portrait:max-[1023px]:hidden'}`} aria-label={title}>
+                                <h2 className="flex items-center gap-2 px-1 pt-1 text-h4 portrait:max-[1023px]:hidden">{title} <Badge tone={tone} appearance="solid" size="md" className="ml-auto">{list.length}</Badge></h2>
                                 {list.length === 0 && <EmptyState title="Nothing here" description="Orders appear as they move through the kitchen." />}
                                 {list.map((o) => (
                                     <KitchenTicket key={o.id} ticket={o} now={now} lateMinutes={late_minutes} highlight={fresh.includes(o.id)} busy={busy === o.id} onAdvance={(to) => advance(o.id, to)} />
