@@ -133,14 +133,14 @@ function promoPay(int $width = 1280)
 const PROMO_LINE = '[aria-label="Discount for Iced Tea"]';
 const PROMO_TYPE = '[aria-label="Discount type"] [role=radio]';
 
-function promoOrder(MenuItem $item, int $qty = 1): void
+function payOrder(MenuItem $item, int $qty = 1): void
 {
     OrderService::place(['type' => 'dine_in', 'table_id' => test()->t4->id, 'guest_name' => 'Joko',
         'lines' => [['menu_item_id' => $item->id, 'qty' => $qty, 'choice_ids' => []]]], test()->tazrin, (string) Str::uuid());
 }
 
 it('quotes the stored promo in the payment dialog: the shown total is the total charged', function () {
-    promoOrder(promoted('Iced Tea', 12_000, 'percent', 20), 3);
+    payOrder(promoted('Iced Tea', 12_000, 'percent', 20), 3);
     $due = BillMath::quote([['amount' => 36_000, 'discount' => 7_200]], null, 0, 10, 0, 100)['total'];
 
     promoPay()->assertValue(PROMO_LINE, '7.200')->click(PROMO_TYPE.':has-text("%")')->assertValue(PROMO_LINE, '20')->click(PROMO_TYPE.':has-text("Rp")')->assertSee('Promo · Happy hour')->assertSee('Pay Rp '.number_format($due, 0, ',', '.'))
@@ -150,7 +150,7 @@ it('quotes the stored promo in the payment dialog: the shown total is the total 
 });
 
 it('converts an Rp promo to % and back without drifting, and pays the stored rupiah', function () {
-    promoOrder(promoted('Iced Tea', 14_000, 'amount', 3_000));
+    payOrder(promoted('Iced Tea', 14_000, 'amount', 3_000));
 
     promoPay()->assertValue(PROMO_LINE, '3.000')
         ->click(PROMO_TYPE.':has-text("%")')->assertValue(PROMO_LINE, '21.43')
@@ -161,8 +161,30 @@ it('converts an Rp promo to % and back without drifting, and pays the stored rup
     expect([$line->discount_type, $line->discount_value, $line->discount_amount])->toBe(['amount', 3_000, 3_000])->and($line->menu_discount_id)->not->toBeNull();
 });
 
+it('follows the live bill: a promo order that arrives while the dialog is open keeps its promo', function (bool $discounter) {
+    $discounter || Role::findByName('Kasir')->revokePermissionTo('pos.discount');
+    $tea = promoted('Iced Tea', 12_000, 'percent', 20);
+    payOrder($tea);
+
+    $page = promoPay()->assertSee('Iced Tea');
+    // A guest orders again on the same table while the cashier has the dialog open; the 5s poll brings it in.
+    payOrder($tea, 2);
+    $due = BillMath::quote([['amount' => 12_000, 'discount' => 2_400], ['amount' => 24_000, 'discount' => 4_800]], null, 0, 10, 0, 100)['total'];
+    $page->wait(7)->assertSee('Rp '.number_format($due, 0, ',', '.'))
+        ->click('Exact')->click($discounter ? 'button:has-text("Pay Rp")' : 'button:has-text("Confirm cash payment")')
+        ->assertMissing($discounter ? 'button:has-text("Pay Rp")' : 'button:has-text("Confirm cash payment")')->assertNoJavaScriptErrors();
+
+    expect(OrderLine::whereNotNull('menu_discount_id')->count())->toBe(2)->and(Payment::sole()->total)->toBe($due);
+})->with([true, false]);
+
+it('sizes the Rp / % toggle for touch below 1280 only', function (int $width, bool $touch) {
+    payOrder(promoted('Iced Tea', 12_000, 'percent', 20));
+
+    promoPay($width)->assertScript('(() => { const h = document.querySelector("[aria-label=\"Discount type\"]").getBoundingClientRect().height; return '.($touch ? 'h >= 39.5' : 'h < 32').'; })()')->assertNoJavaScriptErrors();
+})->with([[800, true], [1024, true], [1440, false]]);
+
 it('turns a cleared promo field into no discount', function () {
-    promoOrder(promoted('Iced Tea', 12_000, 'percent', 20));
+    payOrder(promoted('Iced Tea', 12_000, 'percent', 20));
 
     promoPay()->fill(PROMO_LINE, '')->assertDontSee('Promo · Happy hour')->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
 
@@ -172,7 +194,7 @@ it('turns a cleared promo field into no discount', function () {
 
 it('shows a cashier without the discount permission the promo as a locked row and lets them pay', function (int $width) {
     Role::findByName('Kasir')->revokePermissionTo('pos.discount');
-    promoOrder(promoted('Iced Tea', 12_000, 'percent', 20), 2); // 24.000 less 4.800
+    payOrder(promoted('Iced Tea', 12_000, 'percent', 20), 2); // 24.000 less 4.800
     $due = BillMath::quote([['amount' => 24_000, 'discount' => 4_800]], null, 0, 10, 0, 100)['total'];
 
     promoPay($width)->assertSee('Promo discounts')->assertSee('−Rp 4.800')->assertMissing(PROMO_LINE)->assertSee('Rp '.number_format($due, 0, ',', '.'))

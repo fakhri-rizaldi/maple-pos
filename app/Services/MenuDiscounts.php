@@ -38,7 +38,7 @@ class MenuDiscounts
                 continue;
             }
             $amount = self::amount($d->type, $d->value, $line['unit_price'], $line['qty']);
-            if ($best === null || $amount > $bestAmount) {
+            if ($amount > $bestAmount) { // a 0 rupiah promo (0-priced item) is no promo
                 [$best, $bestAmount] = [$d, $amount];
             }
         }

@@ -39,6 +39,13 @@ function promoOrder($item, int $qty = 1, array $choiceIds = [], ?User $by = null
     return OrderService::place($data, $by ?? test()->kasir, (string) Str::uuid())->lines->first();
 }
 
+it('gives a 0-priced item no promo', function () {
+    $free = tap(dish('Free', [$this->tea->id => 1]))->update(['price' => 0]);
+    promoFor([$free], 'percent', 20);
+
+    expect(promoOrder($free))->menu_discount_id->toBeNull()->discount_amount->toBe(0)->discount_type->toBeNull();
+});
+
 it('stores a percent promo on the line', function () {
     $d = promoFor([$this->icedTea], 'percent', 20);
     $l = promoOrder($this->icedTea, 2);
