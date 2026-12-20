@@ -10,7 +10,7 @@ class OrderLine extends Model
 {
     protected $guarded = ['*'];
 
-    protected $casts = ['qty' => 'int', 'split_from_id' => 'int', 'unit_price' => 'int', 'bundle_units' => 'int', 'takeaway' => 'bool', 'options' => 'array', 'choice_ids' => 'array', 'voided_at' => 'datetime'];
+    protected $casts = ['qty' => 'int', 'split_from_id' => 'int', 'unit_price' => 'int', 'bundle_units' => 'int', 'menu_discount_id' => 'int', 'takeaway' => 'bool', 'options' => 'array', 'choice_ids' => 'array', 'voided_at' => 'datetime'];
 
     public function order(): BelongsTo
     {
@@ -20,5 +20,10 @@ class OrderLine extends Model
     public function menuItem(): BelongsTo
     {
         return $this->belongsTo(MenuItem::class);
+    }
+
+    public function menuDiscount(): BelongsTo
+    {
+        return $this->belongsTo(MenuDiscount::class);
     }
 }

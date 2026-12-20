@@ -221,11 +221,8 @@ class PaymentService
             if ($n === $l->qty) {
                 return $l;
             }
-            $part = $l->replicate()->forceFill(['qty' => $n, 'split_from_id' => $l->split_from_id ?? $l->id]); // its share of the sale stock stays on the root (OrderService::voidLocked)
-            $part->save();
-            $l->forceFill(['qty' => $l->qty - $n])->save();
 
-            return $part;
+            return OrderService::splitLine($l, $n); // its share of the sale stock stays on the root (OrderService::voidLocked)
         });
     }
 

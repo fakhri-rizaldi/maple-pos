@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\MenuDiscount;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+/** Scheduled per-item promos: which one applies to a line and how many rupiah it takes off. */
+class MenuDiscounts
+{
+    /** @return Collection<int, MenuDiscount> active now, with their item ids */
+    public static function active(?CarbonImmutable $at = null): Collection
+    {
+        return MenuDiscount::with('items:id')->where('is_active', true)->orderBy('id')->get()->filter(fn (MenuDiscount $d) => Schedule::matches($d, $at))->values();
+    }
+
+    /** Percent is per line (as BillMath::lineDiscount); an amount is per unit, capped at the unit price. */
+    public static function amount(string $type, int $value, int $unitPrice, int $qty): int
+    {
+        return $type === 'percent' ? intdiv($unitPrice * $qty * $value, 100) : min($value, $unitPrice) * $qty;
+    }
+
+    /**
+     * The best promo for a priced line (largest rupiah, tie to the lowest id); bundle lines and uncovered items are returned unchanged.
+     *
+     * @param  Collection<int, MenuDiscount>  $active  ordered by id
+     */
+    public static function apply(array $line, Collection $active): array
+    {
+        if (isset($line['bundle_id'])) {
+            return $line;
+        }
+        $best = null;
+        $bestAmount = 0;
+        foreach ($active as $d) {
+            if (! $d->items->contains('id', $line['menu_item_id'])) {
+                continue;
+            }
+            $amount = self::amount($d->type, $d->value, $line['unit_price'], $line['qty']);
+            if ($best === null || $amount > $bestAmount) {
+                [$best, $bestAmount] = [$d, $amount];
+            }
+        }
+        if ($best === null) {
+            return $line;
+        }
+
+        return [...$line, 'menu_discount_id' => $best->id, 'discount_type' => $best->type, 'discount_amount' => $bestAmount,
+            'discount_value' => $best->type === 'percent' ? $best->value : $bestAmount];
+    }
+
+    /** @return array<int, list<array{id: int, name: string, type: string, value: int}>> active promos by menu item id, for cards */
+    public static function forMenu(): array
+    {
+        $out = [];
+        foreach (self::active() as $d) {
+            foreach ($d->items as $i) {
+                $out[$i->id][] = ['id' => $d->id, 'name' => $d->name, 'type' => $d->type, 'value' => $d->value];
+            }
+        }
+
+        return $out;
+    }
+}
