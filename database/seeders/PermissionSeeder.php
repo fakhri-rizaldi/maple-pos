@@ -43,6 +43,7 @@ class PermissionSeeder extends Seeder
             'stock.opname' => ['Stock Opname', 'Count physical stock'],
             'stock.opname_approve' => ['Approve stock opname', 'Review differences and post the count'],
             'stock.history' => ['View Stock History', 'Every stock movement'],
+            'stock.replace_shared' => ['Replace shared ingredients', 'Frying oil and similar, replaced by cycle'],
         ],
         'Master Data' => [
             'master.menu' => ['Manage menu and recipes', 'Menu List, Recipe'],
@@ -53,6 +54,7 @@ class PermissionSeeder extends Seeder
             'master.tables' => ['Manage tables and QR codes', 'Areas, seats, print and regenerate QR'],
             'master.parameters' => ['Manage parameters', 'Units, categories, reasons, shift templates'],
             'master.users' => ['Manage users', 'Staff accounts, PIN reset, unlock'],
+            'costs.manage' => ['Manage operating costs', 'Monthly costs, shared ingredients, cost breakdown and profit'],
         ],
         'Settings' => [
             'settings.access' => ['Manage roles and access', 'This page'],
@@ -67,7 +69,7 @@ class PermissionSeeder extends Seeder
 
     private const KASIR = ['pos.order', 'pos.accept_qr', 'pos.mark_served', 'pos.void_before_kitchen', 'pos.discount', 'pos.shift', 'reports.orders', 'reports.dashboard', 'settings.printer'];
 
-    private const DAPUR = ['kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname'];
+    private const DAPUR = ['kitchen.view', 'kitchen.update', 'stock.receive', 'stock.waste', 'stock.opname', 'stock.replace_shared'];
 
     public function run(): void
     {

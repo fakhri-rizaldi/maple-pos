@@ -21,7 +21,10 @@ it('matches the design: ingredients list', function () {
 });
 
 it('matches the design: edit ingredient', function () {
-    Fidelity::assertMatches(masterData('ingredients-edit', '/ingredients', 'Master Ingredients')->click('[aria-label="Edit Lettuce"]'), 'ingredients-edit');
+    $page = masterData('ingredients-edit', '/ingredients', 'Master Ingredients')->click('[aria-label="Edit Lettuce"]')->assertSee('Shared by cycle');
+    // Operating costs (2026-12-20): the "Shared by cycle" switch is not in the design.
+    $page->script("[...document.querySelectorAll('[role=dialog] .rounded-lg')].find((e) => e.textContent.includes('Shared by cycle')).style.display = 'none'");
+    Fidelity::assertMatches($page, 'ingredients-edit');
 });
 
 it('matches the design: suppliers list', function () {

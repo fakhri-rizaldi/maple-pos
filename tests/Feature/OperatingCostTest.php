@@ -1,0 +1,111 @@
+<?php
+
+use App\Models\Ingredient;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\OperatingCost;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\MenuCategorySeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\UnitSeeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    $this->seed([PermissionSeeder::class, UnitSeeder::class, MenuCategorySeeder::class]);
+    $this->as = fn (string $role) => $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole($role)));
+    $this->ml = Unit::where('symbol', 'ml')->first();
+});
+
+function costPayload(array $over = []): array
+{
+    return $over + ['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 5000000, 'active_from' => '2026-12-01', 'active_until' => null];
+}
+
+function itemNamed(string $name): MenuItem
+{
+    return MenuItem::create(['menu_category_id' => MenuCategory::where('name', 'Food')->value('id'), 'name' => $name, 'price' => 20000]);
+}
+
+it('seeds the new permissions for Owner and Dapur', function () {
+    expect(Permission::whereIn('name', ['costs.manage', 'stock.replace_shared'])->count())->toBe(2)
+        ->and(Role::findByName('Owner')->hasPermissionTo('costs.manage'))->toBeTrue()
+        ->and(Role::findByName('Dapur')->hasPermissionTo('stock.replace_shared'))->toBeTrue()
+        ->and(Role::findByName('Dapur')->hasPermissionTo('costs.manage'))->toBeFalse();
+});
+
+it('lets the owner add, change and delete an operating cost', function () {
+    ($this->as)('Owner');
+    $this->get('/reports/costs')->assertOk();
+    $this->post('/reports/costs', costPayload())->assertSessionHasNoErrors();
+    $cost = OperatingCost::firstOrFail();
+    expect($cost->monthly_amount)->toBe(5000000);
+
+    $this->put("/reports/costs/{$cost->id}", costPayload(['monthly_amount' => 6000000, 'active_until' => '2026-12-31']))->assertSessionHasNoErrors();
+    expect($cost->fresh()->monthly_amount)->toBe(6000000);
+
+    $this->delete("/reports/costs/{$cost->id}");
+    expect(OperatingCost::count())->toBe(0);
+});
+
+it('validates an operating cost', function () {
+    ($this->as)('Owner');
+    $this->post('/reports/costs', costPayload(['category' => 'pizza', 'monthly_amount' => 1.5]))->assertSessionHasErrors(['category', 'monthly_amount']);
+    $this->post('/reports/costs', costPayload(['active_until' => '2026-11-01']))->assertSessionHasErrors('active_until');
+});
+
+it('keeps operating costs from Kasir and Dapur', function (string $role) {
+    ($this->as)($role);
+    $cost = OperatingCost::create(costPayload());
+    $this->get('/reports/costs')->assertForbidden();
+    $this->post('/reports/costs', costPayload())->assertForbidden();
+    $this->put("/reports/costs/{$cost->id}", costPayload())->assertForbidden();
+    $this->delete("/reports/costs/{$cost->id}")->assertForbidden();
+})->with(['Kasir', 'Dapur']);
+
+it('marks an ingredient shared and links it to menu items', function () {
+    ($this->as)('Owner');
+    $kentang = itemNamed('Kentang');
+    $ayam = itemNamed('Ayam');
+    $oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100]);
+    $body = ['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'min_stock' => 0, 'is_active' => true, 'purchase_units' => [],
+        'shared_batch_qty' => 5000, 'shared_menu_item_ids' => [$kentang->id, $ayam->id]];
+
+    $this->put("/ingredients/{$oil->id}", $body)->assertSessionHasNoErrors();
+    expect($oil->fresh()->shared_batch_qty)->toBe(5000.0)
+        ->and($oil->sharedMenuItems()->pluck('name')->sort()->values()->all())->toBe(['Ayam', 'Kentang'])
+        ->and($kentang->sharedIngredients->pluck('name')->all())->toBe(['Frying oil']);
+
+    $this->put("/ingredients/{$oil->id}", ['shared_batch_qty' => null] + $body)->assertSessionHasNoErrors();
+    expect($oil->fresh()->shared_batch_qty)->toBeNull()->and($oil->sharedMenuItems()->count())->toBe(0);
+});
+
+it('refuses a shared ingredient in a recipe', function () {
+    ($this->as)('Owner');
+    $oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'shared_batch_qty' => 5000]);
+    $payload = ['menu_category_id' => MenuCategory::where('name', 'Food')->value('id'), 'name' => 'Fries', 'price' => 20000, 'is_available' => true,
+        'show_in_qr' => true, 'allow_notes' => true, 'option_groups' => [], 'recipe' => [['ingredient_id' => $oil->id, 'qty' => 10, 'unit_id' => $this->ml->id]]];
+
+    $this->post('/menu', $payload)->assertSessionHasErrors(['recipe.0.ingredient_id' => 'Shared ingredients are costed by cycle, not in recipes.']);
+    expect(MenuItem::count())->toBe(0);
+});
+
+it('refuses to share an ingredient a live recipe still uses', function () {
+    ($this->as)('Owner');
+    $oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100]);
+    itemNamed('Fries')->recipeLines()->create(['ingredient_id' => $oil->id, 'qty' => 10, 'unit_id' => $this->ml->id, 'base_qty' => 10]);
+
+    $this->put("/ingredients/{$oil->id}", ['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'min_stock' => 0, 'is_active' => true, 'purchase_units' => [], 'shared_batch_qty' => 5000])
+        ->assertSessionHasErrors('shared_batch_qty');
+});
+
+it('leaves the shared setting alone when the user lacks costs.manage', function () {
+    $oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'shared_batch_qty' => 5000]);
+    ($this->as)('Owner');
+    Role::findOrCreate('Buyer', 'web')->syncPermissions(['master.ingredients']);
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Buyer')));
+
+    $this->put("/ingredients/{$oil->id}", ['name' => 'Frying oil 2', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'min_stock' => 0, 'is_active' => true, 'purchase_units' => [], 'shared_batch_qty' => null])->assertSessionHasNoErrors();
+    expect($oil->fresh()->shared_batch_qty)->toBe(5000.0)->and($oil->name)->toBe('Frying oil');
+});

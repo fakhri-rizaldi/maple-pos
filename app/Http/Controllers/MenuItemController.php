@@ -79,7 +79,7 @@ class MenuItemController extends Controller
                 ];
             }),
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
-            'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->orderBy('name')->get()->map(fn (Ingredient $i) => [
+            'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->whereNull('shared_batch_qty')->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
                 'name' => $i->name,
                 'base_unit_id' => $i->base_unit_id,
@@ -231,12 +231,15 @@ class MenuItemController extends Controller
         return $validator->validate();
     }
 
-    /** Each line's unit must measure the same thing as the ingredient's base unit, and must not round away to nothing. */
+    /** Each line must not be a shared ingredient, its unit must measure the same thing as the ingredient's base unit, and must not round away to nothing. */
     private function checkUnits(Validator $v, array $lines, string $prefix): void
     {
         $units = Unit::whereIn('id', collect($lines)->pluck('unit_id')->filter()->all())->get()->keyBy('id');
         $ingredients = Ingredient::with('baseUnit')->whereIn('id', collect($lines)->pluck('ingredient_id')->filter()->all())->get()->keyBy('id');
         foreach ($lines as $n => $l) {
+            if (($ingredients[$l['ingredient_id'] ?? null] ?? null)?->shared_batch_qty) {
+                $v->errors()->add("$prefix.$n.ingredient_id", 'Shared ingredients are costed by cycle, not in recipes.');
+            }
             $unit = $units[$l['unit_id'] ?? null] ?? null;
             $base = ($ingredients[$l['ingredient_id'] ?? null] ?? null)?->baseUnit;
             if (! $unit || ! $base || ! is_numeric($l['qty'] ?? null)) {

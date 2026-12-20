@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -11,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 class Ingredient extends Model
 {
     // stock_qty and avg_cost are deliberately not fillable: only the stock ledger changes them.
-    protected $fillable = ['name', 'category', 'base_unit_id', 'yield_pct', 'min_stock', 'supplier_id', 'lead_time_days', 'buy_every_days', 'is_active'];
+    protected $fillable = ['name', 'category', 'base_unit_id', 'yield_pct', 'min_stock', 'supplier_id', 'lead_time_days', 'buy_every_days', 'is_active', 'shared_batch_qty'];
 
-    protected $casts = ['archived_at' => 'datetime', 'stock_qty' => 'float', 'avg_cost' => 'float', 'min_stock' => 'float', 'is_active' => 'boolean'];
+    protected $casts = ['archived_at' => 'datetime', 'stock_qty' => 'float', 'avg_cost' => 'float', 'min_stock' => 'float', 'shared_batch_qty' => 'float', 'is_active' => 'boolean'];
 
     /** True once recipes, stock or receipts point at it: such an ingredient can only be archived, never deleted. */
     public function isReferenced(): bool
@@ -46,6 +47,12 @@ class Ingredient extends Model
     public function baseUnit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'base_unit_id');
+    }
+
+    /** Menu items that carry this ingredient's cycle cost (only when shared_batch_qty is set). */
+    public function sharedMenuItems(): BelongsToMany
+    {
+        return $this->belongsToMany(MenuItem::class, 'shared_ingredient_menu_item');
     }
 
     public function supplier(): BelongsTo

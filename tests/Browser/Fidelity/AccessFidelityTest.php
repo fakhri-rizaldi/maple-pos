@@ -21,6 +21,8 @@ function accessPage(string $key)
     $page = staffPage($key, '/access', 'User Access')->assertSee('See sales on the dashboard')->check('[aria-label="Kasir: Approve void"]')->hover('h1:has-text("User Access")');
     // "See sales on the dashboard" (user-approved addition, 2026-12-16) is not in the design: without its row everything below lines up again.
     $page->script("[...document.querySelectorAll('tbody tr')].find((r) => r.textContent.includes('See sales on the dashboard')).style.display = 'none'");
+    // Operating costs (2026-12-20): two more permission rows that the design does not have.
+    $page->script("[...document.querySelectorAll('tbody tr')].filter((r) => /Replace shared ingredients|Manage operating costs/.test(r.textContent)).forEach((r) => r.style.display = 'none')");
 
     return $page;
 }

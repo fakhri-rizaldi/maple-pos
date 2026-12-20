@@ -11,6 +11,7 @@ import { SearchBar } from '@/components/maple/search-bar';
 import { SummaryCard } from '@/components/maple/summary-card';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -45,7 +46,10 @@ type Row = {
     is_active: boolean;
     purchase_units: PurchaseUnit[];
     menu_items_count: number;
+    shared_batch_qty: number | null;
+    shared_menu_item_ids: number[];
 };
+type MenuItemRow = { id: number; name: string };
 type UnitRow = { id: number; name: string; symbol: string; type: string; factor: number; is_base: boolean };
 type SupplierRow = { id: number; name: string; lead_time_days: number };
 
@@ -60,11 +64,13 @@ export default function Ingredients({
     units,
     suppliers,
     category_options,
+    menu_items,
 }: {
     ingredients: Row[];
     units: UnitRow[];
     suppliers: SupplierRow[];
     category_options: string[];
+    menu_items: MenuItemRow[] | null;
 }) {
     const [tab, setTab] = useState('all');
     const [query, setQuery] = useState('');
@@ -245,6 +251,7 @@ export default function Ingredients({
                     units={units}
                     suppliers={suppliers}
                     categoryOptions={category_options}
+                    menuItems={menu_items}
                     onDelete={(row) => {
                         setEditing(null);
                         setDeleting(row);
@@ -261,6 +268,7 @@ function IngredientSheet({
     units,
     suppliers,
     categoryOptions,
+    menuItems,
     onDelete,
     onClose,
 }: {
@@ -268,6 +276,7 @@ function IngredientSheet({
     units: UnitRow[];
     suppliers: SupplierRow[];
     categoryOptions: string[];
+    menuItems: MenuItemRow[] | null;
     onDelete: (row: Row) => void;
     onClose: () => void;
 }) {
@@ -283,6 +292,9 @@ function IngredientSheet({
         lead_time_days: ingredient?.lead_time_days ?? (null as number | null),
         buy_every_days: ingredient?.buy_every_days ?? (7 as number | string),
         is_active: ingredient?.is_active ?? true,
+        // Shared by cycle (frying oil...): null batch = not shared. Only sent with costs.manage (menuItems != null).
+        shared_batch_qty: (ingredient?.shared_batch_qty ?? null) as number | string | null,
+        shared_menu_item_ids: ingredient?.shared_menu_item_ids ?? ([] as number[]),
         // contains_qty is stored in base units, so existing rows are shown in the base unit.
         purchase_units: (ingredient?.purchase_units ?? []).map((p) => ({
             id: p.id as number | undefined,
@@ -312,7 +324,11 @@ function IngredientSheet({
                 onSubmit={(e) => {
                     e.preventDefault();
                     const options = { preserveScroll: true, onSuccess: onClose };
-                    form.transform((d) => ({ ...d, min_stock: orDefault(d.min_stock, 0) }));
+                    form.transform((d) => ({
+                        ...d,
+                        min_stock: orDefault(d.min_stock, 0),
+                        ...(menuItems ? { shared_batch_qty: d.shared_batch_qty || null } : { shared_batch_qty: undefined, shared_menu_item_ids: undefined }),
+                    }));
                     if (ingredient) form.put(`/ingredients/${ingredient.id}`, options);
                     else form.post('/ingredients', options);
                 }}
@@ -559,6 +575,43 @@ function IngredientSheet({
                     <p className="text-caption text-muted-foreground">
                         Lead time follows the main supplier (Master Data &gt; Suppliers); change it here only for this ingredient.
                     </p>
+
+                    {menuItems && (
+                        <div className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
+                            <div className="flex items-center gap-3">
+                                <div className="flex-1">
+                                    <div className="text-body-strong">Shared by cycle</div>
+                                    <div className="text-caption text-muted-foreground">Costed per replacement (e.g. frying oil), not in recipes</div>
+                                </div>
+                                <Switch aria-label="Shared by cycle" checked={form.data.shared_batch_qty !== null} onCheckedChange={(v) => form.setData('shared_batch_qty', v ? '' : null)} />
+                            </div>
+                            {form.data.shared_batch_qty !== null && (
+                                <>
+                                    <FormattedInput
+                                        label={`Batch size (${unit})`}
+                                        value={form.data.shared_batch_qty}
+                                        format={(v) => `${num(v)} ${unit}`}
+                                        placeholder={`e.g. 5000 ${unit}`}
+                                        onValue={(v) => form.setData('shared_batch_qty', v)}
+                                        error={err.shared_batch_qty}
+                                    />
+                                    <fieldset className="flex flex-col gap-1.5">
+                                        <legend className="text-body-strong">Menu items sharing it</legend>
+                                        <div className="flex max-h-44 flex-col gap-1 overflow-y-auto">
+                                            {menuItems.map((m) => (
+                                                <Checkbox
+                                                    key={m.id}
+                                                    label={m.name}
+                                                    checked={form.data.shared_menu_item_ids.includes(m.id)}
+                                                    onCheckedChange={(v) => form.setData('shared_menu_item_ids', v ? [...form.data.shared_menu_item_ids, m.id] : form.data.shared_menu_item_ids.filter((id) => id !== m.id))}
+                                                />
+                                            ))}
+                                        </div>
+                                    </fieldset>
+                                </>
+                            )}
+                        </div>
+                    )}
 
                     {ingredient && !ingredient.is_active && (
                         <div className="flex items-center gap-3 rounded-lg border border-border px-4 py-3">
