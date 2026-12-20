@@ -44,7 +44,7 @@ RUN rm -rf docs tests .superpowers \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod +x /entrypoint.sh
 EXPOSE 8080 8081
-# Web role only; reverb/queue/scheduler services must disable it (Dokploy: no health check) or it reports unhealthy.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD wget -q -O /dev/null http://127.0.0.1:8080/up || exit 1
+# Only the web role serves :8080; the entrypoint writes the role, so reverb/queue/scheduler report healthy without a Dokploy override.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD [ "$(cat /tmp/role 2>/dev/null)" != web ] || wget -q -O /dev/null http://127.0.0.1:8080/up || exit 1
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["web"]

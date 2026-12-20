@@ -2,6 +2,7 @@
 set -e
 cd /var/www/html
 role="${1:-web}"; [ $# -gt 0 ] && shift
+echo "$role" > /tmp/role # read by the image HEALTHCHECK
 chown -R www-data:www-data storage bootstrap/cache # volumes mount as root
 art() { su-exec www-data php artisan "$@"; }
 
