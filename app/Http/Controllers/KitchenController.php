@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Setting;
@@ -20,6 +21,7 @@ class KitchenController extends Controller
             'now' => now()->toIso8601String(), // the server clock leads: tickets and the clock agree with the outlet, not the tablet
             // A closure: the 10 s poll reloads only 'orders', so the dialog data costs nothing there.
             'waste' => fn () => auth()->user()->can('stock.waste') ? WasteController::dialogProps() : null,
+            'shared' => auth()->user()->can('stock.replace_shared') ? Ingredient::whereNotNull('shared_batch_qty')->orderBy('name')->get(['id', 'name']) : [],
             'orders' => fn () => Order::whereIn('status', ['pending', 'cooking', 'ready'])->orderBy('accepted_at')->orderBy('id')
                 ->with('bill.diningTable', 'lines')->get()
                 ->map(fn (Order $o) => [

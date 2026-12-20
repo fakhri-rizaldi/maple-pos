@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Ingredient;
+use App\Models\SharedReplacement;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
+/** Shared ingredients (frying oil): one replacement = one batch out of stock; its cost is spread over the portions sold until the next one. */
+class SharedCosts
+{
+    public const UNDO_MINUTES = 10;
+
+    private const LIVE = ['pending', 'cooking', 'ready', 'served', 'picked_up'];
+
+    public static function replace(Ingredient $i, User $by): SharedReplacement
+    {
+        return DB::transaction(function () use ($i, $by) {
+            $locked = Ingredient::lockForUpdate()->findOrFail($i->id);
+            $locked->shared_batch_qty !== null || throw ValidationException::withMessages(['ingredient' => "{$locked->name} is not a shared ingredient."]);
+            // Same rule as logging waste: stock never goes below zero by hand.
+            if ($locked->stock_qty < $locked->shared_batch_qty) {
+                throw ValidationException::withMessages(['ingredient' => "Not enough {$locked->name} in stock for a full batch."]);
+            }
+            $r = SharedReplacement::create(['ingredient_id' => $locked->id, 'batch_qty' => $locked->shared_batch_qty, 'unit_cost' => (int) round($locked->shared_batch_qty * $locked->avg_cost), 'user_id' => $by->id, 'replaced_at' => now()]);
+            $m = StockLedger::move($locked, -$locked->shared_batch_qty, 'shared_replace', $r, 'Replaced');
+            $r->update(['stock_movement_id' => $m->id]);
+            Audit::log('shared.replaced', $r);
+
+            return $r;
+        });
+    }
+
+    public static function undo(SharedReplacement $r, User $by): void
+    {
+        $by->can('costs.manage') || ($r->user_id === $by->id && $r->replaced_at->gt(now()->subMinutes(self::UNDO_MINUTES))) || throw new AccessDeniedHttpException('Too late to undo this replacement.');
+        DB::transaction(function () use ($r) {
+            $row = SharedReplacement::lockForUpdate()->findOrFail($r->id);
+            if ($row->undone_at) {
+                return;
+            }
+            StockLedger::move(Ingredient::findOrFail($row->ingredient_id), $row->batch_qty, 'shared_replace', $row, 'Replacement undone', unitCost: $row->unit_cost / $row->batch_qty);
+            $row->update(['undone_at' => now()]);
+            Audit::log('shared.undone', $row);
+        });
+    }
+
+    /** Completed cycles between consecutive live replacements, newest first. */
+    public static function cycles(Ingredient $i): Collection
+    {
+        $reps = SharedReplacement::where('ingredient_id', $i->id)->whereNull('undone_at')->with('user:id,name')->orderBy('replaced_at')->orderBy('id')->get();
+        $menuIds = $i->sharedMenuItems()->pluck('menu_items.id');
+        $rows = $reps->slice(1)->values()->map(function (SharedReplacement $to, $n) use ($reps, $menuIds) {
+            $from = $reps[$n];
+            $portions = $menuIds->isEmpty() ? 0 : (int) DB::table('order_lines as l')->join('orders as o', 'o.id', '=', 'l.order_id')->leftJoin('payments as p', 'p.id', '=', 'l.payment_id')
+                ->whereIn('l.menu_item_id', $menuIds)->whereNull('l.voided_at')->whereNull('p.refunded_at')->whereIn('o.status', self::LIVE)
+                ->where('o.created_at', '>=', $from->replaced_at)->where('o.created_at', '<', $to->replaced_at)->sum('l.qty');
+
+            return ['id' => $from->id, 'from' => $from->replaced_at, 'to' => $to->replaced_at, 'cost' => $from->unit_cost, 'portions' => $portions,
+                'per_portion' => $portions > 0 ? intdiv($from->unit_cost, $portions) : null, 'by' => $from->user->name, 'early' => false];
+        });
+        // shortcut: "early" compares against the mean of the other cycles (needs 2+ cycles), fine for a handful per ingredient.
+        $len = fn ($c) => $c['from']->diffInSeconds($c['to'], true);
+        $rows = $rows->map(fn ($c) => ['early' => $rows->count() > 1 && $len($c) < 0.6 * $rows->reject(fn ($o) => $o === $c)->avg($len)] + $c);
+
+        return $rows->sortByDesc('from')->values();
+    }
+
+    /** Average cost per portion over the last three cycles that sold something. */
+    public static function perPortion(Ingredient $i): array
+    {
+        $used = self::cycles($i)->filter(fn ($c) => $c['portions'] > 0)->take(3);
+
+        return ['amount' => $used->isEmpty() ? 0 : (int) round($used->avg('per_portion')), 'cycles' => $used->count()];
+    }
+}

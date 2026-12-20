@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { CheckIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
@@ -31,6 +31,7 @@ export default function Costs({ costs, categories }: { costs: Cost[]; categories
                         <h1 className="text-h1 text-foreground">Operating costs</h1>
                         <p className="text-body text-muted-foreground">Monthly costs outside recipes · rent, wages, electricity, gas</p>
                     </div>
+                    <Button variant="outline" asChild><Link href="/reports/costs/shared">Shared ingredients</Link></Button>
                     <Button onClick={() => setEditing('new')}>
                         <PlusIcon /> Add cost
                     </Button>

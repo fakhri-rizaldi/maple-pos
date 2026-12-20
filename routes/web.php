@@ -31,6 +31,7 @@ use App\Http\Controllers\QzController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SharedReplacementController;
 use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\ShiftLogController;
 use App\Http\Controllers\StockHistoryController;
@@ -106,6 +107,9 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     });
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
+    Route::post('shared-replacements', [SharedReplacementController::class, 'store'])->middleware('can:stock.replace_shared')->name('shared.replace');
+    Route::post('shared-replacements/{replacement}/undo', [SharedReplacementController::class, 'undo'])->middleware('can:stock.replace_shared')->name('shared.undo');
+    Route::delete('shared-replacements/{replacement}', [SharedReplacementController::class, 'undo'])->middleware('can:costs.manage')->name('shared.destroy');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
     Route::put('favourites/{menuItem}', [FavouriteController::class, 'add'])->middleware('can:pos.order')->name('favourites.add');
     Route::delete('favourites/{menuItem}', [FavouriteController::class, 'remove'])->middleware('can:pos.order')->name('favourites.remove');
@@ -127,6 +131,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::post('reports/costs', [OperatingCostController::class, 'store'])->name('costs.store');
         Route::put('reports/costs/{cost}', [OperatingCostController::class, 'update'])->name('costs.update');
         Route::delete('reports/costs/{cost}', [OperatingCostController::class, 'destroy'])->name('costs.destroy');
+        Route::get('reports/costs/shared', [SharedReplacementController::class, 'index'])->name('costs.shared');
     });
     Route::get('reports/attendance/export', [AttendanceReportController::class, 'export'])->middleware('can:staff.attendance', 'can:reports.export')->name('reports.attendance.export');
     Route::get('reports/attendance', [AttendanceReportController::class, 'index'])->middleware('can:staff.attendance')->name('reports.attendance');
