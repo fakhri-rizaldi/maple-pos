@@ -98,6 +98,17 @@ it('places a cashier order with server prices and replays the same idempotency k
         ->and(Order::sole()->status)->toBe('pending')->and($this->bun->fresh()->stock_qty)->toBe(8.0);
 });
 
+it('refuses to replay an idempotency key against another bill', function () {
+    $held = fn (array $extra = []) => ['idempotency_key' => (string) Str::uuid(), 'type' => 'takeaway', 'hold' => true, 'guest_name' => 'Rina', 'lines' => posLines()] + $extra;
+    $first = $held();
+    $this->actingAs($this->kasir)->post('/orders', $first)->assertRedirect();
+    $this->post('/orders', $held())->assertRedirect();
+    $other = Order::latest('id')->first()->bill_id;
+
+    $this->post('/orders', $first + ['bill_id' => $other])->assertStatus(409);
+    expect(Order::count())->toBe(2);
+});
+
 it('authorises each order action by its permission', function () {
     $body = ['idempotency_key' => (string) Str::uuid(), 'type' => 'takeaway', 'guest_name' => 'Rina', 'lines' => posLines()];
     $this->actingAs($this->dapur)->post('/orders', $body)->assertForbidden();

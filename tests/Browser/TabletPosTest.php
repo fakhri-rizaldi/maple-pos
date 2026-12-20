@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Bill;
 use App\Models\BillFeedback;
 use App\Models\ItemRating;
 use App\Models\MenuItem;
@@ -81,11 +82,11 @@ it('keeps the Order Summary behind an order bar and opens it as a drawer below 1
 
 it('shows a quantity badge on the menu card while its item is in the cart', function () {
     ($this->shift)();
-    $badge = "(() => document.querySelector('[aria-label=\"Add French Fries\"]').closest('.shadow-e1').querySelector('[aria-label$=\" in order\"]')?.textContent)()";
+    $badge = "(() => document.querySelector('[aria-label=\"Add French Fries\"]').closest('.shadow-e1').querySelector('[data-fidelity-hide]')?.textContent.replace(' in order', ''))()";
     $page = visit('/pos')->resize(1440, 900)->assertScript(SETTLED)->assertScript($badge, null)
         ->click('[aria-label="Add French Fries"]')->click('[aria-label="Add French Fries"]')->assertScript($badge, '2×')
         // The badge sits clear of the favourite heart.
-        ->assertScript("(() => { const c = document.querySelector('[aria-label=\"Add French Fries\"]').closest('.shadow-e1'), b = c.querySelector('[aria-label$=\" in order\"]').getBoundingClientRect(), h = c.querySelector('[aria-label^=\"Favourite\"]').getBoundingClientRect(); return b.right <= h.left || b.bottom <= h.top; })()")
+        ->assertScript("(() => { const c = document.querySelector('[aria-label=\"Add French Fries\"]').closest('.shadow-e1'), b = c.querySelector('[data-fidelity-hide]').getBoundingClientRect(), h = c.querySelector('[aria-label^=\"Favourite\"]').getBoundingClientRect(); return b.right <= h.left || b.bottom <= h.top; })()")
         ->click('button:has-text("Clear")')->assertScript($badge, null)->assertNoJavaScriptErrors();
 });
 
@@ -248,4 +249,28 @@ it('shows the no-shift banner and a way to start one with an empty cart below 10
     visit('/pos')->resize(800, 1280)->assertScript(SETTLED)->click('[role=dialog] button:has-text("Cancel")')
         ->assertSee('No shift is open')->assertMissing('[aria-label="Order"]')->assertScript("document.querySelectorAll('main button').length > 0 && [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('Start shift')).length === 1")
         ->click('button:has-text("Start shift")')->assertSee('Opening cash')->assertNoJavaScriptErrors();
+});
+
+// True when the order bar's left edge sits on the sidebar card's right edge.
+const BAR_AT_SIDEBAR = "Math.abs(document.querySelector('[aria-label=\"Order\"]').getBoundingClientRect().left - document.querySelector('[data-sidebar=\"sidebar\"]').getBoundingClientRect().right) < 1";
+
+// Tablets start with the icon rail, so the first state is collapsed.
+it('starts the order bar at the sidebar card, expanded or collapsed', function () {
+    ($this->shift)();
+    visit('/pos')->resize(800, 1280)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]')->assertScript(SETTLED)->assertScript(BAR_AT_SIDEBAR)
+        ->click('[aria-label="Expand sidebar"]')->assertScript(SETTLED)->assertScript(BAR_AT_SIDEBAR)
+        ->click('[aria-label="Collapse sidebar"]')->assertScript(SETTLED)->assertScript(BAR_AT_SIDEBAR)->assertNoJavaScriptErrors();
+});
+
+it('adds to a held takeaway from the drawer', function () {
+    ($this->shift)();
+    OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
+
+    visit('/pos')->resize(800, 1280)->assertScript(SETTLED)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')->assertScript(SETTLED)
+        ->assertScript(SUMMARY_SHOWN)->click('[aria-label="Close order"]')->assertScript(SETTLED)->assertScript(SUMMARY_SHOWN, false)
+        ->assertSeeIn('[aria-label="Order"]', 'Takeaway Budi · 2 items')
+        ->click('[aria-label="Add Garden Salad"]')->assertSeeIn('[aria-label="Order"]', '3 items')
+        ->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)->click('button:has-text("Hold")')->assertSee('saved, waiting for payment')->assertNoJavaScriptErrors();
+
+    expect(Bill::firstWhere('guest_name', 'Budi')->orders()->count())->toBe(2);
 });

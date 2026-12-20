@@ -15,6 +15,11 @@ function hasButton(string $scope, string $text): string
     return "[...document.querySelectorAll('$scope button')].some((b) => b.textContent.trim() === '$text')";
 }
 
+/** JS: the Total shown in the visible Order Summary. */
+const SUMMARY_TOTAL = <<<'JS'
+[...[...document.querySelectorAll('aside[aria-label="Order summary"]')].find((a) => a.getClientRects().length).querySelectorAll('span')].find((s) => s.textContent === 'Total').nextElementSibling.textContent
+JS;
+
 beforeEach(function () {
     $this->seed(DemoSeeder::class);
     alwaysOpen();
@@ -100,7 +105,9 @@ it('ignores paid lines in the summary and offers nothing to pay while a QR order
         ->assertSeeIn($summary, 'Nothing to pay yet')->assertSeeIn($summary, 'Accept the new QR order first (Incoming)')
         ->assertScript("[...document.querySelectorAll('aside[aria-label=\"Order summary\"] button')].find((b) => b.textContent.trim() === 'Pay bill').disabled", true);
 
+    $page->assertScript(SUMMARY_TOTAL, 'Rp 0'); // the paid lines and the waiting QR order add nothing
+
     // Accepted on another device: the summary picks it up and Pay bill pays that line only.
     OrderService::accept($qr->fresh(), $this->tazrin);
-    $page->wait(6)->assertDontSeeIn($summary, 'Nothing to pay yet')->click('internal:role=button[name="Pay bill"s]')->assertSee('Not served yet')->click('Take payment')->assertSeeIn('[role=dialog]', 'Garden Salad')->assertDontSeeIn('[role=dialog]', 'French Fries')->assertNoJavaScriptErrors();
+    $page->wait(6)->assertDontSeeIn($summary, 'Nothing to pay yet')->assertScript(SUMMARY_TOTAL.' !== "Rp 0"', true)->click('internal:role=button[name="Pay bill"s]')->assertSee('Not served yet')->click('Take payment')->assertSeeIn('[role=dialog]', 'Garden Salad')->assertDontSeeIn('[role=dialog]', 'French Fries')->assertNoJavaScriptErrors();
 });

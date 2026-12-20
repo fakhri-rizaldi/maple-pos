@@ -19,6 +19,7 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
     const [tab, setCat] = useState<number | null>(initialCategory);
     const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
     const [query, setQuery] = useState('');
+    const [taps, setTaps] = useState(0); // keys the card, so a second quick tap restarts the pulse
     const [pulse, setPulse] = useState<number | null>(null); // the card just tapped, until its 150 ms pulse ends
     const q = query.trim().toLowerCase();
     const items = (cat === null ? menu : categories.filter((c) => c.id === cat)).flatMap((c) => c.items).filter((i) => !q || i.name.toLowerCase().includes(q));
@@ -54,11 +55,11 @@ export function MenuGrid({ categories: menu, favourites, onFavourite, onAdd, too
                     {items.map((i) => {
                         const promo = promoFor(i.promos, i.price, 1);
                         return (
-                        <div key={i.id} onClick={() => { if (!i.sold_out) { setPulse(i.id); onAdd(i); } }} onAnimationEnd={() => setPulse(null)}
+                        <div key={pulse === i.id ? `${i.id}-${taps}` : i.id} onClick={() => { if (!i.sold_out) { setPulse(i.id); setTaps((n) => n + 1); onAdd(i); } }} onAnimationEnd={(e) => { e.target === e.currentTarget && setPulse(null); }}
                             className={cn(pulse === i.id && 'motion-safe:animate-[card-pulse_150ms_ease-out]', 'relative flex h-[234px] max-xl:h-[246px] w-[156px] flex-col lg:w-[182px] overflow-hidden rounded-lg bg-card shadow-e1', !i.sold_out && 'cursor-pointer transition-[translate,scale,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-e2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100')}>
                             <MenuPhoto src={i.photo_url} category={i.category} iconSize={44} className={cn('h-32 w-full', i.sold_out && 'opacity-50')} />
                             {promo && <Badge tone="info" className="absolute top-2.5 left-2 max-w-[calc(100%-3.5rem)] max-xl:top-1.5"><span className="truncate">{promo.promo.name}</span></Badge>}
-                            {inCart[i.id] > 0 && <Badge tone="info" className="absolute top-[6.25rem] left-2" aria-label={`${inCart[i.id]} in order`}>{inCart[i.id]}×</Badge>}
+                            {inCart[i.id] > 0 && <Badge tone="info" data-fidelity-hide className="absolute top-[6.25rem] left-2">{inCart[i.id]}×<span className="sr-only"> in order</span></Badge>}
                             {!i.bundle && (
                                 <button type="button" aria-pressed={favourites.includes(i.id)} aria-label={`Favourite ${i.name}`} onClick={(e) => { e.stopPropagation(); onFavourite(i, !favourites.includes(i.id)); }}
                                     className="absolute top-2.5 right-[9px] grid size-6 place-items-center rounded-full outline-none max-xl:top-0.5 max-xl:right-px max-xl:size-10 focus-visible:ring-3 focus-visible:ring-ring/30">

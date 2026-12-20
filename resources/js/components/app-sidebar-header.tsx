@@ -2,7 +2,7 @@ import { NotificationBell } from '@/components/notifications/bell';
 import { Logo } from '@/components/maple/logo';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 
-/** Phone-only header row (below 768): the menu trigger and the logo. From 768 there is no header: the toggle lives on the sidebar logo row and the user at the sidebar bottom, so pages start at the top. */
+/** Phone-only header row (below 768): the menu trigger and the logo. From 768 there is no header: the toggle is the half-circle tab on the sidebar edge and the user sits at the sidebar bottom, so pages start at the top. */
 export function AppSidebarHeader() {
     const { isMobile } = useSidebar();
 

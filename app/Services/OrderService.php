@@ -130,7 +130,8 @@ class OrderService
     /** A key may only replay its own order: same source and table, never someone else's order. */
     private static function sameRequest(Order $existing, array $data, ?User $by): Order
     {
-        if ($existing->source !== ($by ? 'cashier' : 'qr') || (int) $existing->bill->table_id !== (int) ($data['table_id'] ?? 0)) {
+        if ($existing->source !== ($by ? 'cashier' : 'qr') || (int) $existing->bill->table_id !== (int) ($data['table_id'] ?? 0)
+            || (isset($data['bill_id']) && (int) $data['bill_id'] !== (int) $existing->bill_id)) {
             throw new ConflictHttpException('This idempotency key belongs to another order');
         }
 

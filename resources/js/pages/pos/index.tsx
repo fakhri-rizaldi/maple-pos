@@ -11,6 +11,7 @@ import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
 import { OpenBills } from '@/components/pos/open-bills';
 import { NoShift } from '@/components/pos/no-shift';
+import { useSidebar } from '@/components/ui/sidebar';
 import { OrderBar } from '@/components/pos/order-bar';
 import { OrderSummary } from '@/components/pos/order-summary';
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -95,6 +96,8 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
     const canShift = page.props.auth.user.permissions.includes('pos.shift');
     const [prompt, setPrompt] = useState(!shift_open && canShift);
     useEffect(() => { if (shift_open) setPrompt(false); }, [shift_open]);
+    // A bill with nothing left to pay must not leave a pending payment that pops up later.
+    useEffect(() => { paying && !paying.orders.some((o) => o.lines.some((l) => !l.paid)) && setPayingId(null); }, [paying]);
     const proceed = (b: OpenBill) => { setStarting(null); b.split ? setSplitting(b) : setPayingId(b.id); };
     // The bill reaches open_bills after the order that created it: wait for it, then ask or go on.
     useEffect(() => { startingBill && !unserved(startingBill).n && proceed(startingBill); }, [startingBill]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -191,6 +194,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
     // Below 1024 the Order Summary lives in a sheet opened from the order bar. It stays mounted in a holder element that moves into the sheet,
     // so closing the sheet keeps the table, guest and takeaway choices as well as the cart.
     const wide = useWide();
+    const collapsed = useSidebar().state === 'collapsed';
     const phone = !useMedia('(min-width: 744px)');
     const [orderOpen, setOrderOpen] = useState(false);
     const [total, setTotal] = useState(0);
@@ -200,7 +204,8 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
     useEffect(() => { count === 0 && !bill && setOrderOpen(false); }, [count, bill]);
     // Wide: the holder is invisible (`contents`) inside the inline slot; narrow: it fills the sheet. One summary mounted either way, so rotating keeps its fields.
     useLayoutEffect(() => { holder.className = wide ? 'contents' : 'pos-touch flex min-h-0 flex-1 flex-col'; }, [wide, holder]);
-    const barShown = !wide && count > 0;
+    useEffect(() => { wide && setOrderOpen(false); }, [wide]); // rotating back must not reopen the sheet
+    const barShown = !wide && (count > 0 || !!bill);
 
     const sent = () => setOrderOpen(false);
     const summaries = (
@@ -224,7 +229,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
                 {wide && <div ref={attach} className="contents" />}
                 {createPortal(summaries, holder)}
             </div>
-            {barShown && <OrderBar count={count} total={total} onOpen={() => setOrderOpen(true)} />}
+            {barShown && <OrderBar count={count} total={total} label={bill ? bill.table ?? `Takeaway ${bill.guest_name}` : undefined} onOpen={() => setOrderOpen(true)} />}
             {!wide && (
                 <Sheet open={orderOpen} onOpenChange={setOrderOpen}>
                     <SheetContent side={phone ? 'bottom' : 'right'} close={false} aria-describedby={undefined}
@@ -247,7 +252,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
             {prompt && <ClockInDialog onClose={() => setPrompt(false)} />}
             {justPaid && <PickupDialog paid={justPaid} onClose={() => setJustPaid(null)} />}
             {readyToast && (
-                <div className={cn('fixed bottom-6 left-[calc(var(--sidebar-width)+42px)] z-40 max-md:left-4', barShown && 'bottom-24')}><Toast tone="success">{readyToast}</Toast></div>
+                <div className={cn('fixed bottom-6 z-40 max-md:left-4', collapsed ? 'left-[calc(var(--sidebar-width-icon)+42px)]' : 'left-[calc(var(--sidebar-width)+42px)]', barShown && 'bottom-24')}><Toast tone="success">{readyToast}</Toast></div>
             )}
             <ReadyToServe orders={ready} open={panel === 'ready'} onOpenChange={(o) => setPanel(o ? 'ready' : null)} />
         </>
