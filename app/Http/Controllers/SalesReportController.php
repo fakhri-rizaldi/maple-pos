@@ -76,10 +76,11 @@ class SalesReportController extends Controller
                 'dine_in' => $a['dine_in'],
                 'takeaway' => $a['takeaway'],
             ],
-            'breakdown' => array_intersect_key($a, array_flip(['gross', 'discounts', 'service', 'tax', 'rounding', 'total', 'refunds', 'net'])),
+            'breakdown' => array_intersect_key($a, array_flip(['gross', 'discounts', 'promo_discounts', 'service', 'tax', 'rounding', 'total', 'refunds', 'net'])),
             'methods' => $this->methods($cur),
             'chart' => $this->chart($from, $to, $pFrom, $days === 1),
             'bundles' => $this->bundles($cur),
+            'promos' => $this->promos($cur),
             'top_items' => ['qty' => $this->topItems($cur, 'qty'), 'revenue' => $this->topItems($cur, 'revenue')],
         ]);
     }
@@ -91,7 +92,7 @@ class SalesReportController extends Controller
         $pFrom = $from->subDays($days);
         $cur = SalesFigures::window($from, $to);
         $f = SalesFigures::figures($cur);
-        $summary = ['Gross sales' => $f['gross'], 'Discounts' => $f['discounts'], 'Service' => $f['service'], 'Tax' => $f['tax'], 'Rounding' => $f['rounding'], 'Total' => $f['total'],
+        $summary = ['Gross sales' => $f['gross'], 'Discounts' => $f['discounts'], ...($f['promo_discounts'] ? ['Promo discounts' => $f['promo_discounts']] : []), 'Service' => $f['service'], 'Tax' => $f['tax'], 'Rounding' => $f['rounding'], 'Total' => $f['total'],
             'Refunds' => $f['refunds'], 'Net sales' => $f['net'], 'Orders' => $f['orders'], 'Dine in orders' => $f['dine_in'], 'Takeaway orders' => $f['takeaway']];
 
         return Csv::download("sales-report-{$from->toDateString()}_{$to->toDateString()}.csv", function (callable $write) use ($from, $to, $pFrom, $cur, $summary, $days) {
@@ -125,6 +126,14 @@ class SalesReportController extends Controller
             $write(['Bundle', 'Quantity', 'Revenue (Rp)']);
             foreach ($this->bundles($cur) as $b) {
                 $write([$b['name'], $b['qty'], $b['revenue']]);
+            }
+            if ($promos = $this->promos($cur)) {
+                $write([]);
+                $write(['Promos']);
+                $write(['Promo', 'Items', 'Discount (Rp)']);
+                foreach ($promos as $p) {
+                    $write([$p['name'], $p['qty'], $p['discount']]);
+                }
             }
         });
     }
@@ -188,6 +197,15 @@ class SalesReportController extends Controller
             ->groupBy('bundles.id', 'bundles.name', 'bundles.photo_path')->orderByRaw("$revenue desc, bundles.id")
             ->selectRaw("bundles.id, bundles.name, bundles.photo_path, round(sum(order_lines.qty::numeric / order_lines.bundle_units)) as qty, $revenue as revenue")->get()
             ->map($this->ranked(...))->all();
+    }
+
+    /** Promo discounts given on sold lines (a split line's parts add up), biggest first; empty when no promo ran. */
+    private function promos(array $w): array
+    {
+        return $this->soldLines($w)->join('menu_discounts', 'menu_discounts.id', '=', 'order_lines.menu_discount_id')
+            ->groupBy('menu_discounts.id', 'menu_discounts.name')->orderByRaw('sum(order_lines.discount_amount) desc, menu_discounts.id')
+            ->selectRaw('menu_discounts.name, sum(order_lines.qty) as qty, sum(order_lines.discount_amount) as discount')->get()
+            ->map(fn ($p) => ['name' => $p->name, 'qty' => (int) $p->qty, 'discount' => (int) $p->discount])->all();
     }
 
     /** Top 5 menu items from the order lines of paid orders. */

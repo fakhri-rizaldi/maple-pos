@@ -16,7 +16,7 @@ export function VoidDialog({ order, lineIds = [], onClose }: { order: OrderCard;
     const mistake = IN_KITCHEN.includes(order.status);
     const reasons = usePage<{ mistake_reasons?: string[] }>().props.mistake_reasons ?? [];
     const form = useForm({ line_ids: lineIds, reason: '' });
-    const rows = lineRows(order.lines, (l) => l.qty * l.unit_price).filter((r) => !r.child); // a bundle is one choice: the server takes it as a whole
+    const rows = lineRows(order.lines, (l) => l.qty * l.unit_price - l.discount_amount).filter((r) => !r.child); // a bundle is one choice: the server takes it as a whole
     const toggle = (ids: number[]) => form.setData('line_ids', form.data.line_ids.includes(ids[0]) ? form.data.line_ids.filter((x) => !ids.includes(x)) : [...form.data.line_ids, ...ids]);
     const ready = form.data.line_ids.length > 0 && form.data.reason.trim() !== '';
     const verb = mistake ? 'wasted' : 'voided';

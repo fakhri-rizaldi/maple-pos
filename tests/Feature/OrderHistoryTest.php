@@ -287,3 +287,13 @@ it('shows an open equal-split bill as the remainder due, in the list and the exp
 
     expect($row['total'])->toBe(104500 - 34833)->and($csv[1][10])->toBe((string) (104500 - 34833));
 });
+
+it('shows a voided promo line at its net value, not the gross price', function () {
+    $tea = tap(dish('Promo Tea', []))->update(['price' => 8000]);
+    \App\Models\MenuDiscount::create(['name' => 'Tea week', 'type' => 'percent', 'value' => 20, 'days' => [1, 2, 3, 4, 5, 6, 7]])->items()->attach($tea->id);
+    $o = OrderService::place(['type' => 'takeaway', 'guest_name' => 'G', 'lines' => [['menu_item_id' => $tea->id, 'qty' => 3, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    ordersPage()->assertInertia(fn (Assert $p) => $p->where('orders.data.0.detail.actions.void.lines.0.amount', 24000 - 4800));
+
+    OrderService::voidLines($o, $o->lines->modelKeys(), 'Guest left', $this->kasir);
+    ordersPage(['status' => 'voided'])->assertInertia(fn (Assert $p) => $p->where('orders.data.0.total', 19200)->where('summary.void_amount', 19200));
+});

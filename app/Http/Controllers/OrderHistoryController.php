@@ -145,7 +145,7 @@ class OrderHistoryController extends Controller
         // Voids: lines voided on orders that were not refunded (a refund shows in its own card). Waste: the void wrote off stock.
         $void = OrderLine::whereIn('order_id', (clone $day)->select('orders.id'))->whereNotNull('voided_at')
             ->whereNotExists(fn ($e) => $e->selectRaw('1')->from('payments')->whereColumn('payments.id', 'order_lines.payment_id')->whereNotNull('payments.refunded_at'))
-            ->selectRaw('count(distinct order_id) as orders, coalesce(sum(qty * unit_price), 0) as amount')
+            ->selectRaw('count(distinct order_id) as orders, coalesce(sum(qty * unit_price - discount_amount), 0) as amount')
             ->selectRaw("count(distinct order_id) filter (where exists (select 1 from stock_movements sm where sm.type = 'waste_void' and sm.reference_type = ? and sm.reference_id = order_lines.id)) as waste", [(new OrderLine)->getMorphClass()])->first();
 
         return [
@@ -189,7 +189,7 @@ class OrderHistoryController extends Controller
         $money = $only
             ? ['subtotal' => $only->subtotal, 'discount' => $only->bill_discount_amount, 'service' => $only->service, 'tax' => $only->tax, 'rounding' => $only->rounding, 'total' => $only->total]
             : ($status === 'voided'
-                ? ['subtotal' => $sum = $lines->sum(fn ($l) => $l->qty * $l->unit_price), 'discount' => 0, 'service' => 0, 'tax' => 0, 'rounding' => 0, 'total' => $sum]
+                ? ['subtotal' => $sum = $lines->sum(fn ($l) => $l->qty * $l->unit_price - $l->discount_amount), 'discount' => 0, 'service' => 0, 'tax' => 0, 'rounding' => 0, 'total' => $sum]
                 : ['discount' => 0] + $quote($basis));
         // The list shows what is still due for an open order: its whole bill's unpaid lines.
         $total = match (true) {
@@ -278,7 +278,7 @@ class OrderHistoryController extends Controller
             'refund' => $canRefund ? ['payment_id' => $first->id, 'total' => $first->total, 'pickup_number' => $bill->pickup_number, 'is_cash' => (bool) DB::table('payment_methods')->where('id', $first->payment_method_id)->value('is_cash')] : null,
             'void' => $canVoid ? [
                 'status' => ucfirst(str_replace('_', ' ', $order->status)),
-                'lines' => $voidable->map(fn (OrderLine $l) => $l->only('bundle_group', 'bundle_name', 'bundle_units') + ['id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'amount' => $l->qty * $l->unit_price])->values(),
+                'lines' => $voidable->map(fn (OrderLine $l) => $l->only('bundle_group', 'bundle_name', 'bundle_units') + ['id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'amount' => $l->qty * $l->unit_price - $l->discount_amount])->values(),
             ] : null,
             'go_to_bill' => $status === 'open' && $user->can('pos.order') ? '/pos' : null,
         ];
