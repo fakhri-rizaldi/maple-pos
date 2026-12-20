@@ -76,7 +76,7 @@ it('keeps Settings controls inside the viewport and reachable below 1280', funct
     if ($width < 800) {
         $page->assertScript('(() => { const n = document.querySelector("nav[aria-label=\"Settings sections\"]"); return n.scrollWidth > n.clientWidth && getComputedStyle(n).maskImage !== "none"; })()');
     }
-    $page->click('[aria-pressed]:has-text("Su")')->click('button:has-text("Save changes")')->assertNoJavaScriptErrors();
+    $page->click('[aria-pressed]:has-text("Su")')->click('button:has-text("Save changes")')->assertSee('Settings saved')->assertNoJavaScriptErrors();
     expect(Setting::get('open_days'))->toContain(7);
 
     visit('/settings')->resize($width, $height)->click('nav[aria-label="Settings sections"] button:has-text("Appearance")')->assertSee('Stored on this device only');
