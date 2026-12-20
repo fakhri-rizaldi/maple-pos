@@ -30,8 +30,6 @@ class PosController extends Controller
 
     public function index(): Response
     {
-        $promos = MenuDiscounts::forMenu();
-
         return Inertia::render('pos/index', [
             // This cashier's own hearts. Not live: the page keeps them itself after a toggle.
             'favourite_ids' => fn () => DB::table('menu_favourites')->where('user_id', request()->user()->id)->pluck('menu_item_id'),
@@ -43,7 +41,6 @@ class PosController extends Controller
                     'photo_url' => $c->photo_path ? Storage::disk('public')->url($c->photo_path) : null,
                     'items' => $c->items->map(fn (MenuItem $i) => [
                         ...$i->only('id', 'name', 'description', 'price', 'allow_notes'),
-                        'promos' => $promos[$i->id] ?? [],
                         'photo_url' => $i->photo_path ? Storage::disk('public')->url($i->photo_path) : null,
                         'option_groups' => $i->optionGroups->map(fn ($g) => $g->only('id', 'name', 'min_select', 'max_select') + [
                             'choices' => $g->choices->where('is_active', true)->map(fn ($ch) => $ch->only('id', 'name', 'price_delta'))->values(),
@@ -52,6 +49,7 @@ class PosController extends Controller
                 ])->values(),
             'ratings' => fn () => ItemRating::summary(), // one aggregate for every card
             'bundles' => fn () => Bundles::sellable('pos'),
+            'promos' => fn () => MenuDiscounts::forMenu(), // live: a happy hour starts and ends while the page is open
             'qris_url' => fn () => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),

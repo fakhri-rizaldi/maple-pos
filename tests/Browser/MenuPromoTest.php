@@ -41,10 +41,9 @@ it('shows the promo on the POS card and cart and sends the promo price to the bi
         ->assertScript(sprintf(CARD, 'Iced Tea').'.textContent.includes("Rp 9.600")')
         ->assertScript(sprintf(CARD, 'Iced Tea').'.textContent.includes("Happy hour")')
         ->click('[aria-label="Add Iced Tea"]');
-    if (MenuItem::firstWhere('name', 'Iced Tea')->optionGroups()->doesntExist()) {
-        $page->assertScript("document.querySelector('aside[aria-label=\"Order summary\"]').textContent.includes('Rp 9.600')");
-    }
-    $page->click('[aria-label="Table"]')->click('internal:role=option[name="T5 · Main hall"s]')->fill('internal:label="Guest name"i', 'Rina')->click('Send to kitchen')
+    // Iced Tea has no options, so Add puts the line straight into the cart.
+    $page->assertScript("document.querySelector('aside[aria-label=\"Order summary\"]').textContent.includes('Rp 9.600')")
+        ->click('[aria-label="Table"]')->click('internal:role=option[name="T5 · Main hall"s]')->fill('internal:label="Guest name"i', 'Rina')->click('Send to kitchen')
         ->assertSee('Add menu items to start an order.')
         ->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')
         ->assertSeeIn('section[aria-label="Already ordered"]', 'Rp 9.600')->assertNoJavaScriptErrors();
@@ -107,3 +106,18 @@ it('keeps the promo label inside the card on a tablet', function (int $width, in
         ->assertScript('(() => { const c = '.sprintf(CARD, 'Iced Tea').', p = c.querySelector(".text-price").getBoundingClientRect(), r = c.getBoundingClientRect(); return p.bottom <= r.bottom && p.top >= r.top; })()')
         ->assertNoJavaScriptErrors();
 })->with([[744, 1133], [800, 1280], [1024, 768]]);
+
+it('picks up a promo that starts after the POS page loaded, in the card and in a cart line', function () {
+    $tea = tap(dish('Iced Tea', []))->update(['price' => 12_000]);
+
+    $page = visit('/pos')->resize(1440, 960)->assertScript(sprintf(CARD, 'Iced Tea').".querySelector('s') === null")
+        ->click('[aria-label="Add Iced Tea"]')
+        ->assertScript("document.querySelector('aside[aria-label=\"Order summary\"]').textContent.includes('Rp 12.000') && !document.querySelector('aside[aria-label=\"Order summary\"] s')");
+
+    // The happy hour begins while the page is open; the 5s poll reloads the live props.
+    MenuDiscount::create(['name' => 'Happy hour', 'type' => 'percent', 'value' => 20, 'days' => ALL_DAYS])->items()->attach($tea->id);
+    $page->wait(7)
+        ->assertScript(sprintf(CARD, 'Iced Tea').".querySelector('s').textContent.includes('12.000')")
+        ->assertScript("document.querySelector('aside[aria-label=\"Order summary\"]').textContent.includes('Rp 9.600')")
+        ->assertNoJavaScriptErrors();
+});

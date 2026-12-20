@@ -136,7 +136,9 @@ export default function Menu({ categories: items, bundles, closed, my_orders }: 
                         <SheetDescription>The cashier confirms it before the kitchen starts.</SheetDescription>
                     </SheetHeader>
                     <div className="flex flex-col gap-3 px-4">
-                        {cart.map((l, i) => (
+                        {cart.map((l, i) => {
+                            const off = promoOff(l);
+                            return (
                             <div key={i} className="flex items-start justify-between gap-3">
                                 <div className="min-w-0 text-body">
                                     <p className="text-body-strong">{l.item.name}</p>
@@ -145,15 +147,16 @@ export default function Menu({ categories: items, bundles, closed, my_orders }: 
                                         {l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).map((c) => c.name).join(', ')}
                                     </p>
                                     {l.note && <p className="text-body-sm text-muted-foreground">Note: {l.note}</p>}
-                                    <Money amount={unit(l) * l.qty - promoOff(l)} />
-                                    {promoOff(l) > 0 && <s className="ml-2 text-body-sm text-muted-foreground"><Money amount={unit(l) * l.qty} /></s>}
+                                    <Money amount={unit(l) * l.qty - off} />
+                                    {off > 0 && <s className="ml-2 text-body-sm text-muted-foreground"><Money amount={unit(l) * l.qty} /></s>}
                                     {/* No service charge on a takeaway line; the server prices it again. */}
                                     <span className="mt-1 block"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => change(cart.map((x, j) => (j === i ? { ...x, takeaway: v } : x)))} /></span>
                                 </div>
                                 <QuantityStepper value={l.qty} min={0} max={20} itemLabel={l.item.name}
                                     onChange={(q) => change(q === 0 ? cart.filter((_, j) => j !== i) : cart.map((x, j) => (j === i ? { ...x, qty: q } : x)))} />
                             </div>
-                        ))}
+                        );
+                        })}
                         <div className="flex justify-between border-t pt-3 text-body-strong">
                             <span>Subtotal</span>
                             <Money amount={total} />

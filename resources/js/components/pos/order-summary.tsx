@@ -224,7 +224,9 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 {bill && (cart.length > 0 || takeaway) && <h3 className="text-body-strong">New items</h3>}
                 {bill && takeaway && <p className="text-caption text-muted-foreground">A held takeaway is paid as it is; start a new order to add items.</p>}
                 {!bill && cart.length === 0 && <p className="py-6 text-center text-body-sm text-muted-foreground">Add menu items to start an order.</p>}
-                {cart.map((l, i) => (
+                {cart.map((l, i) => {
+                    const off = promoOff(l);
+                    return (
                     <div key={i} className="flex flex-col gap-1.5">
                         <div className="flex items-center gap-3 max-xl:flex-wrap">
                             <MenuPhoto src={l.item.photo_url} category={l.item.category} className="size-11 rounded-md" />
@@ -237,8 +239,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                             </div>
                             <QuantityStepper value={l.qty} min={0} max={99} itemLabel={l.item.name} className="max-xl:ml-14 max-xl:h-11 max-xl:[&_button]:size-10" onChange={(n) => setLine(i, n === 0 ? null : { qty: n })} />
                             <span className="flex w-[76px] shrink-0 flex-col items-end max-xl:ml-auto">
-                                <Money amount={unit(l) * l.qty - promoOff(l)} className="text-right text-[13px] font-semibold" />
-                                {promoOff(l) > 0 && <s className="text-caption text-muted-foreground"><Money amount={unit(l) * l.qty} /></s>}
+                                <Money amount={unit(l) * l.qty - off} className="text-right text-[13px] font-semibold" />
+                                {off > 0 && <s className="text-caption text-muted-foreground"><Money amount={unit(l) * l.qty} /></s>}
                             </span>
                         </div>
                         {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} className="ml-14" />}
@@ -252,7 +254,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                             </button>
                         ))}
                     </div>
-                ))}
+                );
+                })}
             </div>
 
             {errors.length > 0 && (

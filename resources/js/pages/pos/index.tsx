@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { bundleCategory, isPlain } from '@/lib/bundles';
 import type { Bundle } from '@/lib/bundles';
+import type { Promo } from '@/lib/money';
 import { chime } from '@/lib/chime';
 import { headers } from '@/lib/printer';
 import { announceLocal, claim } from '@/lib/notifications';
@@ -32,6 +33,7 @@ type Props = {
     ratings: Record<number, { avg: number; count: number }>;
     categories: Category[];
     bundles: Bundle[];
+    promos: Record<number, Promo[]>;
     tables: PosTable[];
     sold_out_ids: number[];
     disabled_choice_ids: number[];
@@ -46,9 +48,9 @@ type Props = {
 type Panel = 'incoming' | 'bills' | 'ready' | null;
 
 /** Props that change while the cashier works; reloaded on every Echo event and, as a safety net, every few seconds. */
-const LIVE = ['bundles', 'incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open', 'tables'];
+const LIVE = ['bundles', 'promos', 'incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open', 'tables'];
 
-export default function Pos({ favourite_ids, ratings, categories, bundles, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
+export default function Pos({ favourite_ids, ratings, categories, bundles, promos, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
     const [picked, setPicked] = useState<Item | null>(null);
     // Hearts show at once; the server call follows, and a failure puts the heart back.
@@ -69,6 +71,8 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
     const [billId, setBillId] = useState<number | null>(null);
     const [billCart, setBillCart] = useState<CartLine[]>([]);
     const bill = open_bills.find((b) => b.id === billId) ?? null;
+    // Cart lines follow the current promo, not the one live when they were added (bundles never get one).
+    const fresh = (ls: CartLine[]) => ls.map((l) => (l.item.bundle ? l : { ...l, item: { ...l.item, promos: promos[l.item.id] ?? [] } }));
     const lines = bill ? billCart : cart;
     const setLines = bill ? setBillCart : setCart;
     const loadBill = (b: OpenBill | null) => { setBillCart([]); setBillId(b?.id ?? null); };
@@ -136,6 +140,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
             ...i,
             category: c.name,
             rating: ratings[i.id] ?? null,
+            promos: promos[i.id] ?? [],
             sold_out: sold_out_ids.includes(i.id),
             option_groups: i.option_groups.map((g) => ({ ...g, choices: g.choices.map((ch) => ({ ...ch, disabled: disabled_choice_ids.includes(ch.id) })) })),
         })),
@@ -189,9 +194,9 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, table
             <div className="pos-touch flex flex-1 flex-col gap-6 px-4 pb-4 md:-mt-1 md:px-0 md:pb-px min-[744px]:flex-row min-[744px]:items-start">
                 <MenuGrid categories={menu} favourites={favourites} onFavourite={favour} onAdd={add} toolbar={toolbar} initialCategory={startCategory} />
                 <div className={bill ? 'hidden' : 'contents'}>
-                    <OrderSummary cart={cart} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} />
+                    <OrderSummary cart={fresh(cart)} onChange={setCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} />
                 </div>
-                {bill && <OrderSummary key={bill.id} cart={billCart} onChange={setBillCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} bill={bill} onExit={() => loadBill(null)} />}
+                {bill && <OrderSummary key={bill.id} cart={fresh(billCart)} onChange={setBillCart} tables={tables} rates={rates} shiftOpen={shift_open} onPay={startPayment} bill={bill} onExit={() => loadBill(null)} />}
             </div>
 
             {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setLines([...lines, l]); setPicked(null); }} />}

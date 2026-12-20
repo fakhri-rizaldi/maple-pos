@@ -56,7 +56,11 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         return `${all.indexOf(u) + 1} of ${all.length}`;
     };
     // Per line: n units carry floor(d*n/qty) of its promo, as OrderService::splitLine does.
-    const quoteOf = (us: Unit[]) => quote([...Map.groupBy(us, (u) => u.line)].map(([l, g]) => ({ amount: l.unit_price * g.length, discount: Math.floor((l.discount_amount * g.length) / l.qty), takeaway: l.takeaway ?? false })), null, rates);
+    const quoteOf = (us: Unit[]) => {
+        const units = new Map<OrderCardLine, number>();
+        us.forEach((u) => units.set(u.line, (units.get(u.line) ?? 0) + 1));
+        return quote([...units.entries()].map(([l, n]) => ({ amount: l.unit_price * n, discount: Math.floor((l.discount_amount * n) / l.qty), takeaway: l.takeaway ?? false })), null, rates);
+    };
     const guests = Array.from({ length: parts }, (_, i) => i + 1);
 
     const equalTotal = bill.split?.total ?? quoteOf(unpaid).total;
