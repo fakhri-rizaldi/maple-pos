@@ -22,6 +22,7 @@ class ParameterValue extends Model
         'table_area' => ['Table areas', 'Sales', [['tables', 'area']]],
         'void_reason' => ['Void and refund reasons', 'Sales', [['order_lines', 'void_reason'], ['payments', 'refund_reason']]],
         'reject_reason' => ['Order reject reasons', 'Sales', [['orders', 'reject_reason']]],
+        'mistake_reason' => ['Restaurant mistake reasons', 'Sales', []], // stored prefixed on order_lines.void_reason, so never counted "in use"
         'shift_template' => ['Shift templates', 'Staff', []], // schedules keep the times, not the name, so a template is never "in use"
         'payment_term' => ['Supplier payment terms', 'Purchasing', [['suppliers', 'payment_terms']]],
     ];

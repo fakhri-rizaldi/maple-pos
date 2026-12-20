@@ -133,6 +133,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::post('{order}/status', 'status')->name('status');
         Route::post('{order}/takeaway', 'takeaway')->middleware('can:pos.order')->name('takeaway');
         Route::post('{order}/void', 'void')->middleware('can:pos.void_before_kitchen')->name('void');
+        Route::post('{order}/waste-mistake', 'wasteMistake')->middleware('can:pos.order')->name('waste-mistake');
     });
 
     Route::middleware('can:master.users')->group(function () {

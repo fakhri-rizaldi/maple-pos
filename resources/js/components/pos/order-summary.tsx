@@ -9,6 +9,7 @@ import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { NoShift } from '@/components/pos/no-shift';
 import { STATUS } from '@/components/pos/open-bills';
+import { IN_KITCHEN, VoidDialog } from '@/components/pos/void-dialog';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -98,6 +99,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
         });
     };
     const [removing, setRemoving] = useState<string | null>(null);
+    const [wasting, setWasting] = useState<{ o: OrderCard; ids: number[] } | null>(null);
     const canRemove = usePage().props.auth.user.permissions.includes('pos.void_before_kitchen');
     /** Pending lines only: the server re-checks under the order lock and the row goes only when it agrees (no optimistic removal). A bundle goes whole. */
     const removeOrdered = (x: (typeof rows)[number], one: boolean) => {
@@ -200,6 +202,10 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                             {x && (
                                                 <div className="flex items-center gap-1.5">
                                                     <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
+                                                    {/* Served rows are locked for the takeaway switch only: a mistake found at the table is still written off. */}
+                                                    {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && (
+                                                        <Button variant="outline" size="sm" className="max-xl:min-h-10" aria-label={`Waste: restaurant mistake, ${r.name}`} onClick={() => setWasting({ o, ids: x.r.lines.map((l) => l.id) })}>Waste: restaurant mistake</Button>
+                                                    )}
                                                     {canRemove && o.status === 'pending' && !x.locked && (
                                                         <>
                                                             {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-xl:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
@@ -259,6 +265,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
             {!shiftOpen && <NoShift />}
+            {wasting && <VoidDialog key={wasting.ids[0]} order={wasting.o} lineIds={wasting.ids} onClose={() => setWasting(null)} />}
             {/* Short tablet screens: the whole summary scrolls and Send/Pay stay pinned at its bottom. */}
             <div className="flex gap-2.5 max-xl:sticky max-xl:-bottom-5 max-xl:-mx-5 max-xl:-my-2 max-xl:-mb-5 max-xl:bg-card max-xl:px-5 max-xl:py-2 max-xl:pb-5">
                 {bill && cart.length === 0 ? (

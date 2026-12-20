@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\AuditLog;
+use App\Models\Bill;
+use App\Models\MenuCategory;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\StockMovement;
@@ -7,7 +10,6 @@ use App\Models\Table;
 use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PaymentService;
-use App\Models\MenuCategory;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -136,61 +138,52 @@ it('voids a pending line without an approver and returns its stock', function ()
     expect($order->fresh()->status)->toBe('voided')->and($this->bun->fresh()->stock_qty)->toBe(10.0);
 });
 
-it('refuses an approver who still has a temporary PIN, even with the right PIN', function () {
+it('refuses a void once the kitchen started, even with an Owner PIN', function () {
     $order = cashierOrder();
     OrderService::advance($order, 'cooking', $this->dapur);
-    $this->owner->forceFill(['must_change_pin' => true])->save();
-    $void = fn () => $this->actingAs($this->kasir)->post("/orders/{$order->id}/void", ['line_ids' => [$order->lines[0]->id], 'reason' => 'Burnt', 'approver_username' => $this->owner->username, 'approver_pin' => '123456']);
 
-    $void()->assertSessionHasErrors(['approver_pin' => "{$this->owner->name} has a temporary PIN and must choose their own at sign-in before approving."]);
-    expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0);
-
-    $this->owner->forceFill(['must_change_pin' => false])->save();
-    $void()->assertRedirect();
-    expect(OrderLine::sole()->voided_at)->not->toBeNull();
+    $this->actingAs($this->owner)->postJson("/orders/{$order->id}/void", ['line_ids' => [$order->lines[0]->id], 'reason' => 'Burnt', 'approver_username' => $this->owner->username, 'approver_pin' => '123456'])
+        ->assertStatus(422)->assertJsonValidationErrors(['lines' => "This item is already being cooked and can't be voided."]);
+    // The bill's remove/− (before_kitchen) is refused the same way.
+    $this->actingAs($this->kasir)->postJson("/orders/{$order->id}/void", ['line_ids' => [$order->lines[0]->id], 'reason' => 'x', 'before_kitchen' => true])->assertStatus(422);
+    expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0)->and(StockMovement::where('type', 'waste_void')->count())->toBe(0)
+        ->and($order->fresh()->status)->toBe('cooking')->and($this->owner->fresh()->failed_pin_attempts)->toBe(0); // the PIN is not even looked at
 });
 
-it('voids after cooking only with a valid approver PIN', function () {
-    $order = cashierOrder();
+it('wastes a restaurant mistake without a PIN: off the bill and the payment, stock kept out as waste, Owner and Dapur told', function () {
+    $order = cashierOrder(); // T4: 1 × Cheese Burger
+    $second = cashierOrder(); // another 1 × Cheese Burger on the same bill
     OrderService::advance($order, 'cooking', $this->dapur);
-    $void = fn (array $extra) => $this->actingAs($this->kasir)->post("/orders/{$order->id}/void", ['line_ids' => [$order->lines[0]->id], 'reason' => 'Burnt'] + $extra);
-    $nothingWritten = fn () => expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0)
-        ->and(StockMovement::where('type', 'waste_void')->count())->toBe(0)
-        ->and($order->fresh()->status)->toBe('cooking');
+    $line = $order->lines[0];
 
-    $void([])->assertSessionHasErrors(['approver_username', 'approver_pin']);
-    $nothingWritten();
+    $this->actingAs($this->kasir)->post("/orders/{$order->id}/waste-mistake", ['line_ids' => [$line->id], 'reason' => 'Wrong item cooked'])->assertRedirect();
 
-    $void(['approver_username' => $this->owner->username, 'approver_pin' => '999999'])->assertSessionHasErrors(['approver_pin' => 'Approver PIN is incorrect. 4 attempts left.']);
-    $nothingWritten();
-    expect($this->owner->fresh()->failed_pin_attempts)->toBe(1);
+    expect($line->fresh())->voided_at->not->toBeNull()->void_reason->toBe('Restaurant mistake · Wrong item cooked')->void_approved_by->toBeNull()
+        ->and($order->fresh()->status)->toBe('voided')
+        ->and($this->bun->fresh()->stock_qty)->toBe(8.0) // nothing returned
+        ->and(StockMovement::where('type', 'waste_void')->sole())->qty_change->toBe(0.0)->note->toBe('Restaurant mistake · Wrong item cooked · 1 × Cheese Burger')
+        ->and(AuditLog::where('action', 'order.waste_mistake')->sole()->data)->toMatchArray(['reason' => 'Restaurant mistake · Wrong item cooked']);
+    $told = DB::table('notifications')->where('event', 'item_voided_after_cooking')->get();
+    expect($told->pluck('notifiable_id')->sort()->values()->all())->toBe(collect([$this->owner->id, $this->dapur->id])->sort()->values()->all())
+        ->and(json_decode($told->first()->data, true)['title'])->toBe("Item wasted · {$order->number}");
 
-    $void(['approver_username' => 'nobody', 'approver_pin' => '123456'])->assertSessionHasErrors(['approver_pin' => 'Approver PIN is incorrect. 4 attempts left.']);
-    $nothingWritten();
-
-    // A right PIN from a user who may not approve voids.
-    $other = tap(User::factory()->create(['pin' => '654321']), fn ($u) => $u->assignRole('Kasir'));
-    $void(['approver_username' => $other->username, 'approver_pin' => '654321'])->assertForbidden();
-    $nothingWritten();
-
-    $void(['approver_username' => $this->owner->username, 'approver_pin' => '123456'])->assertRedirect();
-    expect(OrderLine::sole())->voided_at->not->toBeNull()->void_approved_by->toBe($this->owner->id)
-        ->and(StockMovement::where('type', 'waste_void')->count())->toBe(1)
-        ->and($this->owner->fresh()->failed_pin_attempts)->toBe(0);
+    // The bill now holds only the second burger, and paying the bill pays only that.
+    $this->get('/pos')->assertInertia(fn ($p) => $p->where('open_bills.0.total', 35000));
+    $payment = PaymentService::pay($order->bill->fresh(), $second->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
+    expect($payment->fresh()->bill->status)->toBe('paid')->and($line->fresh()->payment_id)->toBeNull();
 });
 
-it('locks the approver after 5 wrong PINs, like sign in', function () {
+it('refuses a restaurant mistake on a paid line, before the kitchen, or with a reason not in Parameters', function () {
     $order = cashierOrder();
-    OrderService::advance($order, 'cooking', $this->dapur);
-    $void = fn (string $pin) => $this->actingAs($this->kasir)->post("/orders/{$order->id}/void",
-        ['line_ids' => [$order->lines[0]->id], 'reason' => 'Burnt', 'approver_username' => $this->owner->username, 'approver_pin' => $pin]);
+    $waste = fn (array $extra = []) => $this->actingAs($this->kasir)->postJson("/orders/{$order->id}/waste-mistake", $extra + ['line_ids' => [$order->lines[0]->id], 'reason' => 'Quality issue']);
 
-    foreach (range(1, 5) as $_) {
-        $void('999999')->assertSessionHasErrors('approver_pin');
-    }
-    expect($this->owner->fresh()->locked_at)->not->toBeNull();
-    $void('123456')->assertSessionHasErrors(['approver_pin' => 'Account locked. Ask the Owner to reset your PIN.']);
-    expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0);
+    $waste()->assertStatus(422)->assertJsonValidationErrors(['lines' => 'The kitchen has not started this item: use Void instead.']); // pending
+    OrderService::advance($order, 'cooking', $this->dapur);
+    $waste(['reason' => 'Made up'])->assertStatus(422)->assertJsonValidationErrors('reason');
+    $waste(['reason' => ''])->assertStatus(422)->assertJsonValidationErrors('reason');
+    PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
+    $waste()->assertStatus(422)->assertJsonValidationErrors(['lines' => 'A paid line cannot be wasted']);
+    expect(OrderLine::whereNotNull('voided_at')->count())->toBe(0)->and(StockMovement::where('type', 'waste_void')->count())->toBe(0);
 });
 
 it('locks the needed ingredient rows before the stock check on a cashier dine-in order', function () {
@@ -241,7 +234,7 @@ it('takes no staff order without an open shift: nothing reaches the kitchen, no 
     // The Owner is no exception.
     $this->actingAs($this->owner)->post('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi', 'lines' => posLines()])->assertSessionHasErrors('shift');
 
-    expect(Order::count())->toBe(0)->and(App\Models\Bill::count())->toBe(0)->and((float) $this->bun->fresh()->stock_qty)->toBe(10.0);
+    expect(Order::count())->toBe(0)->and(Bill::count())->toBe(0)->and((float) $this->bun->fresh()->stock_qty)->toBe(10.0);
     $this->get('/pos')->assertInertia(fn ($p) => $p->where('shift_open', false));
 });
 
@@ -277,8 +270,8 @@ it('tells the POS whose open bill a table has', function () {
         ->where('tables.1.id', $free->id)->where('tables.1.guest', null));
 
     // Paid early the table stays in use until the order is served (R4-1); then it is free.
-    App\Models\Bill::query()->update(['status' => 'paid']);
+    Bill::query()->update(['status' => 'paid']);
     $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', 'Budi')->where('tables.0.paid', true));
-    App\Models\Order::query()->update(['status' => 'served']);
+    Order::query()->update(['status' => 'served']);
     $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', null));
 });

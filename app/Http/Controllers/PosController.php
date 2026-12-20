@@ -51,6 +51,7 @@ class PosController extends Controller
             'qris_url' => fn () => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
             'shift_open' => fn () => ShiftService::current() !== null,
             'reject_reasons' => fn () => ParameterValue::options('reject_reason'),
+            'mistake_reasons' => fn () => ParameterValue::options('mistake_reason'),
             'tables' => function () {
                 // An open bill wins over one paid early that is still waiting on the kitchen.
                 $open = Bill::holdingTable()->get(['table_id', 'status', 'guest_name', 'guest_phone'])->unique('table_id')->keyBy('table_id');

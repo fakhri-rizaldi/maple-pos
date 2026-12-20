@@ -27,7 +27,7 @@ class NotifyEvents
             'open' => 'pos.order', 'tone' => 'info', 'icon' => 'info', 'needs_action' => false, 'bell' => true, 'skip_actor' => true],
         'order_ready' => ['group' => 'Orders', 'label' => 'Order ready to serve / pick up', 'hint' => 'Kitchen tapped Ready', 'how' => 'Sound + popup', 'roles' => ['Kasir'], 'permission' => null,
             'open' => 'pos.order', 'tone' => 'success', 'icon' => 'check-circle', 'needs_action' => false, 'bell' => false, 'skip_actor' => true],
-        'item_voided_after_cooking' => ['group' => 'Orders', 'label' => 'Item voided after cooking started', 'hint' => 'Stop cooking it; logged as waste', 'how' => 'Popup', 'roles' => ['Owner', 'Dapur'], 'permission' => null,
+        'item_voided_after_cooking' => ['group' => 'Orders', 'label' => 'Item wasted: restaurant mistake', 'hint' => 'Stop cooking it; logged as waste', 'how' => 'Popup', 'roles' => ['Owner', 'Dapur'], 'permission' => null,
             'open' => null, 'tone' => 'danger', 'icon' => 'x', 'needs_action' => false, 'bell' => true, 'skip_actor' => true],
         'refund_done' => ['group' => 'Orders', 'label' => 'Refund done', 'hint' => 'Who, amount, reason', 'how' => 'Bell', 'roles' => ['Owner'], 'permission' => 'pos.approve_refund',
             'open' => 'reports.orders', 'tone' => 'warning', 'icon' => 'alert', 'needs_action' => false, 'bell' => true, 'skip_actor' => true],

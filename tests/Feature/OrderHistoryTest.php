@@ -3,6 +3,7 @@
 use App\Models\Bill;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\Unit;
 use App\Models\User;
@@ -171,28 +172,28 @@ it('summarises the selected days', function () {
     ]));
 });
 
-it('counts a void after cooking as waste when its stock was written off', function () {
+it('counts a restaurant mistake as waste when its stock was written off', function () {
     $bun = stocked('Bun', 20);
     $this->burger->recipeLines()->create(['ingredient_id' => $bun->id, 'qty' => 1, 'unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'base_qty' => 1]);
     $o = history();
     OrderService::advance($o, 'cooking', $this->kasir);
-    OrderService::voidLines($o, [$o->lines->first()->id], 'Burnt', $this->kasir, $this->manager);
+    OrderService::wasteMistake($o, [$o->lines->first()->id], 'Quality issue', $this->kasir);
 
     ordersPage()->assertInertia(fn (Assert $p) => $p->where('summary.voids', 1)->where('summary.void_waste', 1));
 });
 
-it('counts a part void after cooking as waste, on the voided copy of the line', function () {
+it('returns the stock of a part void on the voided copy of the line, which is no waste', function () {
+    // A part void after cooking no longer exists (no void from Cooking on): the copy is checked on a pending order.
     $bun = stocked('Bun', 20);
     $this->burger->recipeLines()->create(['ingredient_id' => $bun->id, 'qty' => 1, 'unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'base_qty' => 1]);
     $o = history();
     $line = $o->lines->first(); // 2 × burger
-    OrderService::advance($o, 'cooking', $this->kasir);
-    OrderService::voidLines($o, [$line->id], 'Burnt', $this->kasir, $this->manager, units: 1);
+    OrderService::voidLines($o, [$line->id], 'Wrong dish', $this->kasir, units: 1);
 
     $copy = $o->lines()->whereNotNull('voided_at')->sole();
     expect($copy)->split_from_id->toBe($line->id)->qty->toBe(1)
-        ->and(\App\Models\StockMovement::where('type', 'waste_void')->sole()->reference_id)->toBe($copy->id);
-    ordersPage()->assertInertia(fn (Assert $p) => $p->where('summary.voids', 1)->where('summary.void_waste', 1));
+        ->and(StockMovement::where('type', 'return_void')->sole()->reference_id)->toBe($copy->id);
+    ordersPage()->assertInertia(fn (Assert $p) => $p->where('summary.voids', 1)->where('summary.void_waste', 0));
 });
 
 it('builds the timeline from the existing timestamps', function () {
@@ -226,10 +227,12 @@ it('offers reprint, refund and void only when the user may and the order is elig
         ->and($actions($dine))->toMatchArray(['reprint' => null, 'refund' => null, 'go_to_bill' => '/pos'])
         ->and($actions($dine)['void']['lines'])->toHaveCount(2);
 
-    OrderService::advance($take, 'cooking', $this->kasir); // the kitchen started: no refund any more, a void now needs an approver
+    OrderService::advance($take, 'cooking', $this->kasir); // the kitchen started: no refund any more
     expect($actions($take)['refund'])->toBeNull();
     $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
     expect($actions($dine, $owner)['void'])->not->toBeNull();
+    OrderService::advance($dine, 'cooking', $this->kasir); // and no void, not even for the Owner
+    expect($actions($dine, $owner)['void'])->toBeNull();
     // A role without the void or order permission sees none of them.
     $viewer = tap(User::factory()->create(), fn ($u) => $u->assignRole(Role::create(['name' => 'Viewer'])->givePermissionTo('reports.orders')));
     expect($actions($take, $viewer))->toMatchArray(['reprint' => null, 'refund' => null, 'void' => null, 'go_to_bill' => null]);
@@ -239,10 +242,11 @@ it('keeps void and refund on their existing endpoints and rules', function () {
     $o = history();
     OrderService::advance($o, 'cooking', $this->kasir);
     $line = $o->lines->first();
-    // After the kitchen started the void endpoint still wants an approver PIN.
-    $this->actingAs($this->kasir)->postJson("/orders/{$o->id}/void", ['line_ids' => [$line->id], 'reason' => 'x'])->assertStatus(422);
-    $this->actingAs($this->kasir)->postJson("/orders/{$o->id}/void", ['line_ids' => [$line->id], 'reason' => 'x', 'approver_username' => $this->manager->username, 'approver_pin' => '123456'])->assertRedirect();
-    ordersPage()->assertInertia(fn (Assert $p) => $p->where('orders.data.0.detail.actions.void.lines', fn ($l) => collect($l)->pluck('id')->doesntContain($line->id)));
+    // After the kitchen started the void endpoint refuses, PIN or not; a restaurant mistake is wasted instead.
+    $this->actingAs($this->kasir)->postJson("/orders/{$o->id}/void", ['line_ids' => [$line->id], 'reason' => 'x', 'approver_username' => $this->manager->username, 'approver_pin' => '123456'])->assertStatus(422);
+    $this->actingAs($this->kasir)->postJson("/orders/{$o->id}/waste-mistake", ['line_ids' => [$line->id], 'reason' => 'Wrong item cooked'])->assertRedirect();
+    expect($line->fresh()->void_reason)->toBe('Restaurant mistake · Wrong item cooked');
+    ordersPage()->assertInertia(fn (Assert $p) => $p->where('orders.data.0.detail.actions.void', null)); // cooking: Order History offers no void
 });
 
 it('is open to Kasir and Owner, closed to Dapur and guests', function () {

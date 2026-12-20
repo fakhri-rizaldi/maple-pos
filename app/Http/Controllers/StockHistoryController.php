@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Services\BusinessDay;
 use App\Services\Csv;
+use App\Services\OrderService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
@@ -32,7 +33,8 @@ class StockHistoryController extends Controller
     {
         $ref = $m->reference;
         [$text, $url] = match (true) {
-            $ref instanceof OrderLine && $ref->order => [$ref->order->number, $user->can('reports.orders') ? '/orders?order='.$ref->order_id : null],
+            // A restaurant mistake names itself beside the order, so it reads apart from other waste.
+            $ref instanceof OrderLine && $ref->order => [$ref->order->number.(str_starts_with((string) $m->note, OrderService::MISTAKE) ? " · {$m->note}" : ''), $user->can('reports.orders') ? '/orders?order='.$ref->order_id : null],
             $ref instanceof GoodsReceipt => [$ref->number, $user->can('stock.receive') ? route('goods-receipts.show', $ref, absolute: false) : null],
             $ref instanceof Opname => [$ref->number, $user->can('stock.opname') || $user->can('stock.opname_approve') ? route('stock-opname.show', $ref, absolute: false) : null],
             default => [$m->waste_reason ?? $m->note, null],

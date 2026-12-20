@@ -28,6 +28,12 @@ class OrderService
 
     private const NEXT = ['pending' => 'cooking', 'cooking' => 'ready'];
 
+    /** The kitchen has started: from here on the ingredients are used and nothing is voided. */
+    private const IN_KITCHEN = ['cooking', 'ready', 'served', 'picked_up'];
+
+    /** Prefix of void_reason (and of the waste note) for a line written off by wasteMistake(). */
+    public const MISTAKE = 'Restaurant mistake · ';
+
     /** @param array{type: string, table_id?: int, guest_name: string, guest_phone?: string, lines: list<array{menu_item_id: int, qty: int, choice_ids?: list<int>, note?: string}>, bundles?: list<array{bundle_id: int, qty: int, picks: array, note?: string}>} $data */
     public static function place(array $data, ?User $by, string $idempotencyKey): Order
     {
@@ -212,61 +218,97 @@ class OrderService
     }
 
     /**
-     * Void lines; at cooking or later $approver must hold pos.approve_void.
-     * The caller MUST have verified $approver's PIN (User::attemptPin) before passing it: this method trusts the object.
+     * Void lines before the kitchen starts them (waiting / pending). From Cooking on nothing is voided, whoever asks:
+     * the ingredients are used, so a restaurant mistake goes through wasteMistake() instead.
      *
      * @param  list<int>  $lineIds
      *
      * @throws AuthorizationException
      */
-    public static function voidLines(Order $order, array $lineIds, string $reason, User $by, ?User $approver = null, bool $beforeKitchenOnly = false, ?int $units = null): void
+    public static function voidLines(Order $order, array $lineIds, string $reason, User $by, bool $beforeKitchenOnly = false, ?int $units = null): void
     {
-        DB::transaction(function () use ($order, $lineIds, $reason, $by, $approver, $beforeKitchenOnly, $units) {
+        DB::transaction(function () use ($order, $lineIds, $reason, $by, $beforeKitchenOnly, $units) {
             $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
-            $beforeKitchen = in_array($order->status, ['waiting', 'pending'], true);
             if ($beforeKitchenOnly) {
-                // The cashier's remove without approval: a repeat of one that went through changes nothing (stock came back once),
-                // and one that lost the race to the kitchen is refused here, under the order lock the kitchen's advance() also takes.
+                // The bill's remove/−: a repeat of one that went through changes nothing (stock came back once).
                 $mine = $order->lines()->whereKey($lineIds);
                 if ($lineIds !== [] && (clone $mine)->count() === count(array_unique($lineIds)) && $mine->whereNull('voided_at')->doesntExist()) {
                     return;
                 }
-                $beforeKitchen || throw ValidationException::withMessages(['lines' => 'The kitchen just started this item. Ask for a void instead.']);
             }
-            if (! $beforeKitchen && ! in_array($order->status, ['cooking', 'ready', 'served', 'picked_up'], true)) {
+            // Checked under the order lock the kitchen's advance() also takes, so a void that lost the race to the kitchen is refused.
+            if (in_array($order->status, self::IN_KITCHEN, true)) {
+                throw ValidationException::withMessages(['lines' => "This item is already being cooked and can't be voided."]);
+            }
+            if (! in_array($order->status, ['waiting', 'pending'], true)) {
                 throw ValidationException::withMessages(['status' => "A {$order->status} order cannot be voided"]);
             }
-            if ($beforeKitchen ? ! $by->can('pos.void_before_kitchen') : ! $approver?->can('pos.approve_void')) {
-                throw new AuthorizationException($beforeKitchen ? 'You cannot void orders' : 'A PIN from a user who can approve voids is needed');
+            if (! $by->can('pos.void_before_kitchen')) {
+                throw new AuthorizationException('You cannot void orders');
             }
             if (trim($reason) === '') {
                 throw ValidationException::withMessages(['reason' => 'Give a reason']);
             }
-            $lines = $order->lines()->with('menuItem')->whereKey($lineIds)->whereNull('voided_at')->lockForUpdate()->get();
-            if ($lineIds === [] || $lines->count() !== count(array_unique($lineIds))) {
-                throw ValidationException::withMessages(['lines' => 'Pick open lines of this order']);
-            }
-            // A bundle is voided as a whole: pulling in the rest of its group is what makes the paid check below cover all of it.
-            $groups = $lines->pluck('bundle_group')->filter()->unique();
-            $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->with('menuItem')->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get());
-            if ($paid = $lines->whereNotNull('payment_id')->first()) {
-                throw ValidationException::withMessages(['lines' => $paid->bundle_group ? "{$paid->bundle_name} is already partly paid, so it cannot be voided" : 'A paid line cannot be voided']);
-            }
-            // An equal split fixes the bill total with its first share; guests paying by item are not affected (their remaining lines just shrink).
-            if ($bill->split_mode === 'equal') {
-                throw ValidationException::withMessages(['lines' => 'The bill is split equally and already partly paid: lines can no longer be voided']);
-            }
+            $lines = self::openLines($bill, $order, $lineIds, 'voided');
             if ($units !== null && ($lines->count() > 1 || $lines->first()->bundle_group || $units > $lines->first()->qty)) {
                 throw ValidationException::withMessages(['lines' => 'Only part of one plain line can be voided; remove a bundle as a whole']);
             }
-            self::voidLocked($bill, $order, $lines, $reason, $by, $beforeKitchen ? null : $approver, $units);
+            self::voidLocked($bill, $order, $lines, $reason, $by, null, $units);
             Notify::safely(fn () => self::checkVoids($by));
         });
     }
 
     /**
-     * Void lines and move their stock: return_void before the kitchen started, waste_void after.
+     * A restaurant mistake (wrong dish, dropped, quality) on an item the kitchen already started: no PIN. The lines leave the bill
+     * (marked voided, so totals and splits drop them), their stock stays out as waste, and the Owner and the kitchen are told.
+     *
+     * @param  list<int>  $lineIds
+     */
+    public static function wasteMistake(Order $order, array $lineIds, string $reason, User $by): void
+    {
+        DB::transaction(function () use ($order, $lineIds, $reason, $by) {
+            $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            if (! in_array($order->status, self::IN_KITCHEN, true)) {
+                throw ValidationException::withMessages(['lines' => in_array($order->status, ['waiting', 'pending'], true)
+                    ? 'The kitchen has not started this item: use Void instead.' : "A {$order->status} order cannot be changed"]);
+            }
+            if (trim($reason) === '') {
+                throw ValidationException::withMessages(['reason' => 'Give a reason']);
+            }
+            self::voidLocked($bill, $order, self::openLines($bill, $order, $lineIds, 'wasted'), self::MISTAKE.trim($reason), $by, null);
+        });
+    }
+
+    /**
+     * The open lines asked for, locked, a bundle pulled in whole; refused when any is paid or an equal split fixed the total.
+     *
+     * @param  list<int>  $lineIds
+     * @return Collection<int, OrderLine>
+     */
+    private static function openLines(Bill $bill, Order $order, array $lineIds, string $verb): Collection
+    {
+        $lines = $order->lines()->with('menuItem')->whereKey($lineIds)->whereNull('voided_at')->lockForUpdate()->get();
+        if ($lineIds === [] || $lines->count() !== count(array_unique($lineIds))) {
+            throw ValidationException::withMessages(['lines' => 'Pick open lines of this order']);
+        }
+        // A bundle goes as a whole: pulling in the rest of its group is what makes the paid check below cover all of it.
+        $groups = $lines->pluck('bundle_group')->filter()->unique();
+        $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->with('menuItem')->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get());
+        if ($paid = $lines->whereNotNull('payment_id')->first()) {
+            throw ValidationException::withMessages(['lines' => $paid->bundle_group ? "{$paid->bundle_name} is already partly paid, so it cannot be {$verb}" : "A paid line cannot be {$verb}"]);
+        }
+        // An equal split fixes the bill total with its first share; guests paying by item are not affected (their remaining lines just shrink).
+        if ($bill->split_mode === 'equal') {
+            throw ValidationException::withMessages(['lines' => "The bill is split equally and already partly paid: lines can no longer be {$verb}"]);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Void lines and move their stock: return_void before the kitchen started; waste_void after, which only wasteMistake() reaches.
      * Caller holds the transaction and the bill, order and line locks, and has checked who may do it.
      *
      * @param  Collection<int, OrderLine>  $lines  with menuItem
@@ -303,18 +345,18 @@ class OrderService
                 $sale = $ms->firstWhere('type', 'sale') ?? $ms->first();
                 $beforeKitchen
                     ? StockLedger::move($ingredients[$id], -$ms->sum('qty_change') * $n / $holding, 'return_void', $at, "Return (void) · {$what}", $sale->unit_cost)
-                    : StockLedger::move($ingredients[$id], 0, 'waste_void', $at, "Waste (void) · {$what}", $sale->unit_cost);
+                    : StockLedger::move($ingredients[$id], 0, 'waste_void', $at, "{$reason} · {$what}", $sale->unit_cost);
             }
         }
         OrderLine::whereKey($lines->modelKeys())->update([
             'voided_at' => now(), 'void_reason' => $reason, 'voided_by' => $by->id, 'void_approved_by' => $approver?->id,
         ]);
-        $beforeKitchen || Notify::safely(fn () => self::announceVoid($order, $lines, $reason, $by));
+        $beforeKitchen || Notify::safely(fn () => self::announceWaste($order, $lines, $reason));
         if (! $order->lines()->whereNull('voided_at')->exists()) {
             $order->forceFill(['status' => 'voided'])->save();
         }
         PaymentService::closeIfDone($bill);
-        Audit::log('order.void', $order, ['lines' => $lines->modelKeys(), 'reason' => $reason, 'approved_by' => $approver?->id]);
+        Audit::log($beforeKitchen ? 'order.void' : 'order.waste_mistake', $order, ['lines' => $lines->modelKeys(), 'reason' => $reason, 'approved_by' => $approver?->id]);
         OrderUpdated::send($order);
     }
 
@@ -336,11 +378,11 @@ class OrderService
         }
     }
 
-    /** Lines voided once the kitchen had them: stop cooking, it is logged as waste. One notice per void action. */
-    private static function announceVoid(Order $order, Collection $lines, string $reason, User $by): void
+    /** Lines the kitchen had, written off as a restaurant mistake: stop cooking, it is logged as waste. One notice per action. */
+    private static function announceWaste(Order $order, Collection $lines, string $reason): void
     {
         $what = $lines->map(fn (OrderLine $l) => "{$l->qty} × {$l->name}")->implode(', ');
-        Notify::event('item_voided_after_cooking', ['title' => "Item voided · {$order->number}", 'detail' => "$what · $reason", 'subject' => "order:{$order->id}"], 'void:'.$lines->min('id'));
+        Notify::event('item_voided_after_cooking', ['title' => "Item wasted · {$order->number}", 'detail' => "$what · $reason", 'subject' => "order:{$order->id}"], 'void:'.$lines->min('id'));
     }
 
     /**
@@ -353,7 +395,8 @@ class OrderService
         if (! $shift) {
             return;
         }
-        $voided = OrderLine::where('voided_by', $by->id)->whereNull('payment_id')->where('voided_at', '>=', $shift->opened_at);
+        $voided = OrderLine::where('voided_by', $by->id)->whereNull('payment_id')->where('voided_at', '>=', $shift->opened_at)
+            ->where('void_reason', 'not like', self::MISTAKE.'%'); // a restaurant mistake is not the cashier's void
         // A bundle is one void however many lines it has.
         $n = (clone $voided)->whereNull('bundle_group')->count() + (clone $voided)->whereNotNull('bundle_group')->distinct()->count('bundle_group');
         $limit = NotifyEvents::limit('notify_voids_per_shift');
