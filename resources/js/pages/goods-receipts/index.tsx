@@ -213,7 +213,7 @@ export default function GoodsReceipts({
                                                 <TableCell className={`${cell} text-subtle-foreground`}>
                                                     {dayLabel(r, today)}
                                                 </TableCell>
-                                                <TableCell className={`${cell} whitespace-normal pr-2!`}>{r.supplier ?? (r.store_name ? `Other store · ${r.store_name}` : "—")}</TableCell>
+                                                <TableCell className={`${cell} whitespace-normal pr-2!`}>{r.supplier ?? (r.store_name !== null ? `Other store${r.store_name ? ` · ${r.store_name}` : ""}` : "—")}</TableCell>
                                                 <TableCell className={`${cell} text-subtle-foreground`}>{r.items}</TableCell>
                                                 <TableCell className={`${cell} text-body-strong`}>
                                                     <Money amount={r.total} />

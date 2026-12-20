@@ -331,5 +331,6 @@ it('needs the store name to post an other-store receipt but not to save the draf
     expect($gr->fresh()->status)->toBe('draft');
 
     $this->put("/goods-receipts/{$gr->id}", receiptPayload(['supplier_id' => 'other']))->assertSessionHasNoErrors();
-    expect($gr->fresh())->supplier_id->toBeNull()->store_name->toBeNull();
+    expect($gr->fresh())->supplier_id->toBeNull()->store_name->toBe('');
+    $this->get("/goods-receipts/{$gr->id}")->assertInertia(fn ($p) => $p->where('receipt.supplier_id', null)->where('receipt.store_name', ''));
 });

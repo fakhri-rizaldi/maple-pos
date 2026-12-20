@@ -111,7 +111,7 @@ export default function Suppliers({
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard label="Suppliers" value={active.length} caption="all active" />
-                    <SummaryCard label="Bought this month" value={formatRupiah(month_total)} caption={`${month_receipts} goods receipts`} />
+                    <SummaryCard label="Bought this month" value={formatRupiah(month_total)} caption={other_stores.receipts > 0 ? `${month_receipts} goods receipts · Excl. other stores · ${formatRupiah(other_stores.total)}` : `${month_receipts} goods receipts`} />
                     <SummaryCard label="Payment due" value={formatRupiah(payment_due.total)} caption={dueCaption(payment_due)} tone={payment_due.total > 0 ? 'warning' : undefined} />
                     <SummaryCard label="Price increases" value={`${price_increases} ${price_increases === 1 ? 'item' : 'items'}`} caption="vs their previous purchase" tone="warning" />
                 </div>

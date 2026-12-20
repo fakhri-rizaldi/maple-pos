@@ -29,6 +29,12 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
             const el = e.currentTarget;
             requestAnimationFrame(() => document.activeElement === el && el.select()); // FormattedInput swaps to the raw value on focus; select() would steal focus back if it moved on
         },
+        onBlur: () => {
+            setActive(null);
+            fresh.current = false;
+            const row = state(id);
+            if (!row.touched) set(id, { counted_qty: String(lines.find((l) => l.id === id)!.system) }); // emptied field: show the system quantity again
+        },
         onPointerUp: (e: React.PointerEvent<HTMLInputElement>) => {
             if (fresh.current) {
                 fresh.current = false;
@@ -63,8 +69,8 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                         <h1 className="text-h1 text-foreground">
                             {opname.number} · {opname.title}
                         </h1>
-                        <p className="text-body text-muted-foreground xl:truncate">
-                            {editable ? 'Rows start at the system quantity. Change only what differs; untouched rows are confirmed as system. · ' : ''}started {clock(opname.started_at)} by {opname.by}
+                        <p className="text-body text-muted-foreground">
+                            {editable ? 'Starts at the system quantity; change only what differs. · ' : ''}started {clock(opname.started_at)} by {opname.by}
                         </p>
                     </div>
                     {editable && (
@@ -129,9 +135,8 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                                 className="text-body-strong placeholder:font-normal"
                                                 value={state(l.id).counted_qty}
                                                 format={qty}
-                                                onValue={(v) => set(l.id, { counted_qty: v, touched: true })}
+                                                onValue={(v) => set(l.id, { counted_qty: v, touched: v !== '' })}
                                                 {...selectProps(l.id)}
-                                                onBlur={() => setActive(null)}
                                                 error={errors[`lines.${form.data.lines.findIndex((x) => x.id === l.id)}.counted_qty`] ?? false}
                                             />
                                         ) : (
@@ -193,9 +198,8 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                                     className="h-9 w-[150px] text-body-strong placeholder:font-normal"
                                                     value={state(l.id).counted_qty}
                                                     format={qty}
-                                                    onValue={(v) => set(l.id, { counted_qty: v, touched: true })}
+                                                    onValue={(v) => set(l.id, { counted_qty: v, touched: v !== '' })}
                                                     {...selectProps(l.id)}
-                                                    onBlur={() => setActive(null)}
                                                     error={errors[`lines.${form.data.lines.findIndex((x) => x.id === l.id)}.counted_qty`] ?? false}
                                                 />
                                             ) : (

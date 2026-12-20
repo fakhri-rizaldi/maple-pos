@@ -24,7 +24,7 @@ export function AddPurchaseUnitDialog({ ingredient, open, onOpenChange, onAdded 
                             only: ['ingredients'],
                             onSuccess: (page) => {
                                 const added = (page.props.ingredients as { id: number; purchase_units: { id: number; name: string }[] }[])
-                                    .find((i) => i.id === ingredient.id)?.purchase_units.find((u) => u.name === form.data.name);
+                                    .find((i) => i.id === ingredient.id)?.purchase_units.find((u) => u.name === form.data.name.trim());
                                 form.reset();
                                 onOpenChange(false);
                                 added && onAdded(added.id);

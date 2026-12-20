@@ -252,7 +252,7 @@ class GoodsReceiptController extends Controller
         $other = ($data['supplier_id'] ?? null) === 'other';
         $gr->fill(collect($data)->only('received_on', 'supplier_note_no')->all() + [
             'supplier_id' => $other ? null : ($data['supplier_id'] ?? null),
-            'store_name' => $other ? trim((string) ($data['store_name'] ?? '')) ?: null : null,
+            'store_name' => $other ? trim((string) ($data['store_name'] ?? '')) : null,
         ]);
         $discount = (int) ($data['discount'] ?? 0);
         $gr->forceFill(['discount' => $discount, 'total' => $total - $discount])->save();
