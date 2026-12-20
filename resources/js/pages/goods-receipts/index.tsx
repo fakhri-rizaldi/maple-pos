@@ -33,6 +33,7 @@ type Receipt = {
     at: string;
     supplier_id: number | null;
     supplier: string | null;
+    store_name: string | null;
     items: number;
     total: number;
     status: "draft" | "posted";
@@ -88,7 +89,7 @@ export default function GoodsReceipts({
     const shown = receipts.filter(
         (r) =>
             (tab === "all" || r.status === tab) &&
-            (supplier === "all" || String(r.supplier_id) === supplier),
+            (supplier === "all" || (supplier === "other" ? r.supplier_id === null && r.store_name !== null : String(r.supplier_id) === supplier)),
     );
 
     return (
@@ -167,6 +168,7 @@ export default function GoodsReceipts({
                                                 {s.name}
                                             </SelectItem>
                                         ))}
+                                        <SelectItem value="other">Other stores</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -211,7 +213,7 @@ export default function GoodsReceipts({
                                                 <TableCell className={`${cell} text-subtle-foreground`}>
                                                     {dayLabel(r, today)}
                                                 </TableCell>
-                                                <TableCell className={`${cell} whitespace-normal pr-2!`}>{r.supplier ?? "—"}</TableCell>
+                                                <TableCell className={`${cell} whitespace-normal pr-2!`}>{r.supplier ?? (r.store_name !== null ? `Other store${r.store_name ? ` · ${r.store_name}` : ""}` : "—")}</TableCell>
                                                 <TableCell className={`${cell} text-subtle-foreground`}>{r.items}</TableCell>
                                                 <TableCell className={`${cell} text-body-strong`}>
                                                     <Money amount={r.total} />

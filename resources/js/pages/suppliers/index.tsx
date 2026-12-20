@@ -73,6 +73,7 @@ export default function Suppliers({
     month_total,
     month_receipts,
     price_increases,
+    other_stores,
     term_options,
 }: {
     suppliers: Row[];
@@ -81,6 +82,7 @@ export default function Suppliers({
     month_total: number;
     month_receipts: number;
     price_increases: number;
+    other_stores: { total: number; receipts: number };
     term_options: string[];
 }) {
     const [tab, setTab] = useState('active');
@@ -109,7 +111,7 @@ export default function Suppliers({
                 </div>
                 <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                     <SummaryCard label="Suppliers" value={active.length} caption="all active" />
-                    <SummaryCard label="Bought this month" value={formatRupiah(month_total)} caption={`${month_receipts} goods receipts`} />
+                    <SummaryCard label="Bought this month" value={formatRupiah(month_total)} caption={other_stores.receipts > 0 ? `${month_receipts} goods receipts · Excl. other stores · ${formatRupiah(other_stores.total)}` : `${month_receipts} goods receipts`} />
                     <SummaryCard label="Payment due" value={formatRupiah(payment_due.total)} caption={dueCaption(payment_due)} tone={payment_due.total > 0 ? 'warning' : undefined} />
                     <SummaryCard label="Price increases" value={`${price_increases} ${price_increases === 1 ? 'item' : 'items'}`} caption="vs their previous purchase" tone="warning" />
                 </div>
@@ -199,6 +201,11 @@ export default function Suppliers({
                                 </TableBody>
                             </Table>
                         </div>
+                    )}
+                    {other_stores.receipts > 0 && (
+                        <p className="text-body text-muted-foreground">
+                            Other stores · {other_stores.receipts} {other_stores.receipts === 1 ? 'receipt' : 'receipts'} · {formatRupiah(other_stores.total)} this month
+                        </p>
                     )}
                     <div className="flex items-center gap-2">
                         <InfoIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />

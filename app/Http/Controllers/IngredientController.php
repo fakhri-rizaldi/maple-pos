@@ -127,6 +127,22 @@ class IngredientController extends Controller
         return back();
     }
 
+    /** From the goods receipt line: one more way to buy this ingredient, counted in its base unit. */
+    public function addPurchaseUnit(Request $request, Ingredient $ingredient): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'contains_qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+        ], ['contains_qty.gt' => 'Enter how much it holds, above 0.']);
+        $ingredient->purchaseUnits()->whereRaw('lower(name) = ?', [mb_strtolower($data['name'])])->exists()
+            && throw ValidationException::withMessages(['name' => "This ingredient already has a unit called {$data['name']}."]);
+        $ingredient->purchaseUnits()->create($data);
+        Audit::log('purchase_unit.created', $ingredient, ['name' => $data['name']]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Purchase unit added']);
+
+        return back();
+    }
+
     public function restore(Ingredient $ingredient): RedirectResponse
     {
         $ingredient->forceFill(['archived_at' => null, 'is_active' => true])->save();

@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CheckIcon } from '@/components/icons';
 import { FormattedInput } from '@/components/maple/formatted-input';
 import { SearchBar } from '@/components/maple/search-bar';
@@ -18,7 +18,31 @@ const cell = 'px-0! first:pl-4! last:pr-4!';
 const COLS = [undefined, 80, 130, 170, 140, 240];
 
 export default function Count({ opname, lines, editable }: { opname: OpnameHead; lines: Line[]; editable: boolean }) {
-    const form = useForm({ lines: lines.map((l) => ({ id: l.id, counted_qty: l.counted === null ? '' : String(l.counted), note: l.note ?? '' })) });
+    const form = useForm({ lines: lines.map((l) => ({ id: l.id, counted_qty: l.counted === null ? String(l.system) : String(l.counted), touched: l.counted !== null, note: l.note ?? '' })) });
+    // untouched rows go as null (= system at submit), never the prefilled number, so stock moving meanwhile makes no false difference
+    form.transform((d) => ({ lines: d.lines.map(({ id, counted_qty, touched, note }) => ({ id, counted_qty: touched && counted_qty !== '' ? counted_qty : null, note })) }));
+    const fresh = useRef(false); // an iPad tap collapses the selection after focus: select again on the pointer-up that follows
+    const selectProps = (id: number) => ({
+        onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+            setActive(id);
+            fresh.current = true;
+            const el = e.currentTarget;
+            requestAnimationFrame(() => document.activeElement === el && el.select()); // FormattedInput swaps to the raw value on focus; select() would steal focus back if it moved on
+        },
+        onBlur: () => {
+            setActive(null);
+            fresh.current = false;
+            const row = state(id);
+            if (!row.touched) set(id, { counted_qty: String(lines.find((l) => l.id === id)!.system) }); // emptied field: show the system quantity again
+        },
+        onPointerUp: (e: React.PointerEvent<HTMLInputElement>) => {
+            if (fresh.current) {
+                fresh.current = false;
+                e.preventDefault();
+                e.currentTarget.select();
+            }
+        },
+    });
     const [tab, setTab] = useState('all');
     const [query, setQuery] = useState('');
     const compact = useCompact();
@@ -26,11 +50,11 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
 
     const state = (id: number) => form.data.lines.find((l) => l.id === id)!;
     const set = (id: number, patch: Partial<ReturnType<typeof state>>) => form.setData('lines', form.data.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-    const done = (id: number) => state(id).counted_qty !== '';
+    const done = (id: number) => state(id).touched;
     const counted = lines.filter((l) => done(l.id)).length;
     const shown = lines.filter((l) => (tab === 'all' || (tab === 'counted') === done(l.id)) && l.ingredient.toLowerCase().includes(query.toLowerCase()));
     const diff = (l: Line) => {
-        const c = editable ? state(l.id).counted_qty : l.counted === null ? '' : String(l.counted);
+        const c = editable ? (state(l.id).touched ? state(l.id).counted_qty : '') : l.counted === null ? '' : String(l.counted);
         return c === '' || !Number.isFinite(Number(c)) ? 0 : Math.round((Number(c) - l.system) * 1000) / 1000;
     };
     const [label, tone] = STATUS[opname.status];
@@ -46,7 +70,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                             {opname.number} · {opname.title}
                         </h1>
                         <p className="text-body text-muted-foreground">
-                            {editable ? "Count what's on the shelf. Leave a row empty if it matches the system. · " : ''}started {clock(opname.started_at)} by {opname.by}
+                            {editable ? 'Starts at the system quantity; change only what differs. · ' : ''}started {clock(opname.started_at)} by {opname.by}
                         </p>
                     </div>
                     {editable && (
@@ -109,12 +133,10 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                             <FormattedInput
                                                 aria-label={`Counted ${l.ingredient}`}
                                                 className="text-body-strong placeholder:font-normal"
-                                                placeholder={qty(l.system)}
                                                 value={state(l.id).counted_qty}
                                                 format={qty}
-                                                onValue={(v) => set(l.id, { counted_qty: v })}
-                                                onFocus={() => setActive(l.id)}
-                                                onBlur={() => setActive(null)}
+                                                onValue={(v) => set(l.id, { counted_qty: v, touched: v !== '' })}
+                                                {...selectProps(l.id)}
                                                 error={errors[`lines.${form.data.lines.findIndex((x) => x.id === l.id)}.counted_qty`] ?? false}
                                             />
                                         ) : (
@@ -174,12 +196,10 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                                 <FormattedInput
                                                     aria-label={`Counted ${l.ingredient}`}
                                                     className="h-9 w-[150px] text-body-strong placeholder:font-normal"
-                                                    placeholder={qty(l.system)}
                                                     value={state(l.id).counted_qty}
                                                     format={qty}
-                                                    onValue={(v) => set(l.id, { counted_qty: v })}
-                                                    onFocus={() => setActive(l.id)}
-                                                    onBlur={() => setActive(null)}
+                                                    onValue={(v) => set(l.id, { counted_qty: v, touched: v !== '' })}
+                                                    {...selectProps(l.id)}
                                                     error={errors[`lines.${form.data.lines.findIndex((x) => x.id === l.id)}.counted_qty`] ?? false}
                                                 />
                                             ) : (

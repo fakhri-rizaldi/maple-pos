@@ -65,3 +65,16 @@ it('lists each supplier\'s ingredients with the last price from its newest poste
     ]);
     expect($rows['Other']['prices'])->toHaveCount(1)->and($rows['Other']['prices'][0]['price'])->toBe(777000);
 });
+
+it('lists other-store receipts of the month apart, never as a payable', function () {
+    $this->seed(UnitSeeder::class);
+    $ing = Ingredient::create(['name' => 'Egg', 'base_unit_id' => Unit::where('symbol', 'g')->value('id')]);
+    $unit = $ing->purchaseUnits()->create(['name' => 'Tray', 'contains_qty' => 30]);
+    $gr = GoodsReceipt::create(['number' => 'GR-0001', 'received_on' => now()->toDateString(), 'user_id' => auth()->id(), 'store_name' => 'Toko Sinar']);
+    $gr->lines()->create(['ingredient_id' => $ing->id, 'purchase_unit_id' => $unit->id, 'qty' => 1, 'price' => 50000, 'line_total' => 50000, 'base_qty' => 30]);
+    $gr->forceFill(['total' => 50000, 'discount' => 0])->save();
+    \App\Services\StockLedger::receive($gr->fresh());
+    $gr->forceFill(['paid_at' => now(), 'paid_by' => auth()->id()])->save();
+
+    $this->get('/suppliers')->assertInertia(fn ($p) => $p->where('other_stores', ['total' => 50000, 'receipts' => 1])->where('payment_due.total', 0)->where('month_receipts', 0));
+});

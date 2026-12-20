@@ -51,7 +51,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const guest = bill?.guest_name ?? seated ?? name.trim();
     const ordered = bill?.orders.flatMap((o) => o.lines) ?? [];
     const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: l.discount_amount, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: promoOff(l), takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);
-    const phoneBad = knownPhone === null && phone !== '' && !PHONE.test(phone);
+    const phoneBad = seated === null && phone !== '' && !PHONE.test(phone);
     const canSend = shiftOpen && !sending && cart.length > 0 && guest !== '' && !phoneBad && (type === 'takeaway' || tableId !== '');
     const setLine = (i: number, patch: Partial<CartLine> | null) => onChange(patch === null ? cart.filter((_, j) => j !== i) : cart.map((l, j) => (j === i ? { ...l, ...patch } : l)));
     const clear = () => {
@@ -74,7 +74,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 type,
                 table_id: type === 'dine_in' ? Number(tableId) : null,
                 guest_name: guest,
-                guest_phone: knownPhone === null && phone ? phone : null,
+                guest_phone: seated === null && phone ? phone : null,
                 hold: !thenPay && type === 'takeaway', // a held takeaway is an open bill; Pay now closes it at once
                 ...orderPayload(cart),
             },
@@ -116,7 +116,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
         markOrdered(open.filter((x) => on(x) !== value), value);
     };
     const phoneField = (
-        <Input size="sm" label="Phone (optional)" type="tel" inputMode="tel" placeholder="0812..." value={knownPhone ?? phone} readOnly={knownPhone !== null} error={phoneBad ? 'Use 08… or +62…' : undefined}
+        <Input size="sm" label="Phone (optional)" type="tel" inputMode="tel" placeholder="0812..." value={seated !== null ? (knownPhone ?? '') : phone} disabled={seated !== null} error={phoneBad ? 'Use 08… or +62…' : undefined}
             onChange={(e) => setPhone(e.target.value.replace(/\s/g, ''))} />
     );
     const row = (label: string, amount: string, strong?: boolean) => (
@@ -167,11 +167,11 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                     <Select value={tableId} onValueChange={setTableId}>
                                         <SelectTrigger aria-label="Table"><SelectValue placeholder="Pick a table" /></SelectTrigger>
                                         <SelectContent>
-                                            {tables.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.name} · {t.area}</SelectItem>)}
+                                            {tables.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.guest !== null ? <>{t.name} <span className="text-warning">●</span> {t.guest}</> : `${t.name} · ${t.area}`}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <Input size="sm" label="Guest name" value={seated ?? name} readOnly={seated !== null} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                                <Input size="sm" label="Guest name" value={seated ?? name} disabled={seated !== null} maxLength={100} onChange={(e) => setName(e.target.value)} />
                                 <div className="col-span-2">{phoneField}</div>
                                 {seated !== null && <p role="status" className="col-span-2 text-caption text-muted-foreground">{table?.paid ? `Paid bill · this order starts a new bill for ${seated}` : <>Open bill · this order is added to {seated}&apos;s bill</>}</p>}
                             </>

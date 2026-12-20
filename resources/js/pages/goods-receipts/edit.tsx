@@ -2,6 +2,7 @@ import { Head, router, useForm } from "@inertiajs/react";
 import { AlertIcon, CheckIcon, PlusIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
+import { AddPurchaseUnitDialog } from "@/components/maple/add-purchase-unit-dialog";
 import { Money } from "@/components/maple/money";
 import { FormattedInput } from "@/components/maple/formatted-input";
 import { IconButton } from "@/components/maple/icon-button";
@@ -12,6 +13,7 @@ import {
     Select,
     SelectContent,
     SelectItem,
+    SelectSeparator,
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
@@ -31,6 +33,7 @@ type Receipt = {
     id: number;
     number: string;
     supplier_id: number | null;
+    store_name: string | null;
     supplier_note_no: string | null;
     status: "draft" | "posted";
     total: number;
@@ -118,18 +121,21 @@ export default function GoodsReceiptEdit({
     lines,
     suppliers,
     ingredients,
+    can_add_unit,
 }: {
     receipt: Receipt;
     lines: Preview[];
     suppliers: { id: number; name: string }[];
     ingredients: IngredientOption[];
+    can_add_unit: boolean;
 }) {
     const draft = receipt.status === "draft";
     // One key per page visit: a retried Post (double tap, network retry) is recognised by the server.
     const [key] = useState(uuid);
     const [posting, setPosting] = useState(false);
     const form = useForm({
-        supplier_id: receipt.supplier_id ? String(receipt.supplier_id) : "",
+        supplier_id: receipt.supplier_id ? String(receipt.supplier_id) : receipt.store_name !== null ? "other" : "",
+        store_name: receipt.store_name ?? "",
         received_on: receipt.received_on,
         supplier_note_no: receipt.supplier_note_no ?? "",
         discount: String(receipt.discount),
@@ -160,6 +166,16 @@ export default function GoodsReceiptEdit({
         );
         return () => clearTimeout(t);
     }, [linesJson, discountValue, draft]);
+
+    const [addUnitFor, setAddUnitFor] = useState<number | null>(null); // line index
+    const addUnitIngredient = ingredients.find((i) => String(i.id) === form.data.lines[addUnitFor ?? -1]?.ingredient_id);
+    const pickUnit = (n: number, v: string) => (v === "__add" ? setAddUnitFor(n) : setLine(n, { purchase_unit_id: v }));
+    const addUnitItem = can_add_unit && (
+        <>
+            <SelectSeparator />
+            <SelectItem value="__add">+ Add purchase unit</SelectItem>
+        </>
+    );
 
     const setLine = (n: number, patch: Partial<Line>) =>
         form.setData(
@@ -237,8 +253,21 @@ export default function GoodsReceiptEdit({
                                         {s.name}
                                     </SelectItem>
                                 ))}
+                                <SelectSeparator />
+                                <SelectItem value="other">Other store</SelectItem>
                             </SelectContent>
                         </Select>
+                        {form.data.supplier_id === "other" && (
+                            <Input
+                                label="Store name"
+                                placeholder="e.g. Toko Sinar"
+                                maxLength={100}
+                                disabled={!draft}
+                                value={form.data.store_name}
+                                onChange={(e) => form.setData("store_name", e.target.value)}
+                                error={form.errors.store_name}
+                            />
+                        )}
                         {form.errors.supplier_id && <span className="text-caption text-destructive">{form.errors.supplier_id}</span>}
                     </div>
                     <DateField
@@ -336,7 +365,7 @@ export default function GoodsReceiptEdit({
                                             </span>
                                         )}
                                         {ingredient && (
-                                            <Select value={l.purchase_unit_id} onValueChange={(v) => setLine(n, { purchase_unit_id: v })}>
+                                            <Select value={l.purchase_unit_id} onValueChange={(v) => pickUnit(n, v)}>
                                                 <SelectTrigger aria-label={`Line ${n + 1} purchase unit`} aria-invalid={err("purchase_unit_id") ? true : undefined}>
                                                     <SelectValue placeholder="Unit" />
                                                 </SelectTrigger>
@@ -346,6 +375,7 @@ export default function GoodsReceiptEdit({
                                                             {u.name} · {num(u.contains_qty)} {ingredient.unit}
                                                         </SelectItem>
                                                     ))}
+                                                    {addUnitItem}
                                                 </SelectContent>
                                             </Select>
                                         )}
@@ -449,8 +479,8 @@ export default function GoodsReceiptEdit({
                                                 )}
                                             </TableCell>
                                             <TableCell className={cell}>
-                                                {draft && ingredient && ingredient.purchase_units.length > 1 ? (
-                                                    <Select value={l.purchase_unit_id} onValueChange={(v) => setLine(n, { purchase_unit_id: v })}>
+                                                {draft && ingredient && (ingredient.purchase_units.length > 1 || can_add_unit) ? (
+                                                    <Select value={l.purchase_unit_id} onValueChange={(v) => pickUnit(n, v)}>
                                                         <SelectTrigger
                                                             aria-label={`Line ${n + 1} purchase unit`}
                                                             aria-invalid={err("purchase_unit_id") ? true : undefined}
@@ -464,6 +494,7 @@ export default function GoodsReceiptEdit({
                                                                     {u.name} · {num(u.contains_qty)} {ingredient.unit}
                                                                 </SelectItem>
                                                             ))}
+                                                            {addUnitItem}
                                                         </SelectContent>
                                                     </Select>
                                                 ) : (
@@ -580,6 +611,14 @@ export default function GoodsReceiptEdit({
                     </div>
                 </div>
             </div>
+            {addUnitIngredient && (
+                <AddPurchaseUnitDialog
+                    ingredient={addUnitIngredient}
+                    open={addUnitFor !== null}
+                    onOpenChange={(o) => !o && setAddUnitFor(null)}
+                    onAdded={(id) => addUnitFor !== null && setLine(addUnitFor, { purchase_unit_id: String(id) })}
+                />
+            )}
         </>
     );
 }

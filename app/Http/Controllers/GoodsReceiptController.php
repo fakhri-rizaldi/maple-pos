@@ -30,7 +30,7 @@ class GoodsReceiptController extends Controller
     {
         $monthStart = BusinessDay::date()->startOfMonth()->toDateString();
         $month = GoodsReceipt::where('status', 'posted')->where('received_on', '>=', $monthStart);
-        $topSupplier = (clone $month)->select('supplier_id')->groupBy('supplier_id')->orderByRaw('count(*) desc')->value('supplier_id');
+        $topSupplier = (clone $month)->whereNotNull('supplier_id')->select('supplier_id')->groupBy('supplier_id')->orderByRaw('count(*) desc')->value('supplier_id');
         // A line counts when its price beats the previous posted price of the same purchase unit.
         $priceIncreases = DB::selectOne(
             "select count(*) as n from (
@@ -49,6 +49,7 @@ class GoodsReceiptController extends Controller
                 'at' => ($gr->posted_at ?? $gr->created_at)->toIso8601String(),
                 'supplier_id' => $gr->supplier_id,
                 'supplier' => $gr->supplier?->name,
+                'store_name' => $gr->store_name,
                 'items' => $gr->lines_count,
                 'total' => $gr->total,
                 'status' => $gr->status,
@@ -89,7 +90,7 @@ class GoodsReceiptController extends Controller
         $discount = $draft && $request->query('discount') !== null ? (int) $request->query('discount') : $gr->discount;
 
         return Inertia::render('goods-receipts/edit', [
-            'receipt' => $gr->only('id', 'number', 'supplier_id', 'supplier_note_no', 'status', 'total', 'discount') + [
+            'receipt' => $gr->only('id', 'number', 'supplier_id', 'store_name', 'supplier_note_no', 'status', 'total', 'discount') + [
                 'photo_url' => $gr->photo_path ? Storage::disk('public')->url($gr->photo_path) : null,
                 'received_on' => $gr->received_on->toDateString(),
                 'created_at' => $gr->created_at->toIso8601String(),
@@ -97,6 +98,7 @@ class GoodsReceiptController extends Controller
                 'user' => $gr->user->name,
             ],
             'lines' => $this->preview($lines, $draft, $discount),
+            'can_add_unit' => $request->user()->can('master.ingredients'),
             'suppliers' => Supplier::where('is_active', true)->orWhere('id', $gr->supplier_id)->orderBy('name')->get(['id', 'name']),
             'ingredients' => Ingredient::with('baseUnit:id,symbol', 'purchaseUnits:id,ingredient_id,name,contains_qty,last_price')
                 ->where('is_active', true)->orderBy('name')->get()
@@ -125,7 +127,7 @@ class GoodsReceiptController extends Controller
     public function post(Request $request, GoodsReceipt $goodsReceipt): RedirectResponse
     {
         $data = $this->validated($request, $goodsReceipt, posting: true);
-        $posted = DB::transaction(function () use ($goodsReceipt, $data) {
+        $posted = DB::transaction(function () use ($goodsReceipt, $data, $request) {
             // The lock serialises double submits: the second one waits, then sees the receipt already posted.
             $gr = GoodsReceipt::lockForUpdate()->findOrFail($goodsReceipt->id);
             if ($gr->status === 'posted' && $gr->idempotency_key === $data['idempotency_key']) {
@@ -135,6 +137,8 @@ class GoodsReceiptController extends Controller
             $this->save($gr, $data);
             $gr->forceFill(['idempotency_key' => $data['idempotency_key']])->save();
             StockLedger::receive($gr);
+            // Bought and paid at the shop: never a supplier payable.
+            $gr->supplier_id === null && $gr->forceFill(['paid_at' => now(), 'paid_by' => $request->user()->id])->save();
 
             return $gr;
         });
@@ -175,8 +179,10 @@ class GoodsReceiptController extends Controller
 
     private function validated(Request $request, GoodsReceipt $gr, bool $posting): array
     {
+        $other = $request->input('supplier_id') === 'other';
         $validator = validator($request->all(), [
-            'supplier_id' => [$posting ? 'required' : 'nullable', Rule::exists('suppliers', 'id')->where('is_active', true)],
+            'supplier_id' => $other ? ['required', 'in:other'] : [$posting ? 'required' : 'nullable', Rule::exists('suppliers', 'id')->where('is_active', true)],
+            'store_name' => $other ? [$posting ? 'required' : 'nullable', 'string', 'max:100'] : ['nullable'],
             'received_on' => ['required', 'date'],
             'supplier_note_no' => ['nullable', 'string', 'max:100'],
             'discount' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_MONEY],
@@ -186,6 +192,7 @@ class GoodsReceiptController extends Controller
             'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:9999999'],
             'lines.*.price' => ['required', 'integer', 'min:0', 'max:'.self::MAX_MONEY],
         ] + ($posting ? ['idempotency_key' => ['required', 'uuid', Rule::unique('goods_receipts')->ignore($gr->id)]] : []), [
+            'store_name.required' => 'Enter the store name.',
             'lines.required' => 'Add at least one line.',
             'lines.*.ingredient_id' => 'Line :position: pick an ingredient.',
             'lines.*.purchase_unit_id' => 'Line :position: pick a purchase unit.',
@@ -242,7 +249,11 @@ class GoodsReceiptController extends Controller
                 'base_qty' => round($qty * $units[$line['purchase_unit_id']]->contains_qty, 3),
             ]);
         }
-        $gr->fill(collect($data)->only('supplier_id', 'received_on', 'supplier_note_no')->all());
+        $other = ($data['supplier_id'] ?? null) === 'other';
+        $gr->fill(collect($data)->only('received_on', 'supplier_note_no')->all() + [
+            'supplier_id' => $other ? null : ($data['supplier_id'] ?? null),
+            'store_name' => $other ? trim((string) ($data['store_name'] ?? '')) : null,
+        ]);
         $discount = (int) ($data['discount'] ?? 0);
         $gr->forceFill(['discount' => $discount, 'total' => $total - $discount])->save();
     }

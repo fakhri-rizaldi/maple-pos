@@ -239,6 +239,15 @@ it('keeps a sale made after the start as no difference on a line left empty', fu
         ->and(StockMovement::where('type', 'adjustment')->count())->toBe(0)->and($this->beef->fresh()->stock_qty)->toBe(237.0);
 });
 
+it('keeps untouched rows as system even when stock moves before submit', function () {
+    $o = startCount(['scope' => 'items', 'ingredient_ids' => [$this->beef->id]]);
+    fillCount($o, [], 'draft')->assertSessionHasNoErrors(); // untouched row is sent as null, never the prefilled 240
+    DB::transaction(fn () => StockLedger::move($this->beef, -5, 'sale'));
+    fillCount($o, [])->assertSessionHasNoErrors();
+
+    expect($o->lines()->first())->left_empty->toBeTrue()->counted_qty->toBe(235.0);
+});
+
 it('rejects invalid counts and lines from another count', function () {
     $o = startCount(['scope' => 'items', 'ingredient_ids' => [$this->beef->id]]);
     $other = Opname::create(['number' => 'SO-9999', 'title' => 'x', 'scope' => 'x', 'user_id' => $this->owner->id]);
