@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Setting;
 use Database\Seeders\DemoSeeder;
 
 // No sideways page scroll, and every visible interactive element in the main area sits wholly inside the viewport.
@@ -63,3 +64,39 @@ it('leaves the table wrapper unmasked at 1440', function (string $url) {
 
     visit($url)->resize(1440, 960)->assertScript('getComputedStyle('.TABLE_BOX.').maskImage === "none"');
 })->with(['/menu', '/ingredients', '/suppliers', '/users', '/parameters']);
+
+it('keeps Settings controls inside the viewport and reachable below 1280', function (int $width, int $height) {
+    actingAsDemo('hendra');
+    Setting::put('open_days', [1, 2, 3, 4, 5, 6]);
+
+    $page = visit('/settings')->resize($width, $height)
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->assertScript('(() => { const bs = [...document.querySelectorAll("[aria-pressed]")]; return bs.length === 7 && bs.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }); })()')
+        ->assertScript('(() => { const bs = [...document.querySelectorAll("main button")].filter((b) => b.textContent.includes("Replace")); return bs.length > 0 && bs.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }); })()');
+    if ($width < 800) {
+        $page->assertScript('(() => { const n = document.querySelector("nav[aria-label=\"Settings sections\"]"); return n.scrollWidth > n.clientWidth && getComputedStyle(n).maskImage !== "none"; })()');
+    }
+    $page->click('[aria-pressed]:has-text("Su")')->click('button:has-text("Save changes")')->assertNoJavaScriptErrors();
+    expect(Setting::get('open_days'))->toContain(7);
+
+    visit('/settings')->resize($width, $height)->click('nav[aria-label="Settings sections"] button:has-text("Appearance")')->assertSee('Stored on this device only');
+})->with([[375, 812], [744, 1133], [800, 1280], [1024, 768]]);
+
+it('puts the Settings navigation in a 260px column beside the form at 1440', function () {
+    actingAsDemo('hendra');
+
+    visit('/settings')->resize(1440, 960)
+        ->assertScript('(() => { const n = document.querySelector("nav[aria-label=\"Settings sections\"]").getBoundingClientRect(), f = document.querySelector("main form").getBoundingClientRect(); return Math.round(n.width) === 260 && n.right <= f.left && n.top < f.bottom && f.top < n.bottom; })()');
+});
+
+it('keeps the Ingredients and Users header and filters inside a phone viewport', function (string $url, string $add, string $filter) {
+    actingAsDemo('hendra');
+
+    visit($url)->resize(375, 812)
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->assertScript('[...document.querySelectorAll("main button, main [role=combobox]")].filter((e) => e.textContent.includes("'.$add.'") || e.getAttribute("aria-label") === "'.$filter.'").length === 2')
+        ->assertScript('[...document.querySelectorAll("main button, main [role=combobox]")].filter((e) => e.textContent.includes("'.$add.'") || e.getAttribute("aria-label") === "'.$filter.'").every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })')
+        ->click("[aria-label=\"{$filter}\"]")->assertVisible('[data-slot=select-item][data-state=checked]')->keys("[aria-label=\"{$filter}\"]", 'Escape')
+        ->click("button:has-text(\"{$add}\")")->assertVisible('[role=dialog]')
+        ->assertNoJavaScriptErrors();
+})->with([['/ingredients', 'Add ingredient', 'Filter by category'], ['/users', 'Add user', 'Filter by role']]);

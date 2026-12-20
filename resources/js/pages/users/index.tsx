@@ -78,8 +78,8 @@ export default function Users({ users, roles, shifts, today, edit, on_shift }: {
         <>
             <Head title="Users" />
             <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
-                <div className="flex items-center gap-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex items-center gap-3 max-sm:flex-wrap">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 max-sm:basis-full">
                         <h1 className="text-h1 text-foreground">Users</h1>
                         <p className="text-body text-muted-foreground">Staff accounts · sign in with username and 6-digit PIN</p>
                     </div>
@@ -106,8 +106,8 @@ export default function Users({ users, roles, shifts, today, edit, on_shift }: {
                                 { value: 'inactive', label: `Inactive ${users.length - active.length}` },
                             ]}
                         />
-                        <div className="ml-auto flex items-center gap-3">
-                            <SearchBar value={query} onValueChange={setQuery} placeholder="Name or username..." className="w-[240px]" />
+                        <div className="ml-auto flex items-center gap-3 max-sm:w-full">
+                            <SearchBar value={query} onValueChange={setQuery} placeholder="Name or username..." className="w-[240px] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1" />
                             <Select value={roleFilter} onValueChange={setRoleFilter}>
                                 <SelectTrigger className="w-auto" aria-label="Filter by role">
                                     <SelectValue />
