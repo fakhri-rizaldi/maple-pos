@@ -23,6 +23,7 @@ import { minTableWidth,
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useCompact } from "@/hooks/use-compact";
 import { formatRupiah } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -187,13 +188,15 @@ export default function GoodsReceiptEdit({
         });
     };
 
+    const compact = useCompact();
+    const cards = draft && compact;
     const err0 = form.errors as Record<string, string>;
     const widths = draft ? [undefined, 176, 80, 140, 120, 100, 170, 52] : [undefined, 176, 96, 156, 136, 116];
 
     return (
         <>
             <Head title={receipt.number} />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="flex items-center gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <h1 className="text-h1 text-foreground">{`${receipt.number} · ${draft ? "New receipt" : "Posted"}`}</h1>
@@ -301,7 +304,89 @@ export default function GoodsReceiptEdit({
                             })}
                         </ul>
                     )}
-                    <div className={cn("overflow-x-auto rounded-md border border-border", !draft && "max-md:hidden")}>
+                    {cards && (
+                        <ul className="flex flex-col gap-3" aria-label="Receipt lines">
+                            {form.data.lines.map((l, n) => {
+                                const ingredient = ingredients.find((i) => String(i.id) === l.ingredient_id);
+                                const p = lines[n];
+                                const up = p?.price_change_pct != null && p.price_change_pct > 0;
+                                const err = (f: string) => (form.errors as Record<string, string>)[`lines.${n}.${f}`];
+                                return (
+                                    <li key={n} className="flex flex-col gap-3 rounded-md border border-border p-3">
+                                        <Select
+                                            value={l.ingredient_id}
+                                            onValueChange={(v) => {
+                                                const pu = ingredients.find((i) => String(i.id) === v)?.purchase_units[0];
+                                                setLine(n, { ingredient_id: v, purchase_unit_id: pu ? String(pu.id) : "" });
+                                            }}
+                                        >
+                                            <SelectTrigger aria-label={`Line ${n + 1} ingredient`} aria-invalid={err("ingredient_id") ? true : undefined}>
+                                                <SelectValue placeholder="Pick ingredient" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {ingredients.map((i) => (
+                                                    <SelectItem key={i.id} value={String(i.id)}>{i.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        {up && p.last_price && (
+                                            <span className="flex items-center gap-1 text-caption text-warning">
+                                                <AlertIcon size={12} /> +{p.price_change_pct}% vs last purchase ({formatRupiah(p.last_price)})
+                                            </span>
+                                        )}
+                                        {ingredient && (
+                                            <Select value={l.purchase_unit_id} onValueChange={(v) => setLine(n, { purchase_unit_id: v })}>
+                                                <SelectTrigger aria-label={`Line ${n + 1} purchase unit`} aria-invalid={err("purchase_unit_id") ? true : undefined}>
+                                                    <SelectValue placeholder="Unit" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {ingredient.purchase_units.map((u) => (
+                                                        <SelectItem key={u.id} value={String(u.id)}>
+                                                            {u.name} · {num(u.contains_qty)} {ingredient.unit}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                        {err("purchase_unit_id") && <span className="text-caption text-destructive">{err("purchase_unit_id")}</span>}
+                                        <div className="grid grid-cols-[96px_1fr] gap-3">
+                                            <Input
+                                                aria-label={`Line ${n + 1} qty`}
+                                                inputMode="decimal"
+                                                className="text-body-strong"
+                                                value={l.qty}
+                                                onChange={(e) => setLine(n, { qty: cleanQty(e.target.value) })}
+                                                error={!!err("qty")}
+                                            />
+                                            <FormattedInput
+                                                aria-label={`Line ${n + 1} price per unit`}
+                                                className={cn("text-body-strong", up && "border-2 border-primary")}
+                                                value={l.price}
+                                                format={formatRupiah}
+                                                onValue={(v) => setLine(n, { price: v.replace(/\D/g, "") })}
+                                                error={!!err("price")}
+                                            />
+                                        </div>
+                                        {(err("qty") || err("price")) && <span className="text-caption text-destructive">{err("qty") ?? err("price")}</span>}
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex min-w-0 flex-col">
+                                                <Money amount={Math.round(Number(l.qty || 0) * Number(l.price || 0))} className="text-body-strong" />
+                                                {p?.base_qty != null && <span className="text-body-sm text-success">+{num(p.base_qty)} {p.unit}</span>}
+                                            </div>
+                                            <IconButton
+                                                variant="ghost"
+                                                className="text-muted-foreground"
+                                                aria-label={`Remove line ${n + 1}`}
+                                                icon={<TrashIcon />}
+                                                onClick={() => form.setData("lines", form.data.lines.filter((_, i) => i !== n))}
+                                            />
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                    {!cards && <div className={cn("overflow-x-auto rounded-md border border-border", !draft && "max-md:hidden")}>
                         <Table style={minTableWidth(widths, 160)} className="table-fixed border-separate border-spacing-0">
                             <colgroup>
                                 {widths.map((w, n) => (
@@ -368,7 +453,7 @@ export default function GoodsReceiptEdit({
                                                         <SelectTrigger
                                                             aria-label={`Line ${n + 1} purchase unit`}
                                                             aria-invalid={err("purchase_unit_id") ? true : undefined}
-                                                            className="h-8 w-auto gap-1 border-transparent bg-transparent px-0 shadow-none"
+                                                            className="h-8 gap-1 border-transparent bg-transparent px-0 shadow-none"
                                                         >
                                                             <SelectValue placeholder="Unit" />
                                                         </SelectTrigger>
@@ -446,7 +531,7 @@ export default function GoodsReceiptEdit({
                                 })}
                             </TableBody>
                         </Table>
-                    </div>
+                    </div>}
                     <div className="flex flex-wrap items-start gap-6">
                         <div className="flex min-w-60 flex-1 flex-col items-start gap-2.5">
                             {draft && (

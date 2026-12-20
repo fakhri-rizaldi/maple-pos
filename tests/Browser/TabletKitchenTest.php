@@ -1,0 +1,68 @@
+<?php
+
+use App\Models\GoodsReceipt;
+use App\Models\Ingredient;
+use App\Models\Opname;
+use App\Models\Supplier;
+use Database\Seeders\DemoSeeder;
+
+// Every visible interactive element in the main area is wholly inside the viewport horizontally.
+const NO_OVERFLOW = 'document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("main input, main button, main [role=combobox]")].filter((e) => e.getClientRects().length).every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })';
+const MIN_40 = 'document.querySelectorAll(`%s`).length > 0 && [...document.querySelectorAll(`%s`)].every((e) => e.getBoundingClientRect().height >= 39.5)';
+
+beforeEach(function () {
+    $this->seed(DemoSeeder::class);
+    alwaysOpen();
+});
+
+it('edits a goods receipt draft as line cards on a tablet', function (int $width, int $height) {
+    actingAsDemo('budi');
+    $gr = GoodsReceipt::create(['number' => 'GR-9001', 'supplier_id' => Supplier::firstOrFail()->id, 'received_on' => now()->toDateString(), 'user_id' => auth()->id()]);
+    $ing = Ingredient::whereHas('purchaseUnits')->firstOrFail();
+
+    $page = visit("/goods-receipts/{$gr->id}")->resize($width, $height)
+        ->click('button:has-text("Add line")')
+        ->click('[aria-label="Line 1 ingredient"]')->click("[role=option]:has-text(\"{$ing->name}\")")
+        ->fill('[aria-label="Line 1 qty"]', '2')
+        ->fill('[aria-label="Line 1 price per unit"]', '10000')
+        ->assertScript(NO_OVERFLOW)
+        ->assertScript(sprintf(MIN_40, '[aria-label^="Line 1 "], [aria-label="Remove line 1"]', '[aria-label^="Line 1 "], [aria-label="Remove line 1"]'))
+        ->assertSeeIn('ul[aria-label="Receipt lines"]', '20.000');
+    $page->click('[aria-label="Remove line 1"]')->assertMissing('[aria-label="Line 1 qty"]')
+        ->click('button:has-text("Add line")')
+        ->click('[aria-label="Line 1 ingredient"]')->click("[role=option]:has-text(\"{$ing->name}\")")
+        ->fill('[aria-label="Line 1 qty"]', '3')->fill('[aria-label="Line 1 price per unit"]', '5000')
+        ->click('button:has-text("Save draft")')->assertNoJavaScriptErrors();
+
+    expect($gr->fresh()->lines()->count())->toBe(1);
+})->with([[744, 1133], [800, 1280], [1024, 768]]);
+
+it('keeps the purchase unit arrow clear of the qty field on the desktop table', function () {
+    actingAsDemo('budi');
+    $gr = GoodsReceipt::create(['number' => 'GR-9002', 'supplier_id' => Supplier::firstOrFail()->id, 'received_on' => now()->toDateString(), 'user_id' => auth()->id()]);
+    $ing = Ingredient::whereHas('purchaseUnits', fn ($q) => $q, '>', 1)->first();
+    if (! $ing) {
+        $ing = Ingredient::firstOrFail();
+        $ing->purchaseUnits()->create(['name' => 'Extra long carton name', 'contains_qty' => 7]);
+    }
+
+    visit("/goods-receipts/{$gr->id}")->resize(1440, 960)
+        ->click('button:has-text("Add line")')
+        ->click('[aria-label="Line 1 ingredient"]')->click("[role=option]:has-text(\"{$ing->name}\")")
+        ->assertScript('(() => { const t = document.querySelector("[aria-label=\"Line 1 purchase unit\"]").getBoundingClientRect(), q = document.querySelector("[aria-label=\"Line 1 qty\"]").getBoundingClientRect(); return t.right <= q.left; })()');
+});
+
+it('counts stock on cards on a tablet', function (int $width, int $height) {
+    actingAsDemo('budi');
+    visit('/stock-opname')->resize($width, $height)->click('button:has-text("Start count")')
+        ->assertScript(NO_OVERFLOW)
+        ->assertScript(sprintf(MIN_40, 'main input, main [role=tab]', 'main input, main [role=tab]'));
+    $name = Ingredient::where('is_active', true)->orderBy('name')->firstOrFail()->name;
+    visit('/stock-opname/'.Opname::firstOrFail()->id)->resize($width, $height)
+        ->fill("internal:label=\"Counted {$name}\"i", '0')
+        ->fill("internal:label=\"Note for {$name}\"i", 'spilled')
+        ->assertSeeIn('ul[aria-label="Count lines"] li:first-child', 'Difference −')
+        ->click('button:has-text("Save draft")')->assertNoJavaScriptErrors();
+
+    expect(Opname::firstOrFail()->lines()->where('note', 'spilled')->count())->toBe(1);
+})->with([[744, 1133], [800, 1280], [1024, 768]]);
