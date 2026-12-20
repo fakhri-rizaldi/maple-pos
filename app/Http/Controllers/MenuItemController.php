@@ -52,8 +52,9 @@ class MenuItemController extends Controller
             // The server clock decides what "Today" means in the Updated column, not the device's.
             'now' => now()->toIso8601String(),
             'bundles' => $canBundles ? Bundles::listing() : null,
+            'discounts' => $canItems ? MenuDiscountController::listing() : null,
             // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
-            'catalog' => $canBundles ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => $m->recipeLines->isEmpty() ? null : $m->portionCost()]) : [],
+            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => $m->recipeLines->isEmpty() ? null : $m->portionCost()]) : [],
             'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced, $ratings, $comments) {
                 $cost = $m->portionCost();
 

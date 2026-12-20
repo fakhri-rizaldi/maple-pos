@@ -40,8 +40,11 @@ export function figures(b: Parts, price: number, catalog: CatalogItem[]) {
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const date = (iso: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
 
+/** The schedule columns a bundle and a menu discount share. */
+export type Scheduled = Pick<Bundle, 'days' | 'starts_at' | 'ends_at' | 'starts_on' | 'ends_on' | 'is_active'>;
+
 /** "Always", "Sat–Sun", "Daily 14:00–17:00", "24–26 Dec". */
-function when(b: Bundle) {
+export function when(b: Scheduled) {
     const { starts_on: from, ends_on: to } = b;
     const dates = from && to ? (from === to ? date(from) : `${from.slice(0, 7) === to.slice(0, 7) ? date(from, { day: 'numeric' }) : date(from)}–${date(to)}`) : from ? `From ${date(from)}` : to ? `Until ${date(to)}` : '';
     const days = [...b.days].sort();
@@ -51,7 +54,7 @@ function when(b: Bundle) {
     return [dates, week || (hours && !dates ? 'Daily' : ''), hours].filter(Boolean).join(' ') || 'Always';
 }
 
-function status(b: Bundle, today: string): [string, 'success' | 'info' | 'danger' | 'neutral'] {
+export function status(b: Scheduled & { sold_out?: boolean }, today: string): [string, 'success' | 'info' | 'danger' | 'neutral'] {
     if (!b.is_active) return ['Inactive', 'neutral'];
     if (b.ends_on && b.ends_on < today) return ['Ended', 'neutral'];
     if (b.starts_on && b.starts_on > today) return ['Scheduled', 'info'];

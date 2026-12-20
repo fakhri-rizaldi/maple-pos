@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\BundleController;
+use App\Http\Controllers\MenuDiscountController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FavouriteController;
@@ -159,6 +160,9 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index'); // items or bundles: the controller checks either permission
     Route::middleware('can:master.menu')->group(function () {
         Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
+        Route::post('menu-discounts', [MenuDiscountController::class, 'store'])->name('menu-discounts.store');
+        Route::put('menu-discounts/{menuDiscount}', [MenuDiscountController::class, 'update'])->name('menu-discounts.update');
+        Route::delete('menu-discounts/{menuDiscount}', [MenuDiscountController::class, 'destroy'])->name('menu-discounts.destroy');
         // Multipart forms reach this as POST with _method=put.
         Route::put('menu/{menuItem}', [MenuItemController::class, 'update'])->name('menu.update');
         Route::delete('menu/{menuItem}', [MenuItemController::class, 'destroy'])->name('menu.destroy');
