@@ -5,7 +5,7 @@ import type { BundleTag } from '@/lib/bundles';
 import { cn } from '@/lib/utils';
 import { timeOf } from '@/types/pos';
 
-type Line = BundleTag & { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null; takeaway: boolean };
+type Line = BundleTag & { name: string; qty: number; unit_price: number; discount_amount: number; options: { choice: string }[]; note: string | null; takeaway: boolean };
 export type MyOrder = { id: number; number: string; status: string; created_at: string; lines: Line[]; total: number };
 
 const LABEL: Record<string, [string, 'neutral' | 'warning' | 'success' | 'info']> = {
@@ -29,7 +29,7 @@ export function MyOrders({ orders }: { orders: MyOrder[] }) {
                         <span>{timeOf(o.created_at)} · Order {o.number}</span>
                         <Badge tone={LABEL[o.status]?.[1] ?? 'neutral'}>{LABEL[o.status]?.[0] ?? o.status}</Badge>
                     </div>
-                    {lineRows(o.lines, (l) => l.qty * l.unit_price).map((r) => (
+                    {lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).map((r) => (
                         <div key={r.key} className={cn('flex justify-between gap-3 text-body', r.child && 'pl-5 text-subtle-foreground')}>
                             <p className="min-w-0">
                                 {r.qty} × {r.name}

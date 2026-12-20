@@ -9,7 +9,7 @@ import { lineRows } from '@/lib/bundles';
 import type { BundleTag } from '@/lib/bundles';
 import { cn } from '@/lib/utils';
 
-type Line = BundleTag & { name: string; qty: number; unit_price: number; options: { choice: string }[]; note: string | null };
+type Line = BundleTag & { name: string; qty: number; unit_price: number; discount_amount: number; options: { choice: string }[]; note: string | null };
 type Order = { id: number; number: string; status: string; reject_reason: string | null; feedback_url: string | null; lines: Line[] };
 
 const STEPS = [
@@ -76,7 +76,7 @@ export default function Status({ order, my_orders }: { order: Order; my_orders: 
                 )}
 
                 <div className="flex flex-col gap-2 rounded-xl bg-card p-4 shadow-e1">
-                    {lineRows(order.lines, (l) => l.qty * l.unit_price).map((r) => (
+                    {lineRows(order.lines, (l) => l.qty * l.unit_price - l.discount_amount).map((r) => (
                         <div key={r.key} className={cn('flex justify-between gap-3 text-body', r.child && 'pl-5 text-subtle-foreground')}>
                             <div className="min-w-0">
                                 <p>{r.qty} × {r.name}</p>

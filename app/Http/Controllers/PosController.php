@@ -70,7 +70,7 @@ class PosController extends Controller
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
-                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->orderBy('id')->with('bill.diningTable', 'lines')])->get()
+                ->with(['diningTable', 'payments', 'orders' => fn ($q) => $payable($q)->orderBy('id')->with('bill.diningTable', 'lines.menuDiscount')])->get()
                 ->map(fn (Bill $b) => [
                     'id' => $b->id,
                     'type' => $b->type,
@@ -97,7 +97,7 @@ class PosController extends Controller
                     'total' => $p->total,
                     'status' => $p->bill->orders->first()->status,
                 ]),
-            'ready' => fn () => Order::where('status', 'ready')->oldest('ready_at')->with('bill.diningTable', 'lines')->get()->map($this->card(...)),
+            'ready' => fn () => Order::where('status', 'ready')->oldest('ready_at')->with('bill.diningTable', 'lines.menuDiscount')->get()->map($this->card(...)),
         ]);
     }
 
@@ -113,8 +113,8 @@ class PosController extends Controller
             'ordered_by' => $o->ordered_by ?? $o->bill->guest_name, // orders from before ordered_by existed
             'pickup_number' => $o->bill->pickup_number,
             'created_at' => $o->created_at->toIso8601String(),
-            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'), 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
-            'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price),
+            'lines' => $lines->map(fn (OrderLine $l) => [...$l->only('id', 'menu_item_id', 'payment_id', 'name', 'qty', 'unit_price', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units', 'discount_type', 'discount_value', 'discount_amount'), 'promo' => $l->menuDiscount?->name, 'options' => array_column($l->options, 'choice'), 'paid' => $l->payment_id !== null]),
+            'total' => $lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price - $l->discount_amount),
         ];
     }
 }

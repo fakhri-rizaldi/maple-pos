@@ -1,6 +1,6 @@
 import type { BundleTag } from '@/lib/bundles';
 
-export type OrderCardLine = BundleTag & { id: number; menu_item_id: number; payment_id: number | null; name: string; qty: number; unit_price: number; note: string | null; options: string[]; paid?: boolean; takeaway?: boolean };
+export type OrderCardLine = BundleTag & { id: number; menu_item_id: number; payment_id: number | null; name: string; qty: number; unit_price: number; discount_type: 'percent' | 'amount' | null; discount_value: number; discount_amount: number; promo: string | null; note: string | null; options: string[]; paid?: boolean; takeaway?: boolean };
 
 export type OrderCard = {
     id: number;
