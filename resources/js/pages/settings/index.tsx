@@ -187,7 +187,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
     return (
         <>
             <Head title="Settings" />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="-mb-px flex flex-col gap-[5px]">
                     <h1 className="text-h1 text-foreground">Settings</h1>
                     <p className="text-body text-muted-foreground">Outlet settings · changes apply to every device after saving</p>

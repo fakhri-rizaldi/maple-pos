@@ -104,7 +104,7 @@ export default function Ingredients({
     return (
         <>
             <Head title="Master Ingredients" />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="flex items-center gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <h1 className="text-h1 text-foreground">Master Ingredients</h1>

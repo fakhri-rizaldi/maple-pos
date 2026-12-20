@@ -99,7 +99,7 @@ export default function Suppliers({
     return (
         <>
             <Head title="Suppliers" />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="flex items-center gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <h1 className="text-h1 text-foreground">Suppliers</h1>
@@ -188,7 +188,7 @@ export default function Suppliers({
                                                             target="_blank"
                                                             rel="noreferrer"
                                                             aria-label={`WhatsApp ${s.name}`}
-                                                            className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30 [&_svg]:size-4"
+                                                            className="inline-flex size-6 shrink-0 max-xl:size-10 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30 [&_svg]:size-4"
                                                         >
                                                             <ChatIcon />
                                                         </a>

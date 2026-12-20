@@ -51,7 +51,7 @@ export default function Parameters({ sections, group, title, rows }: Props) {
     return (
         <>
             <Head title="Parameters" />
-            <div className="flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
+            <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="flex flex-col gap-1">
                     <h1 className="text-h1 text-foreground">Parameters</h1>
                     <p className="text-body text-muted-foreground">Lists used across Maple · add new values here instead of changing code</p>
