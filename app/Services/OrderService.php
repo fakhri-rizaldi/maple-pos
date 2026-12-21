@@ -53,8 +53,9 @@ class OrderService
             'lines' => ['required_without:bundles', 'array', 'max:50'],
             'lines.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
-            'lines.*.choice_ids' => ['array'],
-            'lines.*.choice_ids.*' => ['integer', 'distinct'],
+            // Per line: Laravel's `distinct` on lines.*.choice_ids.* compares across ALL lines, so two lines with the same option were refused.
+            'lines.*.choice_ids' => ['array', fn (string $a, mixed $v, \Closure $fail) => ! is_array($v) || count($v) === count(array_unique($v)) || $fail('An option was picked twice for one item.')],
+            'lines.*.choice_ids.*' => ['integer'],
             'lines.*.note' => ['nullable', 'string', 'max:200'],
             'lines.*.takeaway' => ['nullable', 'boolean'],
             'bundles' => ['required_without:lines', 'array', 'max:20'],
