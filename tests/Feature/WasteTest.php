@@ -191,4 +191,9 @@ describe('waste a dish', function () {
         $this->bun->forceFill(['shared_batch_qty' => 5])->save();
         $this->get('/kitchen')->assertInertia(fn (Assert $p) => $p->where('waste.dishes.0.name', 'Cheese Burger')->has('waste.dishes.0.lines', 1)->where('waste.dishes.0.lines.0.base_qty', 150));
     });
+
+    it('drops inactive ingredients from dish rows', function () {
+        $this->bun->update(['is_active' => false]);
+        $this->get('/kitchen')->assertInertia(fn (Assert $p) => $p->where('waste.dishes.0.name', 'Cheese Burger')->has('waste.dishes.0.lines', 1)->where('waste.dishes.0.lines.0.ingredient_id', $this->beef->id));
+    });
 });

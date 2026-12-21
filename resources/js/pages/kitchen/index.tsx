@@ -107,7 +107,7 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste, s
                     </div>
                     <Tabs label="Order type" value={filter} onValueChange={setFilter}
                         items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />
-                    <div className="ml-auto flex items-center gap-4">
+                    <div className="ml-auto flex items-center gap-4 max-lg:max-w-full max-lg:min-w-0 max-lg:flex-wrap">
                         <div className="text-right">
                             <p className="text-h3">{date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}</p>
                             <p className="text-caption text-muted-foreground">{`${date.toLocaleDateString('en-US', { weekday: 'long', timeZone: zone })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone })}`}</p>
@@ -151,7 +151,7 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste, s
                     {COLUMNS.map(([status, title, tone]) => {
                         const list = shown.filter((o) => o.status === status);
                         return (
-                            <section key={status} className={`flex min-h-0 flex-col gap-3 rounded-[20px] bg-secondary p-3 landscape:overflow-y-auto portrait:max-[1023px]:grid portrait:max-[1023px]:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] portrait:max-[1023px]:content-start ${status === tab ? '' : 'portrait:max-[1023px]:hidden'}`} aria-label={title}>
+                            <section key={status} className={`flex min-h-0 flex-col gap-3 rounded-[20px] bg-secondary p-3 landscape:overflow-y-auto portrait:max-[1023px]:grid portrait:max-[1023px]:grid-cols-[repeat(auto-fill,minmax(min(340px,100%),1fr))] portrait:max-[1023px]:content-start ${status === tab ? '' : 'portrait:max-[1023px]:hidden'}`} aria-label={title}>
                                 <h2 className="flex items-center gap-2 px-1 pt-1 text-h4 portrait:max-[1023px]:hidden">{title} <Badge tone={tone} appearance="solid" size="md" className="ml-auto">{list.length}</Badge></h2>
                                 {list.length === 0 && <EmptyState title="Nothing here" description="Orders appear as they move through the kitchen." />}
                                 {list.map((o) => (

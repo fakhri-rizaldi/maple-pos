@@ -24,14 +24,14 @@ class WasteController extends Controller
     public static function dialogProps(): array
     {
         return [
-            'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id']),
+            'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id', 'shared_batch_qty'])->map(fn (Ingredient $i) => ['id' => $i->id, 'name' => $i->name, 'base_unit_id' => $i->base_unit_id, 'shared' => $i->shared_batch_qty !== null])->all(),
             'units' => Unit::where('is_active', true)->orderBy('factor')->get(['id', 'symbol', 'type', 'factor']),
             'reasons' => ParameterValue::options('waste_reason'),
             // Per-portion base quantities; shared-by-cycle ingredients are never part of a dish's waste.
             'dishes' => MenuItem::whereNull('archived_at')->orderBy('name')->with('recipeLines.ingredient')->get()->map(fn (MenuItem $m) => [
                 'id' => $m->id,
                 'name' => $m->name,
-                'lines' => $m->recipeLines->filter(fn ($l) => $l->ingredient->shared_batch_qty === null)->values()
+                'lines' => $m->recipeLines->filter(fn ($l) => $l->ingredient->shared_batch_qty === null && $l->ingredient->is_active)->values()
                     ->map(fn ($l) => ['ingredient_id' => $l->ingredient_id, 'base_qty' => (float) $l->base_qty])->all(),
             ])->all(),
         ];
@@ -91,6 +91,9 @@ class WasteController extends Controller
             'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:1000000'],
             'reason' => ['required', 'string', ParameterValue::rule('waste_reason')],
             'note' => ['nullable', 'string', 'max:200'],
+        ], [
+            'lines.*.ingredient_id' => 'Row :position: pick an active ingredient, once only.',
+            'lines.*.qty' => 'Row :position: enter a quantity above 0.',
         ]);
 
         $menu = MenuItem::findOrFail($data['menu_item_id']);

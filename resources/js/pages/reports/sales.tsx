@@ -56,9 +56,9 @@ function Trend({ pct }: { pct: number | null }) {
     );
 }
 
-function Kpi({ label, value, pct, helper }: { label: string; value: string; pct?: number | null; helper: string }) {
+function Kpi({ label, value, pct, helper, title }: { label: string; value: string; pct?: number | null; helper: string; title?: string }) {
     return (
-        <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-[18px] bg-card p-4 shadow-e1">
+        <div title={title} className="flex min-w-0 flex-1 flex-col gap-1 rounded-[18px] bg-card p-4 shadow-e1">
             <span className="text-body-sm text-subtle-foreground">{label}</span>
             <span className="text-h2 font-bold text-foreground">{value}</span>
             {pct !== undefined && <Trend pct={pct} />}
@@ -355,7 +355,7 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                     <Kpi label="Gross sales" value={jt(kpis.gross.value)} pct={kpis.gross.change_pct} helper="Before discounts and refunds" />
                     <Kpi label="Net sales" value={jt(kpis.net.value)} pct={kpis.net.change_pct} helper="After discounts and refunds" />
                     <Kpi label="Orders" value={kpis.orders.value.toLocaleString('id-ID')} pct={kpis.orders.change_pct} helper={`Dine in ${kpis.dine_in} · Takeaway ${kpis.takeaway}`} />
-                    <Kpi label="Portions sold" value={kpis.portions.value.toLocaleString('id-ID')} pct={kpis.portions.change_pct} helper="Paid portions · overhead uses kitchen-accepted portions (30 days)" />
+                    <Kpi label="Portions sold" value={kpis.portions.value.toLocaleString('id-ID')} pct={kpis.portions.change_pct} helper="Paid portions" title="Overhead uses kitchen-accepted portions (last 30 days)" />
                     <Kpi label="Average order" value={formatRupiah(kpis.average.value)} pct={kpis.average.change_pct} helper="Net sales ÷ orders" />
                     <Kpi label="Refunds" value={formatRupiah(kpis.refunds.value)} helper={`${kpis.refunds.count} refunded ${kpis.refunds.count === 1 ? 'payment' : 'payments'}`} />
                 </div>

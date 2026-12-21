@@ -53,4 +53,4 @@ it('has no close X on the start-shift dialog, only Cancel, Esc and the form', fu
 
     visit('/pos')->resize($width, $height)->assertSee('Opening cash')
         ->click('[role=dialog] button:has-text("Cancel")')->assertDontSee('Opening cash')->assertNoJavaScriptErrors();
-})->with([[375, 812], [800, 1280], [1440, 900]]);
+})->with([[375, 812], [800, 1280], [1024, 768], [1440, 900]]);

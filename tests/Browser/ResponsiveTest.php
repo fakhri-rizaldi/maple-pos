@@ -142,4 +142,4 @@ it('wraps the Sales report KPI cards cleanly at every width', function (int $wid
     visit('/reports/sales')->resize($width, $height)->assertSee('Portions sold')->assertScript(NO_SIDEWAYS_SCROLL)
         ->assertScript("$cards.length === 6 && $cards.every(c => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && c.scrollWidth <= c.clientWidth && [...c.children].every(k => k.scrollWidth <= k.clientWidth + 1); })")
         ->screenshot(false, "sales-kpis-$width")->assertNoJavaScriptErrors();
-})->with([[375, 812], [744, 1133], [1024, 768], [1440, 900]]);
+})->with([[375, 812], [744, 1133], [1024, 768], [1280, 800], [1440, 900]]);

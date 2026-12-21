@@ -9,7 +9,7 @@ beforeEach(function () {
     alwaysOpen();
 });
 
-// (The Kitchen page itself is 8px too wide at 375, with or without the dialog; only the dialog is checked here.) Everything in the dialog is wholly inside the viewport, nothing scrolls sideways, and below 1280 every control (the portion stepper aside) is 40px tall.
+// Everything in the dialog is wholly inside the viewport, nothing scrolls sideways, and below 1280 every control (the portion stepper aside) is 40px tall.
 const WASTE_FITS = '(() => { const d = document.querySelector("[role=dialog]"); return d.scrollWidth <= d.clientWidth && [...d.querySelectorAll("input, button, [role=combobox]")].filter((e) => e.getClientRects().length).every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }); })()';
 const WASTE_TOUCH = '[...document.querySelectorAll("[role=dialog] input, [role=dialog] button, [role=dialog] [role=combobox], [role=dialog] [role=radio]")].filter((e) => e.getClientRects().length && !e.closest("[aria-label^=Quantity]")).every((e) => e.getBoundingClientRect().height >= 39.5)';
 
@@ -26,6 +26,7 @@ it('wastes a dish from the dialog on a phone, tablet and desktop', function (str
         ->click('button:has-text("+ Add ingredient")')
         ->assertScript('document.querySelector("[role=dialog] output").textContent === "2"')
         ->assertScript(WASTE_FITS)
+        ->assertScript('document.documentElement.scrollWidth <= innerWidth')
         ->assertScript($width < 1280 ? WASTE_TOUCH : 'true')
         ->click('[aria-label="Remove row '.($lines + 1).'"]')
         ->assertScript("$qty.length === $lines")
@@ -39,6 +40,9 @@ it('wastes a dish from the dialog on a phone, tablet and desktop', function (str
     'kitchen phone' => ['/kitchen', 375, 812],
     'kitchen tablet' => ['/kitchen', 800, 1280],
     'history tablet' => ['/stock-history', 800, 1280],
+    'kitchen tablet portrait' => ['/kitchen', 744, 1133],
+    'kitchen tablet landscape' => ['/kitchen', 1024, 768],
+    'history phone' => ['/stock-history', 375, 812],
     'kitchen desktop' => ['/kitchen', 1440, 900],
     'history desktop' => ['/stock-history', 1440, 900],
 ]);

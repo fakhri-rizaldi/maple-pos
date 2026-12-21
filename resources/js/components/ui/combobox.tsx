@@ -93,7 +93,7 @@ function Combobox({
   const width = Math.max(rect?.width ?? 0, 192)
   const left = rect ? Math.max(8, Math.min(rect.left, window.innerWidth - 8 - width)) : 0
   const below = rect ? window.innerHeight - rect.bottom : 0
-  const up = !!rect && below < 320 && rect.top > below
+  const up = !contained && !!rect && below < 320 && rect.top > below
   const place = contained ? (up ? { position: "absolute" as const, bottom: "100%", marginBottom: 4, left: 0 } : { position: "absolute" as const, top: "100%", marginTop: 4, left: 0 }) : rect ? (up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }) : {}
   const listMax = Math.max(80, Math.min(240, (up ? rect!.top : below) - 4 - 56))
 
