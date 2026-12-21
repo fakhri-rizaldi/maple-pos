@@ -346,15 +346,16 @@ it('keeps the order-time promo when the line is left out of the payment, even af
         ->and(Payment::sole()->subtotal)->toBe(24000 - 4800);
 });
 
-it('lets a cashier without pos.discount pay a promo line unchanged or omitted, and forbids any change', function () {
+const PROMO_LOCKED = "Promo discounts can't be changed. Edit the promo in Menu → Discounts.";
+
+it('lets a cashier without pos.discount pay a promo line unchanged or omitted, and forbids any other discount', function () {
     $w = waiter();
     $order = promoBill();
     $id = $order->lines[0]->id;
     $send = fn (array $d, array $over = []) => payPost($order, ['line_discounts' => $d] + $over, $w);
 
-    $send([['line_id' => $id, 'type' => 'percent', 'value' => 30]])->assertForbidden();
-    $send([['line_id' => $id, 'type' => null, 'value' => 0]])->assertForbidden();
-    $send([['line_id' => $id, 'type' => 'amount', 'value' => 1000]])->assertForbidden();
+    $send([['line_id' => $id, 'type' => 'percent', 'value' => 30]])->assertStatus(422)->assertJsonValidationErrors(['line_discounts' => PROMO_LOCKED]);
+    $send([['line_id' => $id, 'type' => null, 'value' => 0]])->assertStatus(422);
     $send([], ['bill_discount' => ['type' => 'percent', 'value' => 5]])->assertForbidden();
     expect(Payment::count())->toBe(0)->and($order->lines[0]->fresh())->discount_amount->toBe(4800)->menu_discount_id->not->toBeNull();
 
@@ -366,16 +367,26 @@ it('lets a cashier without pos.discount pay a promo line unchanged or omitted, a
     expect(Payment::latest('id')->first()->subtotal)->toBe(19200);
 });
 
-it('turns a promo line into a manual discount when a cashier with pos.discount changes or clears it', function () {
+it('locks a promo line for every role: Owner and Kasir cannot change or clear it', function (string $role) {
+    $user = User::factory()->create()->assignRole($role);
     $order = promoBill();
     $id = $order->lines[0]->id;
-    payPost($order, ['line_discounts' => [['line_id' => $id, 'type' => 'amount', 'value' => 1000]]])->assertRedirect();
-    expect($order->lines[0]->fresh()->only('discount_type', 'discount_amount', 'menu_discount_id'))->toBe(['discount_type' => 'amount', 'discount_amount' => 1000, 'menu_discount_id' => null]);
 
-    $o2 = promoBill();
-    payPost($o2, ['line_discounts' => [['line_id' => $o2->lines[0]->id, 'type' => null, 'value' => 0]]])->assertRedirect();
-    expect($o2->lines[0]->fresh()->only('discount_type', 'discount_amount', 'menu_discount_id'))->toBe(['discount_type' => null, 'discount_amount' => 0, 'menu_discount_id' => null])
-        ->and(Payment::latest('id')->first()->subtotal)->toBe(24000);
+    foreach ([['percent', 10], ['amount', 1000], [null, 0]] as [$type, $value]) {
+        payPost($order, ['line_discounts' => [['line_id' => $id, 'type' => $type, 'value' => $value]]], $user)->assertStatus(422)->assertJsonValidationErrors(['line_discounts' => PROMO_LOCKED]);
+    }
+    expect(Payment::count())->toBe(0)->and($order->lines[0]->fresh()->only('discount_type', 'discount_amount'))->toBe(['discount_type' => 'percent', 'discount_amount' => 4800])
+        ->and($order->lines[0]->fresh()->menu_discount_id)->not->toBeNull();
+
+    payPost($order, ['line_discounts' => [['line_id' => $id, 'type' => 'percent', 'value' => 20]]], $user)->assertRedirect();
+    expect(Payment::sole()->subtotal)->toBe(19200);
+})->with(['Owner', 'Kasir']);
+
+it('still lets a pos.discount user give a manual discount on a non-promo line', function () {
+    $order = designOrder();
+    $id = $order->lines[0]->id;
+    payPost($order, ['line_discounts' => [['line_id' => $id, 'type' => 'amount', 'value' => 1000]]])->assertRedirect();
+    expect($order->lines[0]->fresh()->only('discount_type', 'discount_amount'))->toBe(['discount_type' => 'amount', 'discount_amount' => 1000]);
 });
 
 it('pays a promo line by units at its stored shares, adding up to the original', function () {
@@ -409,7 +420,7 @@ it('rejects a changed discount on a split bill but pays the stored promo', funct
     $order = promoBill();
     $line = $order->lines[0];
     payPost($order, ['line_ids' => [$line->id], 'line_discounts' => [['line_id' => $line->id, 'type' => 'percent', 'value' => 10]], 'split' => ['guest' => 1, 'parts' => 2, 'units' => [$line->id => 1]]])
-        ->assertStatus(422)->assertJsonValidationErrors('discount');
+        ->assertStatus(422)->assertJsonValidationErrors('line_discounts');
     expect(OrderLine::where('order_id', $order->id)->count())->toBe(1);
 });
 

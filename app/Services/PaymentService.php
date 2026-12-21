@@ -64,6 +64,10 @@ class PaymentService
 
                 return $d !== null && [$l->discount_type, (int) $l->discount_value] !== [$d['value'] !== 0 ? $d['type'] : null, $d['value']];
             })->modelKeys();
+            // A menu promo is fixed at order time, for every role: fix a wrong one in Menu → Discounts.
+            if ($paying->whereIn('id', $changed)->whereNotNull('menu_discount_id')->isNotEmpty()) {
+                throw ValidationException::withMessages(['line_discounts' => "Promo discounts can't be changed. Edit the promo in Menu → Discounts."]);
+            }
             $discounted = ($billDiscount['value'] ?? 0) !== 0 || $changed !== [];
             if ($discounted && ! $by->can('pos.discount')) {
                 throw new AuthorizationException('You cannot give discounts');
