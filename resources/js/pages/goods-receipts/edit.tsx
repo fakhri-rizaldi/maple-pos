@@ -9,6 +9,7 @@ import { IconButton } from "@/components/maple/icon-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import {
     Select,
     SelectContent,
@@ -342,22 +343,18 @@ export default function GoodsReceiptEdit({
                                 const err = (f: string) => (form.errors as Record<string, string>)[`lines.${n}.${f}`];
                                 return (
                                     <li key={n} className="flex flex-col gap-3 rounded-md border border-border p-3">
-                                        <Select
+                                        <Combobox
                                             value={l.ingredient_id}
+                                            placeholder="Pick ingredient"
+                                            searchPlaceholder="Search ingredients"
+                                            emptyText="No ingredient found"
+                                            options={ingredients.map((i) => ({ value: String(i.id), label: i.name }))}
+                                            aria-label={`Line ${n + 1} ingredient`} aria-invalid={err("ingredient_id") ? true : undefined}
                                             onValueChange={(v) => {
                                                 const pu = ingredients.find((i) => String(i.id) === v)?.purchase_units[0];
                                                 setLine(n, { ingredient_id: v, purchase_unit_id: pu ? String(pu.id) : "" });
                                             }}
-                                        >
-                                            <SelectTrigger aria-label={`Line ${n + 1} ingredient`} aria-invalid={err("ingredient_id") ? true : undefined}>
-                                                <SelectValue placeholder="Pick ingredient" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {ingredients.map((i) => (
-                                                    <SelectItem key={i.id} value={String(i.id)}>{i.name}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        />
                                         {err("ingredient_id") && <span className="text-caption text-destructive">{err("ingredient_id")}</span>}
                                         {up && p.last_price && (
                                             <span className="flex items-center gap-1 text-caption text-warning">
@@ -458,23 +455,19 @@ export default function GoodsReceiptEdit({
                                                     </div>
                                                 ) : (
                                                     <div className="pr-3">
-                                                        <Select
+                                                        <Combobox
                                                             value={l.ingredient_id}
                                                             disabled={!draft}
+                                                            placeholder="Pick ingredient"
+                                                            searchPlaceholder="Search ingredients"
+                                                            emptyText="No ingredient found"
+                                                            options={ingredients.map((i) => ({ value: String(i.id), label: i.name }))}
+                                                            aria-label={`Line ${n + 1} ingredient`} aria-invalid={err("ingredient_id") ? true : undefined}
                                                             onValueChange={(v) => {
                                                                 const pu = ingredients.find((i) => String(i.id) === v)?.purchase_units[0];
                                                                 setLine(n, { ingredient_id: v, purchase_unit_id: pu ? String(pu.id) : "" });
                                                             }}
-                                                        >
-                                                            <SelectTrigger aria-label={`Line ${n + 1} ingredient`} aria-invalid={err("ingredient_id") ? true : undefined}>
-                                                                <SelectValue placeholder="Pick ingredient" />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                {ingredients.map((i) => (
-                                                                    <SelectItem key={i.id} value={String(i.id)}>{i.name}</SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
+                                                        />
                                                     </div>
                                                 )}
                                             </TableCell>

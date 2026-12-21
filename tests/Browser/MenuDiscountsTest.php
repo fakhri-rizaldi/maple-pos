@@ -49,3 +49,14 @@ it('edits and saves a promo whose item was archived later, and confirms before d
 
     expect($d->fresh()->items->pluck('name')->all())->toBe(['French Fries'])->and(MenuDiscount::count())->toBe(1);
 });
+
+it('opens the discount sheet by tapping a row or pressing Enter on it', function () {
+    MenuDiscount::create(['name' => 'Juice day', 'type' => 'percent', 'value' => 10, 'days' => [1, 2, 3, 4, 5, 6, 7]])
+        ->items()->attach(MenuItem::firstWhere('name', 'Iced Orange')->id);
+
+    visit('/menu')->resize(1440, 960)->click('role=tab[name=/Discounts/]')
+        ->click('tr:has-text("Juice day") td:first-child')->assertSee('Delete discount')->assertValue('internal:label="Name"s', 'Juice day')
+        ->keys('[role=dialog]', 'Escape')->assertDontSee('Delete discount')
+        ->keys('tbody tr[tabindex="0"]:first-child', 'Enter')->wait(0.5)->assertSee('Delete discount')
+        ->assertNoJavaScriptErrors();
+});

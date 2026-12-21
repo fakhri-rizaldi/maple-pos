@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Combobox } from '@/components/ui/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pagination } from '@/components/ui/pagination';
 import { Switch } from '@/components/ui/switch';
@@ -627,24 +628,19 @@ function LineRows({
                                     </div>
                                 </>
                             ) : (
-                                <Select
+                                <Combobox
+                                    aria-label="Ingredient"
+                                    className="rounded-sm h-8"
+                                    placeholder="Pick ingredient"
+                                    searchPlaceholder="Search ingredients"
+                                    emptyText="No ingredient found"
                                     value=""
+                                    options={catalog.ingredients.map((i) => ({ value: String(i.id), label: i.name }))}
                                     onValueChange={(v) => {
                                         const next = catalog.ingredients.find((i) => i.id === Number(v))!;
                                         set(n, { ingredient_id: next.id, unit_id: next.base_unit_id });
                                     }}
-                                >
-                                    <SelectTrigger aria-label="Ingredient" className="rounded-sm data-[size=default]:h-8">
-                                        <SelectValue placeholder="Pick ingredient" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {catalog.ingredients.map((i) => (
-                                            <SelectItem key={i.id} value={String(i.id)}>
-                                                {i.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                />
                             )}
                             {e('ingredient_id') && <span className="text-caption text-destructive">{e('ingredient_id')}</span>}
                             {e('qty') && <span className="block text-caption text-destructive">{e('qty')}</span>}

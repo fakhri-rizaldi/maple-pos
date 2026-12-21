@@ -74,7 +74,7 @@ export function DiscountList({ now, discounts, catalog, categories, views }: { n
                                     {shown.map((d) => {
                                         const [label, tone] = status(d, today);
                                         return (
-                                            <TableRow key={d.id} className={cn('h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', editing === d && 'bg-secondary')}>
+                                            <TableRow key={d.id} onOpen={() => setEditing(d)} className={cn('h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', editing === d && 'bg-secondary')}>
                                                 <TableCell className={cell}>
                                                     <div className="flex min-w-0 flex-col gap-0.5 pr-3">
                                                         <div className="truncate text-body-strong max-sm:whitespace-normal">{d.name}</div>
