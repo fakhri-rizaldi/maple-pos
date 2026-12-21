@@ -26,7 +26,9 @@ export function SlideFace({ slide, preview = false, compact = false, onGo }: { s
 
     return (
         <div className={cn('relative flex flex-col items-start justify-start overflow-hidden bg-[#FCEFE3] bg-[image:linear-gradient(101deg,#FCEFE2_0%,#FBF1E6_45%,#F7E5D3_100%)] text-neutral-950', compact ? 'h-[148px] gap-2 pt-4 pl-4 md:h-[200px] md:gap-3 md:pt-8 md:pl-8' : 'h-[253px] gap-3 pt-10 pl-8')}>
-            {slide.image_url && <img src={slide.image_url} alt="" className="absolute inset-0 hidden size-full object-cover object-right md:block" />}
+            {slide.image_url && <img src={slide.image_url} alt="" className={cn('absolute inset-0 size-full object-cover object-right', !compact && 'hidden md:block')} />}
+            {/* Guest QR menu on a phone: the picture shows too, faded under the words so the title stays readable. */}
+            {compact && slide.image_url && <div className="absolute inset-y-0 left-0 w-4/5 md:hidden" style={{ backgroundImage: 'linear-gradient(to right, #FCEFE3 0, #FCEFE3 45%, rgb(252 239 227 / .7) 70%, rgb(252 239 227 / 0) 100%)' }} />}
             {/* Solid under the words (a 400px title plus the padding), then fading out: any photo keeps a calm left side. */}
             {!slide.builtin && <div className="absolute inset-y-0 left-0 hidden w-[600px] md:block" style={{ backgroundImage: 'linear-gradient(to right, #FCEFE3 0, #FCEFE3 440px, rgb(252 239 227 / .75) 500px, rgb(252 239 227 / 0) 600px)' }} />}
             <h2 className={cn('relative line-clamp-2 max-w-[400px] pr-8 break-words md:pr-0', compact ? 'text-h3' : 'text-display max-md:text-[32px]/[38px]')}>

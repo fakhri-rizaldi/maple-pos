@@ -69,6 +69,8 @@ it('opens the category the button points to inside the guest menu, compact and w
     $page->assertScript('document.querySelector("[data-slot=banner]").getBoundingClientRect().bottom <= document.querySelector("[role=tablist]").getBoundingClientRect().top');
     $page->assertScript('document.querySelector("[data-slot=banner]").getBoundingClientRect().height <= 210');
     $page->assertScript('document.documentElement.scrollWidth <= window.innerWidth');
+    // The slide picture shows on phones too (the dashboard used to hide it below md).
+    $page->assertScript('(() => { const i = document.querySelector("[data-slot=banner] img"); return !!i && getComputedStyle(i).display !== "none" && i.getBoundingClientRect().width > 0; })()');
     $w < 1280 && $page->assertScript('document.querySelector("[data-slot=banner] button").getBoundingClientRect().height >= 40');
     $page->click('button:has-text("Order drinks")')
         ->assertScript('document.querySelector("[role=tab][aria-selected=true]")?.textContent.trim() === "Drinks"')
