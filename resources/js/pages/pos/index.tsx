@@ -105,7 +105,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
         if (billId === null || bill) return;
         loadBill(null);
         // Paid here: a takeaway's response flashes its pickup, a split keeps its dialog; anything else was another device.
-        if (!page.flash?.paid_takeaway && splitting?.id !== billId) toast('This bill was closed on another device.');
+        if (!page.flash?.paid_takeaway && !page.flash?.toast && splitting?.id !== billId) toast('This bill was closed on another device.'); // a toast of our own (e.g. the last line removed) explains it already
     }, [billId, bill]); // eslint-disable-line react-hooks/exhaustive-deps
     const receives = (event: string) => !!page.props.notifications?.receives.includes(event);
     // A popup's "View" link (/pos?panel=incoming) opens that panel, from this page or another.

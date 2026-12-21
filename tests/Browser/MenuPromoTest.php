@@ -186,14 +186,16 @@ it('sizes the Rp / % toggle for touch below 1280 only', function (int $width, bo
     promoPay($width)->assertScript('(() => { const h = document.querySelector("[aria-label=\"Discount type\"]").getBoundingClientRect().height; return '.($touch ? 'h >= 39.5' : 'h < 32').'; })()')->assertNoJavaScriptErrors();
 })->with([[800, true], [1024, true], [1440, false]]);
 
-it('turns a cleared promo field into no discount', function () {
+it('locks the promo discount cell for everyone at tablet and desktop widths', function (int $width, int $height) {
     payOrder(promoted('Iced Tea', 12_000, 'percent', 20));
 
-    promoPay()->fill(PROMO_LINE, '')->assertDontSee('Promo · Happy hour')->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
+    promoPay($width)->resize($width, $height)->assertDisabled(PROMO_LINE)->assertSee('Promo · Happy hour')->assertValue(PROMO_LINE, '2.400')
+        ->click(PROMO_TYPE.':has-text("%")')->assertValue(PROMO_LINE, '20')->assertDisabled(PROMO_LINE)
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->click('Exact')->click('button:has-text("Pay Rp")')->assertMissing('button:has-text("Pay Rp")')->assertNoJavaScriptErrors();
 
-    $line = OrderLine::sole();
-    expect($line->discount_amount)->toBe(0)->and($line->menu_discount_id)->toBeNull();
-});
+    expect(OrderLine::sole()->only('discount_amount'))->toBe(['discount_amount' => 2_400])->and(OrderLine::sole()->menu_discount_id)->not->toBeNull();
+})->with([[800, 1280], [1440, 900]]);
 
 it('shows a cashier without the discount permission the promo as a locked row and lets them pay', function (int $width) {
     Role::findByName('Kasir')->revokePermissionTo('pos.discount');

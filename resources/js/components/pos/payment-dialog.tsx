@@ -130,7 +130,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                                     <p className="text-caption text-muted-foreground">{r.line.qty} × {formatRupiah(r.line.unit_price)}{r.line.bundle_name && ` · ${r.line.bundle_name}`}</p>
                                     {r.stored && <p className="text-caption text-success">Promo · {r.line.promo}</p>}
                                 </div>
-                                <Cell aria-label={`Discount for ${r.line.name}`} value={show(r.f, mode, r.amount, r.discount)} mode={mode} error={r.discount === null}
+                                <Cell aria-label={`Discount for ${r.line.name}`} value={show(r.f, mode, r.amount, r.discount)} mode={mode} error={r.discount === null} locked={!!r.line.promo}
                                     onChange={(v) => { touch(); setFields({ ...fields, [r.line.id]: v ? { type: mode, value: Number(v) } : null }); }} />
                                 <div className="flex w-[100px] flex-col items-end">
                                     <Money amount={r.amount - (r.discount ?? 0)} className="text-body-strong" />
@@ -218,7 +218,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
 }
 
 /** Discount field of the table: digits-only text; the Rp / % mode comes from the column header. */
-function Cell({ value, mode, onChange, error, 'aria-label': label }: { value: string; mode: Mode; onChange: (v: string) => void; error?: boolean; 'aria-label': string }) {
+function Cell({ value, mode, onChange, error, locked, 'aria-label': label }: { value: string; mode: Mode; onChange: (v: string) => void; error?: boolean; locked?: boolean; 'aria-label': string }) {
     const capId = useId();
     const modeId = useId();
     const fresh = useRef(false); // an iPad tap collapses the selection after focus: select again on the pointer-up that follows
@@ -227,8 +227,8 @@ function Cell({ value, mode, onChange, error, 'aria-label': label }: { value: st
     return (
         <div className="flex w-[160px] shrink-0 flex-col gap-0.5">
             <div data-invalid={error || undefined}
-                className={cn('flex h-9 max-xl:h-10 items-center rounded-sm bg-card px-3 focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive', value ? 'border-2 border-primary' : 'border border-input')}>
-                <input aria-label={label} inputMode="numeric" placeholder="0" value={shown} onFocus={(e) => { fresh.current = true; e.target.select(); }} onPointerUp={(e) => { if (fresh.current) { fresh.current = false; e.preventDefault(); e.currentTarget.select(); } }} aria-invalid={error || undefined} aria-describedby={tooBig || error ? `${modeId} ${capId}` : modeId}
+                className={cn('flex h-9 max-xl:h-10 items-center rounded-sm bg-card px-3 focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive', locked && 'opacity-60', value ? 'border-2 border-primary' : 'border border-input')}>
+                <input aria-label={label} readOnly={locked} disabled={locked} inputMode="numeric" placeholder="0" value={shown} onFocus={(e) => { fresh.current = true; e.target.select(); }} onPointerUp={(e) => { if (fresh.current) { fresh.current = false; e.preventDefault(); e.currentTarget.select(); } }} aria-invalid={error || undefined} aria-describedby={tooBig || error ? `${modeId} ${capId}` : modeId}
                     onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
                     className={cn('min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle-foreground', value && 'text-body-strong')} />
                 <span id={modeId} className="sr-only">{mode === 'amount' ? 'in Rp' : 'in %'}</span>
