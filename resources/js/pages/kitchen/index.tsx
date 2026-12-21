@@ -47,7 +47,7 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste, s
         preserveScroll: true, onStart: () => setSending(true), onFinish: () => { setSending(false); setReplacing(null); },
         onSuccess: (page) => {
             const r = page.flash.replacement as { id: number; name: string; minutes: number } | undefined;
-            r && toast.success(`${r.name} replaced`, { duration: r.minutes * 60000, action: { label: 'Undo', onClick: () => router.post(`/shared-replacements/${r.id}/undo`, {}, { preserveScroll: true }) } });
+            r && toast.success(`${r.name} replaced`, { duration: r.minutes * 60000, closeButton: true, action: { label: 'Undo', onClick: () => router.post(`/shared-replacements/${r.id}/undo`, {}, { preserveScroll: true }) } });
         },
     });
     const [busy, setBusy] = useState<number | null>(null);
