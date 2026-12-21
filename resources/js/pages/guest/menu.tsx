@@ -24,7 +24,7 @@ import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
-export default function Menu({ categories: items, bundles, closed, my_orders, banner, seated }: { seated: { name: string; phone_masked: string | null } | null; banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
+export default function Menu({ categories: items, bundles, closed, my_orders, banner, seated, joining }: { joining: { name: string } | null; seated: { name: string; phone_masked: string | null } | null; banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
     const token = usePage().url.split('/')[2];
     const categories = [...bundleCategory(bundles), ...items];
     const [tab, setCat] = useState<number | null>(null);
@@ -167,6 +167,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
                             <span>Subtotal</span>
                             <Money amount={total} />
                         </div>
+                        {joining && <p className="text-body-sm text-muted-foreground">Adds to the open bill of {joining.name}</p>}
                         <Input size="lg" label="Your name" value={seated ? seated.name : name} disabled={!!seated} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} />
                         {(!seated || seated.phone_masked) && <Input size="lg" label="Phone (optional)" type="tel" inputMode="tel" value={seated ? seated.phone_masked! : phone} disabled={!!seated} autoComplete="tel" placeholder="08… or +62…"
                             error={phoneBad ? 'Use 08… or +62…, 9 to 15 digits' : undefined} onChange={(e) => setPhone(e.target.value.replace(/\s/g, ''))} />}

@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\Bill;
+use App\Models\MenuItem;
 use App\Models\Table;
+use App\Services\OrderService;
 use App\Services\ShiftService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Str;
@@ -24,6 +26,12 @@ it('reuses the name on the next table and locks it on the table\'s open bill', f
     // No open bill on T5: this phone's last name is filled in, still editable.
     $page->navigate($t5);
     $order($page)->assertScript('document.querySelector("input[autocomplete=name]").value === "Rina" && !document.querySelector("input[autocomplete=name]").disabled');
+
+    // A bill on T5 opened from another phone: this phone is not locked, it is told whose bill it joins.
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T5')->id, 'guest_name' => 'Andi', 'device_id' => 'another-phone',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+    $page->navigate($t5);
+    $order($page)->assertSee('Adds to the open bill of Andi')->assertScript('!document.querySelector("input[autocomplete=name]").disabled')->assertScript($noSideways);
 
     // T4 has Rina's open bill: the name is locked, and the second order joins that bill.
     $page->navigate($t4);
