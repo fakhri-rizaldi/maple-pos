@@ -3,6 +3,7 @@
 use App\Events\OrderUpdated;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
 use App\Services\OrderService;
@@ -114,4 +115,19 @@ it('returns exactly two units when the unpaid rest of three goes at once', funct
 
     removePending($order, $line)->assertSessionHasNoErrors();
     expect($this->bun->fresh()->stock_qty)->toBe(48.5);
+});
+
+it('lets a held takeaway lose a unit or a whole line with no stock movement, and cancels the bill when nothing is left', function () {
+    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'hold' => true,
+        'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 2, 'choice_ids' => []], ['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    [$a, $b] = [$order->lines[0], $order->lines[1]];
+    expect($order->status)->toBe('waiting')->and($this->bun->fresh()->stock_qty)->toBe(50.0);
+    $moves = StockMovement::count();
+
+    removePending($order, $a, 1)->assertSessionHasNoErrors();
+    removePending($order, $b)->assertSessionHasNoErrors();
+    expect($a->fresh()->qty)->toBe(1)->and($b->fresh()->voided_at)->not->toBeNull()->and($order->bill->fresh()->status)->toBe('open');
+
+    removePending($order, $a)->assertSessionHasNoErrors();
+    expect($order->bill->fresh()->status)->toBe('cancelled')->and(StockMovement::count())->toBe($moves)->and($this->bun->fresh()->stock_qty)->toBe(50.0);
 });

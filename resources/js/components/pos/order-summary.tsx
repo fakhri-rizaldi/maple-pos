@@ -87,8 +87,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     };
 
     const takeaway = type === 'takeaway';
-    // Dine-in only: ordered rows the kitchen has not served and nobody paid for can still change, unless an equal split fixed the shares; the server checks it again.
-    const rows = takeaway || !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : r.lines.every(isPaid) ? 'Paid' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some(isPaid) ? 'Paid' : null })));
+    // Ordered rows the kitchen has not served and nobody paid for can still change (a held takeaway: remove only), unless an equal split fixed the shares; the server checks it again.
+    const rows = !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : r.lines.every(isPaid) ? 'Paid' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some(isPaid) ? 'Paid' : null })));
     const open = rows.filter((x) => !x.locked);
     const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
     const allOn = (cart.length > 0 || open.length > 0) && cart.every((l) => l.takeaway) && open.every(on);
@@ -203,14 +203,14 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                                 {!r.child && (r.lines.every(isPaid) ? <Badge tone="success">Paid</Badge> : <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>)}
                                                 {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
                                             </div>
-                                            {x && (
+                                            {x && !(takeaway && x.locked) && (
                                                 <div className="flex items-center gap-1.5">
-                                                    <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>
+                                                    {takeaway ? <span className="mr-auto" /> : <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>}
                                                     {/* Served rows are locked for the takeaway switch only: a mistake found at the table is still written off. */}
                                                     {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && !x.r.lines.some(isPaid) && (
                                                         <Button variant="outline" size="sm" className="max-xl:min-h-10" aria-label={`Waste: restaurant mistake, ${r.name}`} onClick={() => setWasting({ o, ids: x.r.lines.map((l) => l.id) })}>Waste: restaurant mistake</Button>
                                                     )}
-                                                    {canRemove && o.status === 'pending' && !x.locked && (
+                                                    {canRemove && (o.status === 'pending' || (takeaway && o.status === 'waiting')) && !x.locked && (
                                                         <>
                                                             {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-xl:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
                                                             <Button variant="outline" size="sm" className="w-[26px] px-0 max-xl:w-10" aria-label={`Remove ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, false)}><TrashIcon /></Button>
