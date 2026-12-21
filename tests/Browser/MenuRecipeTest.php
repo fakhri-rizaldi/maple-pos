@@ -67,3 +67,16 @@ it('picks an ingredient for an option choice recipe from the combobox', function
     $choice = MenuItem::firstWhere('name', 'Iced Orange')->optionGroups()->first()->choices()->first();
     expect($choice->recipeLines()->sole()->ingredient->name)->toBe('Lettuce');
 });
+
+it('keeps the combobox panel inside the viewport for a row low in the sheet', function () {
+    $this->seed(DemoSeeder::class);
+    actingAsDemo('hendra');
+
+    visit('/menu')->resize(800, 700)
+        ->click('[aria-label="Edit Cheese Burger"]')->click('role=tab[name="Recipe"]')
+        ->click('button:has-text("Add ingredient")')
+        ->click('[aria-label="Ingredient"]')
+        ->assertScript("(() => { const r = document.querySelector('[role=listbox]').parentElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth })()")
+        ->assertPresent('[role=option]:has-text("Tomato")')
+        ->assertNoJavaScriptErrors();
+});

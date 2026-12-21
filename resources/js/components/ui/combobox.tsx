@@ -32,6 +32,8 @@ function Combobox({
   const root = React.useRef<HTMLDivElement>(null)
   const list = React.useRef<HTMLUListElement>(null)
   const trigger = React.useRef<HTMLButtonElement>(null)
+  const openWidth = React.useRef(0)
+  const uid = React.useId()
 
   const q = query.trim().toLowerCase()
   const shown = options.filter((o) => o.label.toLowerCase().includes(q))
@@ -60,7 +62,8 @@ function Combobox({
     window.addEventListener("keydown", esc, true)
     document.addEventListener("pointerdown", outside)
     window.addEventListener("scroll", onScroll, true)
-    const onResize = () => close()
+    // The Android keyboard resizes the height only, so close on a width change and otherwise re-measure.
+    const onResize = () => (window.innerWidth !== openWidth.current ? close() : setRect(trigger.current!.getBoundingClientRect()))
     window.addEventListener("resize", onResize)
     return () => {
       window.removeEventListener("keydown", esc, true)
@@ -84,18 +87,39 @@ function Combobox({
     }
   }
 
+  const width = Math.max(rect?.width ?? 0, 192)
+  const left = rect ? Math.max(8, Math.min(rect.left, window.innerWidth - 8 - width)) : 0
+  const below = rect ? window.innerHeight - rect.bottom : 0
+  const up = !!rect && below < 320 && rect.top > below
+  const place = rect ? (up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }) : {}
+  const listMax = Math.max(80, Math.min(240, (up ? rect!.top : below) - 4 - 56))
+
   return (
-    <div ref={root} data-slot="combobox" className="relative">
+    <div
+      ref={root}
+      data-slot="combobox"
+      className="relative"
+      onBlur={(e) => open && e.relatedTarget && !root.current?.contains(e.relatedTarget as Node) && close()}
+    >
       <button
         ref={trigger}
         type="button"
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-controls={open ? `${uid}-list` : undefined}
         disabled={disabled}
         data-state={open ? "open" : "closed"}
         data-placeholder={selected ? undefined : ""}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault()
+            trigger.current!.click()
+          }
+        }}
         onClick={() => {
+          if (open) return close()
+          openWidth.current = window.innerWidth
           setRect(trigger.current!.getBoundingClientRect())
           setActive(Math.max(0, options.findIndex((o) => o.value === value)))
           setOpen(true)
@@ -111,11 +135,14 @@ function Combobox({
       </button>
       {open && rect && (
         <div
-          style={{ position: "fixed", top: rect.bottom + 4, left: rect.left, minWidth: Math.max(rect.width, 192) }}
+          style={{ position: "fixed", ...place, left, minWidth: width }}
           className="z-50 flex flex-col gap-1.5 rounded-md bg-popover p-1.5 text-popover-foreground shadow-e2 ring-1 ring-border"
         >
           <Input
             autoFocus
+            role="searchbox"
+            aria-controls={`${uid}-list`}
+            aria-activedescendant={shown[active] ? `${uid}-${active}` : undefined}
             aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
             value={query}
@@ -126,10 +153,11 @@ function Combobox({
             }}
             onKeyDown={keys}
           />
-          <ul ref={list} role="listbox" className="max-h-60 overflow-y-auto">
+          <ul onMouseDown={(e) => e.preventDefault()} /* keep focus in the search box, so clicking an option is not a blur */ ref={list} id={`${uid}-list`} role="listbox" aria-label={props["aria-label"] ?? placeholder} style={{ maxHeight: listMax }} className="overflow-y-auto">
             {shown.map((o, i) => (
               <li
                 key={o.value}
+                id={`${uid}-${i}`}
                 role="option"
                 aria-selected={o.value === value}
                 data-active={i === active || undefined}
@@ -140,7 +168,7 @@ function Combobox({
                 {o.label}
               </li>
             ))}
-            {shown.length === 0 && <li className="px-2.5 py-2 text-caption text-muted-foreground">{emptyText}</li>}
+            {shown.length === 0 && <li role="presentation" className="px-2.5 py-2 text-caption text-muted-foreground">{emptyText}</li>}
           </ul>
         </div>
       )}
