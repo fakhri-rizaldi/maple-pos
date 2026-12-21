@@ -3,15 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ingredient;
+use App\Models\MenuItem;
 use App\Models\ParameterValue;
 use App\Models\StockMovement;
 use App\Models\Unit;
 use App\Services\StockLedger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Ramsey\Uuid\Uuid;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** Spoiled or dropped ingredients: one "waste_spoiled" ledger movement at the current average cost. */
@@ -24,6 +27,13 @@ class WasteController extends Controller
             'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id']),
             'units' => Unit::where('is_active', true)->orderBy('factor')->get(['id', 'symbol', 'type', 'factor']),
             'reasons' => ParameterValue::options('waste_reason'),
+            // Per-portion base quantities; shared-by-cycle ingredients are never part of a dish's waste.
+            'dishes' => MenuItem::whereNull('archived_at')->orderBy('name')->with('recipeLines.ingredient')->get()->map(fn (MenuItem $m) => [
+                'id' => $m->id,
+                'name' => $m->name,
+                'lines' => $m->recipeLines->filter(fn ($l) => $l->ingredient->shared_batch_qty === null)->values()
+                    ->map(fn ($l) => ['ingredient_id' => $l->ingredient_id, 'base_qty' => (float) $l->base_qty])->all(),
+            ])->all(),
         ];
     }
 
@@ -62,6 +72,55 @@ class WasteController extends Controller
             }
             $note = $data['reason'].(filled($data['note'] ?? null) ? " · {$data['note']}" : '');
             StockLedger::move($locked, -$qty, 'waste_spoiled', note: $note, idempotencyKey: $data['idempotency_key'], wasteReason: $data['reason']);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Waste logged']);
+
+        return back();
+    }
+
+    /** A whole wasted dish: one movement per ingredient row, all or none. Rows are base-unit quantities the user may have edited. */
+    public function storeDish(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'idempotency_key' => ['required', 'uuid'],
+            'menu_item_id' => ['required', 'integer', 'exists:menu_items,id,archived_at,NULL'],
+            'portions' => ['required', 'integer', 'between:1,99'],
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.ingredient_id' => ['required', 'integer', 'distinct', 'exists:ingredients,id,is_active,1'],
+            'lines.*.qty' => ['required', 'numeric', 'gt:0', 'max:1000000'],
+            'reason' => ['required', 'string', ParameterValue::rule('waste_reason')],
+            'note' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $menu = MenuItem::findOrFail($data['menu_item_id']);
+        $lines = collect($data['lines'])->map(fn ($l, $i) => ['i' => $i, 'id' => (int) $l['ingredient_id'], 'qty' => round((float) $l['qty'], 3)])->sortBy('id')->values();
+        foreach ($lines as $l) {
+            $l['qty'] > 0 || throw ValidationException::withMessages(["lines.{$l['i']}.qty" => 'Quantity is too small for the base unit.']);
+        }
+        $note = "{$data['portions']} × {$menu->name} · {$data['reason']}".(filled($data['note'] ?? null) ? " · {$data['note']}" : '');
+        $canSee = $request->user()->can('stock.history');
+
+        DB::transaction(function () use ($data, $lines, $note, $canSee, $menu) {
+            /** @var Collection<int, Ingredient> $locked */
+            $locked = Ingredient::whereIn('id', $lines->pluck('id'))->orderBy('id')->lockForUpdate()->with('baseUnit')->get()->keyBy('id');
+            // The first row (lowest ingredient id) carries the request key itself; the others a key derived from it.
+            $key = fn (int $n, int $ingredientId) => $n === 0 ? $data['idempotency_key'] : Uuid::uuid5($data['idempotency_key'], (string) $ingredientId)->toString();
+            if ($existing = StockMovement::firstWhere('idempotency_key', $data['idempotency_key'])) {
+                ($existing->ingredient_id === $lines[0]['id'] && str_starts_with((string) $existing->note, "{$data['portions']} × {$menu->name} · ")) || throw new ConflictHttpException('This idempotency key belongs to another waste entry');
+
+                return;
+            }
+            foreach ($lines as $l) {
+                $ing = $locked[$l['id']];
+                $ing->shared_batch_qty === null || throw ValidationException::withMessages(["lines.{$l['i']}.ingredient_id" => 'Shared ingredients cannot be wasted as part of a dish.']);
+                if ($l['qty'] > $ing->stock_qty) {
+                    throw ValidationException::withMessages(["lines.{$l['i']}.qty" => $canSee ? "Only {$ing->stock_qty} {$ing->baseUnit->symbol} in stock." : 'More than the stock on hand.']);
+                }
+            }
+            foreach ($lines as $n => $l) {
+                StockLedger::move($locked[$l['id']], -$l['qty'], 'waste_spoiled', note: $note, idempotencyKey: $key($n, $l['id']), wasteReason: $data['reason']);
+            }
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Waste logged']);

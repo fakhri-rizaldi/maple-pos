@@ -5,10 +5,12 @@ use App\Models\ParameterValue;
 use App\Models\StockMovement;
 use App\Models\Unit;
 use App\Models\User;
+use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed([PermissionSeeder::class, UnitSeeder::class]);
@@ -98,7 +100,7 @@ it('hands the dialog data only to users who may log waste', function () {
 });
 
 it('revokes stock.history from an existing Dapur role in the migration', function () {
-    $role = Spatie\Permission\Models\Role::findByName('Dapur')->givePermissionTo('stock.history');
+    $role = Role::findByName('Dapur')->givePermissionTo('stock.history');
     (require database_path('migrations/2026_12_16_000009_revoke_stock_history_from_dapur.php'))->up();
     expect($role->fresh()->hasPermissionTo('stock.history'))->toBeFalse()->and($role->fresh()->hasPermissionTo('stock.waste'))->toBeTrue();
 });
@@ -124,4 +126,69 @@ it('hides the stock count in the too-much message from users without stock.histo
     waste(['qty' => 6000])->assertSessionHasErrors(['qty' => 'More than the stock on hand.']);
     $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')));
     waste(['qty' => 6000])->assertSessionHasErrors(['qty' => 'Only 5000 g in stock.']);
+});
+
+function wasteDish(array $over = [])
+{
+    return test()->post('/stock-waste/dish', $over + [
+        'idempotency_key' => (string) Str::uuid(), 'menu_item_id' => test()->burger->id, 'portions' => 2, 'reason' => 'Spoiled', 'note' => null,
+        'lines' => [['ingredient_id' => test()->beef->id, 'qty' => 300], ['ingredient_id' => test()->bun->id, 'qty' => 2]],
+    ]);
+}
+
+describe('waste a dish', function () {
+    beforeEach(function () {
+        $this->seed(MenuCategorySeeder::class);
+        $this->bun = stocked('Bun', 10);
+        $this->burger = dish('Cheese Burger', [$this->beef->id => 150, $this->bun->id => 1]);
+    });
+
+    it('logs one movement per recipe row with the dish note', function () {
+        wasteDish(['note' => 'Dropped tray'])->assertSessionHasNoErrors();
+
+        $moves = StockMovement::where('type', 'waste_spoiled')->get()->keyBy('ingredient_id');
+        expect($moves)->toHaveCount(2)->and($moves[$this->beef->id]->qty_change)->toBe(-300.0)->and($moves[$this->bun->id]->qty_change)->toBe(-2.0)
+            ->and($moves[$this->bun->id]->note)->toBe('2 × Cheese Burger · Spoiled · Dropped tray')->and($moves[$this->bun->id]->waste_reason)->toBe('Spoiled');
+    });
+
+    it('respects edited and removed rows', function () {
+        wasteDish(['lines' => [['ingredient_id' => $this->beef->id, 'qty' => 120.5]]])->assertSessionHasNoErrors();
+
+        expect(StockMovement::where('type', 'waste_spoiled')->sole()->qty_change)->toBe(-120.5)->and($this->bun->fresh()->stock_qty)->toBe(10.0);
+    });
+
+    it('saves nothing when one row is over stock', function () {
+        wasteDish(['lines' => [['ingredient_id' => $this->beef->id, 'qty' => 300], ['ingredient_id' => $this->bun->id, 'qty' => 11]]])->assertSessionHasErrors('lines.1.qty');
+
+        expect(StockMovement::count())->toBe(0)->and($this->beef->fresh()->stock_qty)->toBe(5000.0);
+    });
+
+    it('logs a double submit once and refuses the key for another dish', function () {
+        $key = (string) Str::uuid();
+        wasteDish(['idempotency_key' => $key])->assertSessionHasNoErrors();
+        wasteDish(['idempotency_key' => $key])->assertSessionHasNoErrors();
+        expect(StockMovement::count())->toBe(2)->and($this->bun->fresh()->stock_qty)->toBe(8.0);
+
+        $other = dish('Fries', [$this->beef->id => 100]);
+        wasteDish(['idempotency_key' => $key, 'menu_item_id' => $other->id])->assertStatus(409);
+        expect(StockMovement::count())->toBe(2);
+    });
+
+    it('refuses duplicate, shared and unknown rows', function () {
+        $this->bun->forceFill(['shared_batch_qty' => 5])->save();
+        wasteDish()->assertSessionHasErrors('lines.1.ingredient_id');
+        wasteDish(['lines' => [['ingredient_id' => $this->beef->id, 'qty' => 1], ['ingredient_id' => $this->beef->id, 'qty' => 1]]])->assertSessionHasErrors('lines.0.ingredient_id');
+        expect(StockMovement::count())->toBe(0);
+    });
+
+    it('is allowed for Dapur and forbidden for Kasir', function () {
+        wasteDish()->assertSessionHasNoErrors();
+        $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir')));
+        wasteDish()->assertForbidden();
+    });
+
+    it('offers dishes with per-portion rows, without shared ingredients', function () {
+        $this->bun->forceFill(['shared_batch_qty' => 5])->save();
+        $this->get('/kitchen')->assertInertia(fn (Assert $p) => $p->where('waste.dishes.0.name', 'Cheese Burger')->has('waste.dishes.0.lines', 1)->where('waste.dishes.0.lines.0.base_qty', 150));
+    });
 });
