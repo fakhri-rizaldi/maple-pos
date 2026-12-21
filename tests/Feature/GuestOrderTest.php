@@ -239,3 +239,14 @@ it('tells the menu who is seated on the open bill, with the phone masked', funct
     guestPost($this->table, ['guest_name' => 'Someone else'])->assertRedirect();
     expect(Bill::count())->toBe(1)->and(Bill::first()->guest_name)->toBe('Budi');
 });
+
+it('accepts the same option on two lines, and refuses an option picked twice on one line', function () {
+    // Two burgers with Extra cheese, one with a note: Laravel's nested `distinct` used to compare across lines and refuse this.
+    $two = [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$this->extra->id]], ['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$this->extra->id], 'note' => 'no onion']];
+    guestPost($this->table, ['lines' => $two])->assertRedirect();
+    $staff = OrderService::place(['type' => 'dine_in', 'table_id' => $this->other->id, 'guest_name' => 'Rina', 'lines' => $two], User::factory()->create(), (string) Str::uuid());
+    expect($staff->lines()->count())->toBe(2);
+
+    guestPost($this->table, ['lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$this->extra->id, $this->extra->id]]]])
+        ->assertUnprocessable()->assertJsonValidationErrors(['lines.0.choice_ids' => 'An option was picked twice for one item.']);
+});

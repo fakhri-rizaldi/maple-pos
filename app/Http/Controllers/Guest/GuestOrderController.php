@@ -90,8 +90,9 @@ class GuestOrderController extends Controller
             'lines' => ['required_without:bundles', 'array', 'max:30'],
             'lines.*.menu_item_id' => ['required', 'integer', Rule::exists('menu_items', 'id')->where('show_in_qr', true)],
             'lines.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
-            'lines.*.choice_ids' => ['array', 'max:20'],
-            'lines.*.choice_ids.*' => ['integer', 'distinct'],
+            // Per line: Laravel's `distinct` on lines.*.choice_ids.* compares across ALL lines, so two lines with the same option were refused.
+            'lines.*.choice_ids' => ['array', 'max:20', fn (string $a, mixed $v, \Closure $fail) => ! is_array($v) || count($v) === count(array_unique($v)) || $fail('An option was picked twice for one item.')],
+            'lines.*.choice_ids.*' => ['integer'],
             'lines.*.note' => ['nullable', 'string', 'max:140'],
             'bundles' => ['required_without:lines', 'array', 'max:10'],
             'bundles.*.bundle_id' => ['required', 'integer', Rule::exists('bundles', 'id')->where('show_qr', true)],
