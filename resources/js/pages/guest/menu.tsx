@@ -24,7 +24,7 @@ import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
-export default function Menu({ categories: items, bundles, closed, my_orders, banner }: { banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
+export default function Menu({ categories: items, bundles, closed, my_orders, banner, seated }: { seated: { name: string; phone_masked: string | null } | null; banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
     const token = usePage().url.split('/')[2];
     const categories = [...bundleCategory(bundles), ...items];
     const [tab, setCat] = useState<number | null>(null);
@@ -32,8 +32,10 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
     const [picked, setPicked] = useState<Item | null>(null);
     const [cart, setCart] = useState<CartLine[]>([]);
     const [cartOpen, setCartOpen] = useState(false);
-    const [name, setName] = useState('');
-    const [phone, setPhone] = useState('');
+    // This device's last order, so ordering again does not ask again (a seated guest's bill name wins).
+    const last = (() => { try { return JSON.parse(localStorage.getItem('maple_guest') ?? '{}') as { name?: string; phone?: string }; } catch { return {}; } })();
+    const [name, setName] = useState(last.name ?? '');
+    const [phone, setPhone] = useState(last.phone ?? '');
     const [sending, setSending] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
     const key = useRef<string | null>(null); // one key per cart content: a retry reuses it, a changed cart gets a new one
@@ -45,18 +47,19 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
     const count = cart.reduce((n, l) => n + l.qty, 0);
     const total = cart.reduce((n, l) => n + unit(l) * l.qty - promoOff(l), 0);
     const phoneBad = phone !== '' && !PHONE.test(phone);
-    const canSend = !sending && cart.length > 0 && name.trim() !== '' && !phoneBad;
+    const canSend = !sending && cart.length > 0 && (!!seated || (name.trim() !== '' && !phoneBad));
 
     const send = () => {
         key.current ??= uuid();
+        if (!seated) localStorage.setItem('maple_guest', JSON.stringify({ name: name.trim(), phone }));
         setSending(true);
         setErrors([]);
         router.post(
             `/t/${token}/orders`,
             {
                 idempotency_key: key.current,
-                guest_name: name.trim(),
-                guest_phone: phone || null,
+                guest_name: seated ? seated.name : name.trim(),
+                guest_phone: seated ? null : phone || null,
                 ...orderPayload(cart),
             },
             {
@@ -164,9 +167,9 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
                             <span>Subtotal</span>
                             <Money amount={total} />
                         </div>
-                        <Input label="Your name" value={name} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} />
-                        <Input label="Phone (optional)" type="tel" inputMode="tel" value={phone} autoComplete="tel" placeholder="08… or +62…"
-                            error={phoneBad ? 'Use 08… or +62…, 9 to 15 digits' : undefined} onChange={(e) => setPhone(e.target.value.replace(/\s/g, ''))} />
+                        <Input size="lg" label="Your name" value={seated ? seated.name : name} disabled={!!seated} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} />
+                        {(!seated || seated.phone_masked) && <Input size="lg" label="Phone (optional)" type="tel" inputMode="tel" value={seated ? seated.phone_masked! : phone} disabled={!!seated} autoComplete="tel" placeholder="08… or +62…"
+                            error={phoneBad ? 'Use 08… or +62…, 9 to 15 digits' : undefined} onChange={(e) => setPhone(e.target.value.replace(/\s/g, ''))} />}
                         {errors.length > 0 && (
                             <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-body text-destructive">
                                 {errors.map((e) => <p key={e}>{e}</p>)}
