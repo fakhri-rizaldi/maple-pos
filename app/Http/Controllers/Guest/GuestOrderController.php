@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Guest;
 
 use App\Http\Controllers\Controller;
+use App\Models\Bill;
 use App\Models\BillFeedback;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -13,6 +14,7 @@ use App\Models\Table;
 use App\Services\Availability;
 use App\Services\Banner;
 use App\Services\Bundles;
+use App\Services\Customers;
 use App\Services\BusinessDay;
 use App\Services\MenuDiscounts;
 use App\Services\OpeningHours;
@@ -44,10 +46,17 @@ class GuestOrderController extends Controller
         $promos = MenuDiscounts::forMenu();
         $bundles = Bundles::sellable('qr');
 
+        $device = $this->device($request);
+        $bill = $this->openBill($table);
+        $mine = $bill?->orders()->where('device_id', $device)->exists();
+
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
-            'my_orders' => $this->myOrders($table, $this->device($request)),
+            'my_orders' => $this->myOrders($table, $device),
+            // Locked to the bill's guest only on the phone that already ordered on it (phone masked); another phone just sees whose bill it joins.
+            'seated' => $bill && $mine ? ['name' => $bill->guest_name, 'phone_masked' => Customers::mask($bill->guest_phone)] : null,
+            'joining' => $bill && ! $mine ? ['name' => $bill->guest_name] : null,
             'bundles' => $bundles,
             'banner' => Banner::forGuest($categories->filter(fn ($c) => $c->items->isNotEmpty())->mapWithKeys(fn ($c) => [$c->id => $c->items->pluck('id')->all()])->all(), collect($bundles)->where('sold_out', false)->pluck('id')->all()),
             'categories' => $categories->map(fn (MenuCategory $c) => [
@@ -139,6 +148,11 @@ class GuestOrderController extends Controller
                 'lines' => $o->lines->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'discount_amount', 'options', 'note', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
                 'total' => $o->lines->sum(fn (OrderLine $l) => $l->qty * $l->unit_price - $l->discount_amount),
             ])->all();
+    }
+
+    private function openBill(Table $table): ?Bill
+    {
+        return Bill::where('table_id', $table->id)->where('status', 'open')->first();
     }
 
     private function device(Request $request): string

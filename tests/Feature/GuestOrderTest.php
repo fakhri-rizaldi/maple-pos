@@ -224,3 +224,18 @@ it('shows a promo line and total net of the discount, equal to the POS card', fu
     $p = \App\Models\Payment::sole();
     expect($p->subtotal)->toBe($net)->and($p->total)->toBeGreaterThanOrEqual($net);
 });
+
+it('tells the menu who is seated on the open bill, with the phone masked', function () {
+    $this->get("/t/{$this->table->qr_token}")->assertInertia(fn ($p) => $p->where('seated', null)->where('joining', null));
+
+    $this->withCookie('maple_guest_device', 'phone-a');
+    guestPost($this->table, ['guest_phone' => '+6281234567890'])->assertRedirect();
+    Order::latest('id')->first()->forceFill(['device_id' => 'phone-a'])->save();
+    $this->get("/t/{$this->table->qr_token}")->assertInertia(fn ($p) => $p->where('seated', ['name' => 'Budi', 'phone_masked' => '•••• 7890'])->where('joining', null));
+    $this->get("/t/{$this->other->qr_token}")->assertInertia(fn ($p) => $p->where('seated', null));
+    // another phone: only the bill's name, no lock, no phone
+    $this->withCookie('maple_guest_device', 'phone-b')->get("/t/{$this->table->qr_token}")->assertInertia(fn ($p) => $p->where('seated', null)->where('joining', ['name' => 'Budi']));
+
+    guestPost($this->table, ['guest_name' => 'Someone else'])->assertRedirect();
+    expect(Bill::count())->toBe(1)->and(Bill::first()->guest_name)->toBe('Budi');
+});
