@@ -20,7 +20,7 @@ type Props = {
     filters: { range: 'today' | 'week' | 'month' | 'custom'; from: string; to: string };
     range: { from: string; to: string; days: number };
     previous: { from: string; to: string };
-    kpis: { gross: Stat; net: Stat; orders: Stat; average: Stat; refunds: { value: number; count: number }; dine_in: number; takeaway: number };
+    kpis: { gross: Stat; net: Stat; orders: Stat; portions: Stat; average: Stat; refunds: { value: number; count: number }; dine_in: number; takeaway: number };
     breakdown: { gross: number; discounts: number; promo_discounts: number; service: number; tax: number; rounding: number; total: number; refunds: number; net: number };
     methods: { name: string; total: number; share: number }[];
     chart: Point[];
@@ -351,10 +351,11 @@ export default function SalesReport({ today, filters, range, previous, kpis, bre
                     <ExportButton path="/reports/sales/export" query={filters} />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
                     <Kpi label="Gross sales" value={jt(kpis.gross.value)} pct={kpis.gross.change_pct} helper="Before discounts and refunds" />
                     <Kpi label="Net sales" value={jt(kpis.net.value)} pct={kpis.net.change_pct} helper="After discounts and refunds" />
                     <Kpi label="Orders" value={kpis.orders.value.toLocaleString('id-ID')} pct={kpis.orders.change_pct} helper={`Dine in ${kpis.dine_in} · Takeaway ${kpis.takeaway}`} />
+                    <Kpi label="Portions sold" value={kpis.portions.value.toLocaleString('id-ID')} pct={kpis.portions.change_pct} helper="Paid portions · overhead uses kitchen-accepted portions (30 days)" />
                     <Kpi label="Average order" value={formatRupiah(kpis.average.value)} pct={kpis.average.change_pct} helper="Net sales ÷ orders" />
                     <Kpi label="Refunds" value={formatRupiah(kpis.refunds.value)} helper={`${kpis.refunds.count} refunded ${kpis.refunds.count === 1 ? 'payment' : 'payments'}`} />
                 </div>
