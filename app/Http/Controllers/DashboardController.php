@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bill;
+use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\Setting;
-use App\Services\Banner;
+use App\Models\User;
+use App\Services\Bundles;
 use App\Services\BusinessDay;
+use App\Services\CostBreakdown;
+use App\Services\MenuDiscounts;
 use App\Services\OpeningHours;
 use App\Services\ShiftService;
 use Carbon\CarbonImmutable;
@@ -67,7 +72,7 @@ class DashboardController extends Controller
                 'customers' => $stat($newCustomers($start, $end), $newCustomers($yStart, $yEnd)),
                 ...($canSales ? ['revenue' => $stat((int) $sales->sum('total'), $revenue($yStart, $yEnd))] : []),
             ],
-            'banner' => Banner::forDashboard($user),
+            'cards' => self::cards($user, $now),
             'recent_orders' => $recent,
             'kitchen' => collect(['pending', 'cooking', 'ready'])->mapWithKeys(fn ($s) => [$s => Order::where('status', $s)->count()]),
             // Money for those who may see it; everyone else gets the number of orders in the same charts.
@@ -83,6 +88,34 @@ class DashboardController extends Controller
                 'qris_sales' => ShiftService::qrisSales($shift),
             ] : null,
         ]);
+    }
+
+    /** The cards that replace the banner; each block is null when the user has no use for it. */
+    private static function cards(User $user, CarbonImmutable $now): array
+    {
+        $today = BusinessDay::date();
+        $act = $user->can('pos.order');
+        $stock = $user->can('master.ingredients');
+        // Net sales minus HPP of the business day, and the month's break-even in portions (as the Insights page counts them).
+        $profit = $user->can('costs.manage') ? (function () use ($today) {
+            $day = CostBreakdown::forPeriod($today, $today);
+            $month = CostBreakdown::forPeriod($today->startOfMonth(), $today);
+
+            return ['net' => $day['portions'] > 0 ? $day['net_sales'] - $day['hpp'] : null, 'sold' => $month['portions'], 'break_even' => $month['break_even_portions']];
+        })() : null;
+
+        return [
+            'promos' => collect(MenuDiscounts::active())->filter(fn ($d) => $d->ends_at)->map(fn ($d) => [
+                'name' => $d->name, 'type' => $d->type, 'value' => $d->value, 'until' => substr($d->ends_at, 0, 5),
+            ])->values()->take(4)->all(),
+            'bundles' => collect(Bundles::sellable('pos'))->where('sold_out', false)->map(fn ($b) => ['name' => $b['name'], 'price' => $b['price']])->values()->take(4)->all(),
+            'attention' => $act || $stock ? [
+                'incoming' => $act ? Order::where('status', 'waiting')->where('source', 'qr')->count() : null,
+                'long_open' => $act ? Bill::where('status', 'open')->where('opened_at', '<', $now->subHours(2))->count() : null,
+                'low_stock' => $stock ? Ingredient::whereNull('archived_at')->where('is_active', true)->whereColumn('stock_qty', '<', 'min_stock')->count() : null,
+            ] : null,
+            'profit' => $profit,
+        ];
     }
 
     private static function ago(CarbonInterface $at, CarbonInterface $now): string

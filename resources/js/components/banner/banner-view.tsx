@@ -1,10 +1,10 @@
 import { Link } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRightIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export type SlideView = { id: number; image_url: string; builtin: boolean; title: string; text: string | null; button_label: string | null; href: string | null };
+export type SlideView = { id: number; image_url: string; builtin: boolean; title: string; text: string | null; button_label: string | null; href: string | null; target?: number | null };
 export type BannerOptions = { rotate: boolean; pause: boolean; interval: number };
 
 const DEFAULT_TITLE = 'Good Food, Good Mood!';
@@ -16,7 +16,7 @@ export const fallbackSlide = (href: string | null): SlideView => ({ id: 0, image
  * One slide: the graphic on the right, the words drawn here on the left. The banner keeps its light face in dark mode too, because the graphics are light only,
  * so colours are the palette's, not the theme's. An uploaded picture gets the cream gradient behind the words, so any photo keeps a calm left side.
  */
-export function SlideFace({ slide, preview = false }: { slide: SlideView; preview?: boolean }) {
+export function SlideFace({ slide, preview = false, compact = false, onGo }: { slide: SlideView; preview?: boolean; compact?: boolean; onGo?: (target: number) => void }) {
     const accent = slide.title === DEFAULT_TITLE;
     const button = slide.button_label && (
         <>
@@ -25,11 +25,11 @@ export function SlideFace({ slide, preview = false }: { slide: SlideView; previe
     );
 
     return (
-        <div className="relative flex h-[253px] flex-col items-start justify-start gap-3 overflow-hidden bg-[#FCEFE3] bg-[image:linear-gradient(101deg,#FCEFE2_0%,#FBF1E6_45%,#F7E5D3_100%)] pt-10 pl-8 text-neutral-950">
-            <img src={slide.image_url} alt="" className="absolute inset-0 hidden size-full object-cover object-right md:block" />
+        <div className={cn('relative flex flex-col items-start justify-start overflow-hidden bg-[#FCEFE3] bg-[image:linear-gradient(101deg,#FCEFE2_0%,#FBF1E6_45%,#F7E5D3_100%)] text-neutral-950', compact ? 'h-[148px] gap-2 pt-4 pl-4 md:h-[200px] md:gap-3 md:pt-8 md:pl-8' : 'h-[253px] gap-3 pt-10 pl-8')}>
+            {slide.image_url && <img src={slide.image_url} alt="" className="absolute inset-0 hidden size-full object-cover object-right md:block" />}
             {/* Solid under the words (a 400px title plus the padding), then fading out: any photo keeps a calm left side. */}
             {!slide.builtin && <div className="absolute inset-y-0 left-0 hidden w-[600px] md:block" style={{ backgroundImage: 'linear-gradient(to right, #FCEFE3 0, #FCEFE3 440px, rgb(252 239 227 / .75) 500px, rgb(252 239 227 / 0) 600px)' }} />}
-            <h2 className="relative line-clamp-2 max-w-[400px] pr-8 text-display break-words max-md:text-[32px]/[38px] md:pr-0">
+            <h2 className={cn('relative line-clamp-2 max-w-[400px] pr-8 break-words md:pr-0', compact ? 'text-h3' : 'text-display max-md:text-[32px]/[38px]')}>
                 {accent ? (
                     <>
                         Good Food,
@@ -42,7 +42,13 @@ export function SlideFace({ slide, preview = false }: { slide: SlideView; previe
             </h2>
             {slide.text && <p className="relative line-clamp-2 max-w-[420px] pr-8 text-body-lg md:pr-0">{slide.text}</p>}
             {button &&
-                (preview || !slide.href ? (
+                (onGo ? (
+                    slide.target != null && (
+                        <Button type="button" className="relative max-md:min-h-10" onClick={() => onGo(slide.target!)}>
+                            {button}
+                        </Button>
+                    )
+                ) : preview || !slide.href ? (
                     <Button type="button" tabIndex={-1} className="relative">
                         {button}
                     </Button>
@@ -55,8 +61,9 @@ export function SlideFace({ slide, preview = false }: { slide: SlideView; previe
     );
 }
 
-/** The dashboard banner. Slides share one grid cell, so the height never changes between them. */
-export function BannerCarousel({ slides, options }: { slides: SlideView[]; options: BannerOptions }) {
+/** The guest menu banner. Slides share one grid cell, so the height never changes between them. */
+export function BannerCarousel({ slides, options, compact = false, onGo }: { slides: SlideView[]; options: BannerOptions; compact?: boolean; onGo?: (target: number) => void }) {
+    const swipe = useRef(0);
     const [current, setCurrent] = useState(0);
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
@@ -92,7 +99,12 @@ export function BannerCarousel({ slides, options }: { slides: SlideView[]; optio
             aria-roledescription="carousel"
             aria-label="Promotions"
             data-slot="banner"
-            className="relative overflow-hidden rounded-xl"
+            className="relative touch-pan-y overflow-hidden rounded-xl"
+            onTouchStart={(e) => (swipe.current = e.touches[0].clientX)}
+            onTouchEnd={(e) => {
+                const dx = e.changedTouches[0].clientX - swipe.current;
+                if (n > 1 && Math.abs(dx) > 40) setCurrent((at + (dx < 0 ? 1 : n - 1)) % n);
+            }}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             onFocus={(e) => e.target.matches(':focus-visible') && setFocused(true)} // keyboard focus holds the slide; a mouse click on a dot does not
@@ -109,7 +121,7 @@ export function BannerCarousel({ slides, options }: { slides: SlideView[]; optio
                         inert={k !== at}
                         className={cn('col-start-1 row-start-1 transition-opacity duration-500 motion-reduce:transition-none', k === at ? 'opacity-100' : 'pointer-events-none opacity-0')}
                     >
-                        <SlideFace slide={s} />
+                        <SlideFace slide={s} compact={compact} onGo={onGo} />
                     </div>
                 ))}
             </div>

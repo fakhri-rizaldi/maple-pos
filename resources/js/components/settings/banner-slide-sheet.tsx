@@ -47,7 +47,7 @@ export function targetLabel(s: Pick<AdminSlide, 'target_type' | 'target_id'>, da
     return name ? `POS Menu · ${name}` : 'POS Menu';
 }
 
-/** Side panel to add or edit one slide. The graphic is a ready-made one or an upload; the words are drawn by the dashboard, never part of the image. */
+/** Side panel to add or edit one slide. The graphic is a ready-made one or an upload; the words are drawn by the QR menu, never part of the image. */
 export function BannerSlideSheet({ slide, data, position, onClose }: { slide: AdminSlide | null; data: BannerData; position: number; onClose: () => void }) {
     const form = useForm({
         title: slide?.title ?? '',
@@ -73,7 +73,7 @@ export function BannerSlideSheet({ slide, data, position, onClose }: { slide: Ad
         ...data.bundles.map((b) => ({ value: `bundles:${b.id}`, label: `Bundles · ${b.name}` })),
         { value: 'none', label: 'No button' },
     ];
-    // A target that is no longer on offer stays selectable so the slide can be saved as it is; the dashboard sends that button to the POS.
+    // A target that is no longer on offer stays selectable so the slide can be saved as it is; the QR menu hides that button.
     slide && !targets.some((t) => t.value === form.data.target) && targets.push({ value: v.target, label: `${targetLabel(slide, data)} (unavailable)` });
 
     const submit = (e: React.FormEvent) => {
@@ -91,7 +91,7 @@ export function BannerSlideSheet({ slide, data, position, onClose }: { slide: Ad
     };
 
     return (
-        <PosSheet open onOpenChange={(o) => !o && onClose()} width={520} title={slide ? 'Edit slide' : 'Add slide'} subtitle={slide ? `Slide ${position} · ${slide.title}` : 'A promo or reminder on the Dashboard'}>
+        <PosSheet open onOpenChange={(o) => !o && onClose()} width={520} title={slide ? 'Edit slide' : 'Add slide'} subtitle={slide ? `Slide ${position} · ${slide.title}` : 'A promo or reminder on the QR menu'}>
             <form className="flex flex-1 flex-col gap-4" onSubmit={submit}>
                 <div className="flex flex-col gap-4">
                     <span className="text-body-strong">Image</span>

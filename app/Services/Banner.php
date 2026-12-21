@@ -6,11 +6,10 @@ use App\Models\BannerSlide;
 use App\Models\Bundle;
 use App\Models\MenuCategory;
 use App\Models\Setting;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Storage;
 
-/** What the dashboard carousel shows, and what the Settings section edits. */
+/** What the guest menu carousel shows, and what the Settings section edits. */
 class Banner
 {
     /** Slide days are whole days of the outlet's calendar, not business days. */
@@ -24,46 +23,41 @@ class Banner
         return $s->builtin ? "/images/banners/{$s->builtin}.png" : Storage::disk('public')->url($s->image_path);
     }
 
-    /** @return array{slides: list<array<string, mixed>>, rotate: bool, pause: bool, interval: int} */
-    public static function forDashboard(User $user): array
+    /**
+     * What the guest QR menu carousel shows: active slides whose target is on the menu, then one text slide per promo running now.
+     * A slide's `target` is the menu tab to open: a category id, 0 for Bundles, null for no button.
+     *
+     * @param  array<int, list<int>>  $categories  QR-visible item ids by category id
+     * @param  list<int>  $bundles  sellable (not sold out) bundle ids
+     */
+    public static function forGuest(array $categories, array $bundles): array
     {
         $today = self::today();
-        $slides = BannerSlide::orderBy('sort')->orderBy('id')->get()->filter(fn (BannerSlide $s) => $s->status($today) === 'Active')->values();
-        $canPos = $user->can('pos.order');
-        $categories = $canPos ? MenuCategory::where('is_active', true)->pluck('id')->all() : [];
-        $bundles = $canPos && $slides->contains(fn ($s) => $s->target_type === 'bundles') ? collect(Bundles::sellable('pos'))->where('sold_out', false)->pluck('id')->all() : [];
+        $slides = BannerSlide::orderBy('sort')->orderBy('id')->get()->filter(fn (BannerSlide $s) => $s->status($today) === 'Active')->map(fn (BannerSlide $s) => [
+            'id' => $s->id,
+            'image_url' => self::imageUrl($s),
+            'builtin' => (bool) $s->builtin,
+            'title' => $s->title,
+            'text' => $s->text,
+            'button_label' => $s->button_label,
+            'href' => null,
+            'target' => ! filled($s->button_label) ? null : match (true) {
+                $s->target_type === 'category' && isset($categories[$s->target_id]) => $s->target_id,
+                $s->target_type === 'bundles' && $bundles !== [] && (! $s->target_id || in_array($s->target_id, $bundles, true)) => 0,
+                default => null,
+            },
+        ]);
+        $promos = MenuDiscounts::active()->map(function ($d) use ($categories) {
+            $cat = collect($categories)->search(fn ($ids) => $d->items->pluck('id')->intersect($ids)->isNotEmpty());
+            $off = $d->type === 'percent' ? "{$d->value}%" : 'Rp '.number_format($d->value, 0, ',', '.');
 
-        return [
-            'slides' => $slides->map(fn (BannerSlide $s) => [
-                'id' => $s->id,
-                'image_url' => self::imageUrl($s),
-                'builtin' => (bool) $s->builtin,
-                'title' => $s->title,
-                'text' => $s->text,
-                'button_label' => $s->button_label,
-                'href' => $canPos ? self::href($s, $categories, $bundles) : null,
-            ])->all(),
-            ...self::options(),
-        ];
-    }
+            return $cat === false ? null : [
+                'id' => -$d->id, 'image_url' => '', 'builtin' => true, 'title' => $d->name, 'href' => null, 'button_label' => 'See menu', 'target' => $cat,
+                'text' => "−$off".($d->ends_at ? ' · until '.substr($d->ends_at, 0, 5) : ''),
+            ];
+        })->filter();
 
-    /**
-     * The button's link, built from the stored target. A category that is gone or inactive, or Bundles with nothing sellable, opens the POS plain.
-     *
-     * @param  list<int>  $categories  active category ids
-     * @param  list<int>  $bundles  sellable bundle ids
-     */
-    private static function href(BannerSlide $s, array $categories, array $bundles): ?string
-    {
-        $label = filled($s->button_label);
-
-        return match (true) {
-            ! $label || $s->target_type === 'none' => null,
-            $s->target_type === 'category' && in_array($s->target_id, $categories, true) => "/pos?category={$s->target_id}",
-            $s->target_type === 'bundles' && $s->target_id && in_array($s->target_id, $bundles, true) => "/pos?category=0&bundle={$s->target_id}",
-            $s->target_type === 'bundles' && ! $s->target_id && $bundles !== [] => '/pos?category=0',
-            default => '/pos',
-        };
+        return ['slides' => $slides->concat($promos)->values()->all(), ...self::options()];
     }
 
     /** @return array{rotate: bool, pause: bool, interval: int} */

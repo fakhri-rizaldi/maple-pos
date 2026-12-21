@@ -181,7 +181,7 @@ export function BundleForm({ bundle, catalog, categories, onClose, onDelete }: {
 
                 <ScheduleFields data={data} setData={setData} err={err}>
                 <div role="group" aria-label="Show in" className="flex flex-wrap gap-x-5 gap-y-2">
-                    {([['show_pos', 'POS'], ['show_qr', 'QR menu'], ['show_banner', 'Dashboard banner']] as const).map(([k, label]) => (
+                    {([['show_pos', 'POS'], ['show_qr', 'QR menu'], ['show_banner', 'Menu banner']] as const).map(([k, label]) => (
                         <Checkbox key={k} checked={data[k]} onCheckedChange={(v) => setData(k, v === true)} label={label} />
                     ))}
                 </div>
