@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { BundleSheet } from '@/components/bundle-sheet';
-import { ItemSheet } from '@/components/item-sheet';
+import { ItemSheet, addLine } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
 import { IncomingOrders } from '@/components/pos/incoming-orders';
 import { MenuGrid } from '@/components/pos/menu-grid';
@@ -243,7 +243,7 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
                 </Sheet>
             )}
 
-            {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setLines([...lines, l]); setPicked(null); }} />}
+            {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { setLines(addLine(lines, l)); setPicked(null); }} />}
             <IncomingOrders orders={incoming} reasons={reject_reasons} shiftOpen={shift_open} open={panel === 'incoming'} onOpenChange={(o) => setPanel(o ? 'incoming' : null)} />
             <OpenBills bills={open_bills} takeaways={takeaways} open={panel === 'bills'} onOpenChange={(o) => setPanel(o ? 'bills' : null)} onLoad={(b) => { setPanel(null); loadBill(b); !wide && setOrderOpen(true); }} />
             {startingBill && unserved(startingBill).n > 0 && <ConfirmUnserved bill={startingBill} onCancel={() => setStarting(null)} onConfirm={() => proceed(startingBill)} />}

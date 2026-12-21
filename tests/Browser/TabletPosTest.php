@@ -90,6 +90,26 @@ it('shows a quantity badge on the menu card while its item is in the cart', func
         ->click('button:has-text("Clear")')->assertScript($badge, null)->assertNoJavaScriptErrors();
 });
 
+/** Count of cart rows named Cheese Burger inside $root. */
+function burgerRows(string $root): string
+{
+    return "(() => [...document.querySelectorAll('$root *')].filter((e) => !e.children.length && e.textContent.trim() === 'Cheese Burger').length)()";
+}
+
+it('merges an identical item with options into one line and keeps a different note separate', function () {
+    ($this->shift)();
+    $add = fn ($p) => $p->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] :text-is("Extra cheese")');
+    $page = visit('/pos')->resize(800, 1280)->assertScript(SETTLED);
+    foreach ([1, 2] as $_) {
+        $add($page)->click('[role=dialog] button:has-text("Add ·")');
+    }
+    $page->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)->assertScript(burgerRows('[data-slot=sheet-content]'), 1)->assertScript("document.querySelector('[aria-label=\"Quantity of Cheese Burger\"]') !== null");
+    $page->click('[aria-label="Close order"]')->assertScript(SETTLED);
+    $add($page)->fill('[role=dialog] textarea', 'no onion')->click('[role=dialog] button:has-text("Add ·")')
+        ->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)->assertScript(burgerRows('[data-slot=sheet-content]'), 2)
+        ->assertNoJavaScriptErrors()->assertScript('document.documentElement.scrollWidth <= window.innerWidth');
+});
+
 // Pest browser cannot emulate prefers-reduced-motion, so the guard is checked in the class: the pulse only exists behind motion-safe.
 it('pulses a tapped menu card only behind motion-safe', function () {
     ($this->shift)();
