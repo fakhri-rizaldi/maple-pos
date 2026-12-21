@@ -27,7 +27,7 @@ function shown(s: AdminSlide) {
 const TONE = { Active: 'success', Scheduled: 'info', Ended: 'neutral', Off: 'neutral' } as const;
 const PREVIEW_W = 727; // the banner's width the preview is drawn at, then scaled down to fit its box
 
-/** The first visible slide as the dashboard draws it, scaled to the box it sits in. */
+/** The first visible slide as the QR menu draws it, scaled to the box it sits in. */
 function Preview({ slide }: { slide: SlideView }) {
     const box = useRef<HTMLDivElement>(null);
     const [scale, setScale] = useState(0.715);
@@ -50,7 +50,7 @@ function Preview({ slide }: { slide: SlideView }) {
     );
 }
 
-/** Settings > Dashboard banner: live preview with its switches, the sortable slide list and the edit panel. */
+/** Settings > Menu banner: live preview with its switches, the sortable slide list and the edit panel. */
 export function BannerSection({ data }: { data: BannerData }) {
     const [slides, setSlides] = useState(data.slides);
     const [editing, setEditing] = useState<AdminSlide | 'new' | null>(null);
@@ -82,8 +82,8 @@ export function BannerSection({ data }: { data: BannerData }) {
         <div className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl bg-card p-6 shadow-e1">
             <div className="flex items-center gap-3">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <h2 className="text-h3">Dashboard banner</h2>
-                    <p className="max-w-[34rem] text-caption text-muted-foreground">The carousel at the top of the Dashboard: promos and reminders for the team. Up to {data.limit} slides.</p>
+                    <h2 className="text-h3">Menu banner</h2>
+                    <p className="max-w-[34rem] text-caption text-muted-foreground">Shown on top of the QR menu: promos and reminders for guests. Up to {data.limit} slides.</p>
                 </div>
                 <Button type="button" disabled={slides.length >= data.limit} onClick={() => setEditing('new')}>
                     <PlusIcon /> Add slide
@@ -93,7 +93,7 @@ export function BannerSection({ data }: { data: BannerData }) {
             <div className="flex flex-col items-center gap-5 rounded-2xl bg-secondary p-4 md:flex-row">
                 <Preview slide={first ? toView(first) : fallbackSlide(null)} />
                 <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
-                    <span className="mb-[3px] text-caption text-muted-foreground">{first ? `Live preview · slide 1 of ${visible.length} active` : 'Live preview · no slide is active, the default banner shows'}</span>
+                    <span className="mb-[3px] text-caption text-muted-foreground">{first ? `Live preview · slide 1 of ${visible.length} active` : 'Live preview · no slide is active, the QR menu shows none'}</span>
                     <Switch size="sm" className="mr-[11px]" label="Rotate automatically" description={`Next slide every ${options.interval} seconds`} checked={options.rotate} onCheckedChange={(rotate) => save({ rotate })} />
                     <Switch size="sm" className="mr-[11px]" label="Pause on hover" description="Stops while the pointer is on the banner" checked={options.pause} onCheckedChange={(pause) => save({ pause })} />
                     <Field id="banner-interval" label="Interval">
@@ -179,7 +179,7 @@ export function BannerSection({ data }: { data: BannerData }) {
                             </li>
                         );
                     })}
-                    {slides.length === 0 && <li className="border-t border-border px-4 py-6 text-center text-body text-muted-foreground">No slides yet. The Dashboard shows its default banner. Add a slide to replace it.</li>}
+                    {slides.length === 0 && <li className="border-t border-border px-4 py-6 text-center text-body text-muted-foreground">No slides yet. The QR menu shows no banner until you add a slide.</li>}
                 </ul>
             </div>
             <span role="status" className="sr-only">

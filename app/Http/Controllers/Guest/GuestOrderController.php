@@ -11,6 +11,7 @@ use App\Models\OrderLine;
 use App\Models\Setting;
 use App\Models\Table;
 use App\Services\Availability;
+use App\Services\Banner;
 use App\Services\Bundles;
 use App\Services\BusinessDay;
 use App\Services\MenuDiscounts;
@@ -41,12 +42,14 @@ class GuestOrderController extends Controller
             ->with(['items' => fn ($q) => $q->whereNull('archived_at')->where('show_in_qr', true)->orderBy('sort')->orderBy('name')->with('optionGroups.choices')])->get();
 
         $promos = MenuDiscounts::forMenu();
+        $bundles = Bundles::sellable('qr');
 
         return Inertia::render('guest/menu', [
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
             'my_orders' => $this->myOrders($table, $this->device($request)),
-            'bundles' => Bundles::sellable('qr'),
+            'bundles' => $bundles,
+            'banner' => Banner::forGuest($categories->filter(fn ($c) => $c->items->isNotEmpty())->mapWithKeys(fn ($c) => [$c->id => $c->items->pluck('id')->all()])->all(), collect($bundles)->where('sold_out', false)->pluck('id')->all()),
             'categories' => $categories->map(fn (MenuCategory $c) => [
                 'id' => $c->id,
                 'name' => $c->name,

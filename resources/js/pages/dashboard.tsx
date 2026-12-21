@@ -1,8 +1,7 @@
-import { Head, router, usePage } from "@inertiajs/react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
 import { ArrowDownIcon, ArrowUpIcon, BagIcon, CalendarDIcon, CheckCircleIcon, ClockIcon, FlameIcon, LogoutIcon, UsersIcon, UtensilsIcon, WalletIcon } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
-import { BannerCarousel, fallbackSlide, type BannerOptions, type SlideView } from "@/components/banner/banner-view";
 import { CashInput, ClockInDialog } from "@/components/maple/clock-in-dialog";
 import { Money } from "@/components/maple/money";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { formatRupiah } from "@/lib/money";
 import { cn, uuid } from "@/lib/utils";
-import pos from "@/routes/pos";
 
 type Shift = {
     id: number;
@@ -43,9 +41,15 @@ type RecentOrder = {
     photo_url: string | null;
     time: string;
 };
+type Cards = {
+    promos: { name: string; type: "percent" | "amount"; value: number; until: string }[];
+    bundles: { name: string; price: number }[];
+    attention: { incoming: number | null; long_open: number | null; low_stock: number | null } | null;
+    profit: { net: number | null; sold: number; break_even: number | null } | null;
+};
 type Props = {
     now: string;
-    banner: BannerOptions & { slides: SlideView[] };
+    cards: Cards;
     stats: { orders: Stat; customers: Stat; revenue?: Stat };
     kitchen: { pending: number; cooking: number; ready: number };
     /** One of the two: sales in rupiah, or the number of orders for people who may not see money. */
@@ -182,7 +186,56 @@ function Overview({ stats, byHour, money, hours }: { stats: Props["stats"]; byHo
     );
 }
 
-export default function Dashboard({ now: serverNow, banner, stats, kitchen, sales_by_hour, orders_by_hour, hours, recent_orders, shift }: Props) {
+const rowLink = "flex min-h-10 items-center justify-between gap-3 rounded-lg px-2 text-body hover:bg-secondary xl:min-h-8";
+
+function DashboardCard({ title, children, testId }: { title: string; children: React.ReactNode; testId: string }) {
+    return (
+        <section data-test={testId} className="flex min-w-0 flex-col gap-2 rounded-xl bg-card p-5 shadow-e1">
+            <h3 className="text-h4 text-foreground">{title}</h3>
+            {children}
+        </section>
+    );
+}
+
+/** In the banner's old slot: what is running, what needs a hand, and (owner) how the day pays. */
+function DashboardCards({ cards }: { cards: Cards }) {
+    const { promos, bundles, attention, profit } = cards;
+    const rows = attention ? [
+        { label: "QR orders waiting", n: attention.incoming, href: "/pos?panel=incoming" },
+        { label: "Bills open over 2 hours", n: attention.long_open, href: "/pos?panel=bills" },
+        { label: "Low-stock ingredients", n: attention.low_stock, href: "/ingredients" },
+    ].filter((r) => r.n !== null) : [];
+
+    return (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <DashboardCard title="Active promos & bundles" testId="card-promos">
+                {promos.length + bundles.length === 0 && <p className="text-body text-muted-foreground">No promo running</p>}
+                {promos.map((p) => (
+                    <p key={p.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="shrink-0 text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>} · until {p.until}</span></p>
+                ))}
+                {bundles.map((b) => (
+                    <p key={b.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="shrink-0 text-muted-foreground" /></p>
+                ))}
+            </DashboardCard>
+            {rows.length > 0 && (
+                <DashboardCard title="Needs attention" testId="card-attention">
+                    {rows.map((r) => (
+                        <Link key={r.label} href={r.href} className={rowLink}><span>{r.label}</span><Badge tone={r.n ? "warning" : "primary"}>{r.n}</Badge></Link>
+                    ))}
+                </DashboardCard>
+            )}
+            {profit && (
+                <DashboardCard title="Today's profit" testId="card-profit">
+                    <p className="text-h2">{profit.net === null ? "—" : <Money amount={profit.net} />}</p>
+                    <p className="text-body text-muted-foreground">Sales minus ingredient cost</p>
+                    <p className="text-body">{profit.break_even === null ? "—" : `${profit.sold} of ${profit.break_even} portions`} <span className="text-muted-foreground">to break even this month</span></p>
+                </DashboardCard>
+            )}
+        </div>
+    );
+}
+
+export default function Dashboard({ now: serverNow, cards, stats, kitchen, sales_by_hour, orders_by_hour, hours, recent_orders, shift }: Props) {
     const money = sales_by_hour !== undefined;
     const byHour = sales_by_hour ?? orders_by_hour ?? [];
     const chartTitle = money ? "Sales by hour" : "Orders by hour";
@@ -221,7 +274,7 @@ export default function Dashboard({ now: serverNow, banner, stats, kitchen, sale
 
                 <div className="flex flex-1 flex-col gap-6 xl:flex-row">
                     <div className="flex min-w-0 flex-col gap-5 xl:flex-1">
-                        <BannerCarousel slides={banner.slides.length ? banner.slides : [fallbackSlide(perms.includes("pos.order") ? pos.index().url : null)]} options={banner} />
+                        <DashboardCards cards={cards} />
 
                             <section className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-e1 xl:flex-1">
                                 <div className="flex items-center gap-2">

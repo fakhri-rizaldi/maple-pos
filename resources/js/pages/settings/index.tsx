@@ -59,7 +59,7 @@ const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 const SECTIONS = [
     { id: 'general', title: 'General', hint: 'Name, logo, address, hours', sub: 'How the outlet appears in the app, on receipts and on the table QR tents.', outlet: true },
-    { id: 'banner', title: 'Dashboard banner', hint: 'Carousel slides', sub: '', outlet: 'banner' },
+    { id: 'banner', title: 'Menu banner', hint: 'Carousel slides', sub: '', outlet: 'banner' },
     { id: 'printer', title: 'Printer & receipt', hint: 'Thermal printer, receipt layout', sub: 'Thermal printer at the cashier and what the receipt shows. The preview updates as you change options.', outlet: false },
     { id: 'payment', title: 'Payment', hint: 'QRIS', sub: 'How guests can pay besides cash.', outlet: true },
     { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },

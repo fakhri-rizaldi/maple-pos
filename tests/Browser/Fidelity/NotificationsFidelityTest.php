@@ -14,6 +14,14 @@ it('matches the design: owner bell', function () {
 
     $page = visit('/dashboard')->resize(1440, 960);
     $page->script('new Promise((r) => setTimeout(r, 1500))'); // the hourly chart lays itself out after load
+    // Dashboard cards replace the banner; the design still draws the banner in that slot (same swap as DashboardFidelityTest).
+    $page->script(<<<'JS'
+    (() => {
+        const row = document.querySelector('[data-test=card-promos]').parentElement;
+        row.style.display = 'block';
+        row.innerHTML = '<div class="relative flex h-[253px] flex-col items-start gap-3 overflow-hidden rounded-xl bg-[#FCEFE3] pt-10 pl-8 text-neutral-950"><h2 class="text-display">Good Food,<br>Good <span class="text-maple-700">Mood!</span></h2><p class="text-body-lg">Delicious meals, delivered with love.</p><span class="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-body-strong text-primary-foreground">View Menu →</span></div>';
+    })()
+    JS);
     $page->click('[data-test=bell]')->assertSee('Weekly insights are ready');
     // The real panel opens beside the sidebar; the design draws it under the (removed) desktop header, so put it there for the comparison.
     $page->script("(() => { const p = document.querySelector('[data-test=bell-panel]'); p.style.cssText += ';left:994px;top:84px;bottom:auto;max-height:none'; })()");

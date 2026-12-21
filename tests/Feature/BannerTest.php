@@ -4,7 +4,9 @@ use App\Models\AuditLog;
 use App\Models\BannerSlide;
 use App\Models\Bundle;
 use App\Models\MenuCategory;
+use App\Models\MenuDiscount;
 use App\Models\Setting;
+use App\Models\Table;
 use App\Models\User;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
@@ -33,7 +35,9 @@ function slide(array $over = []): BannerSlide
 
 function dashboardBanner(): array
 {
-    return test()->get('/dashboard')->viewData('page')['props']['banner'];
+    $table = Table::firstOrCreate(['name' => 'T1'], ['area' => 'Main hall', 'seats' => 4]);
+
+    return test()->get("/t/{$table->qr_token}")->viewData('page')['props']['banner'];
 }
 
 it('lets only settings.banner holders use the five routes', function () {
@@ -192,35 +196,46 @@ it('hides off slides, keeps order and sends the words and the graphic', function
         ->and($b)->toMatchArray(['rotate' => true, 'pause' => true, 'interval' => 6]);
 });
 
-it('builds the button link from the target, falling back to the POS and hiding it without pos.order', function () {
+it('points the guest button at a menu tab, and hides it when the target is not on the QR menu', function () {
     $food = MenuCategory::where('name', 'Food')->value('id');
     $drinks = MenuCategory::where('name', 'Drinks')->value('id');
-    $bun = stocked('Bun', 10);
-    $burger = dish('Burger', [$bun->id => 1]);
-    $bundle = Bundle::create(['name' => 'Combo', 'price' => 40000, 'days' => [1, 2, 3, 4, 5, 6, 7], 'show_banner' => true]);
+    alwaysOpen();
+    $burger = dish('Burger', [stocked('Bun', 10)->id => 1]);
+    $bundle = Bundle::create(['name' => 'Combo', 'price' => 40000, 'days' => [1, 2, 3, 4, 5, 6, 7], 'show_qr' => true]);
     $bundle->items()->create(['menu_item_id' => $burger->id, 'qty' => 1]);
-    $slides = [
-        slide(['title' => 'pos', 'target_type' => 'pos', 'button_label' => 'Go']),
-        slide(['title' => 'cat', 'target_type' => 'category', 'target_id' => $food, 'button_label' => 'Go']),
-        slide(['title' => 'bundles', 'target_type' => 'bundles', 'button_label' => 'Go']),
-        slide(['title' => 'one bundle', 'target_type' => 'bundles', 'target_id' => $bundle->id, 'button_label' => 'Go']),
-        slide(['title' => 'none', 'target_type' => 'none', 'button_label' => 'Go']),
-    ];
-    $hrefs = fn () => collect(dashboardBanner()['slides'])->pluck('href', 'title')->all();
+    slide(['title' => 'cat', 'target_type' => 'category', 'target_id' => $food, 'button_label' => 'Go']);
+    slide(['title' => 'empty cat', 'target_type' => 'category', 'target_id' => $drinks, 'button_label' => 'Go']);
+    slide(['title' => 'bundles', 'target_type' => 'bundles', 'button_label' => 'Go']);
+    slide(['title' => 'pos', 'target_type' => 'pos', 'button_label' => 'Go']);
+    slide(['title' => 'no label', 'target_type' => 'category', 'target_id' => $food]);
+    slide(['title' => 'off', 'is_active' => false]);
+    $targets = fn () => collect(dashboardBanner()['slides'])->pluck('target', 'title')->all();
 
-    ($this->as)('Kasir');
-    expect($hrefs())->toBe(['pos' => '/pos', 'cat' => "/pos?category=$food", 'bundles' => '/pos?category=0', 'one bundle' => "/pos?category=0&bundle={$bundle->id}", 'none' => null]);
+    expect($targets())->toBe(['cat' => $food, 'empty cat' => null, 'bundles' => 0, 'pos' => null, 'no label' => null]);
 
-    // A category that went inactive, a bundle that went off the menu: the POS opens plain.
-    MenuCategory::whereKey($food)->update(['is_active' => false]);
-    $bundle->update(['is_active' => false]);
-    expect($hrefs())->toBe(['pos' => '/pos', 'cat' => '/pos', 'bundles' => '/pos', 'one bundle' => '/pos', 'none' => null]);
+    // The only item is hidden from the QR menu and the bundle is off it: nothing to open.
+    $burger->update(['show_in_qr' => false]);
+    $bundle->update(['show_qr' => false]);
+    expect($targets())->toBe(['cat' => null, 'empty cat' => null, 'bundles' => null, 'pos' => null, 'no label' => null]);
+});
 
-    // A category that was deleted (only possible when unused) behaves the same.
-    $slides[1]->update(['target_id' => 9999]);
-    expect($hrefs()['cat'])->toBe('/pos');
+it('adds a text slide for each promo running now that covers a QR item', function () {
+    alwaysOpen();
+    $burger = dish('Burger', []);
+    $secret = dish('Staff Meal', []);
+    $secret->update(['show_in_qr' => false]);
+    $all = [1, 2, 3, 4, 5, 6, 7];
+    $percent = MenuDiscount::create(['name' => 'Happy Hour', 'type' => 'percent', 'value' => 20, 'days' => $all, 'starts_at' => '10:00', 'ends_at' => '16:00', 'is_active' => true]);
+    $percent->items()->attach($burger);
+    $amount = MenuDiscount::create(['name' => 'Rp off', 'type' => 'amount', 'value' => 5000, 'days' => $all, 'is_active' => true]);
+    $amount->items()->attach($burger);
+    MenuDiscount::create(['name' => 'Hidden only', 'type' => 'percent', 'value' => 10, 'days' => $all, 'is_active' => true])->items()->attach($secret);
+    MenuDiscount::create(['name' => 'Off', 'type' => 'percent', 'value' => 10, 'days' => $all, 'is_active' => false])->items()->attach($burger);
+    MenuDiscount::create(['name' => 'Evening', 'type' => 'percent', 'value' => 10, 'days' => $all, 'starts_at' => '18:00', 'ends_at' => '22:00', 'is_active' => true])->items()->attach($burger);
 
-    // The kitchen may see the slide, not its button.
-    ($this->as)('Dapur');
-    expect(array_filter($hrefs()))->toBe([])->and(count($hrefs()))->toBe(5);
+    $slides = collect(dashboardBanner()['slides']);
+    $food = MenuCategory::where('name', 'Food')->value('id');
+    expect($slides->pluck('title')->all())->toBe(['Happy Hour', 'Rp off'])
+        ->and($slides[0])->toMatchArray(['text' => '−20% · until 16:00', 'button_label' => 'See menu', 'target' => $food])
+        ->and($slides[1]['text'])->toBe('−Rp 5.000');
 });

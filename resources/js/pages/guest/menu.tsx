@@ -1,6 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { BagIcon } from '@/components/icons';
 import { useRef, useState } from 'react';
+import { BannerCarousel } from '@/components/banner/banner-view';
+import type { BannerOptions, SlideView } from '@/components/banner/banner-view';
 import { MyOrders } from '@/components/guest/my-orders';
 import type { MyOrder } from '@/components/guest/my-orders';
 import { BundleSheet } from '@/components/bundle-sheet';
@@ -22,7 +24,7 @@ import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
-export default function Menu({ categories: items, bundles, closed, my_orders }: { categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
+export default function Menu({ categories: items, bundles, closed, my_orders, banner }: { banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
     const token = usePage().url.split('/')[2];
     const categories = [...bundleCategory(bundles), ...items];
     const [tab, setCat] = useState<number | null>(null);
@@ -75,6 +77,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders }: 
                         {closed} You can look at the menu, but ordering is paused.
                     </p>
                 )}
+                {banner.slides.length > 0 && <BannerCarousel slides={banner.slides} options={banner} compact onGo={(id) => setCat(id)} />}
                 <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Categories">
                     {[{ id: null, name: 'All' }, ...categories].map((c) => (
                         <button key={c.id ?? 'all'} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}
