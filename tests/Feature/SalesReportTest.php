@@ -146,7 +146,19 @@ it('ranks the top 5 items by quantity and by revenue, skipping voided lines and 
 
     salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p
         ->where('top_items.qty', fn ($t) => collect($t)->pluck('name')->all() === ['F', 'E', 'D', 'C', 'B'] && $t[0]['qty'] === 30)
-        ->where('top_items.revenue', fn ($t) => collect($t)->pluck('name')->all() === ['A', 'B', 'C', 'E', 'D'] && $t[0]['revenue'] === 10000));
+        ->where('top_items.revenue', fn ($t) => collect($t)->pluck('name')->all() === ['A', 'B', 'C', 'E', 'D'] && $t[0]['revenue'] === 10000)
+        ->where('kpis.portions.value', 1 + 2 + 5 + 9 + 20 + 30)); // Σ qty of every item sold; refunded and voided lines excluded
+});
+
+it('counts portions sold, compared with the previous period, and exports them', function () {
+    salesPay(salesOrder());                                            // today: 2 burgers + 1 orange = 3
+    Carbon::setTestNow('2026-12-09 12:00:00 Asia/Jakarta');
+    salesPay(salesOrder());
+    salesPay(salesOrder());                                            // yesterday: 6
+    Carbon::setTestNow('2026-12-10 12:00:00 Asia/Jakarta');
+
+    salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p->where('kpis.portions', ['value' => 3, 'change_pct' => -50]));
+    expect($this->get('/reports/sales/export?range=today')->streamedContent())->toContain('"Portions sold",3');
 });
 
 it('validates the range', function () {

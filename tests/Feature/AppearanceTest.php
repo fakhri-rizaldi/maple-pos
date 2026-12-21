@@ -72,3 +72,10 @@ it('shares the resolved appearance as a prop, forced light on login', function (
     ($this->as)('Owner');
     $dark()->get('/dashboard')->assertInertia(fn ($p) => $p->where('appearance', 'dark'));
 });
+
+it('links the Maple favicon with a cache-buster when no Mark logo is set', function () {
+    ($this->as)('Owner');
+
+    expect($this->get('/dashboard')->getContent())
+        ->toContain('href="/favicon.svg?v=2"')->toContain('href="/apple-touch-icon.png?v=2"')->toContain('href="/favicon.ico?v=2"');
+});

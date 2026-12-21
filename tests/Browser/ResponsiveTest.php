@@ -133,3 +133,13 @@ it('fits attendance, shift cards and dashboard hour labels on a phone', function
         ->assertScript("(n => n >= 2 && n <= 7)(document.querySelectorAll('[role=img][aria-label=\"Sales by hour\"] svg text').length)")
         ->assertNoJavaScriptErrors();
 });
+
+it('wraps the Sales report KPI cards cleanly at every width', function (int $width, int $height) {
+    actingAsDemo('hendra');
+    // Six cards, none wider than the viewport, none with clipped text, no row taller than its neighbours' needs.
+    $cards = "[...document.querySelectorAll('.grid.grid-cols-2 > div')]";
+
+    visit('/reports/sales')->resize($width, $height)->assertSee('Portions sold')->assertScript(NO_SIDEWAYS_SCROLL)
+        ->assertScript("$cards.length === 6 && $cards.every(c => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && c.scrollWidth <= c.clientWidth && [...c.children].every(k => k.scrollWidth <= k.clientWidth + 1); })")
+        ->screenshot(false, "sales-kpis-$width")->assertNoJavaScriptErrors();
+})->with([[375, 812], [744, 1133], [1024, 768], [1280, 800], [1440, 900]]);

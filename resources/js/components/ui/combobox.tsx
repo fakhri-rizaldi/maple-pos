@@ -14,6 +14,7 @@ function Combobox({
   placeholder,
   searchPlaceholder = "Search",
   emptyText = "No results found",
+  contained = false,
   className,
   disabled,
   ...props
@@ -24,6 +25,8 @@ function Combobox({
   placeholder: string
   searchPlaceholder?: string
   emptyText?: string
+  /** Position the list under the trigger inside its parent instead of fixed to the viewport: needed in a dialog, whose transform makes "fixed" relative to the dialog and clips it. */
+  contained?: boolean
 } & Omit<React.ComponentProps<"button">, "value" | "onChange">) {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
@@ -90,8 +93,8 @@ function Combobox({
   const width = Math.max(rect?.width ?? 0, 192)
   const left = rect ? Math.max(8, Math.min(rect.left, window.innerWidth - 8 - width)) : 0
   const below = rect ? window.innerHeight - rect.bottom : 0
-  const up = !!rect && below < 320 && rect.top > below
-  const place = rect ? (up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }) : {}
+  const up = !contained && !!rect && below < 320 && rect.top > below
+  const place = contained ? (up ? { position: "absolute" as const, bottom: "100%", marginBottom: 4, left: 0 } : { position: "absolute" as const, top: "100%", marginTop: 4, left: 0 }) : rect ? (up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }) : {}
   const listMax = Math.max(80, Math.min(240, (up ? rect!.top : below) - 4 - 56))
 
   return (
@@ -135,7 +138,7 @@ function Combobox({
       </button>
       {open && rect && (
         <div
-          style={{ position: "fixed", ...place, left, minWidth: width }}
+          style={contained ? { ...place, minWidth: "100%" } : { position: "fixed", ...place, left, minWidth: width }}
           className="z-50 flex flex-col gap-1.5 rounded-md bg-popover p-1.5 text-popover-foreground shadow-e2 ring-1 ring-border"
         >
           <Input

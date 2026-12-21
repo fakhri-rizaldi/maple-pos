@@ -243,6 +243,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     });
 
     Route::post('stock-waste', [WasteController::class, 'store'])->middleware('can:stock.waste')->name('stock.waste');
+    Route::post('stock-waste/dish', [WasteController::class, 'storeDish'])->middleware('can:stock.waste')->name('stock.waste.dish');
     Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');
 
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).

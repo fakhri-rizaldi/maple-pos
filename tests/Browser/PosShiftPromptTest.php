@@ -41,3 +41,16 @@ it('closes the dialog once the shift is started from it', function () {
         ->click('[aria-label="Add French Fries"]')->click('[aria-label="Table"]')->click('internal:role=option[name="T5 · Main hall"s]')->fill('internal:label="Guest name"i', 'Rina')->click('Send to kitchen')->assertSee('Add menu items to start an order.')
         ->assertNoJavaScriptErrors();
 });
+
+it('has no close X on the start-shift dialog, only Cancel, Esc and the form', function (int $width, int $height) {
+    actingAsDemo('tazrin');
+    $page = visit('/pos')->resize($width, $height)->assertSee('Opening cash')
+        ->assertScript('[...document.querySelectorAll("[role=dialog] button")].some(b => /^close$/i.test(b.textContent.trim()))', false)
+        ->assertScript('(() => { const r = document.querySelector("[role=dialog]").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight })()', true)
+        ->assertScript('(() => { const b = [...document.querySelectorAll("[role=dialog] button")].find(b => b.textContent.trim() === "Cancel").getBoundingClientRect(); return b.height >= 40 || innerWidth >= 1280 })()', true)
+        ->assertScript('document.documentElement.scrollWidth <= innerWidth', true);
+    $page->keys('[role=dialog]', 'Escape')->assertDontSee('Opening cash')->assertNoJavaScriptErrors();
+
+    visit('/pos')->resize($width, $height)->assertSee('Opening cash')
+        ->click('[role=dialog] button:has-text("Cancel")')->assertDontSee('Opening cash')->assertNoJavaScriptErrors();
+})->with([[375, 812], [800, 1280], [1024, 768], [1440, 900]]);

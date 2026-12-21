@@ -61,6 +61,7 @@ class SalesReportController extends Controller
         $pct = fn (int $c, int $p) => $p === 0 ? null : round(($c - $p) / $p * 100, 1);
         $avg = fn (array $f) => $f['orders'] ? intdiv($f['net'], $f['orders']) : 0;
         $kpi = fn (string $k) => ['value' => $a[$k], 'change_pct' => $pct($a[$k], $b[$k])];
+        $portions = $this->portions($cur);
 
         return Inertia::render('reports/sales', [
             'today' => $today->toDateString(),
@@ -71,6 +72,7 @@ class SalesReportController extends Controller
                 'gross' => $kpi('gross'),
                 'net' => $kpi('net'),
                 'orders' => $kpi('orders'),
+                'portions' => ['value' => $portions, 'change_pct' => $pct($portions, $this->portions($prev))],
                 'average' => ['value' => $avg($a), 'change_pct' => $pct($avg($a), $avg($b))],
                 'refunds' => ['value' => $a['refunds'], 'count' => $a['refund_count']],
                 'dine_in' => $a['dine_in'],
@@ -93,7 +95,7 @@ class SalesReportController extends Controller
         $cur = SalesFigures::window($from, $to);
         $f = SalesFigures::figures($cur);
         $summary = ['Gross sales' => $f['gross'], 'Discounts' => $f['discounts'], ...($f['promo_discounts'] ? ['Promo discounts' => $f['promo_discounts']] : []), 'Service' => $f['service'], 'Tax' => $f['tax'], 'Rounding' => $f['rounding'], 'Total' => $f['total'],
-            'Refunds' => $f['refunds'], 'Net sales' => $f['net'], 'Orders' => $f['orders'], 'Dine in orders' => $f['dine_in'], 'Takeaway orders' => $f['takeaway']];
+            'Refunds' => $f['refunds'], 'Net sales' => $f['net'], 'Orders' => $f['orders'], 'Portions sold' => $this->portions($cur), 'Dine in orders' => $f['dine_in'], 'Takeaway orders' => $f['takeaway']];
 
         return Csv::download("sales-report-{$from->toDateString()}_{$to->toDateString()}.csv", function (callable $write) use ($from, $to, $pFrom, $cur, $summary, $days) {
             $write(['Summary', "{$from->toDateString()} to {$to->toDateString()}"]);
@@ -207,6 +209,12 @@ class SalesReportController extends Controller
             ->groupBy('menu_discounts.id', 'menu_discounts.name')->orderByRaw('sum(order_lines.discount_amount) desc, menu_discounts.id')
             ->selectRaw('menu_discounts.id, menu_discounts.name, sum(order_lines.qty) as qty, sum(order_lines.discount_amount) as discount')->get()
             ->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'qty' => (int) $p->qty, 'discount' => (int) $p->discount])->all();
+    }
+
+    /** Portions sold: the same lines as the Items ranking (paid, not voided, not refunded; bundle components count per item). */
+    private function portions(array $w): int
+    {
+        return (int) $this->soldLines($w)->join('menu_items', 'menu_items.id', '=', 'order_lines.menu_item_id')->sum('order_lines.qty');
     }
 
     /** Top 5 menu items from the order lines of paid orders. */
