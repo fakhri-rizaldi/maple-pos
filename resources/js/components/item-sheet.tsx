@@ -17,6 +17,12 @@ export type Category = { id: number; name: string; photo_url?: string | null; it
 export type CartLine = { item: Item; choiceIds: number[]; note: string; qty: number; /** Of a bundle. */ picks?: Picks; takeaway?: boolean };
 
 /** Unit price with chosen option deltas; the server recomputes it, this is only for display. */
+/** Adds a line to the cart; an identical one (same item, options in any order, trimmed note, takeaway flag) just gains its qty. Bundles never merge. */
+export const addLine = (cart: CartLine[], l: CartLine): CartLine[] => {
+    const same = (x: CartLine) => !l.item.bundle && x.item.id === l.item.id && !!x.takeaway === !!l.takeaway && x.note.trim() === l.note.trim()
+        && [...x.choiceIds].sort().join() === [...l.choiceIds].sort().join();
+    return cart.some(same) ? cart.map((x, i) => (i === cart.findIndex(same) ? { ...x, qty: x.qty + l.qty } : x)) : [...cart, l];
+};
 export const unit = (l: CartLine) => l.item.bundle ? bundleUnit(l.item.bundle, l.picks ?? noPicks) : Math.max(0, l.item.price + l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).reduce((n, c) => n + c.price_delta, 0));
 
 /** Rupiah the active promo takes off a cart line (0 for bundles); the server prices again. */

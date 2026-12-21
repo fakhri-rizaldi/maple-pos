@@ -6,7 +6,7 @@ import type { BannerOptions, SlideView } from '@/components/banner/banner-view';
 import { MyOrders } from '@/components/guest/my-orders';
 import type { MyOrder } from '@/components/guest/my-orders';
 import { BundleSheet } from '@/components/bundle-sheet';
-import { ItemSheet, promoOff, unit } from '@/components/item-sheet';
+import { ItemSheet, addLine, promoOff, unit } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
 import { PartList } from '@/components/maple/bundle-lines';
 import { MenuPhoto } from '@/components/maple/menu-photo';
@@ -133,7 +133,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
                 </Button>
             </div>
 
-            {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { change([...cart, l]); setPicked(null); }} />}
+            {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { change(addLine(cart, l)); setPicked(null); }} />}
 
             <Sheet open={cartOpen} onOpenChange={setCartOpen}>
                 <SheetContent side="bottom" className="mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
