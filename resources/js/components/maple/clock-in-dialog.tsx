@@ -69,7 +69,7 @@ export function ClockInDialog({ onClose }: { onClose: () => void }) {
 
     return (
         <Dialog open onOpenChange={(o) => !o && !sending && onClose()}>
-            <DialogContent className="pos-touch sm:max-w-[440px]">
+            <DialogContent close={false} className="pos-touch sm:max-w-[440px]">
                 <DialogHeader>
                     <DialogTitle>Start shift</DialogTitle>
                     <DialogDescription>
