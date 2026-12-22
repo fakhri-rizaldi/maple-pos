@@ -59,6 +59,7 @@ Route::middleware('guest')->group(function () {
 
 // Order TV: no login, the shared token in the URL is the only key (wrong or missing = 404).
 Route::get('queue', QueueController::class)->middleware('throttle:60,1')->name('queue.index');
+Route::get('manifest.webmanifest', \App\Http\Controllers\ManifestController::class)->name('manifest');
 
 // Guest QR ordering: the table token is the only identity; unknown or inactive tokens are 404.
 Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(function () {
