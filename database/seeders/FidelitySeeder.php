@@ -1080,7 +1080,8 @@ class FidelitySeeder extends Seeder
         $now = CarbonImmutable::parse('2026-12-14 12:00', 'Asia/Jakarta');
         Carbon::setTestNow($now);
         CarbonImmutable::setTestNow($now);
-        User::firstWhere('username', 'nadia')->forceFill(['failed_pin_attempts' => 5, 'locked_at' => $now->setTime(11, 40)])->save();
+        // A second lock in a row (an hour), so it still holds at noon.
+        User::firstWhere('username', 'nadia')->forceFill(['failed_pin_attempts' => 5, 'pin_locks' => 2, 'locked_at' => $now->setTime(11, 40)])->save();
         if ($withInactive) {
             User::create(['name' => 'Yoga Pratama', 'username' => 'yoga', 'pin' => '123456', 'is_active' => false])->assignRole('Kasir');
         }

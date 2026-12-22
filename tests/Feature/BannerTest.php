@@ -72,7 +72,7 @@ it('adds, edits and deletes a slide and audits each change', function () {
     expect($s->title)->toBe('Renamed')->and($s->builtin)->toBe('good-food')->and($s->button_label)->toBeNull(); // no new image: keeps the old one; no target: no button
 
     $this->delete("/settings/banner/slides/{$s->id}");
-    expect(BannerSlide::count())->toBe(0)->and(AuditLog::pluck('action')->all())->toBe(['banner.saved', 'banner.saved', 'banner.deleted']);
+    expect(BannerSlide::count())->toBe(0)->and(AuditLog::orderBy('id')->pluck('action')->all())->toBe(['banner.saved', 'banner.saved', 'banner.deleted']);
 });
 
 it('stops at six slides, on the server', function () {
