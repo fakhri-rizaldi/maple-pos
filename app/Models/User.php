@@ -16,8 +16,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
@@ -60,6 +60,7 @@ class User extends Authenticatable
             'pin' => 'hashed',
             'is_active' => 'boolean',
             'locked_at' => 'datetime',
+            'pin_locks' => 'integer',
             'last_login_at' => 'datetime',
             'pin_changed_at' => 'datetime',
             'deactivated_at' => 'datetime',
@@ -135,46 +136,29 @@ class User extends Authenticatable
         return Hash::check($pin, $this->pin);
     }
 
+    /** Minutes a lock lasts: the first in a row 15, later ones an hour. */
+    public static function lockMinutes(int $locks): int
+    {
+        return $locks > 1 ? 60 : 15;
+    }
+
+    /** Locked by wrong PINs and not yet expired. */
+    public function isLocked(): bool
+    {
+        return $this->locked_at !== null && $this->locked_at->copy()->addMinutes(self::lockMinutes($this->pin_locks))->isFuture();
+    }
+
     /**
-     * Sign-in and approver PIN check: a wrong PIN counts, the 5th locks the account; errors go on $field.
+     * Sign-in and approver PIN check; errors go on $field. Sign-in: the 5th wrong PIN locks the account for a while (15 minutes, then an hour).
+     * Approver: its own budget per name and client, so a cashier's wrong guesses never lock the Owner out of signing in.
      * With $approver, a user who still has a temporary PIN (must_change_pin) is refused even when the PIN is right.
+     * Every path does one bcrypt and answers the same words, so neither timing nor text tells which usernames exist.
      *
      * @throws ValidationException
      */
     public static function attemptPin(string $username, string $pin, string $field, string $wrongMessage, bool $approver = false): self
     {
-        // The row lock keeps parallel guesses from slipping past the attempt limit; the count commits before we throw.
-        $result = DB::transaction(function () use ($username, $pin) {
-            $user = self::where('username', $username)->lockForUpdate()->first();
-            if (! $user) {
-                // The key is the exact submitted string, matching the case-sensitive lookup above. Same bcrypt cost, counter and wording as a wrong PIN, so neither timing nor text reveals which usernames exist.
-                Hash::make($pin);
-                $key = 'pin-attempts:'.$username;
-                Cache::add($key, 0, now()->addDay());
-                $failed = Cache::increment($key) ?: 1; // false if the key expired between add and increment
-
-                return $failed >= self::MAX_PIN_ATTEMPTS ? 'locked' : self::MAX_PIN_ATTEMPTS - $failed;
-            }
-            if ($user->locked_at) {
-                return 'locked';
-            }
-            if (! $user->verifyPin($pin)) {
-                $user->increment('failed_pin_attempts');
-                if ($user->failed_pin_attempts >= self::MAX_PIN_ATTEMPTS) {
-                    $user->forceFill(['locked_at' => now()])->save();
-                    Audit::log('auth.locked', $user);
-                    Notify::safely(fn () => Notify::event('account_locked', ['title' => "Account locked · {$user->name}", 'detail' => self::MAX_PIN_ATTEMPTS.' wrong PINs',
-                        'subject' => "locked:{$user->id}", 'action' => ['label' => 'Reset PIN', 'url' => "/users?edit={$user->id}"]], "locked:{$user->id}:{$user->locked_at->timestamp}"));
-
-                    return 'locked';
-                }
-
-                return self::MAX_PIN_ATTEMPTS - $user->failed_pin_attempts;
-            }
-            $user->forceFill(['failed_pin_attempts' => 0])->save();
-
-            return $user;
-        });
+        $result = $approver ? self::approverPin($username, $pin) : self::signInPin($username, $pin);
 
         if ($result instanceof self) {
             if ($approver && $result->must_change_pin) {
@@ -185,9 +169,74 @@ class User extends Authenticatable
         }
 
         throw ValidationException::withMessages([
-            $field => $result === 'locked'
-                ? 'Account locked. Ask the Owner to reset your PIN.'
-                : "$wrongMessage. $result ".Str::plural('attempt', $result).' left.',
+            $field => $result === 'locked' ? 'Too many wrong PINs. Try again later, or ask the Owner to reset the PIN.' : "$wrongMessage.",
         ]);
+    }
+
+    private static function signInPin(string $username, string $pin): self|string
+    {
+        // The row lock keeps parallel guesses from slipping past the attempt limit; the count commits before we throw.
+        return DB::transaction(function () use ($username, $pin) {
+            $user = self::where('username', $username)->lockForUpdate()->first();
+            if (! $user) {
+                // Keyed by the exact submitted string, like the case-sensitive lookup; counts and locks like a real account.
+                Hash::make($pin);
+                if (Cache::has("pin-lock:$username")) {
+                    return 'locked';
+                }
+                Cache::add("pin-attempts:$username", 0, now()->addDays(30));
+                if ((Cache::increment("pin-attempts:$username") ?: 1) < self::MAX_PIN_ATTEMPTS) {
+                    return 'wrong';
+                }
+                Cache::forget("pin-attempts:$username");
+                $locks = (int) Cache::get("pin-locks:$username", 0) + 1;
+                Cache::put("pin-locks:$username", $locks, now()->addDays(30));
+                Cache::put("pin-lock:$username", true, now()->addMinutes(self::lockMinutes($locks)));
+
+                return 'locked';
+            }
+            $right = $user->verifyPin($pin); // checked even while locked, for constant timing
+            if ($user->isLocked()) {
+                return 'locked';
+            }
+            if ($user->locked_at) { // an expired lock: a fresh set of attempts
+                $user->forceFill(['locked_at' => null, 'failed_pin_attempts' => 0]);
+            }
+            if (! $right) {
+                $user->failed_pin_attempts++;
+                if ($user->failed_pin_attempts < self::MAX_PIN_ATTEMPTS) {
+                    $user->save();
+
+                    return 'wrong';
+                }
+                $user->forceFill(['locked_at' => now(), 'pin_locks' => $user->pin_locks + 1])->save();
+                Audit::log('auth.locked', $user, ['minutes' => self::lockMinutes($user->pin_locks)]);
+                Notify::safely(fn () => Notify::event('account_locked', ['title' => "Account locked · {$user->name}", 'detail' => self::MAX_PIN_ATTEMPTS.' wrong PINs · '.self::lockMinutes($user->pin_locks).' min',
+                    'subject' => "locked:{$user->id}", 'action' => ['label' => 'Reset PIN', 'url' => "/users?edit={$user->id}"]], "locked:{$user->id}:{$user->locked_at->timestamp}"));
+
+                return 'locked';
+            }
+            $user->forceFill(['failed_pin_attempts' => 0, 'pin_locks' => 0, 'locked_at' => null])->save();
+
+            return $user;
+        });
+    }
+
+    /** Approver PIN: 5 wrong tries per name and client in 15 minutes, apart from the sign-in counter. */
+    private static function approverPin(string $username, string $pin): self|string
+    {
+        $key = 'approver-pin:'.sha1($username.'|'.request()->ip());
+        $user = self::where('username', $username)->first();
+        $right = $user ? $user->verifyPin($pin) : (Hash::make($pin) && false);
+        if (RateLimiter::tooManyAttempts($key, self::MAX_PIN_ATTEMPTS)) {
+            return 'locked';
+        }
+        if (! $right) {
+            RateLimiter::hit($key, 15 * 60);
+
+            return 'wrong';
+        }
+
+        return $user;
     }
 }

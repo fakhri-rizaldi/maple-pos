@@ -83,6 +83,8 @@ class GuestOrderController extends Controller
     {
         $table = $this->table($token);
         OpeningHours::isOpen() || throw ValidationException::withMessages(['closed' => OpeningHours::closedMessage()]);
+        // Sizes first: the per-element rules below query the database, so an oversized list must be refused before they run.
+        $request->validate(['lines' => ['array', 'max:30'], 'bundles' => ['array', 'max:10']]);
         $data = $request->validate([
             'idempotency_key' => ['required', 'uuid'],
             'guest_name' => ['required', 'string', 'max:40'],
@@ -97,7 +99,7 @@ class GuestOrderController extends Controller
             'bundles' => ['required_without:lines', 'array', 'max:10'],
             'bundles.*.bundle_id' => ['required', 'integer', Rule::exists('bundles', 'id')->where('show_qr', true)],
             'bundles.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
-            'bundles.*.picks' => ['array'],
+            'bundles.*.picks' => ['array', 'max:20'],
             'bundles.*.note' => ['nullable', 'string', 'max:140'],
             'lines.*.takeaway' => ['boolean'],
             'bundles.*.takeaway' => ['boolean'],

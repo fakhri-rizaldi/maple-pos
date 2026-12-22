@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 
 /** Shown after signing in with a temporary PIN: nothing else opens until the user picks their own. */
 export default function ChoosePin() {
-    const form = useForm({ pin: "", pin_confirmation: "" });
+    const form = useForm({ current_pin: "", pin: "", pin_confirmation: "" });
     const ready =
-        form.data.pin.length === 6 && form.data.pin_confirmation.length === 6;
+        form.data.current_pin.length === 6 && form.data.pin.length === 6 && form.data.pin_confirmation.length === 6;
     const submit = () =>
         ready &&
         form.post("/choose-pin", {
@@ -37,6 +37,16 @@ export default function ChoosePin() {
                         </p>
                     </div>
                     <PinInput
+                        label="Temporary PIN"
+                        value={form.data.current_pin}
+                        onChange={(v) => form.setData("current_pin", v)}
+                        error={!!form.errors.current_pin}
+                        helper={form.errors.current_pin}
+                        disabled={form.processing}
+                        className={stretchedPinCells}
+                        autoFocus
+                    />
+                    <PinInput
                         label="New PIN"
                         value={form.data.pin}
                         onChange={(v) => form.setData("pin", v)}
@@ -44,7 +54,6 @@ export default function ChoosePin() {
                         helper={form.errors.pin}
                         disabled={form.processing}
                         className={stretchedPinCells}
-                        autoFocus
                     />
                     <PinInput
                         label="Repeat new PIN"

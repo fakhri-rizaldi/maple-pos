@@ -39,7 +39,7 @@ class UserController extends Controller
                     'since' => $u->created_at->format('j M Y'),
                     'role' => $u->roles->first()?->name,
                     'is_active' => $u->is_active,
-                    'locked' => $u->locked_at !== null,
+                    'locked' => $u->isLocked(),
                     'locked_at' => $u->locked_at?->isToday() ? 'today at '.$u->locked_at->format('H:i') : $u->locked_at?->format('\o\n j M \a\t H:i'),
                     'failed_pin_attempts' => $u->failed_pin_attempts,
                     'phone' => Customers::format($u->phone),
@@ -147,9 +147,11 @@ class UserController extends Controller
         $data = $request->validate(['pin' => ['required', 'digits:6'], 'must_change' => ['sometimes', 'boolean']]);
         // Resetting your own PIN to a temporary one would only lock yourself behind a screen you already know the answer to.
         $must = ($data['must_change'] ?? false) && $user->isNot($request->user());
-        $wasLocked = $user->locked_at !== null;
+        $wasLocked = $user->isLocked();
 
-        $user->forceFill(['pin' => $data['pin'], 'must_change_pin' => $must, 'failed_pin_attempts' => 0, 'locked_at' => null])->save();
+        $user->forceFill(['pin' => $data['pin'], 'must_change_pin' => $must, 'failed_pin_attempts' => 0, 'pin_locks' => 0, 'locked_at' => null])->save();
+        // Whoever knew the old PIN loses the sessions it opened (the Owner resetting their own PIN keeps this one).
+        DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $request->session()->getId())->delete();
         Audit::log('user.pin_reset', $user, ['must_change' => $must]);
         $wasLocked && Audit::log('user.unlocked', $user, ['via' => 'reset_pin']);
 

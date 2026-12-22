@@ -24,15 +24,15 @@ it('signs in with username and 6-digit PIN', function () {
 it('rejects a wrong PIN and counts attempts', function () {
     $user = staff();
 
-    signIn('000000')->assertSessionHasErrors(['pin' => 'Incorrect PIN. 4 attempts left.']);
+    signIn('000000')->assertSessionHasErrors(['pin' => 'Incorrect PIN.']);
 
     expect($user->fresh()->failed_pin_attempts)->toBe(1);
     $this->assertGuest();
 });
 
-it('counts down attempts left, then shows the locked message', function () {
+it('never says how many attempts are left, then shows the locked message', function () {
     staff();
-    $expected = ['Incorrect PIN. 4 attempts left.', 'Incorrect PIN. 3 attempts left.', 'Incorrect PIN. 2 attempts left.', 'Incorrect PIN. 1 attempt left.', 'Account locked. Ask the Owner to reset your PIN.'];
+    $expected = [...array_fill(0, 4, 'Incorrect PIN.'), 'Too many wrong PINs. Try again later, or ask the Owner to reset the PIN.'];
 
     foreach ($expected as $message) {
         signIn('000000')->assertSessionHasErrors(['pin' => $message]);
@@ -49,7 +49,7 @@ it('shows an unknown username the same message sequence as a known one, so usern
 
     $unknown = $messages('nobody');
 
-    expect($unknown)->toBe($messages('tazrin'))->toHaveCount(5)->and($unknown[0])->toBe('Incorrect PIN. 4 attempts left.');
+    expect($unknown)->toBe($messages('tazrin'))->toHaveCount(5)->and($unknown[0])->toBe('Incorrect PIN.')->and($unknown[4])->toBe('Too many wrong PINs. Try again later, or ask the Owner to reset the PIN.');
 });
 
 it('keeps unknown-username counters per exact string, like the case-sensitive lookup', function () {
@@ -58,7 +58,7 @@ it('keeps unknown-username counters per exact string, like the case-sensitive lo
         fn () => data_get(signIn('000000', $username)->baseResponse->getSession()->all(), 'errors.default.messages.pin.0')
     )->all();
 
-    $expected = ['Incorrect PIN. 4 attempts left.', 'Incorrect PIN. 3 attempts left.'];
+    $expected = ['Incorrect PIN.', 'Incorrect PIN.'];
 
     // A differently-cased variant of a real username is just another unknown name: it must not share a counter with 'nobody' or leak the real one.
     expect($messages('Nobody', 2))->toBe($expected)
@@ -81,8 +81,33 @@ it('locks the account after 5 wrong PINs', function () {
     expect($user->fresh()->locked_at)->not->toBeNull();
     expect(AuditLog::where('action', 'auth.locked')->where('subject_id', $user->id)->exists())->toBeTrue();
 
-    signIn('123456')->assertSessionHasErrors(['pin' => 'Account locked. Ask the Owner to reset your PIN.']);
+    signIn('123456')->assertSessionHasErrors(['pin' => 'Too many wrong PINs. Try again later, or ask the Owner to reset the PIN.']);
     $this->assertGuest();
+});
+
+it('lifts a lock after 15 minutes, and the next one in a row lasts an hour', function () {
+    $user = staff();
+    $lock = fn () => collect(range(1, 5))->each(fn () => signIn('000000'));
+
+    $lock();
+    $this->travel(14)->minutes();
+    signIn('123456')->assertSessionHasErrors(['pin' => 'Too many wrong PINs. Try again later, or ask the Owner to reset the PIN.']);
+    $this->travel(2)->minutes();
+    $lock(); // a fresh set of 5 after the first lock ran out
+    expect($user->fresh()->pin_locks)->toBe(2);
+    $this->travel(59)->minutes();
+    signIn('123456')->assertSessionHasErrors('pin');
+    $this->travel(2)->minutes();
+    signIn('123456')->assertRedirect('/dashboard');
+    expect($user->fresh()->only('pin_locks', 'failed_pin_attempts', 'locked_at'))->toBe(['pin_locks' => 0, 'failed_pin_attempts' => 0, 'locked_at' => null]);
+});
+
+it('locks an unknown username for the same time as a real one', function () {
+    $messages = fn () => collect(range(1, 5))->map(fn () => data_get(signIn('000000', 'nobody')->baseResponse->getSession()->all(), 'errors.default.messages.pin.0'))->last();
+
+    expect($messages())->toBe('Too many wrong PINs. Try again later, or ask the Owner to reset the PIN.');
+    $this->travel(16)->minutes();
+    expect(data_get(signIn('000000', 'nobody')->baseResponse->getSession()->all(), 'errors.default.messages.pin.0'))->toBe('Incorrect PIN.');
 });
 
 it('resets the counter after a successful sign in', function () {
@@ -126,13 +151,13 @@ it('renders the login page', function () {
     $this->get('/login')->assertOk();
 });
 
-it('signs out a signed-in user who gets locked', function () {
+it('keeps a signed-in user signed in when someone else locks their account with wrong PINs', function () {
     $user = staff();
     $this->actingAs($user);
-    $user->forceFill(['locked_at' => now()])->save();
+    $user->forceFill(['locked_at' => now(), 'pin_locks' => 1])->save();
 
-    $this->get('/dashboard')->assertRedirect('/login')->assertSessionHasErrors('pin');
-    $this->assertGuest();
+    $this->get('/dashboard')->assertOk();
+    $this->assertAuthenticatedAs($user);
 });
 
 it('signs out a signed-in user who gets deactivated', function () {
