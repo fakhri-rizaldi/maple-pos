@@ -2,7 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, BagIcon, EditIcon, MinusIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { promoOff, unit } from '@/components/item-sheet';
+import { flipUnits, promoOff, unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
 import { PartList } from '@/components/maple/bundle-lines';
 import { MenuPhoto } from '@/components/maple/menu-photo';
@@ -11,6 +11,8 @@ import { NoShift } from '@/components/pos/no-shift';
 import { STATUS } from '@/components/pos/open-bills';
 import { IN_KITCHEN, VoidDialog } from '@/components/pos/void-dialog';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
+import { TakeawayCount } from '@/components/takeaway-count';
+import type { TakeawayAsk } from '@/components/takeaway-count';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +38,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [noteOpen, setNoteOpen] = useState<number | null>(null);
+    const [ask, setAsk] = useState<TakeawayAsk | null>(null);
     const [sending, setSending] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
     const key = useRef<string | null>(null); // a retry of the same order reuses its key; any change gets a new one
@@ -93,15 +96,21 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
     const allOn = (cart.length > 0 || open.length > 0) && cart.every((l) => l.takeaway) && open.every(on);
     /** Marks ordered rows one order at a time (a second visit would cancel the first); a refused one is told, and the rest still go. */
-    const markOrdered = (xs: typeof rows, value: boolean, failed: string[] = [], total = xs.length) => {
+    const markOrdered = (xs: typeof rows, value: boolean, failed: string[] = [], total = xs.length, units: number | null = null) => {
         const [x, ...rest] = xs;
         if (!x) return failed.length > 0 && total > 1 ? void toast.error(`Some items couldn't change: ${failed.join(', ')}`) : undefined;
-        router.post(`/orders/${x.o.id}/takeaway`, { line_ids: x.r.lines.map((l) => l.id), takeaway: value }, {
+        router.post(`/orders/${x.o.id}/takeaway`, { line_ids: x.r.lines.map((l) => l.id), takeaway: value, units }, {
             preserveScroll: true,
             onError: (e) => { failed.push(x.r.name); if (total === 1) toast.error(Object.values(e)[0] ?? "This item can't change any more."); },
             onFinish: () => markOrdered(rest, value, failed, total),
         });
     };
+    /** One ordered row's switch: a plain line of 2+ asks how many units move (the server splits the line). */
+    const flipOrdered = (x: (typeof rows)[number], value: boolean) =>
+        !x.r.bundle && x.r.qty > 1 ? setAsk({ name: x.r.name, qty: x.r.qty, takeaway: value, apply: (n) => markOrdered([x], value, [], 1, n < x.r.qty ? n : null) }) : markOrdered([x], value);
+    /** A cart line's switch: 2+ units ask how many move. */
+    const flipCart = (i: number, value: boolean) =>
+        cart[i].qty > 1 ? setAsk({ name: cart[i].item.name, qty: cart[i].qty, takeaway: value, apply: (n) => onChange(flipUnits(cart, i, n, value)) }) : onChange(flipUnits(cart, i, 1, value));
     const [removing, setRemoving] = useState<string | null>(null);
     const [wasting, setWasting] = useState<{ o: OrderCard; ids: number[] } | null>(null);
     const canRemove = usePage().props.auth.user.permissions.includes('pos.void_before_kitchen');
@@ -205,7 +214,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                             </div>
                                             {x && !(takeaway && x.locked) && (
                                                 <div className="flex items-center gap-1.5">
-                                                    {takeaway ? <span className="mr-auto" /> : <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => markOrdered([x], v)} /></span>}
+                                                    {takeaway ? <span className="mr-auto" /> : <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => flipOrdered(x, v)} /></span>}
                                                     {/* Served rows are locked for the takeaway switch only: a mistake found at the table is still written off. */}
                                                     {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && !x.r.lines.some(isPaid) && (
                                                         <Button variant="outline" size="sm" className="max-xl:min-h-10" aria-label={`Waste: restaurant mistake, ${r.name}`} onClick={() => setWasting({ o, ids: x.r.lines.map((l) => l.id) })}>Waste: restaurant mistake</Button>
@@ -247,7 +256,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                             </span>
                         </div>
                         {l.item.bundle && <PartList lines={partLines(l.item, l.picks ?? noPicks, l.qty)} className="ml-14" />}
-                        {!takeaway && <span className="ml-14 self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => setLine(i, { takeaway: v })} /></span>}
+                        {!takeaway && <span className="ml-14 self-start"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => flipCart(i, v)} /></span>}
                         {l.item.allow_notes && (noteOpen === i ? (
                             <Input size="sm" className="ml-14 w-auto" aria-label={`Note for ${l.item.name}`} placeholder="Note for the kitchen" maxLength={200} value={l.note} autoFocus
                                 onBlur={() => setNoteOpen(null)} onKeyDown={(e) => e.key === 'Enter' && setNoteOpen(null)} onChange={(e) => setLine(i, { note: e.target.value })} />
@@ -276,6 +285,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             {!shiftOpen && !inSheet && <NoShift />}
             {!shiftOpen && inSheet && <p role="status" className="text-center text-caption text-muted-foreground">Start a shift to send or pay</p>}
             {wasting && <VoidDialog key={wasting.ids[0]} order={wasting.o} lineIds={wasting.ids} onClose={() => setWasting(null)} />}
+            <TakeawayCount ask={ask} onClose={() => setAsk(null)} />
             {/* Short tablet screens: the whole summary scrolls and Send/Pay stay pinned at its bottom. */}
             <div className="flex gap-2.5 max-xl:sticky max-xl:-bottom-5 max-xl:-mx-5 max-xl:-my-2 max-xl:-mb-5 max-xl:bg-card max-xl:px-5 max-xl:py-2 max-xl:pb-5">
                 {bill && cart.length === 0 ? (

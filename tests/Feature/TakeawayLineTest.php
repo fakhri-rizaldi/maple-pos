@@ -2,6 +2,7 @@
 
 use App\Events\OrderUpdated;
 use App\Models\AuditLog;
+use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\Table;
@@ -88,4 +89,24 @@ it('shows takeaway in the kitchen, ticket, POS card payloads and charges service
     $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, (string) Str::uuid(), $this->kasir);
     expect($payment)->subtotal->toBe(70000)->service->toBe(1750); // 5% of the dine-in 35.000 only
     $this->actingAs($this->kasir)->getJson("/payments/{$payment->id}/receipt")->assertJsonPath('receipt.lines.0.takeaway', true);
+});
+
+it('moves only some units of a line to takeaway by splitting it', function () {
+    $order = OrderService::place([
+        'type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi',
+        'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 3, 'choice_ids' => [], 'takeaway' => false]],
+    ], $this->kasir, (string) Str::uuid());
+    $line = $order->lines[0];
+    $bun = Ingredient::where('name', 'Bun')->first()->stock_qty;
+
+    $this->actingAs($this->kasir)->post("/orders/{$order->id}/takeaway", ['line_ids' => [$line->id], 'takeaway' => true, 'units' => 1])->assertRedirect();
+
+    $lines = $order->lines()->orderBy('id')->get();
+    expect($lines->map(fn ($l) => [$l->qty, (bool) $l->takeaway])->all())->toBe([[2, false], [1, true]])
+        ->and($lines[1]->split_from_id)->toBe($line->id)
+        ->and(Ingredient::where('name', 'Bun')->first()->stock_qty)->toEqual($bun); // no stock moves on a split
+
+    // All units (or more) flip the whole line, no split.
+    $this->post("/orders/{$order->id}/takeaway", ['line_ids' => [$line->id], 'takeaway' => true, 'units' => 2])->assertRedirect();
+    expect($order->lines()->count())->toBe(2)->and($order->lines()->where('takeaway', true)->sum('qty'))->toBe(3);
 });

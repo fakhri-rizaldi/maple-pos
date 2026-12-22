@@ -6,7 +6,7 @@ import type { BannerOptions, SlideView } from '@/components/banner/banner-view';
 import { MyOrders } from '@/components/guest/my-orders';
 import type { MyOrder } from '@/components/guest/my-orders';
 import { BundleSheet } from '@/components/bundle-sheet';
-import { ItemSheet, addLine, promoOff, unit } from '@/components/item-sheet';
+import { ItemSheet, addLine, flipUnits, promoOff, unit } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
 import { PartList } from '@/components/maple/bundle-lines';
 import { MenuPhoto } from '@/components/maple/menu-photo';
@@ -16,6 +16,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { TakeawayCount } from '@/components/takeaway-count';
+import type { TakeawayAsk } from '@/components/takeaway-count';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { bundleCategory, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import type { Bundle } from '@/lib/bundles';
@@ -32,6 +34,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
     const [picked, setPicked] = useState<Item | null>(null);
     const [cart, setCart] = useState<CartLine[]>([]);
     const [cartOpen, setCartOpen] = useState(false);
+    const [ask, setAsk] = useState<TakeawayAsk | null>(null);
     // This device's last order, so ordering again does not ask again (a seated guest's bill name wins).
     const last = (() => { try { return JSON.parse(localStorage.getItem('maple_guest') ?? '{}') as { name?: string; phone?: string }; } catch { return {}; } })();
     const [name, setName] = useState(last.name ?? '');
@@ -156,7 +159,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
                                     <Money amount={unit(l) * l.qty - off} />
                                     {off > 0 && <s className="ml-2 text-body-sm text-muted-foreground"><Money amount={unit(l) * l.qty} /></s>}
                                     {/* No service charge on a takeaway line; the server prices it again. */}
-                                    <span className="mt-1 block"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => change(cart.map((x, j) => (j === i ? { ...x, takeaway: v } : x)))} /></span>
+                                    <span className="mt-1 block"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${l.item.name}`} checked={l.takeaway ?? false} onCheckedChange={(v) => (l.qty > 1 ? setAsk({ name: l.item.name, qty: l.qty, takeaway: v, apply: (n) => change(flipUnits(cart, i, n, v)) }) : change(flipUnits(cart, i, 1, v)))} /></span>
                                 </div>
                                 <QuantityStepper value={l.qty} min={0} max={20} itemLabel={l.item.name}
                                     onChange={(q) => change(q === 0 ? cart.filter((_, j) => j !== i) : cart.map((x, j) => (j === i ? { ...x, qty: q } : x)))} />
@@ -182,6 +185,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
                     </SheetFooter>
                 </SheetContent>
             </Sheet>
+            <TakeawayCount ask={ask} onClose={() => setAsk(null)} />
 
         </>
     );

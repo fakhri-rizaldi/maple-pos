@@ -74,8 +74,8 @@ class OrderController extends Controller
 
     public function takeaway(Request $request, Order $order): RedirectResponse
     {
-        $data = $request->validate(['line_ids' => ['required', 'array', 'min:1', 'max:50'], 'line_ids.*' => ['integer', 'distinct'], 'takeaway' => ['required', 'boolean']]);
-        OrderService::setTakeaway($order, $data['line_ids'], $data['takeaway'], $request->user());
+        $data = $request->validate(['line_ids' => ['required', 'array', 'min:1', 'max:50'], 'line_ids.*' => ['integer', 'distinct'], 'takeaway' => ['required', 'boolean'], 'units' => ['nullable', 'integer', 'min:1', 'max:99']]);
+        OrderService::setTakeaway($order, $data['line_ids'], $data['takeaway'], $request->user(), $data['units'] ?? null);
 
         return $this->done($data['takeaway'] ? 'Marked as takeaway' : 'Marked as dine-in');
     }

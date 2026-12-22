@@ -23,6 +23,16 @@ export const addLine = (cart: CartLine[], l: CartLine): CartLine[] => {
         && [...x.choiceIds].sort().join() === [...l.choiceIds].sort().join();
     return cart.some(same) ? cart.map((x, i) => (i === cart.findIndex(same) ? { ...x, qty: x.qty + l.qty } : x)) : [...cart, l];
 };
+/** Moves `n` units of line `i` to takeaway (or back); they join an identical line if there is one, else sit right below their old line. */
+export const flipUnits = (cart: CartLine[], i: number, n: number, takeaway: boolean): CartLine[] => {
+    const l = cart[i];
+    const whole = n >= l.qty;
+    const moved = { ...l, qty: Math.min(n, l.qty), takeaway };
+    const rest = whole ? cart.filter((_, j) => j !== i) : cart.map((x, j) => (j === i ? { ...x, qty: x.qty - n } : x));
+    const merged = addLine(rest, moved);
+    const at = whole ? i : i + 1;
+    return merged.length === rest.length ? merged : [...rest.slice(0, at), moved, ...rest.slice(at)];
+};
 export const unit = (l: CartLine) => l.item.bundle ? bundleUnit(l.item.bundle, l.picks ?? noPicks) : Math.max(0, l.item.price + l.item.option_groups.flatMap((g) => g.choices).filter((c) => l.choiceIds.includes(c.id)).reduce((n, c) => n + c.price_delta, 0));
 
 /** Rupiah the active promo takes off a cart line (0 for bundles); the server prices again. */
