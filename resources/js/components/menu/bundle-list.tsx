@@ -34,7 +34,26 @@ export function figures(b: Parts, price: number, catalog: CatalogItem[]) {
     const cost = known
         ? Math.round(sum(b.items.map((i) => item(i.menu_item_id)!.cost! * Number(i.qty))) + sum(b.groups.map((g) => (g.options.length ? (sum(g.options.map((o) => item(o.menu_item_id)!.cost!)) / g.options.length) * g.pick : 0))))
         : null;
-    return { normal, saves: normal - price, cost, margin: cost !== null && cost > 0 && price > 0 ? Math.round(((price - cost) / price) * 100) : null };
+    const pct = (paid: number, c: number) => (paid > 0 ? Math.round(((paid - c) / paid) * 100) : null);
+    // What the guest's picks can do to the profit: every pick on the option that earns least (upcharge − HPP), or on the one that earns most.
+    const fixedCost = sum(b.items.map((i) => (item(i.menu_item_id)?.cost ?? 0) * Number(i.qty)));
+    const extreme = (best: boolean) => b.groups.reduce((acc, g) => {
+        const earn = g.options.map((o) => ({ up: Number(o.upcharge), cost: item(o.menu_item_id)?.cost ?? 0 }));
+        if (!earn.length) return acc;
+        const o = earn.reduce((x, y) => ((y.up - y.cost > x.up - x.cost) === best ? y : x));
+        return { paid: acc.paid + o.up * g.pick, cost: acc.cost + o.cost * g.pick };
+    }, { paid: price, cost: fixedCost });
+    const [lo, hi] = [extreme(false), extreme(true)];
+    /** Portions in one bundle, each carrying the per-portion overhead the menu page uses: fixed items by qty, plus every pick. */
+    const portions = sum(b.items.map((i) => Number(i.qty))) + sum(b.groups.map((g) => g.pick));
+    return {
+        normal, saves: normal - price, cost, portions,
+        margin: cost !== null && cost > 0 && price > 0 ? Math.round(((price - cost) / price) * 100) : null,
+        /** Margin range over the guest's picks (equal when no pick changes it); null without full costs. */
+        marginRange: known && price > 0 ? [pct(lo.paid, lo.cost), pct(hi.paid, hi.cost)] as const : null,
+        /** Profit range (price + upcharges − HPP) before overhead. */
+        profitRange: known ? [lo.paid - lo.cost, hi.paid - hi.cost] as const : null,
+    };
 }
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -64,7 +83,7 @@ export function status(b: Scheduled & { sold_out?: boolean }, today: string): [s
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
 /** Bundles tab of the Menu List. */
-export function BundleList({ now, bundles, catalog, categories, views }: { now: string; bundles: Bundle[]; catalog: CatalogItem[]; categories: { id: number; name: string }[]; views: ReactNode }) {
+export function BundleList({ now, bundles, catalog, categories, views, overhead = null }: { now: string; bundles: Bundle[]; catalog: CatalogItem[]; categories: { id: number; name: string }[]; views: ReactNode; overhead?: number | null }) {
     const [query, setQuery] = useState('');
     const [editing, setEditing] = useState<Bundle | 'new' | null>(null);
     const [deleting, setDeleting] = useState<Bundle | null>(null);
@@ -123,7 +142,7 @@ export function BundleList({ now, bundles, catalog, categories, views }: { now: 
                                         const f = figures(b, b.price, catalog);
                                         const [label, tone] = status(b, today);
                                         return (
-                                            <TableRow key={b.id} className={cn('h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', editing === b && 'bg-secondary')}>
+                                            <TableRow key={b.id} onOpen={() => setEditing(b)} className={cn('h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', editing === b && 'bg-secondary')}>
                                                 <TableCell className={cell}>
                                                     <div className="flex items-center gap-3 pr-3">
                                                         <MenuPhoto src={b.photo_url} category="Bundles" className={cn('size-12 rounded-md max-sm:hidden', !b.is_active && 'opacity-50')} />
@@ -164,6 +183,7 @@ export function BundleList({ now, bundles, catalog, categories, views }: { now: 
                     bundle={editing === 'new' ? null : editing}
                     catalog={catalog}
                     categories={categories}
+                    overhead={overhead}
                     onClose={() => setEditing(null)}
                     onDelete={(b) => { setEditing(null); setDeleting(b); }}
                 />

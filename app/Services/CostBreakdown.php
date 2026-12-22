@@ -12,6 +12,12 @@ use Illuminate\Support\Facades\DB;
 /** What one portion costs: recipe + shared ingredients (HPP), then its share of the monthly operating costs. Computed on read, never stored. */
 class CostBreakdown
 {
+    /** HPP of one portion as the menu page counts it: recipe + each shared ingredient's share. $perShared caches the shares across items. */
+    public static function hpp(MenuItem $m, array &$perShared = []): int
+    {
+        return $m->portionCost() + $m->sharedIngredients->sum(fn ($i) => $perShared[$i->id] ??= SharedCosts::perPortion($i)['amount']);
+    }
+
     /** Overhead is the monthly total over portions sold across ALL menus in 30 days; callers looping over items pass both once ($monthly, $sold). */
     public static function forItem(MenuItem $m, ?int $monthly = null, ?int $sold = null): array
     {
@@ -52,8 +58,7 @@ class CostBreakdown
         $perShared = [];
         $hpp = 0;
         foreach (MenuItem::with(['sharedIngredients', 'recipeLines.ingredient'])->whereIn('id', array_keys($byMenu))->get() as $m) {
-            $each = $m->portionCost() + $m->sharedIngredients->sum(fn ($i) => $perShared[$i->id] ??= SharedCosts::perPortion($i)['amount']);
-            $hpp += $each * $byMenu[$m->id];
+            $hpp += self::hpp($m, $perShared) * $byMenu[$m->id];
         }
         $operating = self::operating($from, $to);
         $portions = array_sum($byMenu);

@@ -23,7 +23,7 @@ type Group = { name: string; pick: number; options: { menu_item_id: number; upch
 const digits = (s: string) => s.replace(/\D/g, '');
 
 /** Side panel to add or edit a bundle: fixed items, choice groups, the live figures, when and where it is sold. */
-export function BundleForm({ bundle, catalog, categories, onClose, onDelete }: { bundle: Bundle | null; catalog: CatalogItem[]; categories: { id: number; name: string }[]; onClose: () => void; onDelete: (b: Bundle) => void }) {
+export function BundleForm({ bundle, catalog, categories, overhead = null, onClose, onDelete }: { bundle: Bundle | null; catalog: CatalogItem[]; categories: { id: number; name: string }[]; /** Operating costs per portion; Owner only. */ overhead?: number | null; onClose: () => void; onDelete: (b: Bundle) => void }) {
     const item = (id: number) => catalog.find((i) => i.id === id);
     const form = useForm({
         name: bundle?.name ?? '',
@@ -53,6 +53,10 @@ export function BundleForm({ bundle, catalog, categories, onClose, onDelete }: {
     const preview = useMemo(() => (data.photo ? URL.createObjectURL(data.photo) : data.remove_photo ? undefined : bundle?.photo_url ?? undefined), [data.photo, data.remove_photo, bundle]);
     const price = Number(data.price) || 0;
     const f = figures(data, price, catalog);
+    // The guest's picks can move the margin (options cost and upcharge differently): a range then, else the one figure.
+    const range = (a: number, b: number, fmt: (n: number) => string) => (a === b ? fmt(a) : `${fmt(Math.min(a, b))} – ${fmt(Math.max(a, b))}`);
+    const marginText = f.marginRange && f.marginRange[0] !== null && f.marginRange[1] !== null ? range(f.marginRange[0], f.marginRange[1], (n) => `${n}%`) : f.margin === null ? '—' : `${f.margin}%`;
+    const net = overhead !== null && f.profitRange ? ([f.profitRange[0] - overhead * f.portions, f.profitRange[1] - overhead * f.portions] as const) : null;
     const setItem = (n: number, patch: Partial<Fixed>) => setData('items', data.items.map((x, i) => (i === n ? { ...x, ...patch } : x)));
     const setGroup = (n: number, patch: Partial<Group>) => setData('groups', data.groups.map((x, i) => (i === n ? { ...x, ...patch } : x)));
     const free = catalog.filter((i) => !i.archived && !data.items.some((x) => x.menu_item_id === i.id));
@@ -172,11 +176,13 @@ export function BundleForm({ bundle, catalog, categories, onClose, onDelete }: {
                 })}
                 <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setData('groups', [...data.groups, { name: '', pick: 1, options: [], category: categories[0]?.id, open: true }])}><PlusIcon /> Add choice group</Button>
 
-                <dl className="grid grid-cols-2 gap-2.5 rounded-md border border-border p-3.5 sm:grid-cols-4">
+                <dl className={cn('grid grid-cols-2 gap-2.5 rounded-md border border-border p-3.5', overhead === null ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
                     <Figure label="Normal price" value={formatRupiah(f.normal)} />
                     <Figure label="Guest saves" value={f.saves > 0 ? `${formatRupiah(f.saves)} · ${Math.round((f.saves / f.normal) * 100)}%` : '—'} className={f.saves > 0 ? 'text-success' : undefined} />
                     <Figure label="Cost (HPP)" value={f.cost === null ? '—' : formatRupiah(f.cost)} />
-                    <Figure label="Margin" value={f.margin === null ? '—' : `${f.margin}%`} className={f.margin === null ? undefined : f.margin < 0 ? 'text-destructive' : 'text-success'} />
+                    <Figure label="Margin" value={marginText} className={cn('whitespace-normal', f.margin === null ? undefined : (f.marginRange?.[0] ?? f.margin) < 0 ? 'text-destructive' : 'text-success')} />
+                    {overhead !== null && <Figure label="Overhead" value={`${formatRupiah(overhead * f.portions)}`} hint={`${f.portions} ${f.portions === 1 ? 'portion' : 'portions'} × ${formatRupiah(overhead)}`} />}
+                    {overhead !== null && <Figure label="Net profit" value={net === null ? '—' : range(net[0], net[1], formatRupiah)} className={cn('whitespace-normal', net === null ? undefined : net[0] < 0 ? 'text-destructive' : 'text-success')} hint="After HPP and overhead" />}
                 </dl>
 
                 <ScheduleFields data={data} setData={setData} err={err}>
@@ -207,11 +213,12 @@ export function BundleForm({ bundle, catalog, categories, onClose, onDelete }: {
     );
 }
 
-function Figure({ label, value, className }: { label: string; value: string; className?: string }) {
+function Figure({ label, value, className, hint }: { label: string; value: string; className?: string; hint?: string }) {
     return (
         <div>
             <dt className="text-caption text-muted-foreground">{label}</dt>
             <dd className={cn('text-body-strong whitespace-nowrap tabular-nums', className)}>{value}</dd>
+            {hint && <dd className="text-caption text-muted-foreground">{hint}</dd>}
         </div>
     );
 }
