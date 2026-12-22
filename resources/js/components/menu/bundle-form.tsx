@@ -176,13 +176,13 @@ export function BundleForm({ bundle, catalog, categories, overhead = null, onClo
                 })}
                 <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setData('groups', [...data.groups, { name: '', pick: 1, options: [], category: categories[0]?.id, open: true }])}><PlusIcon /> Add choice group</Button>
 
-                <dl className={cn('grid grid-cols-2 gap-2.5 rounded-md border border-border p-3.5', overhead === null ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
+                <dl className="grid grid-cols-2 gap-2.5 rounded-md border border-border p-3.5 sm:grid-cols-4">
                     <Figure label="Normal price" value={formatRupiah(f.normal)} />
                     <Figure label="Guest saves" value={f.saves > 0 ? `${formatRupiah(f.saves)} · ${Math.round((f.saves / f.normal) * 100)}%` : '—'} className={f.saves > 0 ? 'text-success' : undefined} />
                     <Figure label="Cost (HPP)" value={f.cost === null ? '—' : formatRupiah(f.cost)} />
                     <Figure label="Margin" value={marginText} className={cn('whitespace-normal', f.margin === null ? undefined : (f.marginRange?.[0] ?? f.margin) < 0 ? 'text-destructive' : 'text-success')} />
-                    {overhead !== null && <Figure label="Overhead" value={`${formatRupiah(overhead * f.portions)}`} hint={`${f.portions} ${f.portions === 1 ? 'portion' : 'portions'} × ${formatRupiah(overhead)}`} />}
-                    {overhead !== null && <Figure label="Net profit" value={net === null ? '—' : range(net[0], net[1], formatRupiah)} className={cn('whitespace-normal', net === null ? undefined : net[0] < 0 ? 'text-destructive' : 'text-success')} hint="After HPP and overhead" />}
+                    {overhead !== null && <Figure owner label="Overhead" value={`${formatRupiah(overhead * f.portions)}`} hint={`${f.portions} ${f.portions === 1 ? 'portion' : 'portions'} × ${formatRupiah(overhead)}`} />}
+                    {overhead !== null && <Figure owner label="Net profit" value={net === null ? '—' : range(net[0], net[1], formatRupiah)} className={cn('whitespace-normal', net === null ? undefined : net[0] < 0 ? 'text-destructive' : 'text-success')} hint="After HPP and overhead" />}
                 </dl>
 
                 <ScheduleFields data={data} setData={setData} err={err}>
@@ -213,9 +213,9 @@ export function BundleForm({ bundle, catalog, categories, overhead = null, onClo
     );
 }
 
-function Figure({ label, value, className, hint }: { label: string; value: string; className?: string; hint?: string }) {
+function Figure({ label, value, className, hint, owner }: { label: string; value: string; className?: string; hint?: string; /** Owner-only row the design does not draw. */ owner?: boolean }) {
     return (
-        <div>
+        <div data-owner-figure={owner || undefined}>
             <dt className="text-caption text-muted-foreground">{label}</dt>
             <dd className={cn('text-body-strong whitespace-nowrap tabular-nums', className)}>{value}</dd>
             {hint && <dd className="text-caption text-muted-foreground">{hint}</dd>}

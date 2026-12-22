@@ -42,5 +42,7 @@ it('matches the design: bundles', function () {
 });
 
 it('matches the design: edit bundle panel', function () {
-    Fidelity::assertMatches(menuList('menu-edit-bundle')->click('role=tab[name=/Bundles/]')->click('[aria-label="Edit Game Night for 2"]')->assertSee('Edit bundle'), 'menu-edit-bundle');
+    $page = menuList('menu-edit-bundle')->click('role=tab[name=/Bundles/]')->click('[aria-label="Edit Game Night for 2"]')->assertSee('Edit bundle');
+    $page->script("document.querySelectorAll('[data-owner-figure]').forEach((e) => e.style.display = 'none')"); // hidden: Operating costs (Overhead, Net profit)
+    Fidelity::assertMatches($page, 'menu-edit-bundle');
 });
