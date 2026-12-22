@@ -26,6 +26,10 @@
             <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
         @endif
 
+        {{-- Installable app (Chrome "Install app"): full screen, locked to landscape. --}}
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="#FCF8F4">
+
         @fonts
 
         @viteReactRefresh
