@@ -10,6 +10,7 @@ use App\Services\PaymentService;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -249,4 +250,11 @@ it('accepts the same option on two lines, and refuses an option picked twice on 
 
     guestPost($this->table, ['lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$this->extra->id, $this->extra->id]]]])
         ->assertUnprocessable()->assertJsonValidationErrors(['lines.0.choice_ids' => 'An option was picked twice for one item.']);
+});
+
+it('refuses an oversized order before checking each line against the database', function () {
+    $lines = array_fill(0, 5000, ['menu_item_id' => 1, 'qty' => 1]);
+    DB::enableQueryLog();
+    $this->postJson("/t/{$this->table->qr_token}/orders", ['idempotency_key' => (string) Str::uuid(), 'guest_name' => 'Budi', 'lines' => $lines])->assertJsonValidationErrors('lines');
+    expect(collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'menu_items'))->count())->toBeLessThan(5);
 });

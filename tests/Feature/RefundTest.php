@@ -132,8 +132,9 @@ it('refuses a refund approver who still has a temporary PIN', function () {
 it('needs a correct PIN from a user who can approve refunds', function () {
     $p = paidTakeaway();
 
-    refundPost($p, ['approver_pin' => '000000'])->assertStatus(422)->assertJsonValidationErrors(['approver_pin' => 'Approver PIN is incorrect. 4 attempts left.']);
-    expect($this->manager->fresh()->failed_pin_attempts)->toBe(1)->and($p->fresh()->refunded_at)->toBeNull();
+    refundPost($p, ['approver_pin' => '000000'])->assertStatus(422)->assertJsonValidationErrors(['approver_pin' => 'Approver PIN is incorrect.']);
+    // The approver field has its own budget: it never counts toward (or locks) the approver's sign-in.
+    expect($this->manager->fresh()->failed_pin_attempts)->toBe(0)->and($p->fresh()->refunded_at)->toBeNull();
 
     refundPost($p, ['approver_username' => $this->kasir->username])->assertForbidden();
     refundPost($p, [], User::factory()->create())->assertForbidden(); // no pos.order
@@ -187,4 +188,19 @@ it('always refunds a cash payment in cash, whatever the request says', function 
     refundPost($p, ['refund_method' => 'transfer'])->assertRedirect();
 
     expect($p->fresh()->refund_cash)->toBeTrue()->and(ShiftService::expectedCash($this->shift))->toBe(0);
+});
+
+it('stops approver PIN guessing after 5 tries without locking the approver out of sign-in', function () {
+    $p = paidTakeaway();
+    foreach (range(1, 5) as $_) {
+        refundPost($p, ['approver_pin' => '000000'])->assertStatus(422);
+    }
+    // Even the right PIN waits now: guessing is capped per name and client.
+    refundPost($p)->assertStatus(422)->assertJsonValidationErrors(['approver_pin' => 'Too many wrong PINs. Try again later, or ask the Owner to reset the PIN.']);
+    expect($this->manager->fresh()->isLocked())->toBeFalse()->and($p->fresh()->refunded_at)->toBeNull();
+    auth()->logout();
+    $this->post('/login', ['username' => $this->manager->username, 'pin' => '123456'])->assertRedirect('/dashboard');
+
+    $this->travel(16)->minutes();
+    refundPost($p)->assertRedirect();
 });

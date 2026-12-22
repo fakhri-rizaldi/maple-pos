@@ -21,7 +21,7 @@ class UnlockUser extends Command
             return self::FAILURE;
         }
 
-        $user->forceFill(['locked_at' => null, 'failed_pin_attempts' => 0])->save();
+        $user->forceFill(['locked_at' => null, 'failed_pin_attempts' => 0, 'pin_locks' => 0])->save();
         Audit::log('user.unlocked', $user, ['via' => 'cli']);
         $this->info("User {$user->username} is unlocked.");
 
