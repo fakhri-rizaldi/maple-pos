@@ -50,7 +50,7 @@ it('toggles ordered lines in bill mode, locks served ones', function () {
     $page = visit('/pos')->resize(1440, 960)
         ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
         ->assertScript(SERVICE_DIGITS, ($this->service)(($this->price)('French Fries') * 2))
-        ->click('internal:role=switch[name="Takeaway French Fries"i]')->assertScript(SERVICE_DIGITS, '');
+        ->click('internal:role=switch[name="Takeaway French Fries"i]')->click('[role=dialog] button:has-text("All 2")')->assertScript(SERVICE_DIGITS, '');
     expect($joko->lines()->value('takeaway'))->toBeTrue();
 
     // Every line is on, so the button offers the way back.
@@ -67,7 +67,7 @@ it('says so when an order was served before its line was toggled, and keeps the 
     $page = visit('/pos')->resize(1440, 960)
         ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]');
     $joko->forceFill(['status' => 'served'])->save(); // on another device, after the page loaded
-    $page->click('internal:role=switch[name="Takeaway French Fries"i]')->assertSee("This item can't change any more.")
+    $page->click('internal:role=switch[name="Takeaway French Fries"i]')->click('[role=dialog] button:has-text("All 2")')->assertSee("This item can't change any more.")
         ->assertScript("[...document.querySelectorAll('aside[aria-label=\"Order summary\"] [role=switch]')].find((e) => e.offsetParent).getAttribute('aria-checked')", 'false')->assertNoJavaScriptErrors();
     expect($joko->lines()->value('takeaway'))->toBeFalse();
 });
