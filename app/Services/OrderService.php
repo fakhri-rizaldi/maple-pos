@@ -204,9 +204,9 @@ class OrderService
      *
      * @param  list<int>  $lineIds
      */
-    public static function setTakeaway(Order $order, array $lineIds, bool $on, User $by): void
+    public static function setTakeaway(Order $order, array $lineIds, bool $on, User $by, ?int $units = null): void
     {
-        DB::transaction(function () use ($order, $lineIds, $on, $by) {
+        DB::transaction(function () use ($order, $lineIds, $on, $by, $units) {
             $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
             // An equal split fixed each share's amount (service included); a takeaway flip would change it mid-split.
@@ -218,6 +218,10 @@ class OrderService
             $groups = $lines->pluck('bundle_group')->filter()->unique();
             $groups->isNotEmpty() && $lines = $lines->merge($order->lines()->whereIn('bundle_group', $groups)->whereNull('voided_at')->lockForUpdate()->get())->unique('id');
             $lines->whereNotNull('payment_id')->isEmpty() || $refuse();
+            // Part of one plain line (1 of 2 identical items goes home): only those units move, split off as their own line.
+            if ($units !== null && $lines->count() === 1 && $groups->isEmpty() && $units < $lines->first()->qty) {
+                $lines = new Collection([self::splitLine($lines->first(), $units)]);
+            }
             OrderLine::whereKey($lines->modelKeys())->update(['takeaway' => $on]);
             Audit::log('order.takeaway', $order, ['lines' => $lines->modelKeys(), 'takeaway' => $on, 'by' => $by->id]);
             OrderUpdated::send($order);
