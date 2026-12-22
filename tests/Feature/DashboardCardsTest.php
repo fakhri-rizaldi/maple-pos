@@ -18,7 +18,7 @@ beforeEach(function () {
     $this->cards = fn (string $role) => $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole($role)))->get('/dashboard')->viewData('page')['props']['cards'];
 });
 
-it('lists promos with an end time and sellable bundles, and says nothing else when none run', function () {
+it('lists running promos (with or without an end time) and sellable bundles, and says nothing else when none run', function () {
     expect(($this->cards)('Dapur'))->toMatchArray(['promos' => [], 'bundles' => []]);
 
     $burger = dish('Burger', [stocked('Bun', 10)->id => 1]);
@@ -27,7 +27,7 @@ it('lists promos with an end time and sellable bundles, and says nothing else wh
     Bundle::create(['name' => 'Combo', 'price' => 40000, 'days' => [1, 2, 3, 4, 5, 6, 7]])->items()->create(['menu_item_id' => $burger->id, 'qty' => 1]);
 
     $c = ($this->cards)('Dapur');
-    expect($c['promos'])->toBe([['name' => 'Happy Hour', 'type' => 'percent', 'value' => 20, 'until' => '16:00']])
+    expect($c['promos'])->toBe([['name' => 'Happy Hour', 'type' => 'percent', 'value' => 20, 'until' => '16:00'], ['name' => 'All day', 'type' => 'percent', 'value' => 5, 'until' => null]])
         ->and($c['bundles'])->toBe([['name' => 'Combo', 'price' => 40000]]);
 });
 
@@ -48,5 +48,5 @@ it('counts what needs attention for those who can act, and the profit only for c
     expect(($this->cards)('Dapur'))->toMatchArray(['attention' => null, 'profit' => null]);
     $owner = ($this->cards)('Owner');
     expect($owner['attention'])->toBe(['incoming' => 2, 'long_open' => 1, 'low_stock' => 1])
-        ->and($owner['profit'])->toBe(['net' => null, 'sold' => 0, 'break_even' => null]);
+        ->and($owner['profit'])->toBe(['gross' => null, 'net' => null, 'sold' => 0, 'break_even' => null]);
 });

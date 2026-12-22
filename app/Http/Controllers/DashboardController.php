@@ -32,7 +32,10 @@ class DashboardController extends Controller
         $now = CarbonImmutable::now();
         $yStart = $start->subDay();
         $yEnd = $now->subDay();
-        $stat = fn (int $today, int $yesterday) => ['value' => $today, 'change_pct' => $yesterday === 0 ? null : round(($today - $yesterday) / $yesterday * 100, 1)];
+        // A count that was tiny yesterday (1 order, then 40 = +3900%) says more as a plain difference; money keeps its %.
+        $stat = fn (int $today, int $yesterday, bool $count = true) => $count && $yesterday < 5
+            ? ['value' => $today, 'change_pct' => null, 'change' => $today - $yesterday]
+            : ['value' => $today, 'change_pct' => $yesterday === 0 ? null : round(($today - $yesterday) / $yesterday * 100, 1)];
         $orderCount = fn ($from, $to) => Order::whereNotIn('status', ['waiting', 'rejected', 'voided'])->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
         // A new customer is one whose first paid visit falls in the window (an unpaid or rejected first order does not count), as the Customers list counts visits.
         $newCustomers = fn ($from, $to) => DB::query()->fromSub(DB::table('bills')->where('status', 'paid')->whereNotNull('customer_id')->groupBy('customer_id')->havingRaw('min(opened_at) >= ? and min(opened_at) < ?', [$from, $to])->select('customer_id'), 'f')->count();
@@ -70,7 +73,7 @@ class DashboardController extends Controller
             'stats' => [
                 'orders' => $stat($orderCount($start, $end), $orderCount($yStart, $yEnd)),
                 'customers' => $stat($newCustomers($start, $end), $newCustomers($yStart, $yEnd)),
-                ...($canSales ? ['revenue' => $stat((int) $sales->sum('total'), $revenue($yStart, $yEnd))] : []),
+                ...($canSales ? ['revenue' => $stat((int) $sales->sum('total'), $revenue($yStart, $yEnd), false)] : []),
             ],
             'cards' => self::cards($user, $now),
             'recent_orders' => $recent,
@@ -96,17 +99,17 @@ class DashboardController extends Controller
         $today = BusinessDay::date();
         $act = $user->can('pos.order');
         $stock = $user->can('master.ingredients');
-        // Net sales minus HPP of the business day, and the month's break-even in portions (as the Insights page counts them).
+        // Gross (net sales minus HPP) and net (also minus the day's share of operating costs) of the business day, and the month's break-even in portions (as the Insights page counts them).
         $profit = $user->can('costs.manage') ? (function () use ($today) {
             $day = CostBreakdown::forPeriod($today, $today);
             $month = CostBreakdown::forPeriod($today->startOfMonth(), $today);
 
-            return ['net' => $day['portions'] > 0 ? $day['net_sales'] - $day['hpp'] : null, 'sold' => $month['portions'], 'break_even' => $month['break_even_portions']];
+            return ['gross' => $day['portions'] > 0 ? $day['net_sales'] - $day['hpp'] : null, 'net' => $day['portions'] > 0 ? $day['net_profit'] : null, 'sold' => $month['portions'], 'break_even' => $month['break_even_portions']];
         })() : null;
 
         return [
-            'promos' => collect(MenuDiscounts::active())->filter(fn ($d) => $d->ends_at)->map(fn ($d) => [
-                'name' => $d->name, 'type' => $d->type, 'value' => $d->value, 'until' => substr($d->ends_at, 0, 5),
+            'promos' => collect(MenuDiscounts::active())->map(fn ($d) => [
+                'name' => $d->name, 'type' => $d->type, 'value' => $d->value, 'until' => $d->ends_at ? substr($d->ends_at, 0, 5) : null,
             ])->values()->take(4)->all(),
             'bundles' => collect(Bundles::sellable('pos'))->where('sold_out', false)->map(fn ($b) => ['name' => $b['name'], 'price' => $b['price']])->values()->take(4)->all(),
             'attention' => $act || $stock ? [
