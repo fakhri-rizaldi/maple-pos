@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { Bundle } from '@/lib/bundles';
 import type { MenuDiscount } from '@/lib/menu-discounts';
 import { formatRupiah } from '@/lib/money';
+import { cn } from '@/lib/utils';
 import { blankZero, orDefault } from '@/lib/numeric';
 
 type Line = { ingredient_id: number | null; qty: number | string; unit_id: number | null };
@@ -465,7 +466,9 @@ function ItemSheet({ item, categories, catalog, breakdown, onClose }: { item: It
                                                             prefix={`option_groups.${gi}.choices.${ci}.recipe`}
                                                             addLabel="Adjust ingredient"
                                                             allowNegative
+                                                            showCost
                                                         />
+                                                        <OptionCost recipe={c.recipe} delta={Number(c.price_delta) || 0} catalog={catalog} />
                                                     </div>
                                                 ))}
                                                 <Button
@@ -577,6 +580,18 @@ function lineCost(l: Line, { ingredients, units }: Catalog) {
     const ing = ingredients.find((i) => i.id === l.ingredient_id);
     const unit = units.find((u) => u.id === l.unit_id);
     return ing && unit ? Number(l.qty || 0) * unit.factor * ing.recipe_cost : 0;
+}
+
+/** What a choice adds to the ingredient cost, against what the guest pays for it. Nothing when the choice changes no ingredient. */
+function OptionCost({ recipe, delta, catalog }: { recipe: Line[] | ''; delta: number; catalog: Catalog }) {
+    const lines = recipe || [];
+    if (!lines.some((l) => l.ingredient_id)) return null;
+    const extra = Math.round(lines.reduce((n, l) => n + lineCost(l, catalog), 0));
+    const money = (n: number) => (n < 0 ? `−${formatRupiah(-n)}` : formatRupiah(n));
+    const [note, tone] = extra < 0 ? ['saves on ingredients', 'text-muted-foreground']
+        : delta > 0 ? [`margin ${Math.round(((delta - extra) / delta) * 100)}%`, delta - extra < 0 ? 'text-destructive' : 'text-success']
+        : extra > 0 ? ['free, you pay it', 'text-destructive'] : ['no cost', 'text-muted-foreground'];
+    return <p data-option-cost className={cn('text-caption', tone)}>Extra cost {money(extra)} · {note}</p>;
 }
 
 /** Rows of ingredient + qty + unit (+ cost), used by the recipe and by each option choice. */
