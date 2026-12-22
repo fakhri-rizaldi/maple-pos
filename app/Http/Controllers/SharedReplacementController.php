@@ -20,7 +20,8 @@ class SharedReplacementController extends Controller
                 'id' => $i->id, 'name' => $i->name,
                 'per_portion' => SharedCosts::perPortion($i), 'unit' => $i->baseUnit->symbol, 'batch_qty' => $i->shared_batch_qty,
                 'current' => ($c = SharedCosts::current($i)) ? [...$c, 'from' => $c['from']->toIso8601String()] : null,
-                'cycles' => SharedCosts::cycles($i)->map(fn ($c) => [...$c, 'from' => $c['from']->toIso8601String(), 'to' => $c['to']->toIso8601String()])->all(),
+                // The newest 30 cycles (31 replacements): the page stays fast however often Replace was tapped.
+                'cycles' => SharedCosts::cycles($i, 31)->map(fn ($c) => [...$c, 'from' => $c['from']->toIso8601String(), 'to' => $c['to']->toIso8601String()])->all(),
             ]),
         ]);
     }

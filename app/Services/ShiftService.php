@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ShiftService
 {
-    public const MAX_CASH = 2_000_000_000; // int4 columns
+    public const MAX_CASH = 2_000_000_000; // per amount (int4 payment columns); shift totals are bigint
 
     public static function current(): ?Shift
     {

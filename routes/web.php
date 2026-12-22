@@ -108,7 +108,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     });
 
     Route::get('kitchen', KitchenController::class)->middleware('can:kitchen.view')->name('kitchen.index');
-    Route::post('shared-replacements', [SharedReplacementController::class, 'store'])->middleware('can:stock.replace_shared')->name('shared.replace');
+    Route::post('shared-replacements', [SharedReplacementController::class, 'store'])->middleware(['can:stock.replace_shared', 'throttle:10,1'])->name('shared.replace');
     Route::post('shared-replacements/{replacement}/undo', [SharedReplacementController::class, 'undo'])->middleware('can:stock.replace_shared')->name('shared.undo');
     Route::delete('shared-replacements/{replacement}', [SharedReplacementController::class, 'undo'])->middleware('can:costs.manage')->name('shared.destroy');
     Route::get('pos', [PosController::class, 'index'])->middleware('can:pos.order')->name('pos.index');
@@ -242,8 +242,8 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
         Route::post('{opname}/cancel', 'cancel')->name('cancel'); // permission by status, in the controller
     });
 
-    Route::post('stock-waste', [WasteController::class, 'store'])->middleware('can:stock.waste')->name('stock.waste');
-    Route::post('stock-waste/dish', [WasteController::class, 'storeDish'])->middleware('can:stock.waste')->name('stock.waste.dish');
+    Route::post('stock-waste', [WasteController::class, 'store'])->middleware(['can:stock.waste', 'throttle:30,1'])->name('stock.waste');
+    Route::post('stock-waste/dish', [WasteController::class, 'storeDish'])->middleware(['can:stock.waste', 'throttle:30,1'])->name('stock.waste.dish');
     Route::get('stock-history', StockHistoryController::class)->middleware('can:stock.history')->name('stock.history');
 
     // Per-field-group permission checks live in the controller (settings.outlet / settings.printer).

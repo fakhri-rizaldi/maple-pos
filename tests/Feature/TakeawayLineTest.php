@@ -110,3 +110,12 @@ it('moves only some units of a line to takeaway by splitting it', function () {
     $this->post("/orders/{$order->id}/takeaway", ['line_ids' => [$line->id], 'takeaway' => true, 'units' => 2])->assertRedirect();
     expect($order->lines()->count())->toBe(2)->and($order->lines()->where('takeaway', true)->sum('qty'))->toBe(3);
 });
+
+it('refuses a typed void reason that borrows the restaurant-mistake prefix the void alert skips', function () {
+    $order = takeawayOrder([false]);
+    $reason = OrderService::MISTAKE.'burnt';
+
+    expect(fn () => OrderService::voidLines($order, [$order->lines[0]->id], $reason, $this->kasir))->toThrow(ValidationException::class, 'Use "Waste: restaurant mistake"');
+    expect(fn () => OrderService::voidLines($order, [$order->lines[0]->id], '  '.$reason, $this->kasir))->toThrow(ValidationException::class);
+    expect($order->lines()->whereNotNull('voided_at')->exists())->toBeFalse();
+});

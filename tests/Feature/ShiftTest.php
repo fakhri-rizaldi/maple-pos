@@ -163,3 +163,11 @@ it('opens the till even when clocking in fails, reports the error, and does not 
     \Illuminate\Support\Facades\Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'clock-in broke');
     expect(fn () => ShiftService::open($this->dapur, 0, (string) Str::uuid()))->toThrow(ValidationException::class, 'A shift is already open');
 });
+
+it('closes a shift whose opening cash plus sales is past the int4 range', function () {
+    $shift = ShiftService::open($this->kasir, ShiftService::MAX_CASH, (string) Str::uuid());
+    payment($shift, 500_000_000);
+    $shift = ShiftService::close($shift, $this->kasir, 0, 'Test');
+
+    expect($shift->fresh()->expected_cash)->toBe(2_500_000_000)->and($shift->fresh()->difference)->toBe(-2_500_000_000);
+});

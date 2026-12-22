@@ -122,7 +122,8 @@ it('floors the unit price at zero for a large negative option delta', function (
     expect($order->lines->first()->unit_price)->toBe(0);
 });
 
-it('does not show another table\'s order or bill', function () {
+it('shows an order\'s status only to the phone that placed it, at its own table, on its business day', function () {
+    $this->withCredentials()->withCookie('maple_guest_device', 'phone-a');
     $key = (string) Str::uuid();
     guestPost($this->other, [], $key);
     $order = Order::firstWhere('idempotency_key', $key);
@@ -130,6 +131,11 @@ it('does not show another table\'s order or bill', function () {
     $this->get("/t/{$this->table->qr_token}/orders/{$order->id}")->assertNotFound();
     $this->get("/t/{$this->other->qr_token}/orders/{$order->id}")->assertOk()
         ->assertInertia(fn ($p) => $p->component('guest/status')->where('order.status', 'waiting'));
+    // Another phone at the same table guesses the id.
+    $this->withCookie('maple_guest_device', 'phone-b')->get("/t/{$this->other->qr_token}/orders/{$order->id}")->assertNotFound();
+    // The next business day, not even the ordering phone.
+    $this->travel(1)->days();
+    $this->withCookie('maple_guest_device', 'phone-a')->get("/t/{$this->other->qr_token}/orders/{$order->id}")->assertNotFound();
 });
 
 // The table's bill is never shown to guests (anyone with the table's QR can order on it): each phone sees only its own orders.

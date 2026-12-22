@@ -95,8 +95,9 @@ it('sends what the screen shows and links cards only to screens the user may ope
     $this->get('/reports/insights')->assertInertia(fn ($p) => $p->where('overview.total.value', 64_500_000)->where('overview.this_week.actual', 26_700_000)->where('overview.busiest.date', '2026-12-12')
         ->has('run.staffing', 4)->where('run.weeks', 12)->where('run.gemini', true)->missing('run.params')->missing('run.error'));
 
+    // Without stock.history and costs.manage the stock and margin cards are left out: their text carries the numbers.
     $this->actingAs(tap(User::factory()->create())->givePermissionTo('reports.insights', 'master.ingredients'));
-    expect($cards()->pluck('action.url')->all())->toBe([null, '/ingredients', null, null]);
+    expect($cards()->pluck('type')->all())->not->toContain('warning')->not->toContain('risk')->and($cards()->pluck('action.url')->all())->toBe([null, null]);
 });
 
 it('saves the parameters per group, with an error on each bad field, for settings.outlet only', function () {

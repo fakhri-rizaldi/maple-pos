@@ -65,9 +65,11 @@ class SharedCosts
             return ['id' => $from->id, 'from' => $from->replaced_at, 'to' => $to->replaced_at, 'cost' => $from->unit_cost, 'portions' => $portions,
                 'per_portion' => $portions > 0 ? intdiv($from->unit_cost, $portions) : null, 'by' => $from->user->name, 'early' => false];
         });
-        // shortcut: "early" compares against the mean of the other cycles (needs 2+ cycles), fine for a handful per ingredient.
+        // "early" compares against the mean of the other cycles (needs 2+ cycles); from one sum, so it stays linear.
         $len = fn ($c) => $c['from']->diffInSeconds($c['to'], true);
-        $rows = $rows->map(fn ($c) => ['early' => $rows->count() > 1 && $len($c) < 0.6 * $rows->reject(fn ($o) => $o === $c)->avg($len)] + $c);
+        $n = $rows->count();
+        $sum = $rows->sum($len);
+        $rows = $rows->map(fn ($c) => ['early' => $n > 1 && $len($c) < 0.6 * ($sum - $len($c)) / ($n - 1)] + $c);
 
         return $rows->sortByDesc('from')->values();
     }

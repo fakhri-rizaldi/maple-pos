@@ -35,11 +35,11 @@ beforeEach(function () {
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
 });
 
-function custQr(?string $phone, string $name = 'Budi', ?Table $table = null): Order
+function custQr(?string $phone, string $name = 'Budi', ?Table $table = null, ?string $device = null): Order
 {
     $table ??= Table::create(['name' => 'T'.Str::random(5), 'area' => 'Main hall', 'seats' => 2]);
 
-    return OrderService::place(['type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => $name, 'guest_phone' => $phone, 'lines' => [['menu_item_id' => test()->burger->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+    return OrderService::place(['type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => $name, 'guest_phone' => $phone, 'device_id' => $device, 'lines' => [['menu_item_id' => test()->burger->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
 }
 
 function custTakeaway(string $name, ?string $phone = null): Order
@@ -466,11 +466,11 @@ it('creates a customer from a dine-in order at the cashier when a phone is given
         ->and(Bill::firstWhere('table_id', $this->table->id)->customer_id)->toBe(Customer::sole()->id);
 });
 
-it('links an open bill to a customer when its guest gives a phone later, at the cashier or by QR', function (string $via) {
-    custDineIn('Fakhri', null, $this->table);
+it('links an open bill to a customer when its guest gives a phone later, at the cashier or by QR from the phone that ordered', function (string $via) {
+    $via === 'cashier' ? custDineIn('Fakhri', null, $this->table) : custQr(null, 'Fakhri', $this->table, 'fakhri-phone');
     expect(Customer::count())->toBe(0);
 
-    $via === 'cashier' ? custDineIn('Fakhri', '081277889900', $this->table)->assertSessionHasNoErrors() : custQr('081277889900', ' fakhri ', $this->table);
+    $via === 'cashier' ? custDineIn('Fakhri', '081277889900', $this->table)->assertSessionHasNoErrors() : custQr('081277889900', ' fakhri ', $this->table, 'fakhri-phone');
 
     $bill = Bill::sole();
     expect($bill->guest_phone)->toBe('081277889900')->and($bill->customer_id)->toBe(Customer::sole()->id)->and($bill->orders()->count())->toBe(2);
@@ -481,7 +481,11 @@ it('never puts a friend\'s phone on the bill guest, nor replaces a phone already
     custQr('081200000001', 'Rafi', $this->table); // a friend at the same table
     expect(Customer::count())->toBe(0)->and(Bill::sole()->guest_phone)->toBeNull();
 
-    custQr('081277889900', 'Fakhri', $this->table);
+    // Typing the bill's name (shown to anyone at the table) on another phone attaches nothing.
+    custQr('081299999999', 'Fakhri', $this->table, 'stranger-phone');
+    expect(Customer::count())->toBe(0)->and(Bill::sole()->guest_phone)->toBeNull();
+
+    custDineIn('Fakhri', '081277889900', $this->table);
     custQr('081200000002', 'Fakhri', $this->table);
     expect(Customer::sole()->phone)->toBe('6281277889900')->and(Bill::sole()->guest_phone)->toBe('081277889900');
 });
