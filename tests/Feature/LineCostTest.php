@@ -109,3 +109,16 @@ it('still adds shared ingredients per portion', function () {
 
     expect(paidHpp([[[$this->extra->id], 1]]))->toBe(5000 + 800);
 });
+
+it('backfills lines that have no cost yet, once', function () {
+    $order = costOrder([[[], 1], [[$this->extra->id], 1]]);
+    OrderLine::query()->update(['unit_cost' => null]);
+    $migration = require database_path('migrations/2026_12_22_000004_backfill_order_line_unit_cost.php');
+
+    $migration->up();
+    expect($order->lines()->orderBy('id')->pluck('unit_cost')->all())->toBe([2000, 5000]);
+
+    $order->lines()->orderBy('id')->first()->forceFill(['unit_cost' => 1234])->save();
+    $migration->up();
+    expect($order->lines()->orderBy('id')->pluck('unit_cost')->all())->toBe([1234, 5000]);
+});
