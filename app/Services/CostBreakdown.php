@@ -51,14 +51,27 @@ class CostBreakdown
         [$start, $end] = SalesFigures::window($from, $to);
         $net = array_sum(Forecast::salesByDay($from, $to));
         // Paid lines only, in the payment window net sales uses (a live unpaid order has no sales yet, so no HPP).
-        $byMenu = DB::table('order_lines as l')->join('orders as o', 'o.id', '=', 'l.order_id')->join('payments as p', 'p.id', '=', 'l.payment_id')
+        $lines = DB::table('order_lines as l')->join('orders as o', 'o.id', '=', 'l.order_id')->join('payments as p', 'p.id', '=', 'l.payment_id')
             ->whereNull('l.voided_at')->whereNull('p.refunded_at')->whereNotIn('o.status', ['rejected', 'voided'])
             ->where('p.created_at', '>=', $start)->where('p.created_at', '<', $end)
-            ->groupBy('l.menu_item_id')->selectRaw('l.menu_item_id, sum(l.qty) as qty')->pluck('qty', 'menu_item_id')->map(fn ($v) => (int) $v)->all();
-        $perShared = [];
+            ->whereNotNull('l.menu_item_id')->get(['l.menu_item_id', 'l.qty', 'l.unit_cost', 'l.choice_ids']);
+        $byMenu = [];
+        foreach ($lines as $l) {
+            $byMenu[$l->menu_item_id] = ($byMenu[$l->menu_item_id] ?? 0) + (int) $l->qty;
+        }
+        $items = MenuItem::with(['sharedIngredients', 'recipeLines.ingredient'])->whereIn('id', array_keys($byMenu))->get()->keyBy('id');
+        // Each line as made, frozen at sale time (extras included); a line without a stored cost is priced at today's cost.
+        $priced = [];
         $hpp = 0;
-        foreach (MenuItem::with(['sharedIngredients', 'recipeLines.ingredient'])->whereIn('id', array_keys($byMenu))->get() as $m) {
-            $hpp += self::hpp($m, $perShared) * $byMenu[$m->id];
+        foreach ($lines as $l) {
+            $ids = json_decode($l->choice_ids ?? '[]', true) ?: [];
+            sort($ids);
+            $hpp += (int) $l->qty * ($l->unit_cost ?? ($priced[$l->menu_item_id.'|'.implode(',', $ids)] ??= isset($items[$l->menu_item_id]) ? LineCost::of($items[$l->menu_item_id], $ids) : 0));
+        }
+        // Shared ingredients (frying oil) are not in any line's needs: their share per portion, as the menu page adds it.
+        $perShared = [];
+        foreach ($items as $m) {
+            $hpp += $m->sharedIngredients->sum(fn ($i) => $perShared[$i->id] ??= SharedCosts::perPortion($i)['amount']) * $byMenu[$m->id];
         }
         $operating = self::operating($from, $to);
         $portions = array_sum($byMenu);

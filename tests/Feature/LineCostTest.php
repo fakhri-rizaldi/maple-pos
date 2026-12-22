@@ -1,12 +1,18 @@
 <?php
 
 use App\Models\Bundle;
+use App\Models\Ingredient;
 use App\Models\OrderLine;
+use App\Models\Unit;
 use App\Models\User;
+use App\Services\BusinessDay;
+use App\Services\CostBreakdown;
 use App\Services\OrderService;
+use App\Services\PaymentService;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -64,4 +70,42 @@ it('keeps the stored cost when the ingredient cost changes later', function () {
     $this->bun->forceFill(['avg_cost' => 9000])->save();
 
     expect($line->fresh()->unit_cost)->toBe(2000);
+});
+
+/** A paid takeaway of these [choice ids, qty] lines; returns forPeriod(today, today)['hpp']. */
+function paidHpp(array $lines): int
+{
+    $order = costOrder($lines);
+    PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 1_000_000, (string) Str::uuid(), test()->kasir);
+
+    return CostBreakdown::forPeriod(BusinessDay::date(), BusinessDay::date())['hpp'];
+}
+
+it('counts chosen extras in the HPP of the day', function () {
+    expect(paidHpp([[[$this->extra->id], 1]]))->toBe(5000);
+});
+
+it('keeps the HPP of a past sale when the ingredient\'s cost changes later', function () {
+    paidHpp([[[], 2]]);
+    $this->bun->forceFill(['avg_cost' => 9000])->save();
+
+    expect(CostBreakdown::forPeriod(BusinessDay::date(), BusinessDay::date())['hpp'])->toBe(4000);
+});
+
+it('prices a line without a stored cost at today\'s recipe cost', function () {
+    soldOrder(now()->toDateTimeString(), [$this->burger->id => 2]);
+
+    expect(CostBreakdown::forPeriod(BusinessDay::date(), BusinessDay::date())['hpp'])->toBe(4000);
+});
+
+it('still adds shared ingredients per portion', function () {
+    $oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => Unit::where('symbol', 'ml')->value('id'), 'yield_pct' => 100, 'shared_batch_qty' => 5000]);
+    $oil->sharedMenuItems()->attach($this->burger->id);
+    DB::table('shared_replacements')->insert([
+        ['ingredient_id' => $oil->id, 'batch_qty' => 5000, 'unit_cost' => 100000, 'user_id' => $this->kasir->id, 'replaced_at' => now()->subDays(3)],
+        ['ingredient_id' => $oil->id, 'batch_qty' => 5000, 'unit_cost' => 100000, 'user_id' => $this->kasir->id, 'replaced_at' => now()->subDay()],
+    ]);
+    soldOrder(now()->subDays(2)->toDateTimeString(), [$this->burger->id => 125]); // 100.000 over 125 portions: 800 each
+
+    expect(paidHpp([[[$this->extra->id], 1]]))->toBe(5000 + 800);
 });
