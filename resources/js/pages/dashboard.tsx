@@ -30,7 +30,8 @@ type Shift = {
     cash_refunds: number;
     expected_cash: number;
 };
-type Stat = { value: number; change_pct: number | null };
+/** `change` (a plain difference) replaces the % when yesterday's count was under 5. */
+type Stat = { value: number; change_pct: number | null; change?: number };
 type RecentOrder = {
     number: string;
     table_or_pickup: string;
@@ -42,10 +43,10 @@ type RecentOrder = {
     time: string;
 };
 type Cards = {
-    promos: { name: string; type: "percent" | "amount"; value: number; until: string }[];
+    promos: { name: string; type: "percent" | "amount"; value: number; until: string | null }[];
     bundles: { name: string; price: number }[];
     attention: { incoming: number | null; long_open: number | null; low_stock: number | null } | null;
-    profit: { net: number | null; sold: number; break_even: number | null } | null;
+    profit: { gross: number | null; net: number | null; sold: number; break_even: number | null } | null;
 };
 type Props = {
     now: string;
@@ -133,9 +134,9 @@ function ShiftControl({ shift, now, onOpen, onClose }: { shift: Shift | null; no
 /** Today's Overview: orders, revenue and new customers with the hourly sales line. The period picker does not exist yet. */
 function Overview({ stats, byHour, money, hours }: { stats: Props["stats"]; byHour: { hour: number; total: number }[]; money: boolean; hours: number[] }) {
     const kpis = [
-        { label: "Total Orders", value: String(stats.orders.value), pct: stats.orders.change_pct, icon: <UtensilsIcon size={20} />, tone: "bg-orange-100 text-orange-500" },
-        ...(stats.revenue ? [{ label: "Total Revenue", value: jt(stats.revenue.value), pct: stats.revenue.change_pct, icon: <WalletIcon size={20} />, tone: "bg-warning-100 text-warning-400" }] : []),
-        { label: "New Customers", value: String(stats.customers.value), pct: stats.customers.change_pct, icon: <UsersIcon size={20} />, tone: "bg-maple-100 text-maple-500" },
+        { label: "Total Orders", value: String(stats.orders.value), pct: stats.orders.change_pct, diff: stats.orders.change, icon: <UtensilsIcon size={20} />, tone: "bg-orange-100 text-orange-500" },
+        ...(stats.revenue ? [{ label: "Total Revenue", value: jt(stats.revenue.value), pct: stats.revenue.change_pct, diff: undefined, icon: <WalletIcon size={20} />, tone: "bg-warning-100 text-warning-400" }] : []),
+        { label: "New Customers", value: String(stats.customers.value), pct: stats.customers.change_pct, diff: stats.customers.change, icon: <UsersIcon size={20} />, tone: "bg-maple-100 text-maple-500" },
     ];
     // One point per opening hour: hours without sales sit on the baseline.
     const data = hours.map((h) => ({ hour: `${h}:00`, revenue: byHour.find((s) => s.hour === h)?.total ?? 0 }));
@@ -157,6 +158,11 @@ function Overview({ stats, byHour, money, hours }: { stats: Props["stats"]; byHo
                             <span className={cn("flex items-center gap-0.5 pt-1.5 text-[12px] font-semibold", k.pct > 0 ? "text-success" : k.pct < 0 ? "text-destructive" : "text-muted-foreground")}>
                                 {k.pct !== 0 && (k.pct > 0 ? <ArrowUpIcon size={12} className="stroke-[2.4]" /> : <ArrowDownIcon size={12} className="stroke-[2.4]" />)}
                                 {Math.abs(k.pct)}%
+                            </span>
+                        )}
+                        {k.diff !== undefined && (
+                            <span data-kpi-diff className={cn("pt-1.5 text-center text-[12px] font-semibold", k.diff > 0 ? "text-success" : k.diff < 0 ? "text-destructive" : "text-muted-foreground")}>
+                                {k.diff === 0 ? "Same as yesterday" : `${k.diff > 0 ? "+" : "−"}${Math.abs(k.diff)} from yesterday`}
                             </span>
                         )}
                     </div>
@@ -211,7 +217,7 @@ function DashboardCards({ cards }: { cards: Cards }) {
             <DashboardCard title="Active promos & bundles" testId="card-promos">
                 {promos.length + bundles.length === 0 && <p className="text-body text-muted-foreground">No promo running</p>}
                 {promos.map((p) => (
-                    <p key={p.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="shrink-0 text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>} · until {p.until}</span></p>
+                    <p key={p.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="shrink-0 text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>}{p.until && ` · until ${p.until}`}</span></p>
                 ))}
                 {bundles.map((b) => (
                     <p key={b.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="shrink-0 text-muted-foreground" /></p>
@@ -226,8 +232,9 @@ function DashboardCards({ cards }: { cards: Cards }) {
             )}
             {profit && (
                 <DashboardCard title="Today's profit" testId="card-profit">
-                    <p className="text-h2">{profit.net === null ? "—" : <Money amount={profit.net} />}</p>
-                    <p className="text-body text-muted-foreground">Sales minus ingredient cost</p>
+                    <p className={cn("text-h2", profit.net !== null && profit.net < 0 && "text-destructive")}>{profit.net === null ? "—" : <Money amount={profit.net} />}</p>
+                    <p className="text-body text-muted-foreground">Net, after ingredients and today's share of operating costs</p>
+                    <p className="text-body">{profit.gross === null ? "—" : <Money amount={profit.gross} />} <span className="text-muted-foreground">gross (sales minus ingredients)</span></p>
                     <p className="text-body">{profit.break_even === null ? "—" : `${profit.sold} of ${profit.break_even} portions`} <span className="text-muted-foreground">to break even this month</span></p>
                 </DashboardCard>
             )}
