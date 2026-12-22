@@ -118,7 +118,8 @@ class WasteController extends Controller
                 $ing = $locked[$l['id']];
                 $ing->shared_batch_qty === null || throw ValidationException::withMessages(["lines.{$l['i']}.ingredient_id" => 'Shared ingredients cannot be wasted as part of a dish.']);
                 if ($l['qty'] > $ing->stock_qty) {
-                    throw ValidationException::withMessages(["lines.{$l['i']}.qty" => $canSee ? "Only {$ing->stock_qty} {$ing->baseUnit->symbol} in stock." : 'More than the stock on hand.']);
+                    // Without stock.history, no row and no amount: repeated tries must not narrow down the stock (the route is throttled too).
+                    throw ValidationException::withMessages($canSee ? ["lines.{$l['i']}.qty" => "Only {$ing->stock_qty} {$ing->baseUnit->symbol} in stock."] : ['lines' => 'More than the stock on hand for this dish.']);
                 }
             }
             foreach ($lines as $n => $l) {

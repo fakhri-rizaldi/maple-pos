@@ -116,7 +116,9 @@ it('flags a price above the last purchase', function () {
         ->component('goods-receipts/edit')
         ->where('lines.0.price_change_pct', 12)
         ->where('lines.0.last_price', 129500)
-        ->where('lines.0.avg_after', 138.9109));
+        // The kitchen has no stock.history: the average cost would give the stock away.
+        ->where('lines.0.avg_before', null)->where('lines.0.avg_after', null));
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->get("/goods-receipts/{$gr->id}")->assertInertia(fn ($p) => $p->where('lines.0.avg_after', 138.9109));
 });
 
 it('lists stock history read-only with type, reference, change, balance', function () {
@@ -248,7 +250,7 @@ it('saves a draft discount and shows the discounted average cost and price chang
 
     $line = ['ingredient_id' => $this->beef->id, 'purchase_unit_id' => $this->kg->id, 'qty' => 3, 'price' => 145000];
     // 145.000 less 35.000 / 3 = 133.333 against a last price of 129.500: +3%, not +12%.
-    $this->get("/goods-receipts/{$gr->id}?".http_build_query(['lines' => [$line], 'discount' => 35000]))
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner')))->get("/goods-receipts/{$gr->id}?".http_build_query(['lines' => [$line], 'discount' => 35000]))
         ->assertInertia(fn ($p) => $p->where('lines.0.price_change_pct', 3)->where('lines.0.avg_after', 131.9802));
 });
 

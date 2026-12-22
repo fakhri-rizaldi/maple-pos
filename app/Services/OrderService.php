@@ -238,6 +238,8 @@ class OrderService
      */
     public static function voidLines(Order $order, array $lineIds, string $reason, User $by, bool $beforeKitchenOnly = false, ?int $units = null): void
     {
+        // That prefix marks wasteMistake() lines, which the many-voids alert skips; a typed reason must not borrow it.
+        str_starts_with(trim($reason), trim(self::MISTAKE)) && throw ValidationException::withMessages(['reason' => 'Use "Waste: restaurant mistake" for a kitchen mistake.']);
         DB::transaction(function () use ($order, $lineIds, $reason, $by, $beforeKitchenOnly, $units) {
             $bill = Bill::lockForUpdate()->findOrFail($order->bill_id); // bill before order, as PaymentService locks
             $order = Order::lockForUpdate()->findOrFail($order->id);
@@ -584,8 +586,10 @@ class OrderService
 
             return self::newBill($early ? [...$data, 'guest_name' => $early->guest_name, 'guest_phone' => $data['guest_phone'] ?? $early->guest_phone] : $data, $table);
         }
-        // A phone given later still makes the bill's guest a customer. Only under the same name: a friend at the table may order with their own phone.
-        if (! $bill->guest_phone && ($data['guest_phone'] ?? null) && mb_strtolower(trim($data['guest_name'])) === mb_strtolower(trim($bill->guest_name))) {
+        // A phone given later still makes the bill's guest a customer. Only under the same name (a friend at the table may order with their own phone),
+        // and from a QR guest only on a phone that already ordered on this bill: the bill's name shows to anyone at the table, so it proves nothing.
+        $sameGuest = $cashier || (($data['device_id'] ?? null) && $bill->orders()->where('device_id', $data['device_id'])->exists());
+        if ($sameGuest && ! $bill->guest_phone && ($data['guest_phone'] ?? null) && mb_strtolower(trim($data['guest_name'])) === mb_strtolower(trim($bill->guest_name))) {
             $bill->forceFill(['guest_phone' => $data['guest_phone']])->save();
             Customers::link($bill);
         }

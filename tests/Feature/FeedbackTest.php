@@ -133,8 +133,9 @@ it('throttles the public page like the other guest routes', function () {
 });
 
 it('links to the feedback page from the guest status page once the bill is paid', function () {
-    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Dimas', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
-    $status = fn () => $this->get("/t/{$this->table->qr_token}/orders/{$order->id}");
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Dimas', 'device_id' => 'dimas-phone', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+    OrderService::accept($order, $this->kasir);
+    $status = fn () => $this->withCookie('maple_guest_device', 'dimas-phone')->get("/t/{$this->table->qr_token}/orders/{$order->id}");
 
     $status()->assertInertia(fn ($p) => $p->where('order.feedback_url', null));
     expect(BillFeedback::count())->toBe(0);
@@ -142,15 +143,17 @@ it('links to the feedback page from the guest status page once the bill is paid'
     $status()->assertInertia(fn ($p) => $p->where('order.feedback_url', url('/f/'.BillFeedback::sole()->token))); // made on first need
 });
 
-it('keeps the link of an earlier business day off the guest status page', function () {
+it('keeps the status page (and its link) of an earlier business day away from the ordering phone too', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-14 20:00', 'Asia/Jakarta'));
     $fb = feedbackBill();
+    $fb->bill->orders()->update(['device_id' => 'dimas-phone']);
     $url = "/t/{$this->table->qr_token}/orders/{$fb->bill->orders()->value('id')}";
+    $this->withCookie('maple_guest_device', 'dimas-phone');
 
     $this->travelTo(CarbonImmutable::parse('2026-12-15 03:59', 'Asia/Jakarta')); // still the same business day
     $this->get($url)->assertInertia(fn ($p) => $p->where('order.feedback_url', $fb->url()));
     $this->travelTo(CarbonImmutable::parse('2026-12-15 04:00', 'Asia/Jakarta'));
-    $this->get($url)->assertOk()->assertInertia(fn ($p) => $p->where('order.feedback_url', null));
+    $this->get($url)->assertNotFound();
 });
 
 it('takes no new ratings 7 days after the bill was closed', function () {

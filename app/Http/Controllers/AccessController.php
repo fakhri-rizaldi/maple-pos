@@ -39,27 +39,31 @@ class AccessController extends Controller
             'roles.*.*' => ['string', Rule::exists('permissions', 'name')],
         ]);
 
-        $roles = Role::with('permissions')->whereIn('name', array_keys($data['roles']))->get()->keyBy('name');
         $actor = $request->user();
         $held = $actor->getAllPermissions()->pluck('name');
-        $changes = [];
 
-        foreach ($data['roles'] as $name => $keys) {
-            $role = $roles[$name] ?? throw ValidationException::withMessages(["roles.$name" => 'Unknown role.']);
-            $before = $role->permissions->pluck('name');
-            $added = collect($keys)->diff($before)->values();
-            $removed = $before->diff($keys)->values();
-            // Non-Owners cannot edit their own role or move keys they do not hold.
-            abort_unless($actor->isOwner() || (! $actor->hasRole($name) && $added->merge($removed)->diff($held)->isEmpty()), 403);
-            $changes[] = [$role, $keys, $added, $removed];
-        }
+        // Read and write under the roles' row locks: a check made on stale permissions must not undo someone else's save.
+        DB::transaction(function () use ($data, $actor, $held) {
+            $roles = Role::whereIn('name', array_keys($data['roles']))->lockForUpdate()->get()->load('permissions')->keyBy('name');
+            $changes = [];
 
-        foreach ($changes as [$role, $keys, $added, $removed]) {
-            $role->syncPermissions($keys);
-            if ($added->merge($removed)->isNotEmpty()) {
-                Audit::log('access.changed', $role, ['role' => $role->name, 'added' => $added->all(), 'removed' => $removed->all()]);
+            foreach ($data['roles'] as $name => $keys) {
+                $role = $roles[$name] ?? throw ValidationException::withMessages(["roles.$name" => 'Unknown role.']);
+                $before = $role->permissions->pluck('name');
+                $added = collect($keys)->diff($before)->values();
+                $removed = $before->diff($keys)->values();
+                // Non-Owners cannot edit their own role, a role that outranks them, or move keys they do not hold.
+                abort_unless($actor->isOwner() || (! $actor->hasRole($name) && $actor->canGrant($role) && $added->merge($removed)->diff($held)->isEmpty()), 403);
+                $changes[] = [$role, $keys, $added, $removed];
             }
-        }
+
+            foreach ($changes as [$role, $keys, $added, $removed]) {
+                $role->syncPermissions($keys);
+                if ($added->merge($removed)->isNotEmpty()) {
+                    Audit::log('access.changed', $role, ['role' => $role->name, 'added' => $added->all(), 'removed' => $removed->all()]);
+                }
+            }
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Access saved']);
 

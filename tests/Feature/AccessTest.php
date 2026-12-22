@@ -191,3 +191,12 @@ it('lets a manager without the Owner role delete only weaker roles, never their 
 
     expect(Role::pluck('name')->sort()->values()->all())->toBe(['Auditor', 'Dapur', 'Kasir', 'Manager', 'Owner']);
 });
+
+it('stops a non-owner stripping keys they hold from a role that outranks them', function () {
+    $this->actingAs(shiftLead());
+    // Head holds pos.order (which the shift lead has too) plus reports.sales, which the shift lead does not.
+    Role::findOrCreate('Head')->syncPermissions(['pos.order', 'reports.sales']);
+
+    $this->put('/access', ['roles' => ['Head' => ['reports.sales']]])->assertForbidden();
+    expect(Role::findByName('Head')->hasPermissionTo('pos.order'))->toBeTrue();
+});

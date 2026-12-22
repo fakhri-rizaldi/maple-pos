@@ -61,7 +61,12 @@ class InsightController extends Controller
                 'gemini_missing' => ($run->result['gemini_asked'] ?? false) ? $run->cards->where('source', 'template')->count() : 0,
                 'stale' => $run->finished_at < now()->subDays(self::STALE_DAYS),
                 'missing' => $run->result['missing'],
-                'cards' => $run->cards->map(fn (InsightCard $c) => $c->only('id', 'type', 'title', 'body', 'confidence') + ['orders' => $c->payload['numbers']['orders_a'] ?? null, 'action' => self::action($user, $c->payload['template'])])->all(),
+                // The card text is written once per run with the numbers in it: stock cards say how much is left, margin cards the HPP.
+                'cards' => $run->cards->filter(fn (InsightCard $c) => match (true) {
+                    str_starts_with($c->payload['template'], 'warning') => $user->can('stock.history'),
+                    str_starts_with($c->payload['template'], 'risk_') => $user->can('costs.manage'),
+                    default => true,
+                })->values()->map(fn (InsightCard $c) => $c->only('id', 'type', 'title', 'body', 'confidence') + ['orders' => $c->payload['numbers']['orders_a'] ?? null, 'action' => self::action($user, $c->payload['template'])])->all(),
                 'heatmap' => $run->result['heatmap'],
                 'staffing' => Staffing::pick($run->result['staffing'], $today, $overview['busiest']['date'] ?? null, $run->params['staff']['max_rows']),
             ] : null,

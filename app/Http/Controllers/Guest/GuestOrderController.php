@@ -122,7 +122,9 @@ class GuestOrderController extends Controller
     public function show(Request $request, string $token, Order $order): Response
     {
         $table = $this->table($token);
-        abort_unless($order->bill->table_id === $table->id, 404);
+        // Only the phone that placed it, and only today: anyone with the table's QR can guess order ids.
+        abort_unless($order->bill->table_id === $table->id && $order->device_id !== null && hash_equals($order->device_id, $this->device($request))
+            && $order->bill->business_date->toDateString() === BusinessDay::date()->toDateString(), 404);
 
         return Inertia::render('guest/status', [
             ...$this->outlet($table),
@@ -131,8 +133,8 @@ class GuestOrderController extends Controller
                 'number' => $order->number,
                 'status' => $order->status,
                 'reject_reason' => $order->reject_reason,
-                // The link to rate the food, once the bill is paid (a refund makes it 'cancelled'). Today's bills only: order ids can be guessed by anyone with the table's QR.
-                'feedback_url' => $order->bill->status === 'paid' && $order->bill->business_date->toDateString() === BusinessDay::date()->toDateString() ? BillFeedback::forBill($order->bill)->url() : null,
+                // The link to rate the food, once the bill is paid (a refund makes it 'cancelled'); this page is the ordering phone's only.
+                'feedback_url' => $order->bill->status === 'paid' ? BillFeedback::forBill($order->bill)->url() : null,
                 'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'discount_amount', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
             'my_orders' => $this->myOrders($table, $this->device($request)),

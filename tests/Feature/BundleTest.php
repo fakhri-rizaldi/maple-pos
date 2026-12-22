@@ -460,7 +460,7 @@ it('tells every screen which bundle a line belongs to', function () {
     expect($tag)->toMatchArray(['bundle_name' => 'Combo', 'bundle_units' => 2])->and($tag['bundle_group'])->not->toBeNull();
     $has = fn (?array $line) => expect($line)->toMatchArray($tag);
 
-    $has($this->get("/t/{$this->table->qr_token}/orders/{$guest->id}")->inertiaProps('order.lines.0'));
+    $has($this->withCookie('maple_guest_device', 'rina-phone')->get("/t/{$this->table->qr_token}/orders/{$guest->id}")->inertiaProps('order.lines.0'));
     $has($this->actingAs($this->kasir)->get('/pos')->inertiaProps('incoming.0.lines.0'));
     OrderService::accept($guest, $this->kasir);
     $has($this->withCookie('maple_guest_device', 'rina-phone')->get("/t/{$this->table->qr_token}")->inertiaProps('my_orders.0.lines.0')); // was the table bill, now "My orders"

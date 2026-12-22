@@ -158,7 +158,8 @@ describe('waste a dish', function () {
     });
 
     it('saves nothing when one row is over stock', function () {
-        wasteDish(['lines' => [['ingredient_id' => $this->beef->id, 'qty' => 300], ['ingredient_id' => $this->bun->id, 'qty' => 11]]])->assertSessionHasErrors('lines.1.qty');
+        // The kitchen has no stock.history: no row, no amount (repeated tries must not narrow the stock down).
+        wasteDish(['lines' => [['ingredient_id' => $this->beef->id, 'qty' => 300], ['ingredient_id' => $this->bun->id, 'qty' => 11]]])->assertSessionHasErrors(['lines' => 'More than the stock on hand for this dish.'])->assertSessionDoesntHaveErrors('lines.1.qty');
 
         expect(StockMovement::count())->toBe(0)->and($this->beef->fresh()->stock_qty)->toBe(5000.0);
     });

@@ -97,7 +97,8 @@ class GoodsReceiptController extends Controller
                 'posted_at' => $gr->posted_at?->toIso8601String(),
                 'user' => $gr->user->name,
             ],
-            'lines' => $this->preview($lines, $draft, $discount),
+            // The average cost before/after a typed quantity gives the stock away (solve for it), so only those who may see stock get it.
+            'lines' => collect($this->preview($lines, $draft, $discount))->map(fn ($r) => $request->user()->can('stock.history') ? $r : ['avg_before' => null, 'avg_after' => null] + $r)->all(),
             'can_add_unit' => $request->user()->can('master.ingredients'),
             'suppliers' => Supplier::where('is_active', true)->orWhere('id', $gr->supplier_id)->orderBy('name')->get(['id', 'name']),
             'ingredients' => Ingredient::with('baseUnit:id,symbol', 'purchaseUnits:id,ingredient_id,name,contains_qty,last_price')
