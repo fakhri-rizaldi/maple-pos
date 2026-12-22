@@ -33,7 +33,7 @@ class MenuItemController extends Controller
     {
         [$canItems, $canBundles] = [$request->user()->can('master.menu'), $request->user()->can('master.bundles')];
         abort_unless($canItems || $canBundles, 403);
-        $items = MenuItem::with(['category', 'recipeLines.ingredient', 'optionGroups.choices.recipeLines'])->orderBy('sort')->orderBy('name')->get();
+        $items = MenuItem::with(['category', 'recipeLines.ingredient', 'sharedIngredients', 'optionGroups.choices.recipeLines'])->orderBy('sort')->orderBy('name')->get();
         // Option adjustments are stored in base units; the form edits them in each ingredient's base unit.
         $baseUnit = Ingredient::pluck('base_unit_id', 'id');
         $referenced = DB::table('order_lines')->distinct()->pluck('menu_item_id');
@@ -48,6 +48,10 @@ class MenuItemController extends Controller
         $seesCost = $canBundles || $request->user()->can('costs.manage'); // catalog cost feeds the bundle margin
         $canCosts && [$monthly, $sold] = [CostBreakdown::monthly(), CostBreakdown::sold()];
         $breakdowns = $canCosts ? $items->mapWithKeys(fn (MenuItem $m) => [$m->id => CostBreakdown::forItem($m, $monthly, $sold)]) : null;
+        $perShared = [];
+        // The bundle form's overhead: operating costs per portion, as each item's breakdown counts it. Owner (costs.manage) only.
+        $canOverhead = $request->user()->can('costs.manage');
+        $canOverhead && $monthly === null && [$monthly, $sold] = [CostBreakdown::monthly(), CostBreakdown::sold()];
 
         return Inertia::render('menu/index', [
             // The server clock decides what "Today" means in the Updated column, not the device's.
@@ -55,7 +59,8 @@ class MenuItemController extends Controller
             'bundles' => $canBundles ? Bundles::listing() : null,
             'discounts' => $canItems ? MenuDiscountController::listing() : null,
             // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
-            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ! $seesCost || $m->recipeLines->isEmpty() ? null : $m->portionCost()]) : [],
+            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ! $seesCost || $m->recipeLines->isEmpty() ? null : CostBreakdown::hpp($m, $perShared)]) : [],
+            'overhead_per_portion' => $canOverhead && $sold > 0 ? intdiv($monthly, $sold) : null,
             'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced, $ratings, $comments) {
                 $cost = $m->portionCost();
 

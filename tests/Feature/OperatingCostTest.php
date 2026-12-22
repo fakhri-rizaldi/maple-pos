@@ -151,4 +151,16 @@ describe('menu cost breakdown', function () {
         $manager = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo('master.menu'));
         $this->actingAs($manager)->get('/menu')->assertInertia(fn ($p) => $p->where('breakdowns', null));
     });
+
+    it('gives the bundle form the menu page HPP (shared ingredients too) and, to the Owner only, the overhead per portion', function () {
+        DB::table('shared_replacements')->insert([
+            ['ingredient_id' => $this->oil->id, 'batch_qty' => 5000, 'unit_cost' => 100000, 'user_id' => $this->owner->id, 'replaced_at' => now()->subDays(3)],
+            ['ingredient_id' => $this->oil->id, 'batch_qty' => 5000, 'unit_cost' => 100000, 'user_id' => $this->owner->id, 'replaced_at' => now()->subDay()],
+        ]);
+        soldOrder(now()->subDays(2)->toDateTimeString(), [$this->fries->id => 125]);
+
+        $this->actingAs($this->owner)->get('/menu')->assertInertia(fn ($p) => $p->where('overhead_per_portion', 24000)->where('catalog', fn ($c) => collect($c)->firstWhere('id', $this->fries->id)['cost'] === 6800));
+        $bundler = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo('master.bundles'));
+        $this->actingAs($bundler)->get('/menu')->assertInertia(fn ($p) => $p->where('overhead_per_portion', null)->where('catalog', fn ($c) => collect($c)->firstWhere('id', $this->fries->id)['cost'] === 6800));
+    });
 });
