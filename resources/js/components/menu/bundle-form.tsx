@@ -183,7 +183,7 @@ export function BundleForm({ bundle, catalog, categories, overhead = null, onClo
                 <dl className="grid grid-cols-2 gap-2.5 rounded-md border border-border p-3.5 sm:grid-cols-4">
                     <Figure label="Normal price" value={formatRupiah(f.normal)} />
                     <Figure label="Guest saves" value={savesText} className={cn('whitespace-normal', f.savesRange[0] < 0 ? 'text-destructive' : f.savesRange[0] > 0 ? 'text-success' : undefined)} />
-                    <Figure label="Cost (HPP)" value={f.costRange && f.costRange[0] !== f.costRange[1] ? range(f.costRange[0], f.costRange[1], formatRupiah) : f.cost === null ? '—' : formatRupiah(f.cost)} className="whitespace-normal" />
+                    <Figure label="Cost (HPP)" value={f.costRange ? range(f.costRange[0], f.costRange[1], formatRupiah) : '—'} className="whitespace-normal" />
                     <Figure label="Margin" value={marginText} className={cn('whitespace-normal', f.margin === null ? undefined : (f.marginRange?.[0] ?? f.margin) < 0 ? 'text-destructive' : 'text-success')} />
                     {overhead !== null && <Figure owner label="Overhead" value={`${formatRupiah(overhead * f.portions)}`} hint={`${f.portions} ${f.portions === 1 ? 'portion' : 'portions'} × ${formatRupiah(overhead)}`} />}
                     {overhead !== null && <Figure owner label="Net profit" value={net === null ? '—' : range(net[0], net[1], formatRupiah)} className={cn('whitespace-normal', net === null ? undefined : net[0] < 0 ? 'text-destructive' : 'text-success')} hint="After HPP and overhead" />}

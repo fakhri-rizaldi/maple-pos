@@ -64,7 +64,8 @@ export function figures(b: Parts, price: number, catalog: CatalogItem[]) {
         normal, saves: normal - price, cost, portions, savesRange, dearPick,
         /** HPP range over the picks and the required options; null without full costs. */
         costRange: known ? costRange : null,
-        margin: cost !== null && cost > 0 && price > 0 ? Math.round(((price - cost) / price) * 100) : null,
+        // The list's one margin is the dearest case (required options at their dearest), never rosier than the form's range.
+        margin: known && price > 0 ? pct(lo.paid, lo.cost) : null,
         /** Margin range over the guest's picks (equal when no pick changes it); null without full costs. */
         marginRange: known && price > 0 ? [pct(lo.paid, lo.cost), pct(hi.paid, hi.cost)] as const : null,
         /** Profit range (price + upcharges − HPP) before overhead. */

@@ -94,5 +94,21 @@ it('counts the cheapest and dearest required option in the bundle HPP', function
     Bundle::create(['name' => 'Juice Box', 'price' => 10000, 'days' => [1, 2, 3, 4, 5, 6, 7]])->items()->create(['menu_item_id' => $juice->id, 'qty' => 1]);
 
     actingAsDemo('hendra');
-    visit('/menu?view=bundles')->resize(1440, 900)->click('td:has-text("Juice Box")')->assertSee('Rp 2.000 – Rp 2.500')->assertNoJavaScriptErrors();
+    // The list shows the margin of the dearest case (2.500 of 10.000: 75%), never a rosier one than the form.
+    visit('/menu?view=bundles')->resize(1440, 900)->assertSeeIn('tr:has-text("Juice Box")', '75%')->assertDontSeeIn('tr:has-text("Juice Box")', '80%')
+        ->click('td:has-text("Juice Box")')->assertSee('Rp 2.000 – Rp 2.500')->assertNoJavaScriptErrors();
+});
+
+it('keeps a required option in the bundle HPP when every choice costs the same', function () {
+    $box = stocked('Box', 1000);
+    $box->forceFill(['avg_cost' => 1000])->save();
+    $ice = stocked('Ice', 1000);
+    $ice->forceFill(['avg_cost' => 500])->save();
+    $juice = dish('Juice', [$box->id => 2]);
+    $juice->optionGroups()->create(['name' => 'Temperature', 'min_select' => 1, 'max_select' => 1])
+        ->choices()->create(['name' => 'Iced', 'sort' => 0])->recipeLines()->create(['ingredient_id' => $ice->id, 'base_qty' => 1]);
+    Bundle::create(['name' => 'Juice Box', 'price' => 10000, 'days' => [1, 2, 3, 4, 5, 6, 7]])->items()->create(['menu_item_id' => $juice->id, 'qty' => 1]);
+
+    actingAsDemo('hendra');
+    visit('/menu?view=bundles')->resize(1440, 900)->click('td:has-text("Juice Box")')->assertSee('Rp 2.500')->assertDontSee('Rp 2.000')->assertNoJavaScriptErrors();
 });
