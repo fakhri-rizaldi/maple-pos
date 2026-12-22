@@ -398,7 +398,7 @@ it('counts a new customer on the first paid visit in the window, against yesterd
 
     $stat = fn () => $this->actingAs($this->owner)->get('/dashboard')->viewData('page')['props']['stats']['customers'];
 
-    expect($stat())->toBe(['value' => 3, 'change_pct' => 50.0]); // yesterday 04:00 to 12:00: Y1 and Y2, and 'Late last night' (03:59 is still day 9)
+    expect($stat())->toBe(['value' => 3, 'change_pct' => null, 'change' => 1]); // under 5 yesterday: a plain difference. Yesterday 04:00 to 12:00: Y1 and Y2, and 'Late last night' (03:59 is still day 9)
 });
 
 it('leaves a removed customer removed when an edit arrives late', function () {
