@@ -36,6 +36,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // A failed validation flashes its input to the session table; PINs must never land there.
         $exceptions->dontFlash(['pin', 'pin_confirmation', 'approver_pin']);
         // Inertia XHRs get HTTP errors (403, 404, 409, 429…) as JSON so the page can toast their message; validation still redirects back.
+        // A page visit that finds nothing gets Maple's own 404 (guests on a stale table QR get the table version); XHRs keep the JSON below.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) {
+            if ($request->expectsJson() || $request->inertia() || $request->is('api/*') || ! $request->isMethod('GET')) {
+                return null;
+            }
+
+            return \Inertia\Inertia::render('errors/not-found', ['guest' => $request->is('t/*')])->toResponse($request)->setStatusCode(404);
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request, Throwable $e) => $request->is('api/*') || $request->expectsJson() || ($request->inertia() && $e instanceof HttpExceptionInterface),
         );
