@@ -33,7 +33,7 @@ class MenuItemController extends Controller
     {
         [$canItems, $canBundles] = [$request->user()->can('master.menu'), $request->user()->can('master.bundles')];
         abort_unless($canItems || $canBundles, 403);
-        $items = MenuItem::with(['category', 'recipeLines.ingredient', 'sharedIngredients', 'optionGroups.choices.recipeLines'])->orderBy('sort')->orderBy('name')->get();
+        $items = MenuItem::with(['category', 'recipeLines.ingredient', 'sharedIngredients', 'optionGroups.choices.recipeLines.ingredient'])->orderBy('sort')->orderBy('name')->get();
         // Option adjustments are stored in base units; the form edits them in each ingredient's base unit.
         $baseUnit = Ingredient::pluck('base_unit_id', 'id');
         $referenced = DB::table('order_lines')->distinct()->pluck('menu_item_id');
@@ -59,7 +59,7 @@ class MenuItemController extends Controller
             'bundles' => $canBundles ? Bundles::listing() : null,
             'discounts' => $canItems ? MenuDiscountController::listing() : null,
             // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
-            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ! $seesCost || $m->recipeLines->isEmpty() ? null : CostBreakdown::hpp($m, $perShared)]) : [],
+            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ($known = $seesCost && $m->recipeLines->isNotEmpty()) ? CostBreakdown::hpp($m, $perShared) : null, 'option_cost' => $known ? self::requiredOptionCost($m) : null]) : [],
             'overhead_per_portion' => $canOverhead && $sold > 0 ? intdiv($monthly, $sold) : null,
             'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced, $ratings, $comments) {
                 $cost = $m->portionCost();
@@ -334,5 +334,23 @@ class MenuItemController extends Controller
         array_key_exists('option_groups', $data) && $item->optionGroups()->whereNotIn('id', $keptGroups)->delete();
 
         return $item;
+    }
+
+    /**
+     * Extra ingredient cost of the options a bundle asks for (required groups only): [cheapest, dearest], each group's min_select choices summed.
+     * shortcut: ignores the clamp ingredientNeeds() applies when a choice removes more than the recipe has; fine for a range shown while editing.
+     *
+     * @return array{int, int}
+     */
+    private static function requiredOptionCost(MenuItem $m): array
+    {
+        $range = [0, 0];
+        foreach ($m->optionGroups->filter(fn ($g) => $g->min_select >= 1) as $g) {
+            $costs = $g->choices->where('is_active', true)->map(fn ($c) => $c->recipeLines->sum(fn ($l) => $l->base_qty * $l->ingredient->recipeCostPerBase()))->sort()->values();
+            $range[0] += $costs->take($g->min_select)->sum();
+            $range[1] += $costs->reverse()->take($g->min_select)->sum();
+        }
+
+        return [(int) round($range[0]), (int) round($range[1])];
     }
 }

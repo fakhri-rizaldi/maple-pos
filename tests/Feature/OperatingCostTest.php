@@ -163,4 +163,19 @@ describe('menu cost breakdown', function () {
         $bundler = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo('master.bundles'));
         $this->actingAs($bundler)->get('/menu')->assertInertia(fn ($p) => $p->where('overhead_per_portion', null)->where('catalog', fn ($c) => collect($c)->firstWhere('id', $this->fries->id)['cost'] === 6800));
     });
+
+    it('gives the bundle catalog the extra cost range of an item\'s required options', function () {
+        $ice = Ingredient::create(['name' => 'Ice cube', 'base_unit_id' => Unit::where('symbol', 'pcs')->value('id'), 'yield_pct' => 100]);
+        $ice->forceFill(['avg_cost' => 500])->save();
+        $temp = $this->drink->optionGroups()->create(['name' => 'Temperature', 'min_select' => 1, 'max_select' => 1]);
+        $temp->choices()->create(['name' => 'Iced', 'sort' => 0])->recipeLines()->create(['ingredient_id' => $ice->id, 'base_qty' => 1]);
+        $temp->choices()->create(['name' => 'Warm', 'sort' => 1]);
+        $this->drink->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 1])
+            ->choices()->create(['name' => 'Jelly', 'sort' => 0])->recipeLines()->create(['ingredient_id' => $ice->id, 'base_qty' => 9]); // optional: a bundle never asks
+        $this->drink->recipeLines()->create(['ingredient_id' => $this->flour->id, 'qty' => 1, 'unit_id' => $this->flour->base_unit_id, 'base_qty' => 1]);
+
+        $entry = fn () => collect($this->actingAs($this->owner)->get('/menu')->inertiaProps('catalog'))->keyBy('id');
+        expect($entry()[$this->drink->id]['option_cost'])->toBe([0, 500])
+            ->and($entry()[$this->fries->id]['option_cost'])->toBe([0, 0]);
+    });
 });
