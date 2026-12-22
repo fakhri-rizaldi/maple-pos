@@ -16,8 +16,8 @@ import type { Bundle } from '@/lib/bundles';
 import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-/** Any menu item, archived ones included; `cost` is null without a recipe. */
-export type CatalogItem = { id: number; name: string; price: number; menu_category_id: number; archived: boolean; cost: number | null };
+/** Any menu item, archived ones included; `cost` is null without a recipe. `option_cost`: extra cost of its required options, [cheapest, dearest]. */
+export type CatalogItem = { id: number; name: string; price: number; menu_category_id: number; archived: boolean; cost: number | null; option_cost?: [number, number] | null };
 type Parts = { items: { menu_item_id: number; qty: number | string }[]; groups: { pick: number; options: { menu_item_id: number; upcharge: number | string }[] }[] };
 
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
@@ -35,19 +35,35 @@ export function figures(b: Parts, price: number, catalog: CatalogItem[]) {
         ? Math.round(sum(b.items.map((i) => item(i.menu_item_id)!.cost! * Number(i.qty))) + sum(b.groups.map((g) => (g.options.length ? (sum(g.options.map((o) => item(o.menu_item_id)!.cost!)) / g.options.length) * g.pick : 0))))
         : null;
     const pct = (paid: number, c: number) => (paid > 0 ? Math.round(((paid - c) / paid) * 100) : null);
+    // One unit's HPP with its required options at their cheapest (dear = false) or dearest.
+    const unitCost = (id: number, dear: boolean) => (item(id)?.cost ?? 0) + (item(id)?.option_cost?.[dear ? 1 : 0] ?? 0);
+    const fixedCost = (dear: boolean) => sum(b.items.map((i) => unitCost(i.menu_item_id, dear) * Number(i.qty)));
     // What the guest's picks can do to the profit: every pick on the option that earns least (upcharge − HPP), or on the one that earns most.
-    const fixedCost = sum(b.items.map((i) => (item(i.menu_item_id)?.cost ?? 0) * Number(i.qty)));
     const extreme = (best: boolean) => b.groups.reduce((acc, g) => {
-        const earn = g.options.map((o) => ({ up: Number(o.upcharge), cost: item(o.menu_item_id)?.cost ?? 0 }));
+        const earn = g.options.map((o) => ({ up: Number(o.upcharge), cost: unitCost(o.menu_item_id, !best) }));
         if (!earn.length) return acc;
         const o = earn.reduce((x, y) => ((y.up - y.cost > x.up - x.cost) === best ? y : x));
         return { paid: acc.paid + o.up * g.pick, cost: acc.cost + o.cost * g.pick };
-    }, { paid: price, cost: fixedCost });
+    }, { paid: price, cost: fixedCost(!best) });
     const [lo, hi] = [extreme(false), extreme(true)];
+    const costRange = [
+        fixedCost(false) + sum(b.groups.map((g) => (g.options.length ? Math.min(...g.options.map((o) => unitCost(o.menu_item_id, false))) * g.pick : 0))),
+        fixedCost(true) + sum(b.groups.map((g) => (g.options.length ? Math.max(...g.options.map((o) => unitCost(o.menu_item_id, true))) * g.pick : 0))),
+    ] as const;
+    // The guest's saving per pick: normal price of what they took (fixed items + the chosen option's menu price) less what they paid (price + upcharge).
+    const saving = (o: Parts['groups'][number]['options'][number]) => (item(o.menu_item_id)?.price ?? 0) - Number(o.upcharge);
+    const base = sum(b.items.map((i) => (item(i.menu_item_id)?.price ?? 0) * Number(i.qty))) - price;
+    const best = b.groups.map((g) => (g.options.length ? Math.max(...g.options.map(saving)) * g.pick : 0));
+    const worst = b.groups.map((g) => (g.options.length ? Math.min(...g.options.map(saving)) * g.pick : 0));
+    const savesRange = [base + sum(worst), base + sum(best)] as const;
+    /** The first option that makes the bundle dearer than buying the items separately, the other groups at their best. */
+    const dearPick = b.groups.flatMap((g, n) => g.options.filter((o) => base + saving(o) * g.pick + sum(best) - best[n] < 0)).map((o) => item(o.menu_item_id)?.name)[0] ?? null;
     /** Portions in one bundle, each carrying the per-portion overhead the menu page uses: fixed items by qty, plus every pick. */
     const portions = sum(b.items.map((i) => Number(i.qty))) + sum(b.groups.map((g) => g.pick));
     return {
-        normal, saves: normal - price, cost, portions,
+        normal, saves: normal - price, cost, portions, savesRange, dearPick,
+        /** HPP range over the picks and the required options; null without full costs. */
+        costRange: known ? costRange : null,
         margin: cost !== null && cost > 0 && price > 0 ? Math.round(((price - cost) / price) * 100) : null,
         /** Margin range over the guest's picks (equal when no pick changes it); null without full costs. */
         marginRange: known && price > 0 ? [pct(lo.paid, lo.cost), pct(hi.paid, hi.cost)] as const : null,
