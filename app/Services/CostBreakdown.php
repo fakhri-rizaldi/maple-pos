@@ -84,7 +84,7 @@ class CostBreakdown
     }
 
     /** Per cost, per calendar month: active days in the period ÷ days in that month × monthly amount; rounded once, on the total. */
-    private static function operating(CarbonImmutable $from, CarbonImmutable $to): int
+    public static function operating(CarbonImmutable $from, CarbonImmutable $to): int
     {
         $operating = 0.0;
         foreach (OperatingCost::where('active_from', '<=', $to)->where(fn ($q) => $q->whereNull('active_until')->orWhere('active_until', '>=', $from))->get() as $c) {

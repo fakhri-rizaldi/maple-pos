@@ -48,5 +48,17 @@ it('counts what needs attention for those who can act, and the profit only for c
     expect(($this->cards)('Dapur'))->toMatchArray(['attention' => null, 'profit' => null]);
     $owner = ($this->cards)('Owner');
     expect($owner['attention'])->toBe(['incoming' => 2, 'long_open' => 1, 'low_stock' => 1])
-        ->and($owner['profit'])->toBe(['gross' => null, 'net' => null, 'sold' => 0, 'break_even' => null]);
+        ->and($owner['profit'])->toBe(['gross' => null, 'net' => null, 'covered' => true, 'operating_today' => 0, 'sold' => 0, 'break_even' => null]);
 });
+
+// 3.100.000 a month in December: 100.000 a day. Today one Burger sells (HPP 0); earlier in the month, enough or not enough to cover the month.
+it('stops charging today its share of operating costs once the month\'s gross covers them', function (int $earlier, bool $covered) {
+    \App\Models\OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3_100_000, 'active_from' => '2026-01-01']);
+    $burger = dish('Burger', [stocked('Bun', 10)->id => 1]);
+    $earlier && soldOrder('2026-12-05 12:00:00', [$burger->id => $earlier]);
+    soldOrder(now()->toDateTimeString(), [$burger->id => 1]);
+
+    $p = ($this->cards)('Owner')['profit'];
+    expect($p['covered'])->toBe($covered)->and($p['operating_today'])->toBe(100000)
+        ->and($p['net'])->toBe($covered ? $p['gross'] : $p['gross'] - 100000);
+})->with([[200, true], [0, false]]);

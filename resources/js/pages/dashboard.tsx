@@ -46,7 +46,7 @@ type Cards = {
     promos: { name: string; type: "percent" | "amount"; value: number; until: string | null }[];
     bundles: { name: string; price: number }[];
     attention: { incoming: number | null; long_open: number | null; low_stock: number | null } | null;
-    profit: { gross: number | null; net: number | null; sold: number; break_even: number | null } | null;
+    profit: { gross: number | null; net: number | null; covered: boolean; operating_today: number; sold: number; break_even: number | null } | null;
 };
 type Props = {
     now: string;
@@ -233,9 +233,11 @@ function DashboardCards({ cards }: { cards: Cards }) {
             {profit && (
                 <DashboardCard title="Today's profit" testId="card-profit">
                     <p className={cn("text-h2", profit.net !== null && profit.net < 0 && "text-destructive")}>{profit.net === null ? "—" : <Money amount={profit.net} />}</p>
-                    <p className="text-body text-muted-foreground">Net, after ingredients and today's share of operating costs</p>
+                    <p className="text-body text-muted-foreground">{profit.covered ? "Net · this month's operating costs are covered" : <>Net, after today's share of operating costs (<Money amount={profit.operating_today} />)</>}</p>
                     <p className="text-body">{profit.gross === null ? "—" : <Money amount={profit.gross} />} <span className="text-muted-foreground">gross (sales minus ingredients)</span></p>
-                    <p className="text-body">{profit.break_even === null ? "—" : `${profit.sold} of ${profit.break_even} portions`} <span className="text-muted-foreground">to break even this month</span></p>
+                    {profit.break_even !== null && profit.sold >= profit.break_even
+                        ? <p className="text-body text-success">Break-even reached <span className="text-muted-foreground">· {profit.sold} portions sold (needed {profit.break_even})</span></p>
+                        : <p className="text-body">{profit.break_even === null ? "—" : `${profit.sold} of ${profit.break_even} portions`} <span className="text-muted-foreground">to break even this month</span></p>}
                 </DashboardCard>
             )}
         </div>
