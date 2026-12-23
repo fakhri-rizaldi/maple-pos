@@ -38,3 +38,15 @@ it('lets the demo history favour a pair of items', function () {
     $with = fn (int $id) => DB::table('order_lines')->where('menu_item_id', $id)->distinct()->pluck('order_id');
     expect($with($a)->intersect($with($b))->count() / $with($a)->count())->toBeGreaterThan(0.5);
 });
+
+// Staging had a running promo: a demo cashier's 10% line discount landed on a promo line and the payment refused it.
+it('seeds sales while a menu promo runs on every item', function () {
+    $this->seed(DemoSeeder::class);
+    \App\Models\MenuDiscount::create(['name' => 'All week', 'type' => 'percent', 'value' => 5, 'days' => [1, 2, 3, 4, 5, 6, 7], 'is_active' => true])
+        ->items()->attach(MenuItem::pluck('id'));
+    mt_srand(7);
+    app(DemoHistorySeeder::class)->run(3);
+
+    expect(Order::count())->toBeGreaterThan(0)
+        ->and(DB::table('order_lines')->whereNotNull('menu_discount_id')->whereNotNull('discount_type')->where('discount_type', '!=', DB::raw("'percent'"))->exists())->toBeFalse();
+});
