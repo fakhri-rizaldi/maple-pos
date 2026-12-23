@@ -10,7 +10,7 @@ import type { BundleTag } from '@/lib/bundles';
 import { cn } from '@/lib/utils';
 
 type Line = BundleTag & { name: string; qty: number; unit_price: number; discount_amount: number; options: { choice: string }[]; note: string | null };
-type Order = { id: number; number: string; status: string; reject_reason: string | null; feedback_url: string | null; lines: Line[] };
+type Order = { id: number; number: string; status: string; reject_reason: string | null; feedback_url: string | null; bill_closed: boolean; lines: Line[] };
 
 const STEPS = [
     ['waiting', 'Waiting', 'Sent to the cashier, waiting to be accepted'],
@@ -90,7 +90,7 @@ export default function Status({ order, my_orders }: { order: Order; my_orders: 
 
                 <MyOrders orders={my_orders} />
                 {order.feedback_url && <Button asChild><a href={order.feedback_url}>Rate your food</a></Button>}
-                <Button variant="ghost" onClick={() => router.visit(`/t/${token}`)}>Order more</Button>
+                {!order.bill_closed && <Button variant="ghost" onClick={() => router.visit(`/t/${token}`)}>Order more</Button>}
             </div>
         </>
     );

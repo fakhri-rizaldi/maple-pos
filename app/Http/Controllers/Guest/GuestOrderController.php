@@ -135,6 +135,8 @@ class GuestOrderController extends Controller
                 'reject_reason' => $order->reject_reason,
                 // The link to rate the food, once the bill is paid (a refund makes it 'cancelled'); this page is the ordering phone's only.
                 'feedback_url' => $order->bill->status === 'paid' ? BillFeedback::forBill($order->bill)->url() : null,
+                // Paid or cancelled: this guest's visit is over, so the page stops offering "Order more".
+                'bill_closed' => $order->bill->status !== 'open',
                 'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'discount_amount', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
             'my_orders' => $this->myOrders($table, $this->device($request)),

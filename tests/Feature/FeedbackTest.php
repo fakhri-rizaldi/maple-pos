@@ -137,10 +137,11 @@ it('links to the feedback page from the guest status page once the bill is paid'
     OrderService::accept($order, $this->kasir);
     $status = fn () => $this->withCookie('maple_guest_device', 'dimas-phone')->get("/t/{$this->table->qr_token}/orders/{$order->id}");
 
-    $status()->assertInertia(fn ($p) => $p->where('order.feedback_url', null));
+    $status()->assertInertia(fn ($p) => $p->where('order.feedback_url', null)->where('order.bill_closed', false));
     expect(BillFeedback::count())->toBe(0);
     PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
-    $status()->assertInertia(fn ($p) => $p->where('order.feedback_url', url('/f/'.BillFeedback::sole()->token))); // made on first need
+    // Paid: the page offers the rating, no longer "Order more" (the guest has left; a new guest at this table has their own bill).
+    $status()->assertInertia(fn ($p) => $p->where('order.feedback_url', url('/f/'.BillFeedback::sole()->token))->where('order.bill_closed', true)); // made on first need
 });
 
 it('keeps the status page (and its link) of an earlier business day away from the ordering phone too', function () {
