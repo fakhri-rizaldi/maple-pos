@@ -264,3 +264,29 @@ it('refuses an oversized order before checking each line against the database', 
     $this->postJson("/t/{$this->table->qr_token}/orders", ['idempotency_key' => (string) Str::uuid(), 'guest_name' => 'Budi', 'lines' => $lines])->assertJsonValidationErrors('lines');
     expect(collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'menu_items'))->count())->toBeLessThan(5);
 });
+
+// Fakhri paid at T4 and left with the link still open; Agus sits at T4 and orders. Fakhri's phone must not add to Agus's bill.
+it('keeps a phone whose visit is over off the next guest\'s bill at the same table', function () {
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $as = fn (string $device) => $this->withCredentials()->withCookie('maple_guest_device', $device);
+    $as('fakhri-phone');
+    guestPost($this->table, ['guest_name' => 'Fakhri'])->assertRedirect();
+    $fakhri = Order::firstWhere('device_id', 'fakhri-phone');
+    OrderService::accept($fakhri, $kasir);
+    PaymentService::pay($fakhri->bill->fresh(), $fakhri->lines->modelKeys(), [], null, 1_000_000, (string) Str::uuid(), $kasir);
+
+    $as('agus-phone');
+    guestPost($this->table, ['guest_name' => 'Agus'])->assertRedirect();
+    $agus = Bill::where('status', 'open')->sole();
+
+    $as('fakhri-phone');
+    guestPost($this->table, ['guest_name' => 'Agus'])->assertJsonValidationErrors(['table' => 'This table has new guests. Please ask the cashier.']);
+    expect($agus->orders()->count())->toBe(1);
+
+    // A friend of Agus scanning for the first time still joins his bill; Agus himself still orders more.
+    $as('friend-phone');
+    guestPost($this->table, ['guest_name' => 'Rina'])->assertRedirect();
+    $as('agus-phone');
+    guestPost($this->table, ['guest_name' => 'Agus'])->assertRedirect();
+    expect($agus->orders()->count())->toBe(3);
+});

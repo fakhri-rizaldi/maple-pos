@@ -105,13 +105,22 @@ class GuestOrderController extends Controller
             'bundles.*.takeaway' => ['boolean'],
         ]);
 
+        // A phone whose own visit at this table is over (its bill paid or closed today) cannot add to the next guest's open bill.
+        // shortcut: the phone is known by its cookie; a cleared cookie looks like a new guest, and the cashier's accept is then the guard.
+        $device = $this->device($request);
+        $open = Bill::where('table_id', $table->id)->where('status', 'open')->first();
+        $left = fn () => Order::where('device_id', $device)->whereHas('bill', fn ($q) => $q->where('table_id', $table->id)->where('status', '!=', 'open')->whereDate('business_date', BusinessDay::date()))->exists();
+        if ($open && ! $open->orders()->where('device_id', $device)->exists() && $left()) {
+            throw ValidationException::withMessages(['table' => 'This table has new guests. Please ask the cashier.']);
+        }
+
         // Only validated fields reach the service; prices and totals are computed there from the database.
         $order = OrderService::place([
             'type' => 'dine_in',
             'table_id' => $table->id,
             'guest_name' => $data['guest_name'],
             'guest_phone' => $data['guest_phone'] ?? null,
-            'device_id' => $this->device($request),
+            'device_id' => $device,
             'lines' => $data['lines'] ?? [],
             'bundles' => $data['bundles'] ?? [],
         ], null, $data['idempotency_key']);
