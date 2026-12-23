@@ -104,7 +104,12 @@ class DashboardController extends Controller
             $day = CostBreakdown::forPeriod($today, $today);
             $month = CostBreakdown::forPeriod($today->startOfMonth(), $today);
 
-            return ['gross' => $day['portions'] > 0 ? $day['net_sales'] - $day['hpp'] : null, 'net' => $day['portions'] > 0 ? $day['net_profit'] : null, 'sold' => $month['portions'], 'break_even' => $month['break_even_portions']];
+            // Once the month's gross profit covers the whole month's operating costs, the rest is profit: today no longer pays its daily share.
+            $covered = $month['net_sales'] - $month['hpp'] >= CostBreakdown::operating($today->startOfMonth(), $today->endOfMonth()->startOfDay());
+            $gross = $day['net_sales'] - $day['hpp'];
+
+            return ['gross' => $day['portions'] > 0 ? $gross : null, 'net' => $day['portions'] > 0 ? ($covered ? $gross : $day['net_profit']) : null, 'covered' => $covered,
+                'operating_today' => $day['operating'], 'sold' => $month['portions'], 'break_even' => $month['break_even_portions']];
         })() : null;
 
         return [
