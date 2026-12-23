@@ -353,7 +353,9 @@ class DemoHistorySeeder extends Seeder
         }
 
         $discount = mt_rand(1, 100) <= 12 && $cashier->can('pos.discount');
-        $lineDiscounts = $discount && mt_rand(0, 1) ? [$order->lines->first()->id => ['type' => 'percent', 'value' => 10]] : [];
+        // A line under a menu promo keeps the promo (the payment refuses a manual discount on it): pick one without, else discount the bill.
+        $free = $order->lines->whereNull('menu_discount_id')->first();
+        $lineDiscounts = $discount && $free && mt_rand(0, 1) ? [$free->id => ['type' => 'percent', 'value' => 10]] : [];
         $billDiscount = $discount && ! $lineDiscounts ? ['type' => 'percent', 'value' => 5] : null;
         $gross = $order->lines->sum(fn ($l) => $l->qty * $l->unit_price);
         $received = (int) (ceil($gross * (1 + ((int) Setting::get('tax_rate') + (int) Setting::get('service_rate')) / 100) * 1.02 / 10000) * 10000); // cash handed over, rounded up; always covers tax, service and rounding
