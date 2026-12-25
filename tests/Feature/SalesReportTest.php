@@ -2,10 +2,13 @@
 
 use App\Models\Bill;
 use App\Models\MenuDiscount;
+use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\Insights\Forecast;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\ShiftService;
@@ -204,7 +207,7 @@ it('stays within a fixed number of queries however many payments there are', fun
 /** A tea promo (20%) on 3 × 8.000 = 4.800 off, as a takeaway order. */
 function promoSalesOrder(string $type = 'takeaway'): Order
 {
-    $tea = App\Models\MenuItem::firstWhere('name', 'Promo Tea') ?? tap(dish('Promo Tea', []))->update(['price' => 8000]);
+    $tea = MenuItem::firstWhere('name', 'Promo Tea') ?? tap(dish('Promo Tea', []))->update(['price' => 8000]);
     MenuDiscount::firstOrCreate(['name' => 'Tea week'], ['type' => 'percent', 'value' => 20, 'days' => [1, 2, 3, 4, 5, 6, 7]])->items()->syncWithoutDetaching($tea->id);
 
     return OrderService::place(['type' => $type, 'table_id' => $type === 'dine_in' ? Table::create(['name' => 'P'.++test()->n, 'area' => 'Main', 'seats' => 4])->id : null, 'guest_name' => 'G',
@@ -252,15 +255,16 @@ it('shows no promo rows when no promo ran', function () {
 });
 
 it('adds the breakdown up to the total and keeps PPN out of gross and net sales with one payment before tax and one with tax included', function () {
-    \App\Models\Setting::put('service_rate', 5);
+    Setting::put('service_rate', 5);
     salesPay(salesOrder());                       // 95.000 + service 4.750 + 10% of 99.750 = 9.975 → 109.725 → 109.700
-    \App\Models\Setting::put('tax_included', true);
+    Setting::put('tax_included', true);
     $inc = salesPay(salesOrder());                // 95.000 holds 8.636 PPN; service 5% of 86.364 = 4.318, its PPN 431 → 99.749 → 99.700
     expect($inc)->tax->toBe(9067)->total->toBe(99700)->tax_included->toBeTrue();
 
-    salesReport(['range' => 'today'])->assertOk()->assertInertia(fn (Assert $p) => $p
-        ->where('breakdown', ['gross' => 95000 + 95000 - 8636, 'discounts' => 0, 'promo_discounts' => 0, 'service' => 4750 + 4318, 'tax' => 9975 + 9067, 'rounding' => -25 - 49, 'total' => 109700 + 99700, 'refunds' => 0, 'net' => 209400]));
+    $b = salesReport(['range' => 'today'])->assertOk()->assertInertia(fn (Assert $p) => $p
+        ->where('breakdown', ['gross' => 95000 + 95000 - 8636, 'discounts' => 0, 'promo_discounts' => 0, 'service' => 4750 + 4318, 'tax' => 9975 + 9067, 'rounding' => -25 - 49, 'total' => 109700 + 99700, 'refunds' => 0, 'net' => 209400]))
+        ->inertiaProps('breakdown');
     // gross - discounts + service + tax + rounding = total, across both modes
-    expect(181364 - 0 + 9068 + 19042 - 74)->toBe(209400)
-        ->and(array_sum(\App\Services\Insights\Forecast::salesByDay(now()->toImmutable()->subDay(), now()->toImmutable()->addDay())))->toBe(95000 + 95000 - 8636); // net sales before tax
+    expect($b['gross'] - $b['discounts'] + $b['service'] + $b['tax'] + $b['rounding'])->toBe($b['total'])
+        ->and(array_sum(Forecast::salesByDay(now()->toImmutable()->subDay(), now()->toImmutable()->addDay())))->toBe(95000 + 95000 - 8636); // net sales before tax
 });

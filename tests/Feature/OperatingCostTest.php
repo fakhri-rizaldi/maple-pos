@@ -5,6 +5,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OperatingCost;
 use App\Models\OperatingCostCategory;
+use App\Models\Setting;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\CostBreakdown;
@@ -189,6 +190,25 @@ describe('menu cost breakdown', function () {
         $entry = fn () => collect($this->actingAs($this->owner)->get('/menu')->inertiaProps('catalog'))->keyBy('id');
         expect($entry()[$this->drink->id]['option_cost'])->toBe([0, 500])
             ->and($entry()[$this->fries->id]['option_cost'])->toBe([0, 0]);
+    });
+
+    it('counts margin, net and HPP% on the price before the PPN inside it when menu prices include tax', function () {
+        $this->fries->update(['price' => 22200]);
+        soldOrder(now()->subDays(2)->toDateTimeString(), [$this->fries->id => 125]); // overhead 3.000.000 / 125 = 24.000
+        Setting::put('tax_rate', 11);
+        $menu = fn () => $this->actingAs($this->owner)->get('/menu');
+
+        // Prices before tax (the default): the price is the revenue, as before.
+        expect(CostBreakdown::forItem($this->fries->fresh()))->toMatchArray(['hpp' => 6000, 'hpp_pct' => 27.0, 'full' => 30000, 'net' => -7800]);
+        $menu()->assertInertia(fn ($p) => $p->where('tax', ['rate' => 11, 'included' => false])
+            ->where('items', fn ($i) => collect($i)->firstWhere('id', $this->fries->id)['margin'] === 73));
+
+        // Include tax: Rp 22.200 holds Rp 2.200 PPN, so the outlet earns Rp 20.000.
+        Setting::put('tax_included', true);
+        expect(CostBreakdown::forItem($this->fries->fresh()))->toMatchArray(['hpp' => 6000, 'hpp_pct' => 30.0, 'full' => 30000, 'net' => -10000]);
+        $menu()->assertInertia(fn ($p) => $p->where('tax', ['rate' => 11, 'included' => true])
+            ->where('items', fn ($i) => collect($i)->firstWhere('id', $this->fries->id)['margin'] === 70)
+            ->where("breakdowns.{$this->fries->id}.net", -10000));
     });
 });
 

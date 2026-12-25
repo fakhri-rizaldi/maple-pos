@@ -2,6 +2,7 @@
 
 use App\Models\MenuItem;
 use App\Models\Setting;
+use App\Services\BillMath;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use Database\Seeders\DemoSeeder;
@@ -48,5 +49,23 @@ it('prints "PPN 11% included" on the receipt of a payment priced with tax includ
     expect($payment->total)->toBe((int) (round($price / 100) * 100))->and($payment->tax)->toBe(intdiv($price * 11, 111));
     visit("/payments/{$payment->id}/receipt")->resize(1440, 960)
         ->assertSee('PPN 11% included')->assertSee($rp($payment->tax))->assertSee('TOTAL')->assertSee('Rp '.$rp($payment->total))->assertDontSee('Tax 11%')
+        ->assertNoJavaScriptErrors();
+});
+
+it('updates the total on an open till when the owner switches the tax mode, on the next live reload', function () {
+    Setting::put('service_rate', 0);
+    $user = actingAsDemo('tazrin');
+    openShift($user);
+    $total = fn () => 'Rp '.number_format(BillMath::quote([['amount' => 22000, 'discount' => 0]], null, 0, 11, 0, (int) Setting::get('rounding'), false, (bool) Setting::get('tax_included'))['total'], 0, ',', '.');
+
+    $page = visit('/pos')->resize(1440, 960)->click('p:has-text("French Fries")')
+        ->assertSeeIn('[aria-label="Order summary"]', 'Tax 11%')->assertSeeIn('[aria-label="Order summary"]', $before = $total());
+
+    Setting::put('tax_included', true);
+    $after = $total();
+    expect($after)->not->toBe($before);
+
+    // The 5-second live reload (the same one an Echo event triggers) brings the new rates.
+    $page->wait(6)->assertSeeIn('[aria-label="Order summary"]', 'PPN 11% included')->assertSeeIn('[aria-label="Order summary"]', $after)
         ->assertNoJavaScriptErrors();
 });

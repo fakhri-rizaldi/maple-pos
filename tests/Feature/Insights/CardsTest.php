@@ -3,6 +3,7 @@
 use App\Models\Bundle;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\Insights\Cards;
@@ -13,6 +14,7 @@ use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-14 05:00', 'Asia/Jakarta')); // Monday
@@ -139,6 +141,23 @@ it('warns when a margin fell, from the cost and price of 30 days ago', function 
         'money' => ['price_before' => 10000, 'price_after' => 10000, 'cost_before' => 4000, 'cost_after' => 6000], 'numbers' => [], 'ids' => ['menu' => $burger->id]])
         ->and($card['score'])->toBe(28000)->and($card['body'])->toContain('Rp 6.000')->not->toContain(':')
         ->and(cards('risk', ['cards' => ['margin_drop_pct' => 34]]))->toBeEmpty();
+});
+
+it('counts a margin on the price before the PPN inside it when menu prices include tax', function () {
+    Setting::put('tax_rate', 11);
+    Setting::put('tax_included', true);
+    $beef = stocked('Beef', 1000);
+    $beef->forceFill(['avg_cost' => 6000])->save();
+    $burger = tap(dish('Burger', [$beef->id => 1]))->update(['price' => 11100]); // Rp 10.000 before the 11% PPN
+    daily(42, [$burger->id => 2]);
+    DB::table('order_lines')->update(['unit_price' => 11100]);
+    movement($beef, '2026-11-10 10:00', 'adjustment', 0, 10, 4000);
+
+    // As the before-tax case of Rp 10.000: 60% → 40%, Rp 2.000 a portion × 14 portions a week. The card still shows menu prices.
+    $card = cards('risk')->sole();
+    expect($card['payload']['facts'])->toMatchArray(['margin_before_pct' => 60, 'margin_after_pct' => 40, 'margin_drop_pct' => 33])
+        ->and($card['payload']['money'])->toMatchArray(['price_before' => 11100, 'price_after' => 11100])
+        ->and($card['score'])->toBe(28000);
 });
 
 it('reads an old price without its options, and skips a margin it cannot derive', function () {

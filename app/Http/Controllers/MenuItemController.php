@@ -10,8 +10,10 @@ use App\Models\OptionChoice;
 use App\Models\OptionGroup;
 use App\Models\OptionRecipeLine;
 use App\Models\RecipeLine;
+use App\Models\Setting;
 use App\Models\Unit;
 use App\Services\Audit;
+use App\Services\BillMath;
 use App\Services\Bundles;
 use App\Services\CostBreakdown;
 use Illuminate\Database\QueryException;
@@ -62,6 +64,8 @@ class MenuItemController extends Controller
             'bundles' => $canBundles ? Bundles::listing() : null,
             // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
             'catalog' => $canBundles ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ($known = $seesCost && $m->recipeLines->isNotEmpty()) ? CostBreakdown::hpp($m, $perShared) : null, 'option_cost' => $known ? self::requiredOptionCost($m) : null]) : [],
+            // Menu prices hold the PPN or not: margins in the forms count the price before it (BillMath::beforeTax).
+            'tax' => ['rate' => (int) Setting::get('tax_rate'), 'included' => (bool) Setting::get('tax_included')],
             'overhead_per_portion' => $canOverhead && $sold > 0 ? intdiv($monthly, $sold) : null,
             'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced, $ratings, $comments) {
                 $cost = $m->portionCost();
@@ -84,7 +88,7 @@ class MenuItemController extends Controller
                     'rating' => isset($ratings[$m->id]) ? ['avg' => round((float) $ratings[$m->id]->avg, 1), 'count' => (int) $ratings[$m->id]->n] : null,
                     'comments' => ($comments[$m->id] ?? collect())->take(50)->map(fn ($r) => ['stars' => $r->stars, 'comment' => $r->comment, 'date' => $r->created_at->setTimezone('Asia/Jakarta')->toDateString()])->values(),
                     'cost' => $cost,
-                    'margin' => $m->recipeLines->isNotEmpty() && $m->price > 0 ? (int) round(($m->price - $cost) / $m->price * 100) : null,
+                    'margin' => $m->recipeLines->isNotEmpty() && ($revenue = BillMath::revenue($m->price)) > 0 ? (int) round(($revenue - $cost) / $revenue * 100) : null,
                     'recipe' => $m->recipeLines->map(fn (RecipeLine $l) => $l->only('ingredient_id', 'qty', 'unit_id'))->values(),
                     'option_groups' => $m->optionGroups->map(fn (OptionGroup $g) => $g->only('id', 'name', 'min_select', 'max_select') + [
                         'choices' => $g->choices->map(fn (OptionChoice $c) => $c->only('id', 'name', 'price_delta', 'is_active') + [

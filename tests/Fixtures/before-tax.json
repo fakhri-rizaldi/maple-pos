@@ -1,0 +1,7 @@
+[
+    { "name": "prices before tax: unchanged", "price": 22200, "rate": 11, "included": false, "expected": 22200 },
+    { "name": "include tax: 22.200 at 11% holds 20.000", "price": 22200, "rate": 11, "included": true, "expected": 20000 },
+    { "name": "include tax, PPN split as BillMath does (tax rounded down)", "price": 35000, "rate": 11, "included": true, "expected": 31532 },
+    { "name": "include tax at 0%", "price": 35000, "rate": 0, "included": true, "expected": 35000 },
+    { "name": "include tax on a zero price", "price": 0, "rate": 11, "included": true, "expected": 0 }
+]

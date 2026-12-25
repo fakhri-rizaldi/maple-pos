@@ -120,7 +120,12 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste, s
                         <div className="ml-auto flex items-center gap-4 max-lg:max-w-full max-lg:min-w-0 max-lg:flex-wrap max-lg:gap-2">
                             <div className="text-right max-lg:hidden">{clock}</div>
                             {waste && <Button variant="outline" onClick={() => setLogging(true)}>Log waste</Button>}
-                            {shared.length === 1 && <Button variant="outline" onClick={() => setReplacing(shared[0])}>Replace {shared[0].name.toLowerCase()}</Button>}
+                            {/* A long ingredient name truncates below xl, so the tabs and buttons stay on one row; the full label is in title and aria-label. */}
+                            {shared.length === 1 && (
+                                <Button variant="outline" onClick={() => setReplacing(shared[0])} className="min-w-0 max-xl:max-w-52" title={`Replace ${shared[0].name.toLowerCase()}`} aria-label={`Replace ${shared[0].name.toLowerCase()}`}>
+                                    <span className="truncate">Replace {shared[0].name.toLowerCase()}</span>
+                                </Button>
+                            )}
                             {shared.length > 1 && (
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild><Button variant="outline">Replace shared</Button></DropdownMenuTrigger>

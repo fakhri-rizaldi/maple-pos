@@ -63,7 +63,7 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
                             {bundle.items.map((i) => (
                                 <div key={i.id} className="flex flex-col gap-2">
                                     <p className="text-body"><b className="text-body-strong text-link">{i.qty}x</b> {i.name}</p>
-                                    <OptionGroups groups={required(i)} value={picks.choices[i.id] ?? []} onChange={(ids) => setPicks({ ...picks, choices: { ...picks.choices, [i.id]: ids } })} />
+                                    <OptionGroups groups={required(i)} value={picks.choices[i.id] ?? []} onChange={(ids) => setPicks({ ...picks, choices: { ...picks.choices, [i.id]: ids } })} units={i.qty} />
                                 </div>
                             ))}
                         </section>

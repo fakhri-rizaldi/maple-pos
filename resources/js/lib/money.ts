@@ -46,6 +46,9 @@ export function lineDiscount(amount: number, d: Discount): number | null {
 /** Tax added on top of the prices: all of it before tax; with tax included, only the PPN on the service. Same rule as PaymentService and ReceiptProps. */
 export const addedTax = (b: { total: number; rounding: number; subtotal: number; billDiscount: number | null; service: number }) => b.total - b.rounding - b.subtotal + (b.billDiscount ?? 0) - b.service
 
+/** Mirror of BillMath::beforeTax: a menu price as revenue, less the PPN inside it when prices include tax. Margins use this. */
+export const beforeTax = (price: number, rate: number, included: boolean | undefined) => (included ? price - Math.floor((price * rate) / (100 + rate)) : price)
+
 /**
  * The bill's tax rows: "Tax 10%" added to the total; when menu prices hold the tax, "PPN 11% included" (inside the prices, not added)
  * and, while the service is taxed, "PPN on service" (added), so the rows above the total add up to it.

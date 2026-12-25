@@ -32,7 +32,7 @@ export default function Status({ order, my_orders, prices_include_tax }: { order
     useEffect(() => {
         if (done || gone) return;
         const onHttpException = (r: { status: number }) => (r.status === 404 ? (setGone(true), false) : undefined);
-        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order', 'my_orders'], onHttpException }), 10_000);
+        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order', 'my_orders', 'prices_include_tax'], onHttpException }), 10_000);
         return () => clearInterval(id);
     }, [done, gone]);
 

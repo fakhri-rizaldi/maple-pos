@@ -29,8 +29,10 @@ class CostBreakdown
         $overhead = $sold > 0 ? intdiv($monthly, $sold) : null;
         $full = $overhead === null ? null : $hpp + $overhead;
 
-        return ['recipe' => $recipe, 'shared' => $shared, 'hpp' => $hpp, 'hpp_pct' => $m->price > 0 ? round($hpp / $m->price * 100, 1) : null,
-            'overhead' => $overhead, 'full' => $full, 'net' => $full === null ? null : $m->price - $full];
+        $revenue = BillMath::revenue($m->price); // the price less any PPN inside it
+
+        return ['recipe' => $recipe, 'shared' => $shared, 'hpp' => $hpp, 'hpp_pct' => $revenue > 0 ? round($hpp / $revenue * 100, 1) : null,
+            'overhead' => $overhead, 'full' => $full, 'net' => $full === null ? null : $revenue - $full];
     }
 
     /** This month's total of the costs running today. */

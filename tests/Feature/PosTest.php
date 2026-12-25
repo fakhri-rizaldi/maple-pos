@@ -5,6 +5,7 @@ use App\Models\Bill;
 use App\Models\MenuCategory;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
@@ -285,4 +286,14 @@ it('tells the POS whose open bill a table has', function () {
     $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', 'Budi')->where('tables.0.paid', true));
     Order::query()->update(['status' => 'served']);
     $this->get('/pos')->assertInertia(fn ($p) => $p->where('tables.0.guest', null));
+});
+
+it('sends the new rates on the live reload of an open till after the tax mode changes', function () {
+    // The till opened with prices before tax; the owner then switches the mode while it stays open.
+    $till = $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('rates.tax_included', false));
+    Setting::put('tax_included', true);
+    Setting::put('service_taxed', false);
+
+    // The POS live reload (X-Inertia-Partial-Data) carries the rates with the other live props.
+    $till->assertInertia(fn ($p) => $p->reloadOnly(['rates', 'incoming'], fn ($r) => $r->where('rates.tax_included', true)->where('rates.service_taxed', false)->missing('categories')));
 });

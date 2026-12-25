@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use InvalidArgumentException;
 
 /** Integer-rupiah bill arithmetic; the only place totals are computed. */
@@ -26,6 +27,18 @@ class BillMath
     public static function addedTax(array $q): int
     {
         return $q['total'] - $q['rounding'] - $q['subtotal'] + $q['bill_discount'] - $q['service'];
+    }
+
+    /** A menu price as the outlet's revenue: with tax included, less the PPN inside it (split as quote() splits a bill); before tax, the price itself. Margins, net and HPP% use this. */
+    public static function beforeTax(int $price, int $taxRate, bool $taxIncluded): int
+    {
+        return $taxIncluded ? $price - intdiv($price * $taxRate, 100 + $taxRate) : $price;
+    }
+
+    /** beforeTax() with the outlet's current settings. */
+    public static function revenue(int $price): int
+    {
+        return self::beforeTax($price, (int) Setting::get('tax_rate'), (bool) Setting::get('tax_included'));
     }
 
     /**

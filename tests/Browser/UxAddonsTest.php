@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Ingredient;
+use App\Models\MenuItem;
 use App\Models\Table;
 use App\Services\ShiftService;
 use Database\Seeders\DemoSeeder;
@@ -23,12 +24,17 @@ function guestMenu()
 const SHEET_FOCUSED = 'document.activeElement?.getAttribute("role") === "dialog"';
 
 it('keeps the order type tabs on the same row as the kitchen header buttons on a tablet', function (int $width, int $height) {
-    // A shared ingredient (cooking oil) adds the Replace button, as in a real kitchen.
-    Ingredient::firstOrFail()->forceFill(['shared_batch_qty' => 1, 'stock_qty' => 10])->save();
+    // One shared ingredient with a long name adds the Replace button, as in a real kitchen; the label truncates instead of pushing the row apart.
+    Ingredient::whereNotNull('shared_batch_qty')->update(['shared_batch_qty' => null]);
+    Ingredient::orderBy('id')->firstOrFail()->forceFill(['name' => 'Cooking oil for the deep fryer station', 'shared_batch_qty' => 1, 'stock_qty' => 10])->save();
     actingAsDemo('budi');
 
-    visit('/kitchen')->resize($width, $height)->assertSee('Kitchen Display')
-        ->assertScript('(() => { const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }, tabs = document.querySelector("header [aria-label=\"Order type\"]"), waste = [...document.querySelectorAll("header button")].find((b) => b.textContent === "Log waste"); return Math.abs(mid(tabs) - mid(waste)); })() <= 4')
+    $page = visit('/kitchen')->resize($width, $height)->assertSee('Kitchen Display');
+    $replace = '[...document.querySelectorAll("header button")].find((b) => b.getAttribute("aria-label") === "Replace cooking oil for the deep fryer station")';
+    $page->assertScript("!!$replace")
+        ->assertScript('(() => { const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }, tabs = document.querySelector("header [aria-label=\\"Order type\\"]"), waste = [...document.querySelectorAll("header button")].find((b) => b.textContent === "Log waste"); return Math.max(Math.abs(mid(tabs) - mid(waste)), Math.abs(mid(tabs) - mid('.$replace.'))); })() <= 4')
+        // The KDS root hides overflow in landscape, so check the header itself: nothing in it is cut off at the right edge.
+        ->assertScript('(() => { const h = document.querySelector("header"), edge = Math.min(h.getBoundingClientRect().right, window.innerWidth) + 0.5; return h.scrollWidth <= h.clientWidth && [...h.querySelectorAll("button, [aria-label=\\"Order type\\"]")].every((e) => e.getBoundingClientRect().right <= edge); })()')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
         ->assertNoJavaScriptErrors()->screenshot(false, "ux-kds-$width");
 })->with([[1024, 768], [800, 1280], [744, 1133]]);
@@ -42,7 +48,13 @@ it('does not focus a field when a guest sheet opens', function () {
 });
 
 it('does not focus a field when the POS item sheet opens', function () {
-    visit('/pos')->resize(1024, 768)->click('p:has-text("Iced Orange")')->assertSee('Temperature')->wait(0.6)
+    // Its only extra is switched off, so the note is the sheet's first field: without the fix the tablet keyboard would open on it.
+    $fries = MenuItem::firstWhere('name', 'French Fries');
+    $fries->update(['allow_notes' => true]);
+    $fries->optionGroups()->create(['name' => 'Sauce', 'min_select' => 0, 'max_select' => 1])->choices()->create(['name' => 'Cheese sauce', 'sort' => 0, 'is_active' => false]);
+
+    visit('/pos')->resize(1024, 768)->click('p:has-text("French Fries")')->assertSee('Note (optional)')->wait(0.6)
+        ->assertScript('document.querySelector("[role=dialog] textarea") !== null && document.querySelector("[role=dialog] button[aria-pressed]") === null')
         ->assertScript(SHEET_FOCUSED)
         ->assertNoJavaScriptErrors();
 });

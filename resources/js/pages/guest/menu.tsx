@@ -104,7 +104,8 @@ export default function Menu({ categories: items, bundles, closed, my_orders, pr
                 {banner.slides.length > 0 && <BannerCarousel slides={banner.slides} options={banner} compact onGo={pickCat} />}
                 {/* User request (25 Dec): QR menu search */}
                 <div data-fidelity-hide>
-                    <SearchBar value={query} onValueChange={setQuery} placeholder="Search the menu" className="[&_button]:-mr-2.5 [&_button]:size-10" />
+                    {/* Enter or the phone's search key: the results are already shown, so close the keyboard. */}
+                    <SearchBar value={query} onValueChange={setQuery} onSubmit={() => (document.activeElement as HTMLElement | null)?.blur()} placeholder="Search the menu" className="[&_button]:-mr-2.5 [&_button]:size-10" />
                 </div>
                 <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Categories">
                     {[{ id: null, name: 'All' }, ...categories].map((c) => (
@@ -115,7 +116,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, pr
                     ))}
                 </div>
 
-                {term && shown.length === 0 && <EmptyState kind="no-results" title={`No menu matches “${term}”`} />}
+                {term && shown.length === 0 && <div role="status"><EmptyState kind="no-results" title={`No menu matches “${term}”`} /></div>}
                 {shown.map((c) => (
                     <section key={c.id} className="flex flex-col gap-3">
                         <h2 className="text-h4">{c.name}</h2>

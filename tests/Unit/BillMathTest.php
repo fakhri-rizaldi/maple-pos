@@ -100,3 +100,22 @@ it('gives the same numbers for each tax and service mode in the client quote (mo
         json_decode($p->getOutput(), true));
     expect($client)->toBe(array_column($modes, 'expected'));
 });
+
+// A menu price as revenue: with tax included the PPN inside it is not the outlet's money. One fixture for PHP and money.ts.
+$beforeTax = json_decode(file_get_contents(dirname(__DIR__).'/Fixtures/before-tax.json'), true);
+
+it('takes the PPN out of a price only when prices include it', function (array $c) {
+    expect(BillMath::beforeTax($c['price'], $c['rate'], $c['included']))->toBe($c['expected'])
+        // The same split as a bill: price − PPN inside it.
+        ->and($c['included'] ? $c['price'] - BillMath::quote([['amount' => $c['price'], 'discount' => 0]], null, 0, $c['rate'], 0, 1, false, true)['tax'] : $c['price'])->toBe($c['expected']);
+})->with(fn () => array_combine(array_column($beforeTax, 'name'), array_map(fn ($c) => [$c], $beforeTax)));
+
+it('gives the same price before tax in the client (money.ts)', function () use ($beforeTax) {
+    (new ExecutableFinder)->find('node') ?? test()->markTestSkipped('node is not on PATH: the client parity check needs it to run money.ts');
+    $js = 'const {pathToFileURL} = await import("node:url"); const {beforeTax} = await import(pathToFileURL(process.argv[1]).href); const cases = JSON.parse(process.argv[2]);'
+        .' console.log(JSON.stringify(cases.map((c) => beforeTax(c.price, c.rate, c.included))))';
+    $p = new Process(['node', '--input-type=module', '-e', $js, dirname(__DIR__, 2).'/resources/js/lib/money.ts', json_encode($beforeTax)]);
+    $p->mustRun();
+
+    expect(json_decode($p->getOutput(), true))->toBe(array_column($beforeTax, 'expected'));
+});
