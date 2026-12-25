@@ -7,6 +7,7 @@ import { IconButton } from '@/components/maple/icon-button';
 import { SummaryCard } from '@/components/maple/summary-card';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -39,6 +40,7 @@ const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString
 const shift = (m: string, by: number) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7);
 const digits = (v: string) => (v.replace(/\D/g, '') === '' ? null : Number(v.replace(/\D/g, '')));
 const rupiah = (v: number | null) => (v === null ? '' : formatRupiah(v));
+const dayName = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function Costs({ month, today, total, categories, costs, staff }: Props) {
     const [editing, setEditing] = useState<Cost | { category: number } | null>(null);
@@ -133,7 +135,10 @@ export default function Costs({ month, today, total, categories, costs, staff }:
                             )}
                             {k.kind === 'salary' && (
                                 <p className="flex justify-between text-body-strong">
-                                    <span>Total salaries</span>
+                                    <span>
+                                        Total salaries
+                                        <span className="block text-caption font-normal text-muted-foreground">Prorated by days this month</span>
+                                    </span>
                                     <span className="tabular-nums">{formatRupiah(k.total)}</span>
                                 </p>
                             )}
@@ -142,7 +147,12 @@ export default function Costs({ month, today, total, categories, costs, staff }:
                     );
                 })}
             </div>
-            {deleting && <DeleteOrArchiveDialog name={deleting.name} kind="operating cost" referenced={false} url={`/operating-costs/${deleting.id}`} onClose={() => setDeleting(null)} />}
+            {deleting &&
+                (deleting.active_from < today ? (
+                    <EndDialog cost={deleting} depreciates={!today.endsWith('-01') && categories.find((c) => c.id === deleting.category)?.kind === 'depreciation'} onClose={() => setDeleting(null)} />
+                ) : (
+                    <DeleteOrArchiveDialog name={deleting.name} kind="operating cost" referenced={false} url={`/operating-costs/${deleting.id}`} onClose={() => setDeleting(null)} />
+                ))}
             {editing && (
                 <CostSheet
                     key={'id' in editing ? editing.id : 'new'}
@@ -158,6 +168,34 @@ export default function Costs({ month, today, total, categories, costs, staff }:
             )}
             {category && <CategorySheet category={category === 'new' ? null : category} onClose={() => setCategory(null)} />}
         </>
+    );
+}
+
+/** "Delete" on a cost that has already run: it ends instead, so past months keep their figure. */
+function EndDialog({ cost, depreciates, onClose }: { cost: Cost; depreciates: boolean; onClose: () => void }) {
+    const [busy, setBusy] = useState(false);
+
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>End this cost</DialogTitle>
+                    <DialogDescription>{depreciates ? 'It stays in past months; this month still counts in full.' : 'It stays in past months and stops from today.'}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="destructive"
+                        loading={busy}
+                        onClick={() => router.delete(`/operating-costs/${cost.id}`, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}
+                    >
+                        End cost
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -204,6 +242,14 @@ function CostSheet({ cost, initial, month, today, categories, staff, onDelete, o
     const amountMonth = cost ? month : (form.data.active_from || today).slice(0, 7);
     const people: [string, string][] = staff.map((s) => [String(s.id), s.role ? `${s.name} · ${s.role}` : s.name]);
     if (cost?.user_id && !staff.some((s) => s.id === cost.user_id)) people.push([String(cost.user_id), cost.name]);
+    const started = cost !== null && cost.active_from < today;
+    const ended = !!cost?.active_until && cost.active_until < today;
+    const corrects = started ? 'Changing this corrects past months too.' : undefined;
+    // The day a new fixed or salary amount counts from, as the server dates it.
+    const from = form.data.active_from || today;
+    const applies = started && from < today ? today : from;
+    const appliesFrom = applies === today ? 'today' : dayName(applies);
+    const amountHelper = ended ? 'This cost has ended; its amount stays.' : `A new amount applies from ${appliesFrom}${started ? '; earlier days keep the old one' : ''}.`;
     const a = form.data.asset_value;
     const life = form.data.life_months;
 
@@ -253,7 +299,7 @@ function CostSheet({ cost, initial, month, today, categories, staff, onDelete, o
                             value={rupiah(form.data.monthly_amount)}
                             onChange={(e) => form.setData('monthly_amount', digits(e.target.value))}
                             error={form.errors.monthly_amount}
-                            helper={cost && kind !== 'variable' ? 'A new amount applies from today; earlier days keep the old one.' : undefined}
+                            helper={cost && kind !== 'variable' ? amountHelper : undefined}
                         />
                     )}
                     {kind === 'variable' && cost && (
@@ -269,26 +315,26 @@ function CostSheet({ cost, initial, month, today, categories, staff, onDelete, o
                     )}
                     {kind === 'depreciation' && (
                         <>
-                            <Input label="Asset value" inputMode="numeric" placeholder="Rp 0" value={rupiah(a)} onChange={(e) => form.setData('asset_value', digits(e.target.value))} error={form.errors.asset_value} />
-                            <Input label="Useful life (months)" inputMode="numeric" value={life ?? ''} onChange={(e) => form.setData('life_months', digits(e.target.value))} error={form.errors.life_months} />
+                            <Input label="Asset value" inputMode="numeric" placeholder="Rp 0" value={rupiah(a)} onChange={(e) => form.setData('asset_value', digits(e.target.value))} error={form.errors.asset_value} helper={corrects} />
+                            <Input label="Useful life (months)" inputMode="numeric" value={life ?? ''} onChange={(e) => form.setData('life_months', digits(e.target.value))} error={form.errors.life_months} helper={corrects} />
                             {a !== null && !!life && <p className="text-body-strong">{formatRupiah(Math.floor(a / life))} a month</p>}
                         </>
                     )}
                     <div className="flex gap-3">
                         <div className="flex-1">
-                            <Input label="Active from" type="date" value={form.data.active_from} onChange={(e) => form.setData('active_from', e.target.value)} error={form.errors.active_from} />
+                            <Input label="Active from" type="date" value={form.data.active_from} onChange={(e) => form.setData('active_from', e.target.value)} error={form.errors.active_from} helper={corrects} />
                         </div>
                         {kind !== 'depreciation' && (
                             <div className="flex-1">
-                                <Input label="Active until (optional)" type="date" min={form.data.active_from || undefined} value={form.data.active_until} onChange={(e) => form.setData('active_until', e.target.value)} error={form.errors.active_until} />
+                                <Input label="Active until (optional)" type="date" min={form.data.active_from || undefined} value={form.data.active_until} onChange={(e) => form.setData('active_until', e.target.value)} error={form.errors.active_until} helper={corrects} />
                             </div>
                         )}
                     </div>
                 </div>
                 <div className="mt-auto flex items-center justify-end gap-2.5">
-                    {cost && (
+                    {cost && !ended && (
                         <Button type="button" variant="ghost" className="mr-auto" onClick={() => onDelete(cost)}>
-                            <TrashIcon /> Delete
+                            <TrashIcon /> {started ? 'End this cost' : 'Delete'}
                         </Button>
                     )}
                     <Button type="button" variant="secondary" onClick={onClose}>

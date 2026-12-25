@@ -51,8 +51,10 @@ it('lets the owner add, change and delete an operating cost', function () {
     $this->put("/operating-costs/{$cost->id}", costPayload(['monthly_amount' => 6000000, 'active_until' => '2026-12-31']))->assertSessionHasNoErrors();
     expect($cost->fresh()->monthly_amount)->toBe(6000000);
 
-    $this->delete("/operating-costs/{$cost->id}");
-    expect(OperatingCost::count())->toBe(0);
+    // Once it has run, "delete" ends it the day before.
+    $this->travelTo('2026-12-25 09:00:00');
+    $this->delete("/operating-costs/{$cost->id}")->assertSessionHasNoErrors();
+    expect($cost->fresh()->active_until->toDateString())->toBe('2026-12-24');
 });
 
 it('validates an operating cost', function () {
@@ -387,14 +389,61 @@ describe('operating costs screen', function () {
         $gas = ['category' => costCategory('Gas'), 'name' => 'Gas', 'monthly_amount' => 1_000_000, 'active_from' => '2026-10-01', 'active_until' => '2026-11-15'];
         $this->post('/operating-costs', $gas)->assertSessionHasNoErrors();
         $ended = OperatingCost::where('name', 'Gas')->sole();
-        // No month given (the current one, after it ended): nothing is written.
-        $this->put("/operating-costs/{$ended->id}", ['monthly_amount' => 9_000_000] + $gas)->assertSessionHasNoErrors();
+        // No month given (the current one, after it ended): nothing to write to, so the field says so.
+        $this->put("/operating-costs/{$ended->id}", ['monthly_amount' => 9_000_000] + $gas)->assertSessionHasErrors('monthly_amount');
+        $this->putJson("/operating-costs/{$ended->id}", ['monthly_amount' => 9_000_000, 'month' => '2026-09'] + $gas)->assertStatus(422)->assertJsonValidationErrors('monthly_amount');
         $this->put("/operating-costs/{$ended->id}", ['monthly_amount' => 9_000_000, 'month' => '2026-10'] + $gas)->assertSessionHasErrors('monthly_amount');
         expect($ended->months()->pluck('amount')->all())->toBe([1_000_000]);
         // A month without an entry may still get its late bill.
         $this->put("/operating-costs/{$ended->id}", ['monthly_amount' => 1_100_000, 'month' => '2026-11'] + $gas)->assertSessionHasNoErrors();
         expect($ended->months()->orderBy('month')->pluck('amount')->all())->toBe([1_000_000, 1_100_000])
             ->and($cost->fresh()->monthly_amount)->toBe(5_000_000);
+    });
+
+    it('saves a variable cost ended before the month on screen while its entry is still in the form', function () {
+        $gas = ['category' => costCategory('Gas'), 'name' => 'Gas', 'monthly_amount' => 1_000_000, 'active_from' => '2026-12-01'];
+        $this->post('/operating-costs', $gas);
+        $cost = OperatingCost::sole();
+        $this->put("/operating-costs/{$cost->id}", ['month' => '2026-12', 'active_from' => '2026-11-01', 'active_until' => '2026-11-30'] + $gas)->assertSessionHasNoErrors();
+        expect($cost->fresh()->active_until->toDateString())->toBe('2026-11-30');
+    });
+
+    it('ends a running cost instead of erasing its past days', function () use ($total) {
+        $this->post('/operating-costs', costPayload());
+        $cost = OperatingCost::sole();
+        $this->travelTo('2026-12-25 09:00:00');
+        $before = $total('2026-12-01', '2026-12-24');
+        $this->delete("/operating-costs/{$cost->id}");
+
+        expect($cost->fresh()->active_until->toDateString())->toBe('2026-12-24')
+            ->and($total('2026-12-01', '2026-12-24'))->toBe($before)
+            ->and($total('2026-12-01', '2026-12-31'))->toBe($before);
+        // Already ended: nothing moves, even later.
+        $this->travelTo('2027-02-01 09:00:00');
+        $this->delete("/operating-costs/{$cost->id}");
+        expect($cost->fresh()->active_until->toDateString())->toBe('2026-12-24');
+    });
+
+    it('deletes a cost that starts today or later', function (string $from) {
+        $this->post('/operating-costs', costPayload(['active_from' => $from]));
+        $this->delete('/operating-costs/'.OperatingCost::sole()->id);
+        expect(OperatingCost::count())->toBe(0);
+    })->with(['2026-12-15', '2027-01-01']);
+
+    it('edits a cost that has not started in place', function () {
+        $body = costPayload(['active_from' => '2027-01-01']);
+        $this->post('/operating-costs', $body);
+        $this->put('/operating-costs/'.OperatingCost::sole()->id, ['monthly_amount' => 6_000_000] + $body)->assertSessionHasNoErrors();
+        expect(OperatingCost::sole()->monthly_amount)->toBe(6_000_000)->and(OperatingCost::sole()->active_from->toDateString())->toBe('2027-01-01');
+    });
+
+    it('keeps the staff member on the new row of a salary change', function () {
+        $budi = User::factory()->create(['name' => 'Budi']);
+        $body = ['category' => costCategory('Salary'), 'user_id' => $budi->id, 'monthly_amount' => 3_000_000, 'active_from' => '2026-12-01'];
+        $this->post('/operating-costs', $body);
+        $old = OperatingCost::sole();
+        $this->put("/operating-costs/{$old->id}", ['monthly_amount' => 3_500_000] + $body)->assertSessionHasNoErrors();
+        expect(OperatingCost::whereKeyNot($old->id)->sole()->only('user_id', 'name', 'monthly_amount'))->toBe(['user_id' => $budi->id, 'name' => 'Budi', 'monthly_amount' => 3_500_000]);
     });
 
     it('charges depreciation by whole months from the month it starts', function () use ($total) {

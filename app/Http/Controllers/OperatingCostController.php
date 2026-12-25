@@ -124,11 +124,18 @@ class OperatingCostController extends Controller
         return back();
     }
 
+    /** A cost that has not run yet is deleted; one that has keeps its past days and ends yesterday at the latest. */
     public function destroy(OperatingCost $cost): RedirectResponse
     {
-        $cost->delete();
-        Audit::log('cost.deleted', $cost);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Operating cost deleted']);
+        $ran = $cost->active_from->toDateString() < today()->toDateString();
+        if ($ran) {
+            $yesterday = today()->subDay()->toDateString();
+            $cost->update(['active_until' => min($cost->active_until?->toDateString() ?? $yesterday, $yesterday)]);
+        } else {
+            $cost->delete();
+        }
+        Audit::log($ran ? 'cost.ended' : 'cost.deleted', $cost);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $ran ? 'Operating cost ended' : 'Operating cost deleted']);
 
         return back();
     }
@@ -172,10 +179,15 @@ class OperatingCostController extends Controller
     private function saveMonth(OperatingCost $cost, ?string $month, int $amount, bool $ended): void
     {
         $at = CarbonImmutable::parse($month ? "$month-01" : today()->toDateString())->startOfMonth();
+        $entry = $cost->months()->where('month', $at->toDateString())->first();
         if (! $cost->runsIn($at)) {
+            // The form sends back the amount the month already has, e.g. while ending the cost: nothing to say then.
+            if ($entry?->amount !== $amount) {
+                throw ValidationException::withMessages(['monthly_amount' => 'This cost does not run in '.$at->format('F Y').'.']);
+            }
+
             return;
         }
-        $entry = $cost->months()->where('month', $at->toDateString())->first();
         // An ended cost keeps what a past month was given; a month still without an entry may get its late bill.
         if ($ended && $entry && $at->format('Y-m') < today()->format('Y-m')) {
             if ($entry->amount !== $amount) {
