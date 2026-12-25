@@ -51,9 +51,9 @@ class OpnameService
     }
 
     /**
-     * Counted quantities and notes. $submit also moves the count to review; a line not changed by the counter (null) is taken as the system quantity.
+     * Counted quantities, notes and difference reasons. $submit also moves the count to review; a line not changed by the counter (null) is taken as the system quantity.
      *
-     * @param  array<int, array{counted_qty: mixed, note: ?string}>  $lines  by line id
+     * @param  array<int, array{counted_qty: mixed, note: ?string, reason?: ?string}>  $lines  by line id
      */
     public static function saveCount(Opname $opname, array $lines, bool $submit): void
     {
@@ -62,7 +62,7 @@ class OpnameService
             $own = $o->lines()->get()->keyBy('id');
             foreach ($lines as $id => $data) {
                 abort_unless($own->has($id), 422, 'Unknown line.');
-                $own[$id]->forceFill(['counted_qty' => $data['counted_qty'] === null || $data['counted_qty'] === '' ? null : round((float) $data['counted_qty'], 3), 'note' => $data['note'] ?? null])->save();
+                $own[$id]->forceFill(['counted_qty' => $data['counted_qty'] === null || $data['counted_qty'] === '' ? null : round((float) $data['counted_qty'], 3), 'note' => $data['note'] ?? null, 'reason' => array_key_exists('reason', $data) ? $data['reason'] : $own[$id]->reason])->save();
             }
             if ($submit) {
                 // Movements after this point are not part of the count: lock the ingredients and note the last ledger movement each one has now.
@@ -80,6 +80,13 @@ class OpnameService
                 Audit::log('opname.submitted', $o, ['number' => $o->number]);
                 Notify::safely(fn () => Notify::event('opname_waiting', ['title' => "Stock opname waiting · {$o->number}", 'detail' => "{$o->title} · {$own->count()} items counted by ".($o->user?->name ?? 'staff'),
                     'subject' => "opname:{$o->id}", 'action' => ['label' => 'Review', 'url' => "/stock-opname/{$o->id}"]], "opname:{$o->id}:{$o->submitted_at->timestamp}"));
+            }
+            // A reason explains a difference: a line that matches the system (or is not counted) has none.
+            $expected = self::expected($o);
+            foreach ($own->whereNotNull('reason') as $line) {
+                if ($line->counted_qty === null || round($line->counted_qty - $expected[$line->id], 3) == 0) {
+                    $line->forceFill(['reason' => null])->save();
+                }
             }
         });
     }

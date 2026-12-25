@@ -141,7 +141,7 @@ function DishForm({ ingredients, units, reasons, dishes, onClose, idempotencyKey
                 {form.data.lines.map((r, n) => (
                     <div key={n} className="flex flex-wrap items-start gap-2">
                         <div className="w-full min-w-0 sm:w-auto sm:flex-1">
-                            <Combobox contained aria-label={`Row ${n + 1} ingredient`} aria-invalid={err[`lines.${n}.ingredient_id`] ? true : undefined} placeholder="Pick ingredient" searchPlaceholder="Search ingredients" emptyText="No ingredient found" value={r.ingredient_id} onValueChange={(v) => setRow(n, { ingredient_id: v })} options={ingredients.filter((i) => !i.shared || String(i.id) === r.ingredient_id).map((i) => ({ value: String(i.id), label: i.name }))} />
+                            <Combobox contained aria-label={`Row ${n + 1} ingredient`} aria-invalid={err[`lines.${n}.ingredient_id`] ? true : undefined} placeholder="Pick ingredient" searchPlaceholder="Search ingredients" emptyText="No ingredient found" value={r.ingredient_id} onValueChange={(v) => setRow(n, { ingredient_id: v })} options={ingredients.filter((i) => !i.shared || String(i.id) === r.ingredient_id || dish?.lines.some((l) => l.ingredient_id === i.id)).map((i) => ({ value: String(i.id), label: i.name }))} />
                             {(err[`lines.${n}.ingredient_id`]) && <span className="text-caption text-destructive">{err[`lines.${n}.ingredient_id`]}</span>}
                         </div>
                         <div className="min-w-0 flex-1 sm:w-28 sm:flex-none">

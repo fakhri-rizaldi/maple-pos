@@ -5,22 +5,26 @@ import { FormattedInput } from '@/components/maple/formatted-input';
 import { SearchBar } from '@/components/maple/search-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { minTableWidth, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { useCompact } from '@/hooks/use-compact';
 import { clock, qty, signed, STATUS, type OpnameHead } from '@/lib/opname';
 import { cn } from '@/lib/utils';
 
-type Line = { id: number; ingredient: string; unit: string; hint: string | null; system: number; counted: number | null; note: string | null };
+type Line = { id: number; ingredient: string; unit: string; hint: string | null; system: number; counted: number | null; note: string | null; reason: string | null };
 
 const cell = 'px-0! first:pl-4! last:pr-4!';
 
 const COLS = [undefined, 80, 130, 170, 140, 240];
 
-export default function Count({ opname, lines, editable }: { opname: OpnameHead; lines: Line[]; editable: boolean }) {
-    const form = useForm({ lines: lines.map((l) => ({ id: l.id, counted_qty: l.counted === null ? String(l.system) : String(l.counted), touched: l.counted !== null, note: l.note ?? '' })) });
+export default function Count({ opname, lines, reasons, editable }: { opname: OpnameHead; lines: Line[]; reasons: string[]; editable: boolean }) {
+    const form = useForm({ lines: lines.map((l) => ({ id: l.id, counted_qty: l.counted === null ? String(l.system) : String(l.counted), touched: l.counted !== null, note: l.note ?? '', reason: l.reason ?? '' })) });
     // untouched rows go as null (= system at submit), never the prefilled number, so stock moving meanwhile makes no false difference
-    form.transform((d) => ({ lines: d.lines.map(({ id, counted_qty, touched, note }) => ({ id, counted_qty: touched && counted_qty !== '' ? counted_qty : null, note })) }));
+    form.transform((d) => ({
+        lines: d.lines.map(({ id, counted_qty, touched, note }) => ({ id, counted_qty: touched && counted_qty !== '' ? counted_qty : null, note })),
+        reasons: Object.fromEntries(d.lines.map((l) => [l.id, l.reason || null])), // the server drops it where the count matches
+    }));
     const fresh = useRef(false); // an iPad tap collapses the selection after focus: select again on the pointer-up that follows
     const selectProps = (id: number) => ({
         onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
@@ -33,7 +37,9 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
             setActive(null);
             fresh.current = false;
             const row = state(id);
-            if (!row.touched) set(id, { counted_qty: String(lines.find((l) => l.id === id)!.system) }); // emptied field: show the system quantity again
+            const system = lines.find((l) => l.id === id)!.system;
+            if (!row.touched) set(id, { counted_qty: String(system), reason: '' }); // emptied field: show the system quantity again
+            else if (Number(row.counted_qty) === system) set(id, { reason: '' }); // cleared on leaving the field, not while typing through the system number
         },
         onPointerUp: (e: React.PointerEvent<HTMLInputElement>) => {
             if (fresh.current) {
@@ -59,6 +65,28 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
     };
     const [label, tone] = STATUS[opname.status];
     const errors = form.errors as Record<string, string>;
+    // One box for the table row and the card. A saved reason switched off since then stays listed.
+    const reasonBox = (l: Line, className?: string) =>
+        editable &&
+        diff(l) !== 0 && (
+            <>
+                <Combobox
+                    data-fidelity-hide // R14: the FigCraft count sheet has no reason box
+                    aria-label={`Reason for ${l.ingredient}`}
+                    aria-invalid={errors[`reasons.${l.id}`] ? true : undefined}
+                    className={className}
+                    placeholder="Why is it different?"
+                    searchPlaceholder="Search reasons"
+                    value={state(l.id).reason}
+                    onValueChange={(v) => {
+                        set(l.id, { reason: v });
+                        form.clearErrors(`reasons.${l.id}` as never);
+                    }}
+                    options={(l.reason && !reasons.includes(l.reason) ? [...reasons, l.reason] : reasons).map((r) => ({ value: r, label: r }))}
+                />
+                {errors[`reasons.${l.id}`] && <p className="text-caption text-destructive">{errors[`reasons.${l.id}`]}</p>}
+            </>
+        );
 
     return (
         <>
@@ -146,6 +174,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                             Difference {diff(l) === 0 ? '0' : signed(diff(l), qty)}
                                         </span>
                                     </div>
+                                    {reasonBox(l)}
                                     {editable ? (
                                         <input
                                             aria-label={`Note for ${l.ingredient}`}
@@ -210,6 +239,7 @@ export default function Count({ opname, lines, editable }: { opname: OpnameHead;
                                             {diff(l) === 0 ? '0' : signed(diff(l), qty)}
                                         </TableCell>
                                         <TableCell className={cell}>
+                                            {reasonBox(l, 'h-8 max-w-[224px]')}
                                             {editable ? (
                                                 <input
                                                     aria-label={`Note for ${l.ingredient}`}

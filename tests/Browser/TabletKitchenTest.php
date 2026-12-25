@@ -4,6 +4,7 @@ use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\Opname;
+use App\Models\SharedReplacement;
 use App\Models\Supplier;
 use App\Models\Table;
 use App\Services\OrderService;
@@ -113,8 +114,12 @@ it('offers Undo after a replacement as a 40px button on a tablet', function () {
     visit('/kitchen')->resize(800, 1280)
         ->click('header button:has-text("Replace")')->click('[role=dialog] button:has-text("Replace")')
         ->assertSee('replaced')
+        // One confirmation only: the dialog is gone, not followed by a second one.
+        ->assertMissing('[role=dialog]')->assertMissing('[role=alertdialog]')
         ->assertScript(sprintf(MIN_40, '[data-sonner-toast] [data-button]', '[data-sonner-toast] [data-button]'))
         ->assertNoJavaScriptErrors();
+
+    expect(SharedReplacement::where('ingredient_id', $oil->id)->count())->toBe(1)->and($oil->fresh()->stock_qty)->toBe(9.0);
 });
 
 it('shows each note under its own line', function () {

@@ -42,6 +42,8 @@ class IngredientController extends Controller
                 'referenced' => $referenced->contains($i->id),
                 // Live menu items using it in a recipe: Delete is refused until they drop it.
                 'used_in' => ($liveUsers[$i->id] ?? collect())->take(3)->values(),
+                // All of them, for the shared setting: these also deduct it per portion.
+                'also_in_recipes' => ($liveUsers[$i->id] ?? collect())->values()->all(),
                 'menu_items_count' => (int) ($usedIn[$i->id] ?? 0),
                 'name' => $i->name,
                 'category' => $i->category,
@@ -184,10 +186,6 @@ class IngredientController extends Controller
 
         // A purchase unit is counted in units of the base unit's type (weight never turns into volume).
         $validator->after(function (Validator $v) use ($ingredient) {
-            // A shared ingredient is costed by cycle; a recipe that still uses it would charge it twice.
-            if ($ingredient && ($v->getData()['shared_batch_qty'] ?? null) && ($users = $ingredient->liveRecipeUsers())->isNotEmpty()) {
-                $v->errors()->add('shared_batch_qty', 'Used in recipes: '.$users->take(3)->implode(', ').'. Remove it from those recipes first.');
-            }
             // Stock, average cost and min stock are stored in base units; changing the unit would misstate them.
             if ($ingredient && (int) ($v->getData()['base_unit_id'] ?? 0) !== $ingredient->base_unit_id) {
                 if ($ingredient->stock_qty != 0) {

@@ -46,7 +46,7 @@ type Cards = {
     promos: { name: string; type: "percent" | "amount"; value: number; until: string | null }[];
     bundles: { name: string; price: number }[];
     attention: { incoming: number | null; long_open: number | null; low_stock: number | null } | null;
-    profit: { gross: number | null; net: number | null; covered: boolean; operating_today: number; sold: number; break_even: number | null } | null;
+    profit: { gross: number; net: number; operating_today: number; need_portions: number | null; per_portion: number | null; sold: number; break_even: number | null } | null;
 };
 type Props = {
     now: string;
@@ -213,14 +213,14 @@ function DashboardCards({ cards }: { cards: Cards }) {
     ].filter((r) => r.n !== null) : [];
 
     return (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid gap-4 md:grid-cols-2", profit ? "xl:grid-cols-2 2xl:grid-cols-4" : "xl:grid-cols-3")}>
             <DashboardCard title="Active promos & bundles" testId="card-promos">
                 {promos.length + bundles.length === 0 && <p className="text-body text-muted-foreground">No promo running</p>}
                 {promos.map((p) => (
-                    <p key={p.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="shrink-0 text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>}{p.until && ` · until ${p.until}`}</span></p>
+                    <p key={p.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="ml-auto text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>}{p.until && ` · until ${p.until}`}</span></p>
                 ))}
                 {bundles.map((b) => (
-                    <p key={b.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="shrink-0 text-muted-foreground" /></p>
+                    <p key={b.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="ml-auto text-muted-foreground" /></p>
                 ))}
             </DashboardCard>
             {rows.length > 0 && (
@@ -231,14 +231,24 @@ function DashboardCards({ cards }: { cards: Cards }) {
                 </DashboardCard>
             )}
             {profit && (
-                <DashboardCard title="Today's profit" testId="card-profit">
-                    <p className={cn("text-h2", profit.net !== null && profit.net < 0 && "text-destructive")}>{profit.net === null ? "—" : <Money amount={profit.net} />}</p>
-                    <p className="text-body text-muted-foreground">{profit.covered ? "Net · this month's operating costs are covered" : <>Net, after today's share of operating costs (<Money amount={profit.operating_today} />)</>}</p>
-                    <p className="text-body">{profit.gross === null ? "—" : <Money amount={profit.gross} />} <span className="text-muted-foreground">gross (sales minus ingredients)</span></p>
-                    {profit.break_even !== null && profit.sold >= profit.break_even
-                        ? <p className="text-body text-success">Break-even reached <span className="text-muted-foreground">· {profit.sold} portions sold (needed {profit.break_even})</span></p>
-                        : <p className="text-body">{profit.break_even === null ? "—" : `${profit.sold} of ${profit.break_even} portions`} <span className="text-muted-foreground">to break even this month</span></p>}
-                </DashboardCard>
+                <>
+                    <DashboardCard title="Gross profit today" testId="card-gross">
+                        <p className={cn("text-h2", profit.gross < 0 && "text-destructive")}><Money amount={profit.gross} /></p>
+                        <p className="text-body text-muted-foreground">Sales minus ingredients (HPP)</p>
+                    </DashboardCard>
+                    <DashboardCard title="Net profit today" testId="card-net">
+                        <p className={cn("text-h2", profit.net < 0 && "text-destructive")}><Money amount={profit.net} /></p>
+                        <p className="text-body text-muted-foreground">After today's share of operating costs (<Money amount={profit.operating_today} />)</p>
+                        <p className={cn("text-body", profit.need_portions === 0 && "text-success")}>
+                            {profit.need_portions === null ? "Not enough sales yet to estimate portions"
+                                : profit.need_portions === 0 ? "Today's operating costs are covered"
+                                : `Need ${profit.need_portions} more ${profit.need_portions === 1 ? "portion" : "portions"} to cover today's operating costs`}
+                        </p>
+                        {profit.break_even !== null && (
+                            <p className="text-caption text-muted-foreground">This month: {profit.sold >= profit.break_even ? "break-even reached" : `${profit.sold} of ${profit.break_even} portions to break even`}</p>
+                        )}
+                    </DashboardCard>
+                </>
             )}
         </div>
     );

@@ -99,17 +99,21 @@ class DashboardController extends Controller
         $today = BusinessDay::date();
         $act = $user->can('pos.order');
         $stock = $user->can('master.ingredients');
-        // Gross (net sales minus HPP) and net (also minus the day's share of operating costs) of the business day, and the month's break-even in portions (as the Insights page counts them).
+        // Gross (net sales minus HPP) and net (also minus today's share of operating costs, always) of the business day, the portions still
+        // needed to cover that share, and the month's break-even in portions (as the Insights page counts them).
         $profit = $user->can('costs.manage') ? (function () use ($today) {
             $day = CostBreakdown::forPeriod($today, $today);
             $month = CostBreakdown::forPeriod($today->startOfMonth(), $today);
-
-            // Once the month's gross profit covers the whole month's operating costs, the rest is profit: today no longer pays its daily share.
-            $covered = $month['net_sales'] - $month['hpp'] >= CostBreakdown::operating($today->startOfMonth(), $today->endOfMonth()->startOfDay());
+            $recent = CostBreakdown::forPeriod($today->subDays(29), $today);
             $gross = $day['net_sales'] - $day['hpp'];
+            $perPortion = $recent['portions'] > 0 ? intdiv($recent['net_sales'] - $recent['hpp'], $recent['portions']) : null;
+            $short = $day['operating'] - $gross;
 
-            return ['gross' => $day['portions'] > 0 ? $gross : null, 'net' => $day['portions'] > 0 ? ($covered ? $gross : $day['net_profit']) : null, 'covered' => $covered,
-                'operating_today' => $day['operating'], 'sold' => $month['portions'], 'break_even' => $month['break_even_portions']];
+            return ['gross' => $gross, 'net' => $day['net_profit'],
+                'operating_today' => $day['operating'],
+                // No estimate without sales, or when portions sell at no margin: more of them would cover nothing.
+                'need_portions' => $perPortion === null ? null : ($short <= 0 ? 0 : ($perPortion > 0 ? intdiv($short + $perPortion - 1, $perPortion) : null)),
+                'per_portion' => $perPortion, 'sold' => $month['portions'], 'break_even' => $month['break_even_portions']];
         })() : null;
 
         return [

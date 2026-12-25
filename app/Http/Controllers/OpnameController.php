@@ -139,14 +139,16 @@ class OpnameController extends Controller
                 'system' => $expected[$l->id] ?? 0.0,
                 'counted' => $l->counted_qty,
                 'note' => $l->note,
+                'reason' => $l->reason,
             ])->all(),
+            'reasons' => ParameterValue::options('opname_reason'),
             'editable' => $opname->status === 'counting' && $user->can('stock.opname'),
         ]);
     }
 
     public function update(Request $request, Opname $opname): RedirectResponse
     {
-        OpnameService::saveCount($opname, $this->countInput($request), submit: false);
+        OpnameService::saveCount($opname, $this->countInput($request, $opname), submit: false);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Draft saved']);
 
         return back();
@@ -154,7 +156,7 @@ class OpnameController extends Controller
 
     public function submit(Request $request, Opname $opname): RedirectResponse
     {
-        OpnameService::saveCount($opname, $this->countInput($request), submit: true);
+        OpnameService::saveCount($opname, $this->countInput($request, $opname), submit: true);
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$opname->number} submitted for approval"]);
 
         return to_route('stock-opname.index');
@@ -241,21 +243,31 @@ class OpnameController extends Controller
             ->get()->keyBy('opname_id');
     }
 
-    /** @return array<int, array{counted_qty: mixed, note: ?string}> */
-    private function countInput(Request $request): array
+    /** @return array<int, array{counted_qty: mixed, note: ?string, reason?: ?string}> */
+    private function countInput(Request $request, Opname $opname): array
     {
+        // Per line: a reason switched off in Parameters after it was picked stays valid for that line.
+        $saved = $opname->lines()->pluck('reason', 'id');
+        $rules = collect((array) $request->input('reasons'))->keys()
+            ->filter(fn ($id) => $saved->has($id)) // one query per rule: never for ids that are not lines of this count
+            ->mapWithKeys(fn ($id) => ["reasons.$id" => ['nullable', 'string', ParameterValue::rule('opname_reason', $saved[$id] ?? null)]])->all();
         $data = $request->validate([
             'lines' => ['present', 'array', 'max:1000'],
             'lines.*.id' => ['required', 'integer'],
             'lines.*.counted_qty' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'lines.*.note' => ['nullable', 'string', 'max:255'],
-        ], [
+            'reasons' => ['nullable', 'array'],
+        ] + $rules, [
             'lines.*.id' => 'Line :position: reload the page and try again.',
             'lines.*.counted_qty' => 'Line :position: enter the counted quantity, 0 or more.',
             'lines.*.note' => 'Line :position: the note is too long.',
         ]);
 
-        return collect($data['lines'])->mapWithKeys(fn ($l) => [(int) $l['id'] => ['counted_qty' => $l['counted_qty'] ?? null, 'note' => $l['note'] ?? null]])->all();
+        $reasons = $data['reasons'] ?? [];
+
+        // A line without a `reasons` entry keeps the reason it has.
+        return collect($data['lines'])->mapWithKeys(fn ($l) => [(int) $l['id'] => ['counted_qty' => $l['counted_qty'] ?? null, 'note' => $l['note'] ?? null]
+            + (array_key_exists($l['id'], $reasons) ? ['reason' => $reasons[$l['id']]] : [])])->all();
     }
 
     private function authorizeAny(Request $request): void

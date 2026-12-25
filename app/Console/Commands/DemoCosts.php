@@ -50,11 +50,6 @@ class DemoCosts extends Command
 
             return self::FAILURE;
         }
-        if (($users = $oil->liveRecipeUsers())->isNotEmpty()) {
-            $this->error(self::OIL.' is in the recipe of '.$users->implode(', ').'. Take it out of those recipes first: a shared ingredient is costed by cycle.');
-
-            return self::FAILURE;
-        }
         $fried = MenuItem::whereNull('archived_at')
             ->where(fn ($q) => collect(self::FRIED)->each(fn ($w) => $q->orWhereRaw('lower(name) like ?', ["%{$w}%"])))->get();
         if ($fried->isEmpty()) {

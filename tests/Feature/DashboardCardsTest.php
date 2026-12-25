@@ -3,6 +3,7 @@
 use App\Models\Bill;
 use App\Models\Bundle;
 use App\Models\MenuDiscount;
+use App\Models\OperatingCost;
 use App\Models\Order;
 use App\Models\Table;
 use App\Models\User;
@@ -10,6 +11,7 @@ use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -48,17 +50,66 @@ it('counts what needs attention for those who can act, and the profit only for c
     expect(($this->cards)('Dapur'))->toMatchArray(['attention' => null, 'profit' => null]);
     $owner = ($this->cards)('Owner');
     expect($owner['attention'])->toBe(['incoming' => 2, 'long_open' => 1, 'low_stock' => 1])
-        ->and($owner['profit'])->toBe(['gross' => null, 'net' => null, 'covered' => true, 'operating_today' => 0, 'sold' => 0, 'break_even' => null]);
+        ->and($owner['profit'])->toBe(['gross' => 0, 'net' => 0, 'operating_today' => 0, 'need_portions' => null, 'per_portion' => null, 'sold' => 0, 'break_even' => null]);
 });
 
-// 3.100.000 a month in December: 100.000 a day. Today one Burger sells (HPP 0); earlier in the month, enough or not enough to cover the month.
-it('stops charging today its share of operating costs once the month\'s gross covers them', function (int $earlier, bool $covered) {
-    \App\Models\OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3_100_000, 'active_from' => '2026-01-01']);
-    $burger = dish('Burger', [stocked('Bun', 10)->id => 1]);
-    $earlier && soldOrder('2026-12-05 12:00:00', [$burger->id => $earlier]);
-    soldOrder(now()->toDateTimeString(), [$burger->id => 1]);
+// 3.100.000 a month in December: 100.000 a day. A Burger sells at 20.000 with HPP 0.
+function burgerAgainstRent(int $history, int $today, string $on = '2026-11-20', int $monthly = 3_100_000): void
+{
+    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => $monthly, 'active_from' => '2026-01-01']);
+    $burger = tap(dish('Burger', [stocked('Bun', 10)->id => 1]))->update(['price' => 20000]);
+    $history && soldOrder("$on 12:00:00", [$burger->id => $history]);
+    $today && soldOrder(now()->toDateTimeString(), [$burger->id => $today]);
+}
 
-    $p = ($this->cards)('Owner')['profit'];
-    expect($p['covered'])->toBe($covered)->and($p['operating_today'])->toBe(100000)
-        ->and($p['net'])->toBe($covered ? $p['gross'] : $p['gross'] - 100000);
-})->with([[200, true], [0, false]]);
+it('shows today\'s gross and net, and the portions still needed', function () {
+    burgerAgainstRent(300, 1);
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['gross' => 20000, 'net' => -80000, 'operating_today' => 100000, 'per_portion' => 20000, 'need_portions' => 4]);
+});
+
+it('says today\'s costs are covered once gross passes the share', function () {
+    burgerAgainstRent(300, 6);
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['gross' => 120000, 'net' => 20000, 'need_portions' => 0]);
+});
+
+it('keeps charging today its share after the month is already covered', function () {
+    burgerAgainstRent(200, 1, '2026-12-05');
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['net' => -80000, 'sold' => 201, 'break_even' => 155]);
+});
+
+it('does not estimate portions without sales history', function () {
+    burgerAgainstRent(300, 0, '2026-11-10'); // the 30 business days start on 11 November
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['gross' => 0, 'net' => -100000, 'per_portion' => null, 'need_portions' => null]);
+});
+
+it('charges today\'s share before the first sale of the day', function () {
+    burgerAgainstRent(300, 0);
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['gross' => 0, 'net' => -100000, 'need_portions' => 5]);
+});
+
+it('rounds the portions needed up', function () {
+    burgerAgainstRent(300, 0, monthly: 2_790_000); // 90.000 a day, 4,5 portions of 20.000
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['operating_today' => 90000, 'per_portion' => 20000, 'need_portions' => 5]);
+});
+
+it('counts a sale before the day start for the previous business day', function () {
+    burgerAgainstRent(1, 0, '2026-12-10'); // sold at 12:00, moved to 03:00
+    DB::table('payments')->update(['created_at' => '2026-12-10 03:00:00']);
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['gross' => 0, 'net' => -100000]);
+    Carbon::setTestNow('2026-12-10 03:30:00 Asia/Jakarta');
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['gross' => 20000, 'net' => -80000]);
+});
+
+it('does not estimate portions when they sell at a loss', function () {
+    burgerAgainstRent(300, 1);
+    DB::table('order_lines')->update(['unit_cost' => 30000]);
+
+    expect(($this->cards)('Owner')['profit'])->toMatchArray(['gross' => -10000, 'net' => -110000, 'per_portion' => -10000, 'need_portions' => null]);
+});

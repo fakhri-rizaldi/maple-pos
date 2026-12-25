@@ -68,7 +68,7 @@ class CostBreakdown
             sort($ids);
             $hpp += (int) $l->qty * ($l->unit_cost ?? ($priced[$l->menu_item_id.'|'.implode(',', $ids)] ??= isset($items[$l->menu_item_id]) ? LineCost::of($items[$l->menu_item_id], $ids) : 0));
         }
-        // Shared ingredients (frying oil) are not in any line's needs: their share per portion, as the menu page adds it.
+        // The cycle share of shared ingredients (frying oil) for linked menus, as the menu page adds it; recipe amounts of a shared ingredient are already in unit_cost.
         $perShared = [];
         foreach ($items as $m) {
             $hpp += $m->sharedIngredients->sum(fn ($i) => $perShared[$i->id] ??= SharedCosts::perPortion($i)['amount']) * $byMenu[$m->id];

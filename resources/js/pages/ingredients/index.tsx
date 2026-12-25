@@ -30,6 +30,7 @@ type Row = {
     archived: boolean;
     referenced: boolean;
     used_in: string[];
+    also_in_recipes: string[];
     name: string;
     category: string | null;
     base_unit_id: number;
@@ -594,12 +595,17 @@ function IngredientSheet({
                             <div className="flex items-center gap-3">
                                 <div className="flex-1">
                                     <div className="text-body-strong">Shared by cycle</div>
-                                    <div className="text-caption text-muted-foreground">Costed per replacement (e.g. frying oil), not in recipes</div>
+                                    <div className="text-caption text-muted-foreground">Costed per replacement (e.g. frying oil)</div>
                                 </div>
                                 <Switch aria-label="Shared by cycle" checked={form.data.shared_batch_qty !== null} onCheckedChange={(v) => form.setData('shared_batch_qty', v ? '' : null)} />
                             </div>
                             {form.data.shared_batch_qty !== null && (
                                 <>
+                                    {!!ingredient?.also_in_recipes.length && (
+                                        <p className="text-caption text-muted-foreground">
+                                            Also used per portion in: {ingredient.also_in_recipes.join(', ')}. Each portion takes its recipe amount from stock; Replace takes one batch.
+                                        </p>
+                                    )}
                                     <FormattedInput
                                         label={`Batch size (${unit})`}
                                         value={form.data.shared_batch_qty}

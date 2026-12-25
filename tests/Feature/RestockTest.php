@@ -56,6 +56,19 @@ it('counts sale, void waste and spoiled waste but not receipts or adjustments', 
     expect(Restock::suggestions()[0]['daily_usage'])->toBe(70.0);
 });
 
+it('counts a shared replacement as usage on top of the recipes, and nets out an undone one', function () {
+    // 600 ml/day in recipes (14 days) plus five 5000 ml replacements, 3 days apart.
+    $oil = usedIngredient('Oil', 25000, 8400, ['base_unit_id' => Unit::where('symbol', 'ml')->value('id')]);
+    foreach (['2026-11-29', '2026-12-02', '2026-12-05', '2026-12-08', '2026-12-11'] as $day) {
+        consume($oil, 5000, 'shared_replace', "$day 21:00");
+    }
+    consume($oil, 5000, 'shared_replace', '2026-12-12 09:00');
+    consume($oil, -5000, 'shared_replace', '2026-12-12 09:05'); // undone
+
+    $row = Restock::suggestions()[0];
+    expect($row['daily_usage'])->toBe(33400 / 14)->and(round($row['days_left'], 1))->toBe(10.5);
+});
+
 it('rounds the buy quantity up to whole purchase units and never goes negative', function () {
     // 14 g/day, lead 1 + 7 days, no min: need 112; stock 0 -> 112 g -> 1 pack of 1000 (not 0.112).
     usedIngredient('Salt', 0, 196);
