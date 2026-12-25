@@ -19,6 +19,8 @@ export type OrderCard = {
     new_table?: boolean;
     /** Orders already on the bill when a QR order waits (incoming panel). */
     bill_orders?: number;
+    /** A waiting QR order from a phone that has not ordered on this bill yet. */
+    new_phone?: boolean;
 };
 
 /** A bill being paid in parts; mode, number of guests and who has paid are fixed by the server once the first part is in. */

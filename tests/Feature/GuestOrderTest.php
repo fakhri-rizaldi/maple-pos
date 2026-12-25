@@ -290,3 +290,20 @@ it('keeps a phone whose visit is over off the next guest\'s bill at the same tab
     guestPost($this->table, ['guest_name' => 'Agus'])->assertRedirect();
     expect($agus->orders()->count())->toBe(3);
 });
+
+it('flags a QR order from a phone new to the bill', function () {
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $order = function (string $phone, string $name) {
+        $this->withCredentials()->withCookie('maple_guest_device', $phone);
+        guestPost($this->table, ['guest_name' => $name])->assertRedirect();
+    };
+    $incoming = fn (array $flags) => $this->actingAs($kasir)->get('/pos')->assertInertia(fn ($p) => expect(array_column($p->toArray()['props']['incoming'], 'new_phone'))->toBe($flags));
+
+    $order('agus-phone', 'Agus');
+    $incoming([false]); // first order on a free table: new_table covers it
+    OrderService::accept(Order::sole(), $kasir);
+
+    $order('rina-phone', 'Rina');
+    $order('agus-phone', 'Agus');
+    $incoming([true, false]);
+});
