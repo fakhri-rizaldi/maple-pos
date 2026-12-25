@@ -69,17 +69,23 @@ export default function Count({ opname, lines, reasons, editable }: { opname: Op
     const reasonBox = (l: Line, className?: string) =>
         editable &&
         diff(l) !== 0 && (
-            <Combobox
-                data-fidelity-hide // R14: the FigCraft count sheet has no reason box
-                aria-label={`Reason for ${l.ingredient}`}
-                aria-invalid={errors[`reasons.${l.id}`] ? true : undefined}
-                className={className}
-                placeholder="Why is it different?"
-                searchPlaceholder="Search reasons"
-                value={state(l.id).reason}
-                onValueChange={(v) => set(l.id, { reason: v })}
-                options={(l.reason && !reasons.includes(l.reason) ? [...reasons, l.reason] : reasons).map((r) => ({ value: r, label: r }))}
-            />
+            <>
+                <Combobox
+                    data-fidelity-hide // R14: the FigCraft count sheet has no reason box
+                    aria-label={`Reason for ${l.ingredient}`}
+                    aria-invalid={errors[`reasons.${l.id}`] ? true : undefined}
+                    className={className}
+                    placeholder="Why is it different?"
+                    searchPlaceholder="Search reasons"
+                    value={state(l.id).reason}
+                    onValueChange={(v) => {
+                        set(l.id, { reason: v });
+                        form.clearErrors(`reasons.${l.id}` as never);
+                    }}
+                    options={(l.reason && !reasons.includes(l.reason) ? [...reasons, l.reason] : reasons).map((r) => ({ value: r, label: r }))}
+                />
+                {errors[`reasons.${l.id}`] && <p className="text-caption text-destructive">{errors[`reasons.${l.id}`]}</p>}
+            </>
         );
 
     return (

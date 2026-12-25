@@ -249,6 +249,7 @@ class OpnameController extends Controller
         // Per line: a reason switched off in Parameters after it was picked stays valid for that line.
         $saved = $opname->lines()->pluck('reason', 'id');
         $rules = collect((array) $request->input('reasons'))->keys()
+            ->filter(fn ($id) => $saved->has($id)) // one query per rule: never for ids that are not lines of this count
             ->mapWithKeys(fn ($id) => ["reasons.$id" => ['nullable', 'string', ParameterValue::rule('opname_reason', $saved[$id] ?? null)]])->all();
         $data = $request->validate([
             'lines' => ['present', 'array', 'max:1000'],

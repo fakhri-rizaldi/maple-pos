@@ -166,7 +166,7 @@ function Combobox({
                 data-active={i === active || undefined}
                 onPointerMove={() => setActive(i)}
                 onClick={() => pick(o)}
-                className="flex min-h-8 cursor-pointer items-center rounded-sm px-2.5 py-1.5 text-body data-[active]:bg-secondary max-md:min-h-10"
+                className="flex min-h-8 cursor-pointer items-center rounded-sm px-2.5 py-1.5 text-body data-[active]:bg-secondary max-xl:min-h-10"
               >
                 {o.label}
               </li>

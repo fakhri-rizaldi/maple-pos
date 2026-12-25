@@ -378,3 +378,42 @@ it('saves a reason with the count and carries it to approval', function () {
     $this->actingAs($this->owner)->post("/stock-opname/{$o->id}/approve", ['reasons' => []])->assertSessionHasNoErrors();
     expect(StockMovement::where('type', 'adjustment')->sole()->note)->toBe("{$o->number} · Spilled")->and($line->fresh()->reason)->toBe('Spilled');
 });
+
+it('keeps the saved reason when a save sends none, and ignores reasons for other line ids', function () {
+    $o = startCount(['scope' => 'items', 'ingredient_ids' => [$this->beef->id]]);
+    $line = $o->lines()->first();
+    $lines = [['id' => $line->id, 'counted_qty' => 238, 'note' => null]];
+    $this->put("/stock-opname/{$o->id}", ['lines' => $lines, 'reasons' => [$line->id => 'Theft or loss']])->assertSessionHasNoErrors();
+
+    $this->put("/stock-opname/{$o->id}", ['lines' => $lines])->assertSessionHasNoErrors();
+    expect($line->fresh()->reason)->toBe('Theft or loss');
+
+    DB::enableQueryLog();
+    $this->put("/stock-opname/{$o->id}", ['lines' => $lines, 'reasons' => array_fill_keys(range($line->id + 1, $line->id + 50), 'Made up')])->assertSessionHasNoErrors();
+    expect(collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'parameter_values')))->toBeEmpty()
+        ->and($line->fresh()->reason)->toBe('Theft or loss');
+});
+
+it('lets the approval reason beat a different saved one', function () {
+    $o = startCount(['scope' => 'items', 'ingredient_ids' => [$this->beef->id]]);
+    $line = $o->lines()->first();
+    $this->post("/stock-opname/{$o->id}/submit", ['lines' => [['id' => $line->id, 'counted_qty' => 238, 'note' => null]], 'reasons' => [$line->id => 'Theft or loss']])->assertSessionHasNoErrors();
+
+    $this->actingAs($this->owner)->post("/stock-opname/{$o->id}/approve", ['reasons' => [$line->id => 'Counting error']])->assertSessionHasNoErrors();
+    expect($line->fresh()->reason)->toBe('Counting error')
+        ->and(StockMovement::where('type', 'adjustment')->sole()->note)->toBe("{$o->number} · Counting error");
+});
+
+it('clears the reason at submit for a line that matches or was left empty', function () {
+    $o = startCount();
+    $lines = $o->lines()->with('ingredient')->get()->keyBy('ingredient.name');
+    $beef = $lines['Beef patty'];
+    $lettuce = $lines['Lettuce'];
+    $body = fn (?float $b, ?float $l) => [['id' => $beef->id, 'counted_qty' => $b, 'note' => null], ['id' => $lettuce->id, 'counted_qty' => $l, 'note' => null]];
+    $reasons = [$beef->id => 'Theft or loss', $lettuce->id => 'Theft or loss'];
+    $this->put("/stock-opname/{$o->id}", ['lines' => $body(238, 3000), 'reasons' => $reasons])->assertSessionHasNoErrors();
+    expect($o->lines()->whereNotNull('reason')->count())->toBe(2);
+
+    $this->post("/stock-opname/{$o->id}/submit", ['lines' => $body(240, null), 'reasons' => $reasons])->assertSessionHasNoErrors();
+    expect($beef->fresh()->reason)->toBeNull()->and($lettuce->fresh())->left_empty->toBeTrue()->reason->toBeNull();
+});
