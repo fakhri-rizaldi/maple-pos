@@ -32,7 +32,8 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const [assign, setAssign] = useState<Record<number, (number | undefined)[]>>({}); // line id → the guest of each unpaid unit
     const [paid, setPaid] = useState<Record<number, Part>>(Object.fromEntries((bill.split?.paid ?? []).map((p) => [p.guest, p])));
     const [names, setNames] = useState<Record<number, string>>(Object.fromEntries((bill.split?.paid ?? []).map((p) => [p.guest, p.name ?? ''])));
-    const [renaming, setRenaming] = useState<number | null>(null);
+    const [renaming, setRenaming] = useState<{ g: number; before: string } | null>(null);
+    const refocus = useRef<number | null>(null); // the guest whose name button gets the focus back after Enter or Escape
     const [view, setView] = useState<View>('split');
     const [closedAt, setClosedAt] = useState<string | null>(null);
     const [paying, setPaying] = useState(false);
@@ -216,13 +217,27 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         <Button variant="outline" size="sm" data-split-print className="h-auto min-h-[26px] w-full whitespace-normal [overflow-wrap:anywhere] max-xl:min-h-10" onClick={() => void printReceiptInFrame(paid[g].payment_id)}><PrinterIcon /> Print {label(g)}&apos;s receipt</Button>
     );
 
+    const endRename = (keep: boolean) => {
+        if (!renaming) return;
+        if (!keep) setNames({ ...names, [renaming.g]: renaming.before });
+        refocus.current = renaming.g;
+        setRenaming(null);
+    };
+    // Escape while renaming cancels the edit only; closing the dialog would lose the assignments and unpaid names.
+    const onEscape = (e: KeyboardEvent) => {
+        if (!renaming) return;
+        e.preventDefault();
+        endRename(false);
+    };
+    // Input and button share one height, so the Pay buttons stay put when the edit ends.
     // The name is saved with the payment, so a paid guest keeps theirs.
-    const guestName = (g: number) => paid[g] ? <p className="text-body-strong [overflow-wrap:anywhere]">{label(g)}</p> : renaming === g ? (
-        <Input autoFocus aria-label={`Guest ${g} name`} placeholder={`Guest ${g}`} maxLength={40} value={names[g] ?? ''} className="max-xl:h-10"
-            onChange={(e) => setNames({ ...names, [g]: e.target.value })} onBlur={() => setRenaming(null)} onKeyDown={(e) => e.key === 'Enter' && setRenaming(null)} />
+    const guestName = (g: number) => paid[g] ? <p className="text-body-strong [overflow-wrap:anywhere]">{label(g)}</p> : renaming?.g === g ? (
+        <Input autoFocus aria-label={`Guest ${g} name`} placeholder={`Guest ${g}`} maxLength={40} value={names[g] ?? ''} className="-my-2.5 block h-10 w-full"
+            onChange={(e) => setNames({ ...names, [g]: e.target.value })} onBlur={() => setRenaming(null)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); endRename(true); } }} />
     ) : (
-        <button type="button" aria-label={`Rename ${label(g)}`} onClick={() => setRenaming(g)} className="flex max-w-full items-center gap-1.5 rounded-md text-left text-body-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/30 max-xl:-my-2 max-xl:min-h-10">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{label(g)}</span><span data-split-rename className="shrink-0 text-muted-foreground"><EditIcon className="size-3.5" /></span>
+        <button type="button" aria-label={`Rename ${label(g)}`} onClick={() => setRenaming({ g, before: names[g] ?? '' })} className="-my-2.5 flex h-10 max-w-full items-center gap-1.5 rounded-md text-left text-body-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+            ref={(el) => { if (el && refocus.current === g) { refocus.current = null; el.focus(); } }}>
+            <span className="truncate">{label(g)}</span><span data-split-rename className="shrink-0 text-muted-foreground"><EditIcon className="size-3.5" /></span>
         </button>
     );
 
@@ -244,7 +259,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     if (mode === 'equal') {
         return (
-            <PosDialog onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
+            <PosDialog onEscapeKeyDown={onEscape} onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
                 <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
                 {guests.map((g) => (
                     <div key={g} className="flex flex-wrap items-center gap-3.5 rounded-[20px] border bg-card p-4">
@@ -268,7 +283,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     }
 
     return (
-        <PosDialog onOpenChange={(o) => !o && onClose()} width={900} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
+        <PosDialog onEscapeKeyDown={onEscape} onOpenChange={(o) => !o && onClose()} width={900} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
             <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
             <div className="flex items-start gap-5">
                 <div className="flex min-w-0 flex-1 flex-col rounded-[20px] border bg-card px-4 py-1">

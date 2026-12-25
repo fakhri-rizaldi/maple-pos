@@ -2,6 +2,7 @@
 
 use App\Models\Bill;
 use App\Models\MenuItem;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\Table;
@@ -82,8 +83,17 @@ it('names a split guest, and the name prints on their 58 mm receipt', function (
     $page = $openBill(visit('/pos')->resize($width, $height))->click('internal:role=switch[name="Split bill"i]')
         ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Cheese Burger (1 of 1) to Guest 2"s]')
         ->assertScript("(() => innerWidth >= 1280 || [...document.querySelectorAll('[aria-label^=\"Rename \"]')].every((b) => b.getBoundingClientRect().height >= 40))()")
+        ->assertScript("void (window.payTop = document.querySelector('[aria-label=\"Pay Guest 1\"]').getBoundingClientRect().top) ?? true")
         ->click('internal:role=button[name="Rename Guest 1"s]')->assertAttribute('internal:label="Guest 1 name"i', 'maxlength', '40')
+        // Renaming does not move the Pay button, and Escape cancels the edit only: the dialog and assignments stay.
+        ->assertScript("Math.round((document.querySelector('[aria-label=\"Pay Guest 1\"]').getBoundingClientRect().top - window.payTop) * 10) / 10", 0)
+        ->fill('internal:label="Guest 1 name"i', 'Qwx')->keys('internal:label="Guest 1 name"i', 'Escape')
+        ->assertSee('Split bill')->assertDontSee('Qwx')
+        ->assertAttribute('[aria-label="Assign Cheese Burger (1 of 1) to Guest 2"]', 'aria-pressed', 'true')
+        ->assertScript("document.activeElement.ariaLabel", 'Rename Guest 1')
+        ->click('internal:role=button[name="Rename Guest 1"s]')
         ->fill('internal:label="Guest 1 name"i', 'Hamdi')->keys('internal:label="Guest 1 name"i', 'Enter')
+        ->assertScript("document.activeElement.ariaLabel", 'Rename Hamdi')
         ->click('internal:role=button[name="Pay Hamdi"s]')->click('Exact')->click('button:has-text("Confirm")')
         ->assertSee("Print Hamdi's receipt");
     $first = Payment::sole();
@@ -94,6 +104,9 @@ it('names a split guest, and the name prints on their 58 mm receipt', function (
         ->assertSee('bill is paid')->assertSee('Print all receipts (2)')
         ->assertScript("(() => { const d = document.querySelector('[role=dialog]'); return d.scrollWidth <= d.clientWidth; })()")
         ->assertNoJavaScriptErrors();
+
+    visit('/orders')->resize($width, $height)->click('[aria-label="Open order '.Order::sole()->number.'"]')->assertSee('Hamdi · Paid with Cash')
+        ->assertScript("(() => { const d = document.querySelector('[role=dialog]'), right = d.getBoundingClientRect().right; return [...d.querySelectorAll('dd')].every((e) => e.getBoundingClientRect().right <= right); })()");
 
     visit("/payments/{$first->id}/receipt")->resize($width, $height)->assertSee('Hamdi (1/2) · bill Agus')->assertScript(NO_OVERFLOW);
     visit('/payments/'.Payment::latest('id')->first()->id.'/receipt')->resize($width, $height)->assertSee("{$long} (2/2) · bill Agus")->assertScript(NO_OVERFLOW);

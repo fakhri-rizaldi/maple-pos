@@ -344,9 +344,9 @@ function DetailPanel({ order: o, onClose, onVoid, onRefund }: { order: Row; onCl
 
 function Kv({ k, v, strong }: { k: string; v: number; strong?: boolean }) {
     return (
-        <div className="flex items-center justify-between">
-            <dt className={cn(strong ? 'text-body-strong text-foreground' : 'text-body text-subtle-foreground')}>{k}</dt>
-            <dd className={cn(strong ? 'text-price text-foreground' : 'text-body text-foreground')}>
+        <div className="flex items-center justify-between gap-2">
+            <dt className={cn('min-w-0 [overflow-wrap:anywhere]', strong ? 'text-body-strong text-foreground' : 'text-body text-subtle-foreground')}>{k}</dt>
+            <dd className={cn('shrink-0', strong ? 'text-price text-foreground' : 'text-body text-foreground')}>
                 <Money amount={v} />
             </dd>
         </div>
