@@ -91,7 +91,7 @@ class PaymentService
                 })->all();
                 $billType = ($billDiscount['value'] ?? 0) !== 0 ? ($billDiscount['type'] ?? null) : null;
                 $q = BillMath::quote($quoteLines, $billDiscount['type'] ?? null, $billDiscount['value'] ?? 0,
-                    (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
+                    (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'), ...self::taxMode());
             } catch (InvalidArgumentException $e) {
                 throw ValidationException::withMessages(['discount' => $e->getMessage()]);
             }
@@ -125,6 +125,7 @@ class PaymentService
                 'bill_discount_value' => $billDiscount['value'] ?? 0,
                 'bill_discount_amount' => $q['bill_discount'],
                 'tax' => $q['tax'],
+                ...self::taxStored(),
                 'service' => $q['service'],
                 'rounding' => $q['rounding'],
                 'total' => $q['total'],
@@ -195,13 +196,14 @@ class PaymentService
                 ?? throw ValidationException::withMessages(['payment_method' => 'No active cash payment method']);
 
             // Cumulative floor allocation: each part of the bill (subtotal, service, tax) adds up exactly over the shares; rounding is the plug so every row balances.
+            // The plug takes off only the tax added on top of the prices: all of it before tax, none of the tax inside the prices when they include it.
             $cut = fn (int $whole) => intdiv($whole * ($before + $share), $q['total']) - intdiv($whole * $before, $q['total']);
-            [$sub, $svc, $tax] = [$cut($q['subtotal']), $cut($q['service']), $cut($q['tax'])];
+            [$sub, $svc, $tax, $added] = [$cut($q['subtotal']), $cut($q['service']), $cut($q['tax']), $cut($q['total'] - $q['rounding'] - $q['subtotal'] + $q['bill_discount'] - $q['service'])];
             $bill->forceFill(['split_mode' => 'equal', 'split_parts' => $parts, 'split_total' => $q['total']])->save();
             $payment = Payment::forceCreate([
                 'bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => $cash, 'user_id' => $by->id, 'idempotency_key' => $key, 'guest_no' => $no, 'guest_name' => $name,
-                'subtotal' => $sub, 'bill_discount_type' => null, 'bill_discount_value' => 0, 'bill_discount_amount' => 0, 'tax' => $tax, 'service' => $svc,
-                'rounding' => $share - $sub - $svc - $tax, 'total' => $share, 'received' => $received, 'change' => $received - $share,
+                'subtotal' => $sub, 'bill_discount_type' => null, 'bill_discount_value' => 0, 'bill_discount_amount' => 0, 'tax' => $tax, ...self::taxStored(), 'service' => $svc,
+                'rounding' => $share - $sub - $svc - $added, 'total' => $share, 'received' => $received, 'change' => $received - $share,
             ]);
             if ($no === $parts) {
                 // Items are sold once the last share is in; they hang on the last payment so item reports count them once.
@@ -253,7 +255,19 @@ class PaymentService
     private static function quote($lines, Bill $bill): array
     {
         return BillMath::quote($lines->map(fn (OrderLine $l) => ['amount' => $l->qty * $l->unit_price, 'discount' => (int) $l->discount_amount, 'takeaway' => (bool) ($l->takeaway ?? false)])->all(), null, 0,
-            (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'));
+            (int) Setting::get('tax_rate'), self::serviceRate($bill), (int) Setting::get('rounding'), (bool) Setting::get('service_on_takeaway'), ...self::taxMode());
+    }
+
+    /** Settings > Tax & service charge, as BillMath::quote's last two arguments: menu prices include the tax, service is taxed. */
+    private static function taxMode(): array
+    {
+        return [(bool) Setting::get('tax_included'), (bool) Setting::get('service_taxed')];
+    }
+
+    /** How a new payment was priced, kept on it so its receipt never changes after the settings do. */
+    private static function taxStored(): array
+    {
+        return ['tax_included' => (bool) Setting::get('tax_included'), 'tax_rate' => (int) Setting::get('tax_rate')];
     }
 
     /** A whole takeaway order is charged service only while service_on_takeaway_orders is on. */

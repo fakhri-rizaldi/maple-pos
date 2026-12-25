@@ -25,6 +25,8 @@ class Setting extends Model
         'service_rate' => 0,
         'service_on_takeaway_orders' => true, // off: a whole takeaway order carries no service charge
         'service_on_takeaway' => false, // off: takeaway lines of a bill carry no service charge
+        'tax_included' => false, // on: menu prices include the tax (PPN), so it is not added to the bill; payments keep the mode they were priced in
+        'service_taxed' => true, // off: the service charge carries no tax
         'business_day_start' => '04:00',
         'opens' => '10:00',
         'closes' => '23:00',

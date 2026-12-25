@@ -13,7 +13,7 @@ class Payment extends Model
 
     protected $guarded = ['*'];
 
-    protected $casts = ['refunded_at' => 'datetime', 'refund_cash' => 'boolean'];
+    protected $casts = ['refunded_at' => 'datetime', 'refund_cash' => 'boolean', 'tax_included' => 'boolean'];
 
     public function bill(): BelongsTo
     {

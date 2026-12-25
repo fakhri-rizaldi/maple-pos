@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { formatRupiah, quote } from '@/lib/money';
+import { formatRupiah, quote, taxLabel } from '@/lib/money';
 import { printAfterPayment, printReceiptInFrame } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
@@ -163,7 +163,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                 {mine.map((u) => <Row key={`${u.line.id}-${u.i}`} label={<>{u.line.name} ({nth(u)}){u.line.bundle_name && <span className="block text-caption text-muted-foreground">{u.line.bundle_name}</span>}</>} amount={u.line.unit_price} />)}
                                 {q.promo > 0 && <Row label="Promo discounts" amount={-q.promo} signed />}
                                 {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} />}
-                                <Row label={`Tax ${rates.tax}%`} amount={q.tax} />
+                                <Row label={taxLabel(rates)} amount={q.tax} />
                                 {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed />}
                             </>
                         ) : (

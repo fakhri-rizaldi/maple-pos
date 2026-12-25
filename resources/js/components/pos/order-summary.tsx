@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import { printKitchenTickets } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
-import { formatRupiah, quote } from '@/lib/money';
+import { formatRupiah, quote, taxLabel } from '@/lib/money';
 import { isPaid, timeOf } from '@/types/pos';
 import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
 
@@ -277,7 +277,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             <hr className="border-border" />
             {row('Subtotal', formatRupiah(q.subtotal))}
             {q.service > 0 && row(`Service ${rates.service}%`, formatRupiah(q.service))}
-            {row(`Tax ${rates.tax}%`, formatRupiah(q.tax))}
+            {row(taxLabel(rates), formatRupiah(q.tax))}
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
             {!shiftOpen && !inSheet && <NoShift />}

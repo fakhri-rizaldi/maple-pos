@@ -169,7 +169,7 @@ class OrderHistoryController extends Controller
             'payments' => $payments,
             'users' => User::whereIn('id', $ids)->pluck('name', 'id'),
             'methods' => DB::table('payment_methods')->pluck('name', 'id'),
-            'rates' => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders')],
+            'rates' => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders'), 'tax_included' => (bool) Setting::get('tax_included'), 'service_taxed' => (bool) Setting::get('service_taxed')],
         ];
     }
 
@@ -181,7 +181,7 @@ class OrderHistoryController extends Controller
         $lines = $order->lines;
         $paymentList = $lines->pluck('payment_id')->filter()->unique()->map(fn ($id) => $ctx['payments'][$id])->values();
         $name = fn (?int $id) => $id ? ($ctx['users'][$id] ?? null) : null;
-        $quote = fn (Collection $l) => BillMath::quote($l->map(fn (OrderLine $x) => ['amount' => $x->qty * $x->unit_price, 'discount' => (int) $x->discount_amount, 'takeaway' => (bool) ($x->takeaway ?? false)])->all(), null, 0, $ctx['rates']['tax'], $bill->type === 'takeaway' && ! $ctx['rates']['service_takeaway_orders'] ? 0 : $ctx['rates']['service'], $ctx['rates']['rounding'], $ctx['rates']['service_takeaway']);
+        $quote = fn (Collection $l) => BillMath::quote($l->map(fn (OrderLine $x) => ['amount' => $x->qty * $x->unit_price, 'discount' => (int) $x->discount_amount, 'takeaway' => (bool) ($x->takeaway ?? false)])->all(), null, 0, $ctx['rates']['tax'], $bill->type === 'takeaway' && ! $ctx['rates']['service_takeaway_orders'] ? 0 : $ctx['rates']['service'], $ctx['rates']['rounding'], $ctx['rates']['service_takeaway'], $ctx['rates']['tax_included'], $ctx['rates']['service_taxed']);
 
         // Own figures: the stored payment when it paid this order alone, else priced from the order's lines.
         $only = $bill->split_mode !== 'equal' && $paymentList->count() === 1 && $bill->orders->flatMap->lines->where('payment_id', $paymentList[0]->id)->every(fn (OrderLine $l) => $l->order_id === $order->id) ? $paymentList[0] : null;
@@ -222,7 +222,7 @@ class OrderHistoryController extends Controller
                     'id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'options' => array_column($l->options, 'choice'), 'unit_price' => $l->unit_price,
                     'total' => $l->qty * $l->unit_price - $l->discount_amount, 'voided' => $l->voided_at !== null, 'paid' => $l->payment_id !== null,
                 ])->values(),
-                'money' => $money + ['tax_rate' => $ctx['rates']['tax']],
+                'money' => $money + ['tax_rate' => $only?->tax_rate ?? $ctx['rates']['tax'], 'tax_included' => $only ? $only->tax_included : $status !== 'voided' && $ctx['rates']['tax_included']],
                 'payments' => $paymentList->map(fn (Payment $p) => [
                     'id' => $p->id, 'guest' => $p->guest_name, 'method' => $ctx['methods'][$p->payment_method_id], 'total' => $p->total, 'received' => $p->received, 'change' => $p->change,
                     'at' => $hm($p->created_at), 'by' => $name($p->user_id), 'refunded' => $p->refunded_at !== null,

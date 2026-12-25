@@ -55,6 +55,9 @@ class ReceiptProps
                 ]),
                 ...$payment->only('subtotal', 'service', 'tax', 'rounding', 'total', 'received', 'change'),
                 'bill_discount' => $payment->bill_discount_amount,
+                // Prices held the tax: the receipt says "PPN 11% included" and adds no tax line to the total. Payments from before R16 have no rate (and never held it).
+                'tax_included' => (bool) $payment->tax_included,
+                'tax_rate' => $payment->tax_rate ?? (int) Setting::get('tax_rate'),
                 'refunded' => $payment->refunded_at !== null,
                 'method' => DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('name'),
                 'is_cash' => (bool) DB::table('payment_methods')->where('id', $payment->payment_method_id)->value('is_cash'),

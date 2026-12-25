@@ -1,4 +1,4 @@
-import { receiptRows } from '@/components/maple/receipt-paper';
+import { receiptRows, taxRowLabel } from '@/components/maple/receipt-paper';
 import { lineRows } from '@/lib/bundles';
 import type { BundleTag } from '@/lib/bundles';
 import { ALL_ON } from '@/components/maple/receipt-paper';
@@ -86,7 +86,7 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, option
         cols('Subtotal', n(r.subtotal)),
         r.bill_discount > 0 ? cols('Discount', `-${n(r.bill_discount)}`) : '',
         r.service > 0 ? cols('Service', n(r.service)) : '',
-        options.tax ? cols(taxLabel, n(r.tax)) : '',
+        options.tax ? cols(taxRowLabel(r, taxLabel), n(r.tax)) : '',
         r.rounding !== 0 ? cols('Rounding', `${r.rounding > 0 ? '+' : '-'}${n(Math.abs(r.rounding))}`) : '',
         BOLD, TALL, cols(options.tax ? 'TOTAL' : 'TOTAL (incl. tax)', formatRupiah(r.total)), PLAIN,
         cols(method, n(r.received)),

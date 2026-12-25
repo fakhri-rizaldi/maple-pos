@@ -27,7 +27,7 @@ type Step = { label: string; meta: string; state: 'done' | 'current' | 'voided' 
 type Detail = {
     timeline: Step[];
     lines: Line[];
-    money: { subtotal: number; discount: number; service: number; tax: number; rounding: number; total: number; tax_rate: number };
+    money: { subtotal: number; discount: number; service: number; tax: number; rounding: number; total: number; tax_rate: number; tax_included?: boolean };
     payments: { id: number; guest: string | null; method: string; total: number; received: number; change: number; at: string; by: string | null; refunded: boolean }[];
     actions: {
         reprint: string | null;
@@ -298,7 +298,7 @@ function DetailPanel({ order: o, onClose, onVoid, onRefund }: { order: Row; onCl
                     <Kv k="Subtotal" v={money.subtotal} />
                     {money.discount > 0 && <Kv k="Bill discount" v={-money.discount} />}
                     {money.service > 0 && <Kv k="Service" v={money.service} />}
-                    {(money.tax > 0 || o.status === 'open') && <Kv k={o.status === 'open' ? `Tax ${money.tax_rate}%` : 'Tax'} v={money.tax} />}
+                    {(money.tax > 0 || o.status === 'open') && <Kv k={money.tax_included ? `PPN ${money.tax_rate}% included` : o.status === 'open' ? `Tax ${money.tax_rate}%` : 'Tax'} v={money.tax} />}
                     {money.rounding !== 0 && <Kv k="Rounding" v={money.rounding} />}
                     <Kv k="This order" v={money.total} strong />
                     {payments.map((p) => (

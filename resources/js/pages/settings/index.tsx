@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { blankZero, orDefault } from '@/lib/numeric';
+import { formatRupiah, quote, taxLabel } from '@/lib/money';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
@@ -37,6 +38,8 @@ type S = {
     service_rate?: number;
     service_on_takeaway?: boolean;
     service_on_takeaway_orders?: boolean;
+    tax_included?: boolean;
+    service_taxed?: boolean;
     business_day_start?: string;
     opens?: string;
     closes?: string;
@@ -48,7 +51,7 @@ type S = {
     paper_width?: number;
     receipt_footer?: string;
 } & Partial<Record<`receipt_${(typeof CHECKS)[number][0]}`, boolean>>;
-type Key = Exclude<keyof S, 'service_on_takeaway' | 'service_on_takeaway_orders' | 'logo_url' | 'mark_url' | 'qris_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
+type Key = Exclude<keyof S, 'service_on_takeaway' | 'service_on_takeaway_orders' | 'tax_included' | 'service_taxed' | 'logo_url' | 'mark_url' | 'qris_url' | 'queue_display_token' | 'queue_display_scope' | 'open_days' | `receipt_${(typeof CHECKS)[number][0]}`>;
 
 /** Saved 0 shows empty with a 0 placeholder; empty is sent as 0. */
 const RATES = ['service_rate'] as string[];
@@ -120,6 +123,34 @@ function LogoCard({ field, title, hint, src, fallback, tile, error, onPick, onRe
                 )}
             </div>
         </div>
+    );
+}
+
+/** Settings > Tax & service charge: whether menu prices hold the tax and whether the service charge is taxed, with a Rp 100.000 bill worked out live. */
+function TaxModes({ form }: { form: { data: Record<string, unknown>; errors: Record<string, string | undefined>; setData: (key: string, value: boolean) => void } }) {
+    const rates = { tax: Number(form.data.tax_rate) || 0, service: Number(form.data.service_rate) || 0, rounding: 1, tax_included: !!form.data.tax_included, service_taxed: !!form.data.service_taxed };
+    const q = quote([{ amount: 100000, discount: 0 }], null, rates);
+
+    return (
+        <Group title="Tax & service charge">
+            <div className="flex max-w-xl flex-col gap-4">
+                <Field id="tax_included" error={form.errors.tax_included}>
+                    <span className="text-body-strong text-foreground">Menu prices</span>
+                    <SegmentedToggle aria-label="Menu prices" className="max-w-[320px]" value={rates.tax_included ? 'include' : 'before'} onValueChange={(v) => form.setData('tax_included', v === 'include')} options={[{ value: 'before', label: 'Before tax' }, { value: 'include', label: 'Include tax' }]} />
+                </Field>
+                <Field id="service_taxed" error={form.errors.service_taxed}>
+                    <span className="text-body-strong text-foreground">Service charge</span>
+                    <SegmentedToggle aria-label="Service charge" className="max-w-[320px]" value={rates.service_taxed ? 'taxed' : 'untaxed'} onValueChange={(v) => form.setData('service_taxed', v === 'taxed')} options={[{ value: 'taxed', label: 'Taxed' }, { value: 'untaxed', label: 'Not taxed' }]} />
+                </Field>
+                <div aria-live="polite" className="flex flex-col gap-1 rounded-lg bg-secondary p-4 text-body">
+                    <span className="text-caption text-muted-foreground">Example: a Rp 100.000 bill, before rounding</span>
+                    {q.service > 0 && <span>{`Service ${rates.service}%: ${formatRupiah(q.service)}`}</span>}
+                    <span>{`${taxLabel(rates)}: ${formatRupiah(q.tax)}`}</span>
+                    <span className="text-body-strong">{`Total ${formatRupiah(q.total)}`}</span>
+                </div>
+                <p className="text-caption text-muted-foreground">Applies to payments made after saving. Paid bills and their receipts keep the figures they were paid with.</p>
+            </div>
+        </Group>
     );
 }
 
@@ -362,7 +393,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                         {active === 'tax' && (
                             <Group title="Tax and service">
                                 <div className="flex max-w-xl flex-col gap-4">
-                                    {number('tax_rate', 'Tax rate (%)', { min: 0, max: 100, step: 1, helper: 'Applied on the discounted amount; prices exclude tax' })}
+                                    {number('tax_rate', 'Tax rate (%)', { min: 0, max: 100, step: 1, helper: 'Applied on the discounted amount' })}
                                     {number('service_rate', 'Service charge (%)', { min: 0, max: 100, step: 1 })}
                                     <Switch label={<span className="text-body-strong">Charge service on takeaway orders</span>} description="On: takeaway orders pay the service charge. Off: no service charge on takeaway orders." checked={!!form.data.service_on_takeaway_orders} onCheckedChange={(v) => form.setData('service_on_takeaway_orders', v)} />
                                     <Switch label={<span className="text-body-strong">Charge service on takeaway items</span>} description="Off: takeaway items in a dine-in bill have no service charge." checked={!!form.data.service_on_takeaway} onCheckedChange={(v) => form.setData('service_on_takeaway', v)} />
@@ -371,6 +402,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                 </div>
                             </Group>
                         )}
+                        {active === 'tax' && <TaxModes form={form} />}
                         {active === 'printer' && (
                             <div className="flex flex-1 flex-col gap-6 md:flex-row">
                                 <div className="flex min-w-0 flex-1 flex-col gap-5">
