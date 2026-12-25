@@ -65,6 +65,8 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, option
         const gap = width - a.length - right.length;
         return gap > 0 ? `${a}${' '.repeat(gap)}${right}\n` : `${a}\n${wrap(right, width).map((l) => `${l.padStart(width)}\n`).join('')}`;
     };
+    // A split guest named in emoji only would be left as a bare "(1/2)".
+    const guest = ascii(r.guest_name).trim().replace(/^(?=\(\d+\/\d+\))/, 'Guest ');
     const contact = options.contact ? [outlet.phone, outlet.whatsapp && `WA ${outlet.whatsapp}`, outlet.instagram].filter(Boolean).join(' · ') : '';
 
     return [
@@ -73,7 +75,7 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, option
         r.orders.length > 0 ? cols(r.orders.length > 1 ? 'Orders' : 'Order', r.orders.join(', ')) : '',
         cols('Date', r.date),
         options.cashier && r.cashier ? cols('Cashier', r.cashier) : '',
-        r.table ? (options.table ? cols('Table', `${r.table} · ${r.guest_name}`) : '') : cols('Takeaway', options.table ? `${r.pickup_number ?? ''} · ${r.guest_name}` : (r.pickup_number ?? '')),
+        r.table ? (options.table ? cols('Table', `${r.table} · ${guest}`) : '') : cols('Takeaway', options.table ? `${r.pickup_number ?? ''} · ${guest}` : (r.pickup_number ?? '')),
         rule,
         ...receiptRows(r.lines).map((l) => l.amount === null ? [`${l.qty} x ${l.name}${l.options.length > 0 ? ` - ${l.options.join(', ')}` : ''}`, hasText(l.note) ? `Note: ${l.note}` : ''].flatMap((s) => wrap(s, width - 2)).map((t) => `  ${t}\n`).join('') : [
             BOLD, text(l.takeaway ? `${l.name} (Takeaway)` : l.name), PLAIN, text(l.options.join(', ')), hasText(l.note) ? text(`Note: ${l.note}`) : '',

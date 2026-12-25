@@ -116,6 +116,25 @@ it('prints a bundle once with its items as names, and the part a guest paid on a
     expect($page->script("document.querySelector('[role=dialog] ul li').textContent"))->toBe('2xPizza SetRp 140.002');
 });
 
+it('keeps a split guest\'s name readable on the 58 mm printer: accents lose their mark, an all-emoji name falls back to Guest', function (string $name, string $label) {
+    $this->seed(DemoSeeder::class);
+    Setting::put('paper_width', 58);
+    openShift($user = actingAsDemo('tazrin'));
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Agus',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]]], $user, (string) Str::uuid());
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 500_000, (string) Str::uuid(), $user, ['guest' => 1, 'parts' => 2, 'name' => $name]);
+    $page = visit("/payments/{$payment->id}/receipt")->resize(1440, 960);
+    $page->script(QZ_ON);
+    $page->script(FAKE_QZ);
+    $page->assertSee('PAID')->click('button:has-text("Print")');
+    $page->script('new Promise((r) => setTimeout(r, 1500))');
+
+    $text = $page->script('window.qzJobs')[0]['text'];
+    preg_match('/\nTable(.*?)\n-{32}\n/s', $text, $m);
+    expect(preg_replace('/\s+/', ' ', trim($m[1])))->toBe($label)
+        ->and(max(array_map('strlen', explode("\n", trim($m[0], "\n")))))->toBeLessThanOrEqual(32);
+})->with([['Ñoño 🍜 Hamdi', 'T3 - Nono Hamdi (1/2) - bill Agus'], ['🍜🍜', 'T3 - Guest (1/2) - bill Agus']]);
+
 it('opens the cash drawer with a cash dine-in receipt, never with a QRIS one', function (string $method) {
     $this->seed(DemoSeeder::class);
     Setting::put('qris_image_path', 'qris/test.png');

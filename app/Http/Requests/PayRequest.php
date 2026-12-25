@@ -31,6 +31,7 @@ class PayRequest extends FormRequest
             'split' => ['nullable', 'array'], // pay as one guest of a split bill
             'split.parts' => ['required_with:split', 'integer', 'min:2', 'max:10'],
             'split.guest' => ['required_with:split', 'integer', 'min:1', 'max:10'],
+            'split.name' => ['nullable', 'string', 'max:40'],
             'split.units' => ['sometimes', 'array', 'max:100'], // line id → how many of its units this guest pays; a line left out goes whole
             'split.units.*' => ['integer', 'min:1'],
         ];
@@ -63,12 +64,12 @@ class PayRequest extends FormRequest
         }];
     }
 
-    /** @return array{guest: int, parts: int, units: array<int, int>}|null */
+    /** @return array{guest: int, parts: int, units: array<int, int>, name: ?string}|null */
     public function split(): ?array
     {
         $s = $this->validated('split');
 
-        return $s ? ['guest' => (int) $s['guest'], 'parts' => (int) $s['parts'], 'units' => array_map('intval', $s['units'] ?? [])] : null;
+        return $s ? ['guest' => (int) $s['guest'], 'parts' => (int) $s['parts'], 'units' => array_map('intval', $s['units'] ?? []), 'name' => $s['name'] ?? null] : null;
     }
 
     /** @return array<int, array{type: ?string, value: int}> keyed by line id */

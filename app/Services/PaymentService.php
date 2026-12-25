@@ -26,7 +26,7 @@ class PaymentService
      * @param  list<int>  $lineIds
      * @param  array<int, array{type: ?string, value: int}>  $lineDiscounts  keyed by line id
      * @param  array{type: ?string, value: int}|null  $billDiscount  applies to the lines in this payment only
-     * @param  array{guest: int, parts: int, units?: array<int, int>}|null  $split  pay these lines as one guest of a split dine-in bill (no discounts: the bill total is fixed once guests pay separately).
+     * @param  array{guest: int, parts: int, units?: array<int, int>, name?: ?string}|null  $split  pay these lines as one guest of a split dine-in bill (no discounts: the bill total is fixed once guests pay separately).
      *                                                     `units` (line id → quantity) pays part of a line: those units move to a line of their own.
      *                                                     Each guest's tax and rounding are computed separately, so the guests' totals can exceed a single payment of the whole bill by up to N×(rounding−1) rupiah.
      *
@@ -119,6 +119,7 @@ class PaymentService
                 'user_id' => $by->id,
                 'idempotency_key' => $key,
                 'guest_no' => $split['guest'] ?? null,
+                'guest_name' => $split['name'] ?? null,
                 'subtotal' => $q['subtotal'],
                 'bill_discount_type' => $billType,
                 'bill_discount_value' => $billDiscount['value'] ?? 0,
@@ -145,13 +146,13 @@ class PaymentService
      *
      * @throws AuthorizationException
      */
-    public static function payShare(Bill $bill, int $parts, int $received, string $key, User $by): Payment
+    public static function payShare(Bill $bill, int $parts, int $received, string $key, User $by, ?string $name = null): Payment
     {
         if (! $by->can('pos.order')) {
             throw new AuthorizationException('You cannot take payments');
         }
 
-        return self::idempotent($bill, $key, function (Bill $bill) use ($parts, $received, $key, $by) {
+        return self::idempotent($bill, $key, function (Bill $bill) use ($parts, $received, $key, $by, $name) {
             if ($bill->status !== 'open' || $bill->type !== 'dine_in') {
                 throw ValidationException::withMessages(['bill' => $bill->status !== 'open' ? 'This bill is already closed' : 'Only a dine-in bill can be split']);
             }
@@ -198,7 +199,7 @@ class PaymentService
             [$sub, $svc, $tax] = [$cut($q['subtotal']), $cut($q['service']), $cut($q['tax'])];
             $bill->forceFill(['split_mode' => 'equal', 'split_parts' => $parts, 'split_total' => $q['total']])->save();
             $payment = Payment::forceCreate([
-                'bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => $cash, 'user_id' => $by->id, 'idempotency_key' => $key, 'guest_no' => $no,
+                'bill_id' => $bill->id, 'shift_id' => $shift->id, 'payment_method_id' => $cash, 'user_id' => $by->id, 'idempotency_key' => $key, 'guest_no' => $no, 'guest_name' => $name,
                 'subtotal' => $sub, 'bill_discount_type' => null, 'bill_discount_value' => 0, 'bill_discount_amount' => 0, 'tax' => $tax, 'service' => $svc,
                 'rounding' => $share - $sub - $svc - $tax, 'total' => $share, 'received' => $received, 'change' => $received - $share,
             ]);

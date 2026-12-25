@@ -75,6 +75,8 @@ class Fidelity
         // R8 (25 Dec): each paid guest's print button and "Print all receipts (n)"; FigCraft draws neither the former nor the new label.
         $page->script("document.querySelectorAll('[data-split-print]').forEach((b) => b.style.display = 'none')");
         $page->script("document.querySelectorAll('[role=dialog] a[href*=\"/receipts?print=1\"]').forEach((a) => a.replaceChildren(a.querySelector('svg'), ' Print receipt'))");
+        // R9 (25 Dec): the pencil that renames a split guest; FigCraft does not draw it.
+        $page->script("document.querySelectorAll('[data-split-rename]').forEach((i) => i.style.display = 'none')");
         // Generic hook for decorative chrome the references never had (reasons: Sidebar toggle tab; POS drawer: quantity badge); not a mask, the rest of the page still compares.
         $page->script("document.querySelectorAll('[data-fidelity-hide]').forEach((e) => e.style.visibility = 'hidden')");
         $page->screenshot(false, "fidelity-$key");

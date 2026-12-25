@@ -189,6 +189,7 @@ class CustomerController extends Controller
         DB::transaction(function () use ($customer) {
             $customer = Customer::lockForUpdate()->findOrFail($customer->id);
             abort_if($customer->anonymised_at, 422, 'Personal data of this customer was already removed.');
+            DB::table('payments')->whereIn('bill_id', DB::table('bills')->where('customer_id', $customer->id)->select('id'))->update(['guest_name' => null]); // split guests' names
             DB::table('bills')->where('customer_id', $customer->id)->update(['guest_name' => 'Removed guest', 'guest_phone' => null]);
             $customer->forceFill(['name' => 'Removed guest', 'phone' => null, 'note' => null, 'anonymised_at' => now()])->save();
             Audit::log('customer.personal_data_removed', $customer);

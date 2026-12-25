@@ -17,7 +17,12 @@ class ReceiptProps
         $bill = $payment->bill->load('diningTable', 'orders');
         $equal = $bill->split_mode === 'equal';
         $lines = $equal ? collect() : $payment->lines()->with('order:id,number')->orderBy('id')->get(); // an equal share is not a set of items: one line stands for it
-        $label = $payment->guest_no ? " · Guest {$payment->guest_no}/{$bill->split_parts}" : '';
+        $of = "{$payment->guest_no}/{$bill->split_parts}";
+        $guest = match (true) {
+            ! $payment->guest_no => $bill->guest_name,
+            $payment->guest_name !== null => "{$payment->guest_name} ({$of}) · bill {$bill->guest_name}",
+            default => "{$bill->guest_name} · Guest {$of}",
+        };
         $logo = Setting::get('logo_path');
 
         return [
@@ -39,7 +44,7 @@ class ReceiptProps
                 'date' => $payment->created_at->setTimezone('Asia/Jakarta')->format('d M Y · H:i'),
                 'cashier' => User::whereKey($payment->user_id)->value('name'),
                 'table' => $bill->diningTable?->name,
-                'guest_name' => $bill->guest_name.$label,
+                'guest_name' => $guest,
                 'pickup_number' => $bill->pickup_number,
                 'lines' => $equal ? [['name' => "Equal share {$payment->guest_no} of {$bill->split_parts}", 'qty' => 1, 'unit_price' => $payment->subtotal, 'options' => [], 'note' => null, 'discount' => 0, 'total' => $payment->subtotal]] : $lines->map(fn (OrderLine $l) => [
                     ...$l->only('name', 'qty', 'unit_price', 'takeaway', 'bundle_group', 'bundle_name', 'bundle_units'),

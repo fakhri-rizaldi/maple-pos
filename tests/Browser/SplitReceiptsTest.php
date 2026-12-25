@@ -3,7 +3,9 @@
 use App\Models\Bill;
 use App\Models\MenuItem;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Models\Table;
+use App\Services\BillMath;
 use App\Services\OrderService;
 use App\Services\ShiftService;
 use Database\Seeders\DemoSeeder;
@@ -54,3 +56,59 @@ it('prints each guest\'s receipt from the split dialog without leaving it, then 
         ->assertScript('location.search', '')
         ->assertNoJavaScriptErrors();
 })->with([[800, 1280], [1440, 960]]);
+
+/** Table T3, bill of Agus: French Fries and a Cheese Burger, ready to be split. */
+function agusBill(): Bill
+{
+    alwaysOpen();
+    ShiftService::open($user = actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+    $burger = MenuItem::firstWhere('name', 'Cheese Burger');
+
+    return OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Agus', 'lines' => [
+        ['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1],
+        ['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => $burger->optionGroups->flatMap->choices->take(1)->pluck('id')->all()],
+    ]], $user, (string) Str::uuid())->bill;
+}
+
+const NO_OVERFLOW = "(() => { const a = document.querySelector('article'); return a.scrollWidth <= a.clientWidth && [...a.querySelectorAll('span, strong, p')].every((e) => e.getBoundingClientRect().right <= a.getBoundingClientRect().right + 0.5); })()";
+
+it('names a split guest, and the name prints on their 58 mm receipt', function (int $width, int $height) {
+    $this->seed(DemoSeeder::class);
+    Setting::put('paper_width', 58);
+    agusBill();
+    $long = 'Ñoño 🍜 Hamdi'.str_repeat('W', 27); // 40 UTF-16 units, the input's limit; one unbreakable run
+    $openBill = fn ($page) => $page->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment');
+
+    $page = $openBill(visit('/pos')->resize($width, $height))->click('internal:role=switch[name="Split bill"i]')
+        ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Cheese Burger (1 of 1) to Guest 2"s]')
+        ->assertScript("(() => innerWidth >= 1280 || [...document.querySelectorAll('[aria-label^=\"Rename \"]')].every((b) => b.getBoundingClientRect().height >= 40))()")
+        ->click('internal:role=button[name="Rename Guest 1"s]')->assertAttribute('internal:label="Guest 1 name"i', 'maxlength', '40')
+        ->fill('internal:label="Guest 1 name"i', 'Hamdi')->keys('internal:label="Guest 1 name"i', 'Enter')
+        ->click('internal:role=button[name="Pay Hamdi"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee("Print Hamdi's receipt");
+    $first = Payment::sole();
+    expect($first->guest_name)->toBe('Hamdi');
+
+    $page->click('internal:role=button[name="Rename Guest 2"s]')->fill('internal:label="Guest 2 name"i', $long)->keys('internal:label="Guest 2 name"i', 'Enter')
+        ->click("internal:role=button[name=\"Pay {$long}\"s]")->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee('bill is paid')->assertSee('Print all receipts (2)')
+        ->assertScript("(() => { const d = document.querySelector('[role=dialog]'); return d.scrollWidth <= d.clientWidth; })()")
+        ->assertNoJavaScriptErrors();
+
+    visit("/payments/{$first->id}/receipt")->resize($width, $height)->assertSee('Hamdi (1/2) · bill Agus')->assertScript(NO_OVERFLOW);
+    visit('/payments/'.Payment::latest('id')->first()->id.'/receipt')->resize($width, $height)->assertSee("{$long} (2/2) · bill Agus")->assertScript(NO_OVERFLOW);
+})->with([[800, 1280], [1440, 960]]);
+
+it('names a guest of an equal split, on the button and on the receipt', function () {
+    $this->seed(DemoSeeder::class);
+    $bill = agusBill();
+    $bill->forceFill(['split_mode' => 'equal', 'split_parts' => 2, 'split_total' => BillMath::quote($bill->orders->flatMap->lines->map(fn ($l) => ['amount' => $l->qty * $l->unit_price, 'discount' => 0, 'takeaway' => false])->all(), null, 0,
+        (int) Setting::get('tax_rate'), (int) Setting::get('service_rate'), (int) Setting::get('rounding'))['total']])->save();
+
+    visit('/pos')->resize(800, 1280)->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name=/^Pay (bill|now)/]')->click('Take payment')
+        ->click('internal:role=button[name="Rename Guest 1"s]')->fill('internal:label="Guest 1 name"i', 'Hamdi')->keys('internal:label="Guest 1 name"i', 'Enter')
+        ->click('internal:role=button[name="Pay Hamdi"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->assertSee("Print Hamdi's receipt")->assertSee('Paid with Cash');
+
+    visit('/payments/'.Payment::sole()->id.'/receipt')->assertSee('Hamdi (1/2) · bill Agus')->assertSee('Equal share 1 of 2');
+});
