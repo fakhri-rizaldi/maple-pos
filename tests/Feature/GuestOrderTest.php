@@ -294,6 +294,7 @@ it('keeps a phone whose visit is over off the next guest\'s bill at the same tab
 it('flags a QR order from a phone new to the bill', function () {
     $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
     $order = function (string $phone, string $name) {
+        $this->travel(1)->seconds(); // incoming is oldest first, to the second
         $this->withCredentials()->withCookie('maple_guest_device', $phone);
         guestPost($this->table, ['guest_name' => $name])->assertRedirect();
     };
@@ -306,4 +307,11 @@ it('flags a QR order from a phone new to the bill', function () {
     $order('rina-phone', 'Rina');
     $order('agus-phone', 'Agus');
     $incoming([true, false]);
+
+    $order('rina-phone', 'Rina');
+    $incoming([true, false, true]); // nothing of hers is on the bill yet: both her waiting orders are flagged
+    OrderService::accept(Order::where('device_id', 'rina-phone')->oldest('id')->first(), $kasir);
+
+    $order('rina-phone', 'Rina');
+    $incoming([false, false, false]);
 });

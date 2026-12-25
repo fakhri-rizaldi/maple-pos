@@ -71,9 +71,9 @@ class PosController extends Controller
                 ->get()->map(fn (Order $o) => $this->card($o) + [
                     'new_table' => $o->bill->orders_on_bill === 0,
                     'bill_orders' => $o->bill->orders_on_bill,
-                    // The bill has orders already, and none of them (or its other waiting ones) came from this phone.
-                    'new_phone' => $o->bill->orders_on_bill > 0 && $o->device_id !== null && ! Order::where('bill_id', $o->bill_id)->whereKeyNot($o->id)
-                        ->whereNotIn('status', ['rejected', 'voided'])->where('device_id', $o->device_id)->exists(),
+                    // The bill has accepted orders and none came from this phone; a waiting order is not on the bill yet.
+                    'new_phone' => $o->bill->orders_on_bill > 0 && $o->device_id !== null && ! Order::where('bill_id', $o->bill_id)
+                        ->whereIn('status', self::ON_BILL)->where('device_id', $o->device_id)->exists(),
                 ]),
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
