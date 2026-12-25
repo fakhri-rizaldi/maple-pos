@@ -3,8 +3,12 @@
 use App\Models\Ingredient;
 use App\Models\SharedReplacement;
 use App\Models\StockMovement;
+use App\Models\Table;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Availability;
+use App\Services\LineCost;
+use App\Services\OrderService;
 use App\Services\SharedCosts;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
@@ -154,3 +158,26 @@ it('flags a cycle much shorter than the others as early', function () {
     $early = SharedCosts::cycles($this->oil)->pluck('early')->all();
     expect($early)->toBe([true, false, false]);
 });
+
+it('lets a shared ingredient be used per portion and deducts both ways', function () {
+    $ml = Unit::where('symbol', 'ml')->value('id');
+    $this->oil->forceFill(['stock_qty' => 25000])->save();
+    $nasi = dish('Nasi Goreng', []);
+
+    $this->actingAs($this->owner)->put("/menu/{$nasi->id}", [
+        'menu_category_id' => $nasi->menu_category_id, 'name' => 'Nasi Goreng', 'price' => 35000, 'is_available' => true, 'show_in_qr' => true, 'allow_notes' => false,
+        'recipe' => [['ingredient_id' => $this->oil->id, 'qty' => 15, 'unit_id' => $ml]],
+    ])->assertSessionHasNoErrors();
+    expect(LineCost::of($nasi->fresh(), []))->toBe(15 * 20);
+
+    openShift($this->owner);
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::create(['name' => 'T1', 'area' => 'Indoor', 'seats' => 2])->id, 'guest_name' => 'Rina', 'lines' => [['menu_item_id' => $nasi->id, 'qty' => 40, 'choice_ids' => []]]], $this->owner, (string) Str::uuid());
+    expect($this->oil->fresh()->stock_qty)->toBe(24400.0);
+
+    SharedCosts::replace($this->oil, $this->dapur);
+    expect($this->oil->fresh()->stock_qty)->toBe(19400.0);
+
+    $this->oil->forceFill(['stock_qty' => 10])->save();
+    expect(Availability::soldOutItemIds())->toContain($nasi->id)->not->toContain($this->fries->id);
+});
+

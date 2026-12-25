@@ -95,13 +95,14 @@ class MenuItemController extends Controller
             }),
             'breakdowns' => $breakdowns,
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name']),
-            'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->whereNull('shared_batch_qty')->orderBy('name')->get()->map(fn (Ingredient $i) => [
+            'ingredients' => ! $canItems ? [] : Ingredient::with('baseUnit')->where('is_active', true)->orderBy('name')->get()->map(fn (Ingredient $i) => [
                 'id' => $i->id,
                 'name' => $i->name,
                 'base_unit_id' => $i->base_unit_id,
                 'unit' => $i->baseUnit->symbol,
                 'stock_qty' => $i->stock_qty,
                 'low_stock' => $i->lowStock(),
+                'shared' => $i->shared_batch_qty !== null,
                 'recipe_cost' => round($i->recipeCostPerBase(), 4),
             ]),
             'units' => ! $canItems ? [] : Unit::where('is_active', true)->orderBy('id')->get(['id', 'symbol', 'type', 'factor']),
@@ -166,12 +167,6 @@ class MenuItemController extends Controller
             ->orWhereIn('id', OptionRecipeLine::whereHas('choice.group', fn ($g) => $g->where('menu_item_id', $menuItem->id))->select('ingredient_id')))
             ->orderBy('name')->pluck('name');
         $archived->isNotEmpty() && throw ValidationException::withMessages(['archived' => 'Restore these ingredients first: '.$archived->take(3)->implode(', ').'.']);
-
-        // Made shared while this item was archived: its recipe would charge the ingredient twice.
-        Ingredient::whereNotNull('shared_batch_qty')->where(fn ($q) => $q
-            ->whereIn('id', RecipeLine::where('menu_item_id', $menuItem->id)->select('ingredient_id'))
-            ->orWhereIn('id', OptionRecipeLine::whereHas('choice.group', fn ($g) => $g->where('menu_item_id', $menuItem->id))->select('ingredient_id')))->exists()
-            && throw ValidationException::withMessages(['shared' => 'Shared ingredients are costed by cycle, not in recipes.']);
 
         $menuItem->update(['archived_at' => null]);
         Audit::log('menu.item_restored', $menuItem, ['name' => $menuItem->name]);
@@ -253,15 +248,12 @@ class MenuItemController extends Controller
         return $validator->validate();
     }
 
-    /** Each line must not be a shared ingredient, its unit must measure the same thing as the ingredient's base unit, and must not round away to nothing. */
+    /** Each line's unit must measure the same thing as the ingredient's base unit, and must not round away to nothing. */
     private function checkUnits(Validator $v, array $lines, string $prefix): void
     {
         $units = Unit::whereIn('id', collect($lines)->pluck('unit_id')->filter()->all())->get()->keyBy('id');
         $ingredients = Ingredient::with('baseUnit')->whereIn('id', collect($lines)->pluck('ingredient_id')->filter()->all())->get()->keyBy('id');
         foreach ($lines as $n => $l) {
-            if (($ingredients[$l['ingredient_id'] ?? null] ?? null)?->shared_batch_qty) {
-                $v->errors()->add("$prefix.$n.ingredient_id", 'Shared ingredients are costed by cycle, not in recipes.');
-            }
             $unit = $units[$l['unit_id'] ?? null] ?? null;
             $base = ($ingredients[$l['ingredient_id'] ?? null] ?? null)?->baseUnit;
             if (! $unit || ! $base || ! is_numeric($l['qty'] ?? null)) {

@@ -54,7 +54,7 @@ type Item = {
 };
 type Breakdown = { recipe: number; shared: { name: string; amount: number; cycles: number }[]; hpp: number; hpp_pct: number | null; overhead: number | null; full: number | null; net: number | null };
 type Category = { id: number; name: string };
-type Ingredient = { id: number; name: string; base_unit_id: number; unit: string; stock_qty: number; low_stock: boolean; recipe_cost: number };
+type Ingredient = { id: number; name: string; base_unit_id: number; unit: string; stock_qty: number; low_stock: boolean; shared: boolean; recipe_cost: number };
 type UnitRow = { id: number; symbol: string; type: string; factor: number };
 type Catalog = { ingredients: Ingredient[]; units: UnitRow[] };
 
@@ -632,50 +632,57 @@ function LineRows({
                 const unitsOfType = catalog.units.filter((u) => u.type === catalog.units.find((b) => b.id === ing?.base_unit_id)?.type);
                 const e = (f: string) => errors[`${prefix}.${n}.${f}`];
                 return (
-                    <div key={n} className="flex items-center gap-2.5 border-b border-border py-2.5">
-                        <div className="min-w-0 flex-1">
-                            {ing ? (
-                                <>
-                                    <div className="truncate text-body-strong">{ing.name}</div>
-                                    <div className={`flex items-center gap-1.5 text-caption ${ing.low_stock ? 'text-warning' : 'text-muted-foreground'}`}>
-                                        {ing.low_stock && <span className="size-1.5 rounded-full bg-warning-400" />}
-                                        {ing.low_stock ? 'Low stock' : 'In stock'} · {stockText(ing.stock_qty, ing.unit)}
-                                    </div>
-                                </>
-                            ) : (
-                                <Combobox
-                                    aria-label="Ingredient"
-                                    className="rounded-sm h-8"
-                                    placeholder="Pick ingredient"
-                                    searchPlaceholder="Search ingredients"
-                                    emptyText="No ingredient found"
-                                    value=""
-                                    options={catalog.ingredients.map((i) => ({ value: String(i.id), label: i.name }))}
-                                    onValueChange={(v) => {
-                                        const next = catalog.ingredients.find((i) => i.id === Number(v))!;
-                                        set(n, { ingredient_id: next.id, unit_id: next.base_unit_id });
-                                    }}
-                                />
-                            )}
-                            {e('ingredient_id') && <span className="text-caption text-destructive">{e('ingredient_id')}</span>}
-                            {e('qty') && <span className="block text-caption text-destructive">{e('qty')}</span>}
-                            {e('unit_id') && <span className="block text-caption text-destructive">{e('unit_id')}</span>}
+                    <div key={n} className="border-b border-border py-2.5">
+                        <div className="flex items-center gap-2.5">
+                            <div className="min-w-0 flex-1">
+                                {ing ? (
+                                    <>
+                                        <div className="truncate text-body-strong">{ing.name}</div>
+                                        <div className={`flex items-center gap-1.5 text-caption ${ing.low_stock ? 'text-warning' : 'text-muted-foreground'}`}>
+                                            {ing.low_stock && <span className="size-1.5 rounded-full bg-warning-400" />}
+                                            {ing.low_stock ? 'Low stock' : 'In stock'} · {stockText(ing.stock_qty, ing.unit)}
+                                        </div>
+                                    </>
+                                ) : (
+                                    <Combobox
+                                        aria-label="Ingredient"
+                                        className="rounded-sm h-8"
+                                        placeholder="Pick ingredient"
+                                        searchPlaceholder="Search ingredients"
+                                        emptyText="No ingredient found"
+                                        value=""
+                                        options={catalog.ingredients.map((i) => ({ value: String(i.id), label: i.shared ? `${i.name} · Shared` : i.name }))}
+                                        onValueChange={(v) => {
+                                            const next = catalog.ingredients.find((i) => i.id === Number(v))!;
+                                            set(n, { ingredient_id: next.id, unit_id: next.base_unit_id });
+                                        }}
+                                    />
+                                )}
+                                {e('ingredient_id') && <span className="text-caption text-destructive">{e('ingredient_id')}</span>}
+                                {e('qty') && <span className="block text-caption text-destructive">{e('qty')}</span>}
+                                {e('unit_id') && <span className="block text-caption text-destructive">{e('unit_id')}</span>}
+                            </div>
+                            <Input aria-label="Quantity" className="h-8 w-16 rounded-sm px-2.5" type="number" step="any" min={allowNegative ? undefined : 0} value={l.qty} onChange={(ev) => set(n, { qty: ev.target.value })} error={!!e('qty')} />
+                            <Select value={l.unit_id ? String(l.unit_id) : ''} onValueChange={(v) => set(n, { unit_id: Number(v) })}>
+                                <SelectTrigger aria-label="Unit" className="w-[76px] rounded-sm pr-2 pl-2.5 data-[size=default]:h-8">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {unitsOfType.map((u) => (
+                                        <SelectItem key={u.id} value={String(u.id)}>
+                                            {u.symbol}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {showCost && <div className="w-[72px] text-right text-body text-subtle-foreground tabular-nums">{formatRupiah(lineCost(l, catalog))}</div>}
+                            <IconButton variant="ghost" size="sm" className="text-muted-foreground" aria-label="Remove ingredient" icon={<TrashIcon />} onClick={() => onChange(lines.filter((_, k) => k !== n))} />
                         </div>
-                        <Input aria-label="Quantity" className="h-8 w-16 rounded-sm px-2.5" type="number" step="any" min={allowNegative ? undefined : 0} value={l.qty} onChange={(ev) => set(n, { qty: ev.target.value })} error={!!e('qty')} />
-                        <Select value={l.unit_id ? String(l.unit_id) : ''} onValueChange={(v) => set(n, { unit_id: Number(v) })}>
-                            <SelectTrigger aria-label="Unit" className="w-[76px] rounded-sm pr-2 pl-2.5 data-[size=default]:h-8">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {unitsOfType.map((u) => (
-                                    <SelectItem key={u.id} value={String(u.id)}>
-                                        {u.symbol}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {showCost && <div className="w-[72px] text-right text-body text-subtle-foreground tabular-nums">{formatRupiah(lineCost(l, catalog))}</div>}
-                        <IconButton variant="ghost" size="sm" className="text-muted-foreground" aria-label="Remove ingredient" icon={<TrashIcon />} onClick={() => onChange(lines.filter((_, k) => k !== n))} />
+                        {ing?.shared && (
+                            <p className="mt-1 text-caption text-muted-foreground">
+                                Only what this dish uses up, e.g. for sautéing. Oil reused in the fryer is counted when you tap Replace.
+                            </p>
+                        )}
                     </div>
                 );
             })}

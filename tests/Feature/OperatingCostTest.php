@@ -82,23 +82,28 @@ it('marks an ingredient shared and links it to menu items', function () {
     expect($oil->fresh()->shared_batch_qty)->toBeNull()->and($oil->sharedMenuItems()->count())->toBe(0);
 });
 
-it('refuses a shared ingredient in a recipe', function () {
+it('accepts a shared ingredient in a recipe', function () {
     ($this->as)('Owner');
     $oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'shared_batch_qty' => 5000]);
     $payload = ['menu_category_id' => MenuCategory::where('name', 'Food')->value('id'), 'name' => 'Fries', 'price' => 20000, 'is_available' => true,
         'show_in_qr' => true, 'allow_notes' => true, 'option_groups' => [], 'recipe' => [['ingredient_id' => $oil->id, 'qty' => 10, 'unit_id' => $this->ml->id]]];
 
-    $this->post('/menu', $payload)->assertSessionHasErrors(['recipe.0.ingredient_id' => 'Shared ingredients are costed by cycle, not in recipes.']);
-    expect(MenuItem::count())->toBe(0);
+    $this->post('/menu', $payload)->assertSessionHasNoErrors();
+    expect(MenuItem::sole()->recipeLines()->sole()->ingredient_id)->toBe($oil->id);
+    $row = collect($this->get('/menu')->inertiaProps('ingredients'))->firstWhere('id', $oil->id);
+    expect($row['shared'])->toBeTrue();
 });
 
-it('refuses to share an ingredient a live recipe still uses', function () {
+it('makes an ingredient shared while recipes use it', function () {
     ($this->as)('Owner');
-    $oil = Ingredient::create(['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100]);
-    itemNamed('Fries')->recipeLines()->create(['ingredient_id' => $oil->id, 'qty' => 10, 'unit_id' => $this->ml->id, 'base_qty' => 10]);
+    $water = Ingredient::create(['name' => 'Air mineral', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100]);
+    itemNamed('Jus Alpukat')->recipeLines()->create(['ingredient_id' => $water->id, 'qty' => 100, 'unit_id' => $this->ml->id, 'base_qty' => 100]);
 
-    $this->put("/ingredients/{$oil->id}", ['name' => 'Frying oil', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'min_stock' => 0, 'is_active' => true, 'purchase_units' => [], 'shared_batch_qty' => 5000])
-        ->assertSessionHasErrors('shared_batch_qty');
+    $this->put("/ingredients/{$water->id}", ['name' => 'Air mineral', 'base_unit_id' => $this->ml->id, 'yield_pct' => 100, 'min_stock' => 0, 'is_active' => true, 'purchase_units' => [], 'shared_batch_qty' => 19000])
+        ->assertSessionHasNoErrors();
+    expect($water->fresh()->shared_batch_qty)->toBe(19000.0);
+    $row = collect($this->get('/ingredients')->inertiaProps('ingredients'))->firstWhere('id', $water->id);
+    expect($row['also_in_recipes'])->toBe(['Jus Alpukat']);
 });
 
 it('leaves the shared setting alone when the user lacks costs.manage', function () {
