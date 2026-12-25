@@ -141,8 +141,8 @@ class MenuItemController extends Controller
                 $locked->isReferenced() || ($deleted = $locked->delete());
             });
         } catch (QueryException $e) {
-            // 23503: an order slipped in anyway; archive instead of failing.
-            $e->getCode() === '23503' || throw $e;
+            // An order slipped in anyway; archive instead of failing. PostgreSQL 18 reports RESTRICT as 23001, older as 23503.
+            in_array($e->getCode(), ['23503', '23001'], true) || throw $e;
         }
 
         if ($deleted) {
