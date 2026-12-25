@@ -192,6 +192,13 @@ it('is open after midnight for an outlet that closes late', function () {
     $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', true)->where('open.today', '16:00 – 02:00'));
 });
 
+it('keeps today\'s hours on the TV past the business-day start while still open', function () {
+    $tv = tvHours('16:00', '05:00', [4]); // Thursdays only
+    shopClock('2026-12-11 04:30'); // Friday, after the 04:00 business-day start
+
+    $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', true)->where('open.today', '16:00 – 05:00'));
+});
+
 it('says when a closed day opens again', function () {
     $tv = tvHours('10:00', '22:00', [1, 2, 3, 4, 5, 6]); // Sunday off
     shopClock('2026-12-12 23:00'); // Saturday, after closing

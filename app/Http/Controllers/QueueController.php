@@ -34,8 +34,8 @@ class QueueController extends Controller
         $logo = Setting::get('logo_path');
         // Outside opening hours only the orders still waiting to be picked up stay on the TV.
         $open = OpeningHours::isOpen();
-        // "Today" is the business day, so 01:00 still belongs to the evening before.
-        $today = in_array(BusinessDay::date()->dayOfWeekIso, Setting::get('open_days')) ? Setting::get('opens').' – '.Setting::get('closes') : null;
+        // "Today" follows isOpen(), not the business day: after midnight the evening before still counts until closing.
+        $today = in_array(OpeningHours::day()->dayOfWeekIso, Setting::get('open_days')) ? Setting::get('opens').' – '.Setting::get('closes') : null;
 
         return Inertia::render('queue/index', [
             'outlet' => ['name' => Setting::get('outlet_name'), 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null],

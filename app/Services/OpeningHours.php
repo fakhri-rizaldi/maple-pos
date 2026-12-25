@@ -43,6 +43,16 @@ class OpeningHours
             : ($now >= $opens && in_array($t->dayOfWeekIso, $days)) || ($now < $closes && in_array($t->subDay()->dayOfWeekIso, $days));
     }
 
+    /** The calendar day whose hours apply at this moment: yesterday while its hours still run past midnight. */
+    public static function day(?CarbonInterface $at = null): CarbonImmutable
+    {
+        $t = CarbonImmutable::instance($at ?? now())->setTimezone(Setting::get('timezone'));
+        [$opens, $closes] = [self::minutes('opens'), self::minutes('closes')];
+        $late = $closes <= $opens && $t->hour * 60 + $t->minute < $closes && in_array($t->subDay()->dayOfWeekIso, Setting::get('open_days'));
+
+        return $late ? $t->subDay() : $t;
+    }
+
     /** "10:00", "tomorrow 10:00" or "Wed 10:00": the next time the doors open. Null when no day is open. */
     public static function nextOpening(?CarbonInterface $at = null): ?string
     {
