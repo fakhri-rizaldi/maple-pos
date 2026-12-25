@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Services\BusinessDay;
+use App\Services\OpeningHours;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -31,12 +32,17 @@ class QueueController extends Controller
         // Ready: the newest first, so the number that just turned ready leads and gets the highlight for a minute.
         $ready = fn () => $orders(['ready'])->orderByDesc('ready_at')->orderByDesc('id')->get();
         $logo = Setting::get('logo_path');
+        // Outside opening hours only the orders still waiting to be picked up stay on the TV.
+        $open = OpeningHours::isOpen();
+        // "Today" follows isOpen(), not the business day: after midnight the evening before still counts until closing.
+        $today = in_array(OpeningHours::day()->dayOfWeekIso, Setting::get('open_days')) ? Setting::get('opens').' – '.Setting::get('closes') : null;
 
         return Inertia::render('queue/index', [
             'outlet' => ['name' => Setting::get('outlet_name'), 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null],
-            'preparing' => $numbers(['pending', 'cooking']),
+            'open' => ['now' => $open, 'today' => $today, 'next' => OpeningHours::nextOpening()],
+            'preparing' => $open ? $numbers(['pending', 'cooking']) : [],
             'ready' => fn () => $entries($ready()),
-            'just_ready' => fn () => (($o = $ready()->first(fn (Order $o) => $o->ready_at?->gt(now()->subMinute()))) ? $label($o) : null),
+            'just_ready' => $open ? fn () => (($o = $ready()->first(fn (Order $o) => $o->ready_at?->gt(now()->subMinute()))) ? $label($o) : null) : null,
             'now' => now()->toIso8601String(), // the server clock leads: the TV's date and time follow the outlet, not the screen
         ]);
     }

@@ -55,8 +55,8 @@ it('renders the receipt with outlet info, lines, discounts, tax, rounding, total
         ->where('receipt.table', 'T4')
         ->where('receipt.guest_name', 'Tazrin')
         ->where('receipt.pickup_number', null)
-        ->where('receipt.lines.0', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'takeaway' => false, 'name' => 'Cheese Burger', 'qty' => 1, 'unit_price' => 40000, 'options' => ['Extra cheese'], 'discount' => 4000, 'total' => 36000])
-        ->where('receipt.lines.1', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'takeaway' => false, 'name' => 'Iced Orange', 'qty' => 2, 'unit_price' => 25000, 'options' => [], 'discount' => 0, 'total' => 50000])
+        ->where('receipt.lines.0', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'takeaway' => false, 'name' => 'Cheese Burger', 'qty' => 1, 'unit_price' => 40000, 'options' => ['Extra cheese'], 'note' => null, 'discount' => 4000, 'total' => 36000])
+        ->where('receipt.lines.1', ['bundle_group' => null, 'bundle_name' => null, 'bundle_units' => null, 'takeaway' => false, 'name' => 'Iced Orange', 'qty' => 2, 'unit_price' => 25000, 'options' => [], 'note' => null, 'discount' => 0, 'total' => 50000])
         ->where('receipt.subtotal', 86000)
         ->where('receipt.bill_discount', 6000)
         ->where('receipt.service', 0)
@@ -94,4 +94,18 @@ it('opens the receipt for printing after a dine-in payment', function () {
 
     $this->actingAs($this->kasir)->post("/bills/{$order->bill_id}/payments", ['idempotency_key' => (string) Str::uuid(), 'line_ids' => $order->lines->modelKeys(), 'line_discounts' => [], 'bill_discount' => null, 'received' => 30000])
         ->assertRedirect('/payments/'.Payment::sole()->id.'/receipt?print=auto');
+});
+
+it('puts each line\'s note on the receipt', function () {
+    $this->burger->update(['allow_notes' => true]);
+    $fries = tap(dish('French Fries', []))->update(['price' => 22000]);
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Tazrin', 'lines' => [
+        ['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => [$this->extra->id], 'note' => 'no onion'],
+        ['menu_item_id' => $fries->id, 'qty' => 1, 'choice_ids' => []],
+    ]], $this->kasir, (string) Str::uuid());
+    $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100000, (string) Str::uuid(), $this->kasir);
+
+    $this->actingAs($this->kasir)->getJson("/payments/{$p->id}/receipt")->assertOk()
+        ->assertJsonPath('receipt.lines.0.name', 'Cheese Burger')->assertJsonPath('receipt.lines.0.note', 'no onion')
+        ->assertJsonPath('receipt.lines.1.name', 'French Fries')->assertJsonPath('receipt.lines.1.note', null);
 });

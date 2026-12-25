@@ -5,6 +5,7 @@ use Database\Seeders\DemoSeeder;
 
 it('pays a takeaway and follows its pickup number on the TV until it is picked up', function () {
     $this->seed(DemoSeeder::class);
+    alwaysOpen(); // the TV lists orders in opening hours only
     actingAsDemo('tazrin');
 
     $page = visit('/dashboard')->resize(1024, 768)

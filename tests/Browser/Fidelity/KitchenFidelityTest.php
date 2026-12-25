@@ -16,8 +16,16 @@ function kitchenBoard(string $key)
     return visit('/kitchen')->resize(1280, 800)->assertSee('Kitchen Display');
 }
 
+/** Revision R4 puts each note under its line; the design groups them below the list, so copy them back there for the comparison. */
+function notesAsDesigned($page)
+{
+    $page->script("document.querySelectorAll('article ul').forEach((ul) => { const notes = [...ul.querySelectorAll('li > p.bg-warning-soft')]; ul.after(...notes.map((p) => { const c = p.cloneNode(true); c.classList.remove('mt-1', 'mb-1.5', 'ml-5.5'); p.style.display = 'none'; return c; })); })");
+
+    return $page;
+}
+
 it('matches the design: kitchen columns', function () {
-    Fidelity::assertMatches(kitchenBoard('kitchen-columns'), 'kitchen-columns');
+    Fidelity::assertMatches(notesAsDesigned(kitchenBoard('kitchen-columns')), 'kitchen-columns');
 });
 
 it('matches the design: new order arrives', function () {
@@ -32,5 +40,5 @@ it('matches the design: new order arrives', function () {
         Playwright::setTimeout($timeout);
     }
 
-    Fidelity::assertMatches($page, 'kitchen-new-order');
+    Fidelity::assertMatches(notesAsDesigned($page), 'kitchen-new-order');
 });

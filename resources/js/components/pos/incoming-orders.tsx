@@ -41,6 +41,7 @@ function IncomingCard({ order, reasons, shiftOpen }: { order: OrderCard; reasons
                 <div className="min-w-0 flex-1">
                     <p className="text-h4">{order.table}</p>
                     <p className="text-caption text-muted-foreground">{order.guest_name} · {order.new_table ? 'first order' : `open bill, ${order.bill_orders} ${order.bill_orders === 1 ? 'order' : 'orders'}`}</p>
+                    {order.new_phone && <Badge tone="warning" className="h-auto min-h-[22px] whitespace-normal">New phone on {order.guest_name}&apos;s bill</Badge>}
                 </div>
                 <div className="flex flex-col items-end gap-1">
                     <Badge tone="primary">New</Badge>

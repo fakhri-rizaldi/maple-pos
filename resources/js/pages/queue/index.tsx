@@ -9,12 +9,13 @@ import { outletBrand } from '@/lib/outlet';
 import { cn } from '@/lib/utils';
 
 type Entry = { label: string; kind: 'table' | 'takeaway' };
-type Props = { outlet: { name: string; logo_url: string | null }; preparing: Entry[]; ready: Entry[]; just_ready: Entry | null; now: string };
-const reload = () => router.reload({ only: ['preparing', 'ready', 'just_ready'] });
+type Open = { now: boolean; today: string | null; next: string | null };
+type Props = { outlet: { name: string; logo_url: string | null }; open: Open; preparing: Entry[]; ready: Entry[]; just_ready: Entry | null; now: string };
+const reload = () => router.reload({ only: ['open', 'preparing', 'ready', 'just_ready'] });
 const zone = 'Asia/Jakarta';
 
 /** Public 1920×1080 TV board: pickup numbers only. Live over the public 'queue' channel, polling every 10 s without Echo. */
-export default function Queue({ outlet, preparing, ready, just_ready, now: serverNow }: Props) {
+export default function Queue({ outlet, open, preparing, ready, just_ready, now: serverNow }: Props) {
     const { brand: shared } = usePage().props;
     const { tagline } = outletBrand(outlet.name);
     const brand = shared.short_name;
@@ -31,6 +32,20 @@ export default function Queue({ outlet, preparing, ready, just_ready, now: serve
     }, []);
 
     const date = new Date(now);
+    const logo = (className: string) => (outlet.logo_url ? <img src={outlet.logo_url} alt="" className={cn('object-contain', className)} /> : <Logo className={className} />);
+
+    // Closed with nothing left to collect: no order data, only when the doors open again.
+    if (!open.now && ready.length === 0) {
+        return (
+            <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background p-12 text-center font-sans text-foreground">
+                <Head title="Order queue" />
+                {echoIsConfigured() && <Live />}
+                {logo('size-40')}
+                <h1 className="text-display">We're closed</h1>
+                {open.next && <p className="text-h1 text-muted-foreground">{opensAt(open.next)}</p>}
+            </div>
+        );
+    }
 
     return (
         <div className="relative flex min-h-dvh flex-col gap-8 bg-background p-12 font-sans text-foreground">
@@ -41,15 +56,15 @@ export default function Queue({ outlet, preparing, ready, just_ready, now: serve
             <MapleLeaf gradient className="absolute top-[30px] left-[560px] size-10 origin-top-left rotate-[20deg]" />
             <header className="flex items-center gap-6">
                 <div className="flex flex-1 items-center gap-4">
-                    {outlet.logo_url ? <img src={outlet.logo_url} alt="" className="size-[72px] object-contain" /> : <Logo className="size-[72px]" />}
+                    {logo('size-[72px]')}
                     <div className="flex flex-col gap-0.5">
                         <p className="text-[40px] leading-[1.5] font-bold">{brand}</p>
                         {tagline && <p className="text-[14px] font-medium tracking-[0.08em] text-subtle-foreground uppercase">{tagline}</p>}
                     </div>
                 </div>
                 <div className="flex flex-1 flex-col items-center gap-1">
-                    <h1 className="text-[40px] leading-[1.5] font-bold">Order Status</h1>
-                    <p className="text-body-lg text-muted-foreground">Watch for your order number</p>
+                    <h1 className="text-[40px] leading-[1.5] font-bold">{open.now ? 'Order Status' : "We're closed"}</h1>
+                    <p className="text-body-lg text-muted-foreground">{open.now ? 'Watch for your order number' : open.next && opensAt(open.next)}</p>
                 </div>
                 <div className="flex flex-1 flex-col items-end">
                     <p className="text-display">{date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}</p>
@@ -59,15 +74,25 @@ export default function Queue({ outlet, preparing, ready, just_ready, now: serve
                     </p>
                 </div>
             </header>
-            <main className="grid flex-1 grid-cols-2 gap-8">
-                <Board title="Preparing" subtitle="Your order is being prepared" tone="warning" numbers={preparing} />
+            <main className={cn('grid flex-1 gap-8', open.now && 'grid-cols-2')}>
+                {open.now && <Board title="Preparing" subtitle="Your order is being prepared" tone="warning" numbers={preparing} />}
                 <Board title="Ready for pickup" subtitle="Please collect your order at the counter" tone="success" numbers={ready} justReady={just_ready} />
             </main>
-            <footer className="flex items-center justify-center gap-3 rounded-full bg-primary-soft px-8 py-4 text-[20px] font-medium text-accent-foreground">
-                <BellIcon size={24} className="text-link" /> Your number moves to Ready for pickup when it is done. Please collect your order at the counter.
-            </footer>
+            {open.now && (
+                <footer className="flex items-center justify-center gap-3 rounded-full bg-primary-soft px-8 py-4 text-[20px] font-medium text-accent-foreground">
+                    <BellIcon size={24} className="text-link" /> Your number moves to Ready for pickup when it is done. Please collect your order at the counter.
+                </footer>
+            )}
+            {open.now && open.today && <p data-open-today className="-mt-4 text-center text-[20px] font-medium text-subtle-foreground">Open today {open.today}</p>}
         </div>
     );
+}
+
+/** "10:00" (later today), "tomorrow 10:00" or "Mon 10:00" from the server, as a sentence. */
+function opensAt(next: string) {
+    const [time, day] = next.split(' ').reverse();
+
+    return !day ? `Opens at ${time}` : day === 'tomorrow' ? `Opens at ${time} tomorrow` : `Opens ${day} at ${time}`;
 }
 
 const TONE = { warning: { icon: ClockIcon, tile: 'bg-warning-soft text-warning' }, success: { icon: CheckCircleIcon, tile: 'bg-success-soft text-success' } };

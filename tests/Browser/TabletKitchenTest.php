@@ -116,3 +116,24 @@ it('offers Undo after a replacement as a 40px button on a tablet', function () {
         ->assertScript(sprintf(MIN_40, '[data-sonner-toast] [data-button]', '[data-sonner-toast] [data-button]'))
         ->assertNoJavaScriptErrors();
 });
+
+it('shows each note under its own line', function () {
+    $cashier = actingAsDemo('tazrin');
+    ShiftService::open($cashier, 500_000, (string) Str::uuid());
+    $burger = MenuItem::firstWhere('name', 'Cheese Burger')->id;
+    OrderService::place([
+        'type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina',
+        'lines' => [
+            ['menu_item_id' => $burger, 'qty' => 1, 'choice_ids' => [], 'note' => 'no onion'],
+            ['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1, 'choice_ids' => []],
+            ['menu_item_id' => $burger, 'qty' => 1, 'choice_ids' => [], 'note' => 'extra spicy'],
+        ],
+    ], $cashier, (string) Str::uuid());
+    actingAsDemo('budi');
+
+    // Each line row holds its own note (and only that one); nothing is grouped after the list.
+    visit('/kitchen')->resize(1024, 768)
+        ->assertScript('(() => { const li = [...document.querySelectorAll("article ul > li")].map((e) => e.textContent); return li.length === 3 && li[0].includes("Cheese Burger") && li[0].includes("no onion") && !li[0].includes("extra spicy") && li[1].includes("French Fries") && !/no onion|extra spicy/.test(li[1]) && li[2].includes("Cheese Burger") && li[2].includes("extra spicy") && !li[2].includes("no onion"); })()')
+        ->assertScript('!/no onion|extra spicy/.test((() => { const a = document.querySelector("article ul"); let t = ""; for (let n = a.nextElementSibling; n; n = n.nextElementSibling) t += n.textContent; return t; })())')
+        ->assertNoJavaScriptErrors();
+});

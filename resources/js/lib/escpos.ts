@@ -26,6 +26,9 @@ const n = (v: number) => v.toLocaleString('id-ID');
 const ascii = (s: string) =>
     s.normalize('NFKD').replace(/[·•–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/×/g, 'x').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/g, '');
 
+/** False when the printer can draw none of it (emoji or CJK only): no bare label then. */
+const hasText = (s: string | null | undefined) => !!s && ascii(s).trim() !== '';
+
 function wrap(text: string, width: number): string[] {
     const out: string[] = [];
     let row = '';
@@ -72,8 +75,8 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, option
         options.cashier && r.cashier ? cols('Cashier', r.cashier) : '',
         r.table ? (options.table ? cols('Table', `${r.table} · ${r.guest_name}`) : '') : cols('Takeaway', options.table ? `${r.pickup_number ?? ''} · ${r.guest_name}` : (r.pickup_number ?? '')),
         rule,
-        ...receiptRows(r.lines).map((l) => l.amount === null ? wrap(`${l.qty} x ${l.name}${l.options.length > 0 ? ` - ${l.options.join(', ')}` : ''}`, width - 2).map((t) => `  ${t}\n`).join('') : [
-            BOLD, text(l.takeaway ? `${l.name} (Takeaway)` : l.name), PLAIN, text(l.options.join(', ')),
+        ...receiptRows(r.lines).map((l) => l.amount === null ? [`${l.qty} x ${l.name}${l.options.length > 0 ? ` - ${l.options.join(', ')}` : ''}`, hasText(l.note) ? `Note: ${l.note}` : ''].flatMap((s) => wrap(s, width - 2)).map((t) => `  ${t}\n`).join('') : [
+            BOLD, text(l.takeaway ? `${l.name} (Takeaway)` : l.name), PLAIN, text(l.options.join(', ')), hasText(l.note) ? text(`Note: ${l.note}`) : '',
             cols(l.count, n(l.amount)),
             l.discount > 0 ? cols('Discount', `-${n(l.discount)}`) : '',
         ].join('')),
@@ -109,7 +112,7 @@ export function kitchenTicketCommands(t: TicketData, paperWidth: number): string
             BIG, text(`${r.qty}x ${r.name}`, width / 2, r.child ? '  ' : ''), PLAIN,
             r.line.options.length > 0 ? text(r.line.options.join(', ')) : '',
             r.line.takeaway && !r.child ? `${BOLD}${text('TAKEAWAY')}${PLAIN}` : '',
-            r.line.note ? `${BOLD}${text(`NOTE: ${r.line.note}`)}${PLAIN}` : '',
+            hasText(r.line.note) ? `${BOLD}${text(`NOTE: ${r.line.note}`)}${PLAIN}` : '',
         ].join('') : `${BOLD}${text(`${r.qty}x ${r.name}`)}${PLAIN}${r.lines.some((l) => l.takeaway) ? `${BOLD}${text('TAKEAWAY')}${PLAIN}` : ''}`),
         `${'-'.repeat(width)}\n`, CUT,
     ].join('');

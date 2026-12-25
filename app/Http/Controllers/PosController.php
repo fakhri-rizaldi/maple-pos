@@ -68,7 +68,17 @@ class PosController extends Controller
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),
             'incoming' => fn () => Order::where('status', 'waiting')->where('source', 'qr')->oldest()
                 ->with(['bill' => fn ($q) => $q->withCount(['orders as orders_on_bill' => fn ($o) => $o->whereIn('status', self::ON_BILL)])], 'bill.diningTable', 'lines.menuDiscount')
-                ->get()->map(fn (Order $o) => $this->card($o) + ['new_table' => $o->bill->orders_on_bill === 0, 'bill_orders' => $o->bill->orders_on_bill]),
+                ->get()->pipe(function ($incoming) {
+                    // Phones with an accepted order, per bill; cashier orders have no phone, a waiting order is not on the bill yet.
+                    $phones = Order::whereIn('bill_id', $incoming->pluck('bill_id'))->whereIn('status', self::ON_BILL)->whereNotNull('device_id')
+                        ->get(['bill_id', 'device_id'])->groupBy('bill_id')->map->pluck('device_id');
+
+                    return $incoming->map(fn (Order $o) => $this->card($o) + [
+                        'new_table' => $o->bill->orders_on_bill === 0,
+                        'bill_orders' => $o->bill->orders_on_bill,
+                        'new_phone' => $o->device_id !== null && $phones->has($o->bill_id) && ! $phones[$o->bill_id]->containsStrict($o->device_id),
+                    ]);
+                }),
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))
