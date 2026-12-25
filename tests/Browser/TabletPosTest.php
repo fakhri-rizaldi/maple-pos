@@ -32,10 +32,11 @@ JS;
 // At least two cards on the first row of the grid.
 const TWO_PER_ROW = "(() => { const t = [...document.querySelectorAll('[aria-label^=\"Add \"]')].map((b) => Math.round(b.getBoundingClientRect().top)); return t.filter((y) => y === t[0]).length >= 2; })()";
 // The three panel buttons share one row.
-const TOOLBAR_ROW = "new Set(['Open bills', 'Ready', 'Incoming'].map((t) => Math.round([...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === t).getBoundingClientRect().top))).size === 1";
+const TOOLBAR_ROW = "new Set(['Open bills', 'Ready', 'Incoming'].map((t) => Math.round([...document.querySelectorAll('main button')].find((b) => b.textContent.trim().startsWith(t)).getBoundingClientRect().top))).size === 1";
 
 // Resolves once no CSS transition runs (the sidebar rail animates its width after a resize).
-const SETTLED = 'new Promise((done) => { const f = () => (document.getAnimations().length ? requestAnimationFrame(f) : done(true)); requestAnimationFrame(f); })';
+// Infinite ones (the Incoming chip's pulse) never end, so they are not waited for.
+const SETTLED = 'new Promise((done) => { const f = () => (document.getAnimations().some((a) => a.effect.getTiming().iterations !== Infinity) ? requestAnimationFrame(f) : done(true)); requestAnimationFrame(f); })';
 
 beforeEach(function () {
     $this->seed(DemoSeeder::class);
@@ -294,3 +295,34 @@ it('adds to a held takeaway from the drawer', function () {
 
     expect(Bill::firstWhere('guest_name', 'Budi')->orders()->count())->toBe(2);
 });
+
+it('puts each count inside its button, all three alike and pressable', function (int $width, int $height) {
+    ($this->shift)();
+    $fries = MenuItem::firstWhere('name', 'French Fries')->id;
+    $place = fn (string $table, $by) => OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', $table)->id, 'guest_name' => 'Rina',
+        'lines' => [['menu_item_id' => $fries, 'qty' => 1, 'choice_ids' => []]]], $by, (string) Str::uuid());
+    $ready = $place('T1', $this->tazrin);
+    $place('T2', $this->tazrin);
+    OrderService::advance($ready, 'cooking', $this->tazrin);
+    OrderService::advance($ready, 'ready', $this->tazrin);
+    foreach (['T3', 'T4', 'T5'] as $table) {
+        $place($table, null); // a guest's QR order, waiting to be accepted
+    }
+
+    $buttons = "[...document.querySelectorAll('[data-pos-toolbar] button')]";
+    $chip = fn (string $label) => "document.querySelector('[data-pos-toolbar] [aria-label=\"$label\"]').className";
+    visit('/pos')->resize($width, $height)->assertScript(SETTLED)
+        ->assertPresent('button:has-text("Open bills") [aria-label="2 open bills"]')
+        ->assertPresent('button:has-text("Ready") [aria-label="1 ready"]')
+        ->assertPresent('button:has-text("Incoming") [aria-label="3 incoming"]')
+        ->assertScript("new Set($buttons.map((b) => b.className)).size", 1)
+        ->assertScript("$buttons.some((b) => b.classList.contains('bg-primary'))", false)
+        ->assertScript("new Set($buttons.map((b) => Math.round(b.getBoundingClientRect().top))).size", 1)
+        ->assertScript("innerWidth >= 1280 || $buttons.every((b) => b.getBoundingClientRect().height >= 39.5)")
+        // Pest browser cannot emulate prefers-reduced-motion, so the guard is checked in the class.
+        ->assertScript($chip('3 incoming').".includes('motion-safe:animate-pulse')")
+        ->assertScript($chip('1 ready').".includes('animate-')", false)
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->screenshot(false, "pos-toolbar-{$width}x{$height}")
+        ->assertNoJavaScriptErrors();
+})->with([[375, 812], [744, 1024], [800, 1280], [1024, 768], [1440, 900]]);

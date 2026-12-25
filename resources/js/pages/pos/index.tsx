@@ -171,23 +171,23 @@ export default function Pos({ favourite_ids, ratings, categories, bundles, promo
         wanted && !wanted.sold_out && add(wanted);
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Below 1280 each count sits on its button's corner, so the three buttons keep one row and no badge wraps alone; below 1024 they drop the icon to fit beside the summary.
-    const corner = 'max-xl:pointer-events-none max-xl:absolute max-xl:-top-2 max-xl:-right-2';
-    const slim = 'max-lg:px-3 max-lg:[&_svg]:hidden';
+    // Each count is a chip inside its button. Below 1024 the buttons drop the icon to fit beside the summary; on a phone they tighten to keep one row.
+    const tool = 'gap-2 border-foreground/25 shadow-e1 active:translate-y-px max-xl:h-10 max-lg:px-3 max-md:gap-1.5 max-md:px-2 max-lg:[&_svg]:hidden';
+    const chip = 'min-w-[22px] px-1.5';
     const toolbar = (
-        <div className="flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-3 max-xl:relative">
-                <Button variant="outline" onClick={() => setPanel('bills')} className={slim}><ReceiptIcon /> Open bills</Button>
-                {open_bills.length > 0 && <Badge appearance="solid" tone="info" size="md" className={corner} aria-label={`${open_bills.length} open bills`}>{open_bills.length}</Badge>}
-            </span>
-            <span className="flex items-center gap-3 max-xl:relative">
-                <Button variant="outline" onClick={() => setPanel('ready')} className={slim}><CheckCircleIcon /> Ready</Button>
-                <Badge appearance="solid" tone="success" size="md" className={corner} aria-label={`${ready.length} ready`}>{ready.length}</Badge>
-            </span>
-            <span className="flex items-center gap-3 max-xl:relative">
-                <Button onClick={() => setPanel('incoming')} className={slim}><QrIcon /> Incoming</Button>
-                <Badge appearance="solid" tone="danger" size="md" className={corner} aria-label={`${incoming.length} incoming`}>{incoming.length}</Badge>
-            </span>
+        <div data-pos-toolbar className="flex flex-wrap items-center gap-3 max-md:gap-2">
+            <Button variant="outline" onClick={() => setPanel('bills')} className={tool}>
+                <ReceiptIcon /> Open bills
+                {open_bills.length > 0 && <Badge appearance="solid" tone="info" size="sm" className={chip} aria-label={`${open_bills.length} open bills`}>{open_bills.length}</Badge>}
+            </Button>
+            <Button variant="outline" onClick={() => setPanel('ready')} className={tool}>
+                <CheckCircleIcon /> Ready
+                <Badge appearance="solid" tone="success" size="sm" className={chip} aria-label={`${ready.length} ready`}>{ready.length}</Badge>
+            </Button>
+            <Button variant="outline" onClick={() => setPanel('incoming')} className={tool}>
+                <QrIcon /> Incoming
+                <Badge appearance="solid" tone="danger" size="sm" className={cn(chip, incoming.length > 0 && 'motion-safe:animate-pulse')} aria-label={`${incoming.length} incoming`}>{incoming.length}</Badge>
+            </Button>
         </div>
     );
 
