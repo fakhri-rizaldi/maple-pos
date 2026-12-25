@@ -75,7 +75,7 @@ export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, options =
             {r.table ? options.table && <Cols a="Table" b={`${r.table} · ${r.guest_name}`} /> : <Cols a="Takeaway" b={options.table ? `${r.pickup_number ?? ''} · ${r.guest_name}` : (r.pickup_number ?? '')} />}
             <Rule />
             {receiptRows(r.lines).map((l) => l.amount === null ? (
-                <span key={l.key} className="-mt-1 w-full pl-3 text-caption">{l.qty} x {l.name}{l.options.length > 0 && ` · ${l.options.join(', ')}`}{l.note && <span className="block">Note: {l.note}</span>}</span>
+                <span key={l.key} className="-mt-1 w-full pl-3 text-caption">{l.qty} x {l.name}{l.options.length > 0 && ` · ${l.options.join(', ')}`}{l.note && <span className="block [overflow-wrap:anywhere]">Note: {l.note}</span>}</span>
             ) : (
                 <div key={l.key} className="flex w-full flex-col">
                     <strong className="text-body-strong">{l.name}{l.takeaway && ' (Takeaway)'}</strong>
