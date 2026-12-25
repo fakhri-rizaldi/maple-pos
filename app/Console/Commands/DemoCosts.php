@@ -98,7 +98,7 @@ class DemoCosts extends Command
                 $kind === 'variable' && $cost->months()->create(['month' => $from, 'amount' => $amount]);
             }
         });
-        $this->info('Done. See Reports → Operating costs, the menu sheet (Recipe → Cost) and Insights → Monthly profit. Cycles get portions from past sales (php artisan maple:demo-history).');
+        $this->info('Done. See Master Data → Operating costs, the menu sheet (Recipe → Cost) and Insights → Monthly profit. Cycles get portions from past sales (php artisan maple:demo-history).');
 
         return self::SUCCESS;
     }

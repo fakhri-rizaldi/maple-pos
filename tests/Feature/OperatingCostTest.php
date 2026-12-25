@@ -41,32 +41,33 @@ it('seeds the new permissions for Owner and Dapur', function () {
 });
 
 it('lets the owner add, change and delete an operating cost', function () {
+    $this->travelTo('2026-12-01 09:00:00'); // the day it starts: an edit corrects it in place
     ($this->as)('Owner');
-    $this->get('/reports/costs')->assertOk();
-    $this->post('/reports/costs', costPayload())->assertSessionHasNoErrors();
+    $this->get('/operating-costs')->assertOk();
+    $this->post('/operating-costs', costPayload())->assertSessionHasNoErrors();
     $cost = OperatingCost::firstOrFail();
     expect($cost->monthly_amount)->toBe(5000000);
 
-    $this->put("/reports/costs/{$cost->id}", costPayload(['monthly_amount' => 6000000, 'active_until' => '2026-12-31']))->assertSessionHasNoErrors();
+    $this->put("/operating-costs/{$cost->id}", costPayload(['monthly_amount' => 6000000, 'active_until' => '2026-12-31']))->assertSessionHasNoErrors();
     expect($cost->fresh()->monthly_amount)->toBe(6000000);
 
-    $this->delete("/reports/costs/{$cost->id}");
+    $this->delete("/operating-costs/{$cost->id}");
     expect(OperatingCost::count())->toBe(0);
 });
 
 it('validates an operating cost', function () {
     ($this->as)('Owner');
-    $this->post('/reports/costs', costPayload(['category' => 999999, 'monthly_amount' => 1.5]))->assertSessionHasErrors(['category', 'monthly_amount']);
-    $this->post('/reports/costs', costPayload(['active_until' => '2026-11-01']))->assertSessionHasErrors('active_until');
+    $this->post('/operating-costs', costPayload(['category' => 999999, 'monthly_amount' => 1.5]))->assertSessionHasErrors(['category', 'monthly_amount']);
+    $this->post('/operating-costs', costPayload(['active_until' => '2026-11-01']))->assertSessionHasErrors('active_until');
 });
 
 it('keeps operating costs from Kasir and Dapur', function (string $role) {
     ($this->as)($role);
     $cost = OperatingCost::create(['category_id' => costCategory('Rent')] + costPayload());
-    $this->get('/reports/costs')->assertForbidden();
-    $this->post('/reports/costs', costPayload())->assertForbidden();
-    $this->put("/reports/costs/{$cost->id}", costPayload())->assertForbidden();
-    $this->delete("/reports/costs/{$cost->id}")->assertForbidden();
+    $this->get('/operating-costs')->assertForbidden();
+    $this->post('/operating-costs', costPayload())->assertForbidden();
+    $this->put("/operating-costs/{$cost->id}", costPayload())->assertForbidden();
+    $this->delete("/operating-costs/{$cost->id}")->assertForbidden();
 })->with(['Kasir', 'Dapur']);
 
 it('marks an ingredient shared and links it to menu items', function () {
@@ -256,13 +257,158 @@ describe('monthly costs', function () {
     it('keeps earlier months of a variable cost when its amount is edited on the costs screen', function () {
         ($this->as)('Owner');
         $body = costPayload(['name' => 'Listrik', 'category' => costCategory('Electricity'), 'monthly_amount' => 2_000_000, 'active_from' => '2026-10-01']);
-        $this->post('/reports/costs', $body)->assertSessionHasNoErrors();
+        $this->post('/operating-costs', $body)->assertSessionHasNoErrors();
         $cost = OperatingCost::sole();
-        $this->put("/reports/costs/{$cost->id}", ['monthly_amount' => 2_600_000] + $body)->assertSessionHasNoErrors();
+        $this->put("/operating-costs/{$cost->id}", ['monthly_amount' => 2_600_000] + $body)->assertSessionHasNoErrors();
 
         $cost = $cost->fresh();
         expect($cost->monthAmount(CarbonImmutable::parse('2026-11-01')))->toBe(2_000_000)
             ->and($cost->monthAmount(CarbonImmutable::parse('2026-12-01')))->toBe(2_600_000);
-        expect($this->get('/reports/costs')->inertiaProps('costs')[0]['monthly_amount'])->toBe(2_600_000);
+        expect($this->get('/operating-costs')->inertiaProps('costs')[0]['month_amount'])->toBe(2_600_000);
+    });
+});
+
+describe('operating costs screen', function () {
+    beforeEach(function () {
+        Carbon::setTestNow('2026-12-15 12:00:00');
+        ($this->as)('Owner');
+    });
+    afterEach(fn () => Carbon::setTestNow());
+
+    $total = fn (string $from, string $to) => CostBreakdown::operating(CarbonImmutable::parse($from), CarbonImmutable::parse($to));
+
+    it('redirects the old Reports address', function () {
+        $this->get('/reports/costs')->assertRedirect('/operating-costs');
+        $this->get('/reports/costs/shared')->assertRedirect('/operating-costs/shared');
+    });
+
+    it('adds, renames and deletes a category, listed in sort order', function () {
+        $this->post('/operating-costs/categories', ['name' => 'Internet', 'kind' => 'fixed'])->assertSessionHasNoErrors();
+        $category = OperatingCostCategory::where('name', 'Internet')->sole();
+        $list = $this->get('/operating-costs')->inertiaProps('categories');
+        expect(array_column($list, 'name'))->toBe(['Rent', 'Salary', 'Electricity', 'Gas', 'Other', 'Internet'])
+            ->and($list[5])->toMatchArray(['id' => $category->id, 'kind' => 'fixed']);
+
+        $this->put("/operating-costs/categories/{$category->id}", ['name' => 'Wifi', 'kind' => 'variable'])->assertSessionHasNoErrors();
+        expect($category->fresh()->only('name', 'kind'))->toBe(['name' => 'Wifi', 'kind' => 'variable']);
+
+        $this->post('/operating-costs/categories', ['name' => '', 'kind' => 'weekly'])->assertSessionHasErrors(['name', 'kind']);
+        $this->delete("/operating-costs/categories/{$category->id}")->assertSessionHasNoErrors();
+        expect(OperatingCostCategory::find($category->id))->toBeNull();
+    });
+
+    it('keeps a category in use: no delete, no change of kind', function () {
+        $this->post('/operating-costs', costPayload())->assertSessionHasNoErrors();
+        $id = costCategory('Rent');
+
+        $this->deleteJson("/operating-costs/categories/{$id}")->assertStatus(422)->assertJsonValidationErrors(['category' => 'Move or delete its costs first']);
+        $this->put("/operating-costs/categories/{$id}", ['name' => 'Rent', 'kind' => 'variable'])->assertSessionHasErrors('kind');
+        expect(OperatingCostCategory::find($id)->kind)->toBe('fixed');
+    });
+
+    it('keeps categories from Kasir', function () {
+        ($this->as)('Kasir');
+        $id = costCategory('Gas');
+        $this->post('/operating-costs/categories', ['name' => 'X', 'kind' => 'fixed'])->assertForbidden();
+        $this->put("/operating-costs/categories/{$id}", ['name' => 'X', 'kind' => 'fixed'])->assertForbidden();
+        $this->delete("/operating-costs/categories/{$id}")->assertForbidden();
+    });
+
+    it('adds a salary row from staff or for someone without a POS account', function () {
+        $budi = tap(User::factory()->create(['name' => 'Budi']), fn ($u) => $u->assignRole('Kasir'));
+        $base = ['category' => costCategory('Salary'), 'monthly_amount' => 3_000_000, 'active_from' => '2026-12-01'];
+
+        $this->post('/operating-costs', $base + ['user_id' => $budi->id])->assertSessionHasNoErrors();
+        $this->post('/operating-costs', $base + ['name' => 'Pak Udin', 'role_label' => 'Cleaner'])->assertSessionHasNoErrors();
+        $this->post('/operating-costs', $base)->assertSessionHasErrors('name');
+
+        $page = $this->get('/operating-costs');
+        expect(collect($page->inertiaProps('costs'))->map(fn ($c) => [$c['name'], $c['user_id'], $c['role_label']])->all())
+            ->toBe([['Budi', $budi->id, 'Kasir'], ['Pak Udin', null, 'Cleaner']])
+            ->and(collect($page->inertiaProps('staff'))->firstWhere('id', $budi->id))->toBe(['id' => $budi->id, 'name' => 'Budi', 'role' => 'Kasir'])
+            ->and(collect($page->inertiaProps('categories'))->firstWhere('name', 'Salary')['total'])->toBe(6_000_000)
+            ->and($page->inertiaProps('total'))->toBe(6_000_000);
+    });
+
+    it('sets a variable amount per month and shows the month asked for', function () use ($total) {
+        $gas = ['category' => costCategory('Gas'), 'name' => 'Gas', 'active_from' => '2026-11-01'];
+        $this->post('/operating-costs', $gas + ['monthly_amount' => 1_000_000])->assertSessionHasNoErrors();
+        $cost = OperatingCost::sole();
+        $this->put("/operating-costs/{$cost->id}", $gas + ['monthly_amount' => 1_300_000, 'month' => '2026-12'])->assertSessionHasNoErrors();
+        // An empty amount (the placeholder) writes no entry.
+        $this->put("/operating-costs/{$cost->id}", $gas + ['monthly_amount' => null, 'month' => '2027-01'])->assertSessionHasNoErrors();
+
+        expect($cost->months()->orderBy('month')->pluck('amount', 'month')->all())->toHaveCount(2)
+            ->and($total('2026-11-01', '2026-11-30'))->toBe(1_000_000)
+            ->and($total('2026-12-01', '2026-12-31'))->toBe(1_300_000);
+        expect($this->get('/operating-costs')->inertiaProps('costs')[0])->toMatchArray(['month_amount' => 1_300_000, 'entry' => 1_300_000, 'previous' => 1_000_000]);
+        $january = $this->get('/operating-costs?month=2027-01');
+        expect($january->inertiaProps('month'))->toBe('2027-01')
+            ->and($january->inertiaProps('costs')[0])->toMatchArray(['month_amount' => 1_300_000, 'entry' => null, 'previous' => 1_300_000])
+            ->and($this->get('/operating-costs?month=2026-10')->inertiaProps('costs'))->toBe([]);
+    });
+
+    it('does not re-price the days before a change of a fixed or salary amount', function (string $category) use ($total) {
+        $body = ['category' => costCategory($category), 'name' => 'Rent', 'monthly_amount' => 5_000_000, 'active_from' => '2026-12-01'];
+        $this->post('/operating-costs', $body)->assertSessionHasNoErrors();
+        $old = OperatingCost::sole();
+        $this->put("/operating-costs/{$old->id}", ['monthly_amount' => 6_000_000] + $body)->assertSessionHasNoErrors();
+
+        $new = OperatingCost::whereKeyNot($old->id)->sole();
+        expect($old->fresh()->only('monthly_amount'))->toBe(['monthly_amount' => 5_000_000])
+            ->and($old->fresh()->active_until->toDateString())->toBe('2026-12-14')
+            ->and($new->active_from->toDateString())->toBe('2026-12-15')
+            ->and($new->monthly_amount)->toBe(6_000_000)
+            ->and($total('2026-12-01', '2026-12-14'))->toBe((int) round(5_000_000 * 14 / 31))
+            ->and($total('2026-12-01', '2026-12-31'))->toBe((int) round(5_000_000 * 14 / 31 + 6_000_000 * 17 / 31));
+
+        // A second change the same day, and a rename, keep the row.
+        $this->put("/operating-costs/{$new->id}", ['monthly_amount' => 7_000_000, 'name' => 'Ruko', 'active_from' => '2026-12-15'] + $body)->assertSessionHasNoErrors();
+        expect(OperatingCost::count())->toBe(2)->and($new->fresh()->only('name', 'monthly_amount'))->toBe(['name' => 'Ruko', 'monthly_amount' => 7_000_000]);
+    })->with(['Rent', 'Salary']);
+
+    it('starts a new amount at a later "Active from" date', function () use ($total) {
+        $body = costPayload();
+        $this->post('/operating-costs', $body);
+        $old = OperatingCost::sole();
+        $this->put("/operating-costs/{$old->id}", ['monthly_amount' => 6_000_000, 'active_from' => '2027-01-01'] + $body)->assertSessionHasNoErrors();
+
+        expect($old->fresh()->active_until->toDateString())->toBe('2026-12-31')
+            ->and($total('2026-12-01', '2026-12-31'))->toBe(5_000_000)
+            ->and($total('2027-01-01', '2027-01-31'))->toBe(6_000_000);
+    });
+
+    it('never re-prices an ended cost', function () {
+        $rent = costPayload(['active_from' => '2026-10-01', 'active_until' => '2026-11-30']);
+        $this->post('/operating-costs', $rent)->assertSessionHasNoErrors();
+        $cost = OperatingCost::sole();
+        $this->put("/operating-costs/{$cost->id}", ['monthly_amount' => 9_000_000] + $rent)->assertSessionHasErrors('monthly_amount');
+
+        $gas = ['category' => costCategory('Gas'), 'name' => 'Gas', 'monthly_amount' => 1_000_000, 'active_from' => '2026-10-01', 'active_until' => '2026-11-15'];
+        $this->post('/operating-costs', $gas)->assertSessionHasNoErrors();
+        $ended = OperatingCost::where('name', 'Gas')->sole();
+        // No month given (the current one, after it ended): nothing is written.
+        $this->put("/operating-costs/{$ended->id}", ['monthly_amount' => 9_000_000] + $gas)->assertSessionHasNoErrors();
+        $this->put("/operating-costs/{$ended->id}", ['monthly_amount' => 9_000_000, 'month' => '2026-10'] + $gas)->assertSessionHasErrors('monthly_amount');
+        expect($ended->months()->pluck('amount')->all())->toBe([1_000_000]);
+        // A month without an entry may still get its late bill.
+        $this->put("/operating-costs/{$ended->id}", ['monthly_amount' => 1_100_000, 'month' => '2026-11'] + $gas)->assertSessionHasNoErrors();
+        expect($ended->months()->orderBy('month')->pluck('amount')->all())->toBe([1_000_000, 1_100_000])
+            ->and($cost->fresh()->monthly_amount)->toBe(5_000_000);
+    });
+
+    it('charges depreciation by whole months from the month it starts', function () use ($total) {
+        $category = OperatingCostCategory::create(['name' => 'Equipment', 'kind' => 'depreciation']);
+        $this->post('/operating-costs', ['category' => $category->id, 'name' => 'Stove', 'asset_value' => 12_000_000, 'life_months' => 24, 'active_from' => '2026-12-20'])->assertSessionHasNoErrors();
+        $this->post('/operating-costs', ['category' => $category->id, 'name' => 'Oven', 'active_from' => '2026-12-20'])->assertSessionHasErrors(['asset_value', 'life_months']);
+
+        expect($total('2026-12-01', '2026-12-31'))->toBe(500_000)
+            ->and($total('2028-11-01', '2028-11-30'))->toBe(500_000)
+            ->and($total('2028-12-01', '2028-12-31'))->toBe(0)
+            ->and($this->get('/operating-costs')->inertiaProps('costs')[0]['month_amount'])->toBe(500_000)
+            ->and($this->get('/operating-costs?month=2028-12')->inertiaProps('costs'))->toBe([]);
+        // Sold on the 10th: that month still counts whole, as the first one does.
+        OperatingCost::sole()->update(['active_until' => '2027-01-10']);
+        expect($total('2027-01-01', '2027-01-31'))->toBe(500_000)->and($total('2027-02-01', '2027-02-28'))->toBe(0);
     });
 });

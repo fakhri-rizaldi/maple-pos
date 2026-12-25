@@ -21,7 +21,7 @@ it('gives master and settings pages 40px touch targets on a tablet', function (s
         ->assertScript(TAPS_40)
         ->assertNoJavaScriptErrors();
 })->with([
-    '/menu', '/menu?view=bundles', '/ingredients', '/suppliers', '/users', '/access', '/parameters', '/tables', '/reports/costs', '/customers', '/settings',
+    '/menu', '/menu?view=bundles', '/ingredients', '/suppliers', '/users', '/access', '/parameters', '/tables', '/operating-costs', '/customers', '/settings',
 ])->with([[800, 1280], [1024, 768]]);
 
 it('makes the supplier WhatsApp link a 40px target on a tablet', function () {

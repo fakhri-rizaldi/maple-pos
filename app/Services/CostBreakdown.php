@@ -86,9 +86,9 @@ class CostBreakdown
     }
 
     /** Each day costs that month's amounts of the costs running that day ÷ days in the month; rounded once, on the total. */
-    public static function operating(CarbonImmutable $from, CarbonImmutable $to): int
+    public static function operating(CarbonImmutable $from, CarbonImmutable $to, ?Collection $costs = null): int
     {
-        $costs = self::costs();
+        $costs ??= self::costs();
         $operating = 0.0;
         for ($m = $from->startOfMonth(); $m <= $to; $m = $m->addMonth()) {
             $a = max($from, $m);

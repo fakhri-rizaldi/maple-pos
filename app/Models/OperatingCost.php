@@ -28,29 +28,39 @@ class OperatingCost extends Model
         return $this->hasMany(OperatingCostMonth::class);
     }
 
+    /** Whether the cost runs in the month of $month. Depreciation runs for life_months months from the month it starts. */
+    public function runsIn(CarbonImmutable $month): bool
+    {
+        $key = $month->format('Y-m');
+        if ($key < $this->active_from->format('Y-m') || ($this->active_until && $key > $this->active_until->format('Y-m'))) {
+            return false;
+        }
+
+        return $this->category->kind !== 'depreciation'
+            || ($month->year - $this->active_from->year) * 12 + $month->month - $this->active_from->month < $this->life_months;
+    }
+
     /** The full amount this cost has in the month of $month; 0 outside the months it runs. Callers looping eager-load category and months. */
     public function monthAmount(CarbonImmutable $month): int
     {
         $month = $month->startOfMonth();
-        $key = $month->format('Y-m');
-        if ($key < $this->active_from->format('Y-m') || ($this->active_until && $key > $this->active_until->format('Y-m'))) {
+        if (! $this->runsIn($month)) {
             return 0;
         }
 
         return match ($this->category->kind) {
-            'variable' => (int) $this->months->filter(fn (OperatingCostMonth $m) => $m->month->format('Y-m') <= $key)->sortByDesc('month')->first()?->amount,
-            'depreciation' => ($month->year - $this->active_from->year) * 12 + $month->month - $this->active_from->month < $this->life_months
-                ? intdiv((int) $this->asset_value, (int) $this->life_months) : 0,
+            'variable' => (int) $this->months->filter(fn (OperatingCostMonth $m) => $m->month->format('Y-m') <= $month->format('Y-m'))->sortByDesc('month')->first()?->amount,
+            'depreciation' => intdiv((int) $this->asset_value, (int) $this->life_months),
             default => $this->monthly_amount,
         };
     }
 
-    /** Whether the cost counts on this day. Depreciation is charged by whole months from the month it starts. */
+    /** Whether the cost counts on this day of a month it runs in. Depreciation is charged by whole months. */
     public function runsOn(CarbonImmutable $day): bool
     {
         $date = $day->toDateString();
 
-        return ($this->category->kind === 'depreciation' || $this->active_from->toDateString() <= $date)
-            && (! $this->active_until || $this->active_until->toDateString() >= $date);
+        return $this->category->kind === 'depreciation'
+            || ($this->active_from->toDateString() <= $date && (! $this->active_until || $this->active_until->toDateString() >= $date));
     }
 }

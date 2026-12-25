@@ -76,7 +76,7 @@ it('shares only the sidebar items the user may open', function () {
     };
     $titles = fn (User $u) => collect($leaves($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav']))->pluck('title')->all();
 
-    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Kitchen Display', 'Menu List', 'Order History', 'Order TV Display', 'Shift Logs', 'Attendance', 'Insights & Forecast', 'Operating costs', 'Sales Report', 'Customers', 'Master Ingredients', 'Parameters', 'Goods Receipt', 'Stock History', 'Stock Opname', 'Suppliers', 'Tables', 'User Access (RBAC)', 'Users', 'Settings'])
+    expect($titles(withRole('Owner')))->toBe(['Dashboard', 'POS Menu', 'Kitchen Display', 'Menu List', 'Order History', 'Order TV Display', 'Shift Logs', 'Attendance', 'Insights & Forecast', 'Sales Report', 'Customers', 'Master Ingredients', 'Operating costs', 'Parameters', 'Goods Receipt', 'Stock History', 'Stock Opname', 'Suppliers', 'Tables', 'User Access (RBAC)', 'Users', 'Settings'])
         ->and($titles(withRole('Kasir')))->toBe(['Dashboard', 'POS Menu', 'Order History', 'Shift Logs', 'Settings'])
         ->and($titles(withRole('Dapur')))->toBe(['Dashboard', 'Kitchen Display', 'Goods Receipt', 'Stock Opname', 'Settings']);
 });
