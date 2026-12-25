@@ -28,6 +28,7 @@ use App\Http\Controllers\OrderHistoryController;
 use App\Http\Controllers\ParameterController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\QzController;
 use App\Http\Controllers\ReceiptController;
@@ -167,6 +168,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     });
 
     Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index'); // items or bundles: the controller checks either permission
+    Route::get('promotions', [PromotionController::class, 'index'])->name('promotions.index'); // discounts or banner: the controller checks either permission
     Route::middleware('can:master.menu')->group(function () {
         Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
         Route::post('menu-discounts', [MenuDiscountController::class, 'store'])->name('menu-discounts.store');

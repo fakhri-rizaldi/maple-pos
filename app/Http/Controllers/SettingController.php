@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Setting;
 use App\Services\Audit;
-use App\Services\Banner;
 use App\Services\Customers;
 use App\Services\Insights\Params;
 use App\Services\ReceiptOptions;
@@ -27,12 +26,14 @@ class SettingController extends Controller
 
     private const PRINTER = ['paper_width', 'receipt_footer', 'receipt_logo', 'receipt_address', 'receipt_contact', 'receipt_cashier', 'receipt_table', 'receipt_tax', 'receipt_wifi', 'receipt_qr'];
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        if ($request->query('section') === 'banner') {
+            return redirect('/promotions?tab=banner'); // old address
+        }
         $outlet = $request->user()->can('settings.outlet');
         $printer = $request->user()->can('settings.printer');
         $notifications = $request->user()->can('settings.notifications');
-        $banner = $request->user()->can('settings.banner');
         $keys = [...($outlet ? self::OUTLET : []), ...($printer ? self::PRINTER : [])];
         $logo = Setting::get('logo_path');
         $mark = Setting::get('mark_path');
@@ -40,8 +41,7 @@ class SettingController extends Controller
         return Inertia::render('settings/index', [
             'settings' => [...collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all(), ...($outlet ? ['outlet_whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '', 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'mark_url' => $mark ? Storage::disk('public')->url($mark) : null, 'qris_url' => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
                 'queue_display_token' => Setting::get('queue_display_token')] : [])],
-            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications, 'banner' => $banner],
-            'banner' => $banner ? Banner::forSettings() : null,
+            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications],
             'insights' => $outlet ? ['values' => Params::current()->all(), 'fields' => Params::fields(), 'gemini_key' => filled(config('services.gemini.key'))] : null, // whether there is a key, never the key
             // For the preview and the test print, only while the check is saved on: the preview shows a sample name until then.
             'wifi' => $printer ? ReceiptOptions::wifi() : null,

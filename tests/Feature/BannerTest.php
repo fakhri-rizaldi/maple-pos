@@ -51,13 +51,13 @@ it('lets only settings.banner holders use the five routes', function () {
         $this->{$method}($uri, $body())->assertForbidden();
     }
     expect(BannerSlide::count())->toBe(1)->and(Setting::get('banner_rotate'))->toBeTrue();
-    $this->get('/settings')->assertInertia(fn ($p) => $p->where('can.banner', false)->where('banner', null));
+    $this->get('/promotions')->assertForbidden();
 
     ($this->as)('Owner');
     foreach ($routes as [$method, $uri, $body]) {
         $this->{$method}($uri, $body())->assertRedirect();
     }
-    $this->get('/settings')->assertInertia(fn ($p) => $p->where('can.banner', true)->has('banner.slides')->where('banner.limit', 6));
+    $this->get('/promotions')->assertInertia(fn ($p) => $p->has('banner.slides')->where('banner.limit', 6));
 });
 
 it('adds, edits and deletes a slide and audits each change', function () {

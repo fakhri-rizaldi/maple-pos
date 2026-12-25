@@ -35,7 +35,7 @@ it('adds, changes and lists a discount', function () {
     $this->put("/menu-discounts/{$d->id}", discountPayload(['type' => 'amount', 'value' => 5000, 'starts_at' => null, 'ends_at' => null]))->assertSessionHasNoErrors();
     expect($d->fresh()->only('type', 'value', 'starts_at'))->toBe(['type' => 'amount', 'value' => 5000, 'starts_at' => null]);
 
-    $this->get('/menu')->assertInertia(fn ($p) => $p->has('discounts', 1)->where('discounts.0.item_names', ['Iced Tea'])->where('discounts.0.value', 5000));
+    $this->get('/promotions')->assertInertia(fn ($p) => $p->has('discounts', 1)->where('discounts.0.item_names', ['Iced Tea'])->where('discounts.0.value', 5000));
 });
 
 it('refuses a percent above 100 and a zero value', function () {

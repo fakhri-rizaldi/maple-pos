@@ -53,7 +53,7 @@ it('keeps the light face in dark mode and reorders slides with the keyboard', fu
     $page->assertScript('(() => { const p = document.createElement("i"); p.style.color = "var(--color-neutral-950)"; document.body.append(p); const same = getComputedStyle(p).color === getComputedStyle(document.querySelector("[data-slot=banner] h2")).color; p.remove(); return same; })()');
 
     actingAsDemo('hendra');
-    $page->navigate('/settings?section=banner')->assertSee('Menu banner');
+    $page->navigate('/promotions?tab=banner')->assertSee('Menu banner');
     $page->script('document.querySelector(\'[data-handle]\').focus()');
     $page->keys('[data-handle]:focus', 'ArrowDown')->wait(0.6);
     expect(BannerSlide::orderBy('sort')->pluck('title')->all())->toBe(['Slide two', 'Slide one', 'Slide three']);

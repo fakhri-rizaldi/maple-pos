@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 const cell = 'px-0! first:pl-4! last:pr-4!';
 const off = (d: MenuDiscount) => (d.type === 'percent' ? `−${d.value}%` : `−${formatRupiah(d.value)}`);
 
-/** Discounts tab of the Menu List. */
+/** Discounts tab of Promotions. */
 export function DiscountList({ now, discounts, catalog, categories, views }: { now: string; discounts: MenuDiscount[]; catalog: CatalogItem[]; categories: { id: number; name: string }[]; views: ReactNode }) {
     const [query, setQuery] = useState('');
     const [editing, setEditing] = useState<MenuDiscount | 'new' | null>(null);
@@ -27,11 +27,11 @@ export function DiscountList({ now, discounts, catalog, categories, views }: { n
 
     return (
         <>
-            <Head title="Menu List" />
+            <Head title="Promotions" />
             <div className="pos-touch flex flex-1 flex-col gap-5 px-4 pb-4 md:px-0 md:pb-px">
                 <div className="flex items-center gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <h1 className="text-h1 text-foreground">Menu List</h1>
+                        <h1 className="text-h1 text-foreground">Promotions</h1>
                         <p className="text-body text-muted-foreground">{discounts.length} {discounts.length === 1 ? 'discount' : 'discounts'} · applied automatically when an item is ordered</p>
                     </div>
                     <Button onClick={() => setEditing('new')}>

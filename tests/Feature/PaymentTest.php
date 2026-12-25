@@ -347,7 +347,7 @@ it('keeps the order-time promo when the line is left out of the payment, even af
         ->and(Payment::sole()->subtotal)->toBe(24000 - 4800);
 });
 
-const PROMO_LOCKED = "Promo discounts can't be changed. Edit the promo in Menu → Discounts.";
+const PROMO_LOCKED = "Promo discounts can't be changed. Edit the promo in Promotions → Discounts.";
 
 it('lets a cashier without pos.discount pay a promo line unchanged or omitted, and forbids any other discount', function () {
     $w = waiter();

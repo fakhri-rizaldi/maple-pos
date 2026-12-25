@@ -16,8 +16,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs } from '@/components/ui/tabs';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
-import { BannerSection } from '@/components/settings/banner-section';
-import type { BannerData } from '@/components/settings/banner-slide-sheet';
 import { InsightsSection, type InsightsSettings } from '@/components/settings/insights-section';
 import { PrinterOptions, testPrint } from '@/components/settings/printer-options';
 import { NotificationsPanel, type NotificationSettings } from '@/components/notifications/settings-panel';
@@ -62,7 +60,6 @@ const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 const SECTIONS = [
     { id: 'general', title: 'General', hint: 'Name, logo, address, hours', sub: 'How the outlet appears in the app, on receipts and on the table QR tents.', outlet: true },
-    { id: 'banner', title: 'Menu banner', hint: 'Carousel slides', sub: '', outlet: 'banner' },
     { id: 'printer', title: 'Printer & receipt', hint: 'Thermal printer, receipt layout', sub: 'Thermal printer at the cashier and what the receipt shows. The preview updates as you change options.', outlet: false },
     { id: 'payment', title: 'Payment', hint: 'QRIS', sub: 'How guests can pay besides cash.', outlet: true },
     { id: 'tax', title: 'Tax & service', hint: 'Tax, service charge, rounding', sub: 'Tax, service charge and how the bill is rounded.', outlet: true },
@@ -169,9 +166,9 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     );
 }
 
-export default function Settings({ settings, can, outlet, wifi, notifications, banner, insights }: { settings: S; wifi: { name: string; password: string } | null; can: { outlet: boolean; printer: boolean; notifications: boolean; banner: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null; insights: InsightsSettings | null; banner: BannerData | null }) {
+export default function Settings({ settings, can, outlet, wifi, notifications, insights }: { settings: S; wifi: { name: string; password: string } | null; can: { outlet: boolean; printer: boolean; notifications: boolean }; outlet: ReceiptOutlet; notifications: NotificationSettings | null; insights: InsightsSettings | null }) {
     const { appearance, updateAppearance } = useAppearance();
-    const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet === 'banner' ? can.banner : s.outlet ? can.outlet : can.printer));
+    const sections = SECTIONS.filter((s) => s.outlet === null || (s.outlet === 'notifications' ? can.notifications : s.outlet ? can.outlet : can.printer));
     // ?section=notifications deep-links a section (the bell's "Notification settings").
     const [active, setActive] = useState(() => sections.find((s) => s.id === new URLSearchParams(window.location.search).get('section'))?.id ?? sections[0].id);
     const { logo_url, mark_url, qris_url, queue_display_token, ...values } = settings;
@@ -245,7 +242,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                             </button>
                         ))}
                     </nav>
-                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : active === 'banner' && banner ? <BannerSection data={banner} /> : active === 'insights' && insights ? <InsightsSection data={insights} /> : <form
+                    {active === 'notifications' && notifications ? <NotificationsPanel data={notifications} /> : active === 'insights' && insights ? <InsightsSection data={insights} /> : <form
                         onSubmit={(e) => {
                             e.preventDefault();
                             if ('tax_rate' in form.data && form.data.tax_rate === '') return form.setError('tax_rate', 'Enter the tax rate, or 0');

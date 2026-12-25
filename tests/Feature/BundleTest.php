@@ -435,9 +435,9 @@ it('opens the Menu List for either permission, each with only its own list', fun
     $with = fn (string ...$p) => tap(User::factory()->create(), fn ($u) => $u->givePermissionTo($p));
 
     $this->actingAs($with('master.bundles'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->component('menu/index')
-        ->where('items', null)->where('discounts', null)->where('ingredients', [])->where('bundles.0.name', 'Combo')
+        ->where('items', null)->where('ingredients', [])->where('bundles.0.name', 'Combo')
         ->where('catalog.0', ['id' => $this->burger->id, 'name' => 'Burger', 'price' => 35000, 'menu_category_id' => $this->burger->menu_category_id, 'archived' => false, 'cost' => 0, 'option_cost' => [0, 0]]));
-    $this->actingAs($with('master.menu'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->where('bundles', null)->has('discounts', 0)->has('catalog', 3)); // the discounts picker needs the items
+    $this->actingAs($with('master.menu'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->where('bundles', null)->where('catalog', []));
     $this->actingAs($this->owner)->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->has('bundles', 1)->has('catalog', 3));
     $this->actingAs($this->kasir)->get('/menu')->assertForbidden();
 

@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Throwable;
 
-/** Slides of the dashboard banner (Settings > Dashboard banner, permission settings.banner). The page itself is SettingController::index. */
+/** Slides of the guest menu banner (Promotions > Banner, permission settings.banner). The page itself is PromotionController::index. */
 class BannerController extends Controller
 {
     public function store(Request $request): RedirectResponse

@@ -49,6 +49,14 @@ class Fidelity
         $page->script("(() => { const m = document.querySelector('[data-slot=sidebar-inset]'); if (!m || innerWidth < 768) return; document.documentElement.style.setProperty('--shell-header', '76px'); m.style.paddingTop = parseFloat(getComputedStyle(m).paddingTop) + 76 + 'px'; document.querySelectorAll('[data-sidebar=footer]').forEach((f) => f.style.visibility = 'hidden'); })()");
         // R11 (25 Dec): Operating costs in the sidebar (Master Data); the design does not draw it.
         $page->script("document.querySelectorAll('[data-sidebar=menu-sub-button] span').forEach((s) => { if (s.textContent === 'Operating costs') s.closest('li').style.display = 'none'; })");
+        // R5 (25 Dec): Promotions in the sidebar (POS); the design does not draw it.
+        $page->script("document.querySelectorAll('[data-sidebar=menu-sub-button] span').forEach((s) => { if (s.textContent === 'Promotions') s.closest('li').style.display = 'none'; })");
+        // R5 (25 Dec): the banner moved to Promotions; the design's Settings navigation still lists it after General.
+        $page->script(<<<'JS'
+            (() => { const nav = document.querySelector('nav[aria-label="Settings sections"]'); if (!nav || nav.textContent.includes('Menu banner')) return;
+                const b = nav.children[0].cloneNode(true); b.removeAttribute('aria-current'); b.className = 'flex flex-col rounded-md px-3 py-2.5 text-left hover:bg-secondary';
+                b.children[0].textContent = 'Menu banner'; b.children[1].textContent = 'Carousel slides'; nav.children[0].after(b); })()
+            JS);
         // User request (25 Dec): sidebar sub-items sorted A–Z; FigCraft keeps the design's order.
         $order = json_encode(self::DESIGN_SUB_ORDER);
         $page->script("document.querySelectorAll('[data-sidebar=menu-sub]').forEach((ul) => { const at = (li) => $order.indexOf(li.querySelector('[data-sidebar=menu-sub-button] span').textContent); ul.append(...[...ul.children].sort((a, b) => at(a) - at(b))); })");

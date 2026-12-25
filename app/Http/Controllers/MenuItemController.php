@@ -29,8 +29,11 @@ use Throwable;
 class MenuItemController extends Controller
 {
     /** Items and Bundles tabs: each is null for a user without its permission, who then never sees that tab. */
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        if ($request->query('view') === 'discounts') {
+            return redirect('/promotions?tab=discounts'); // old address
+        }
         [$canItems, $canBundles] = [$request->user()->can('master.menu'), $request->user()->can('master.bundles')];
         abort_unless($canItems || $canBundles, 403);
         $items = MenuItem::with(['category', 'recipeLines.ingredient', 'sharedIngredients', 'optionGroups.choices.recipeLines.ingredient'])->orderBy('sort')->orderBy('name')->get();
@@ -57,9 +60,8 @@ class MenuItemController extends Controller
             // The server clock decides what "Today" means in the Updated column, not the device's.
             'now' => now()->toIso8601String(),
             'bundles' => $canBundles ? Bundles::listing() : null,
-            'discounts' => $canItems ? MenuDiscountController::listing() : null,
             // What a bundle can be made of, with the figures behind its normal price and margin. Archived items stay so an old bundle still adds up.
-            'catalog' => $canBundles || $canItems ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ($known = $seesCost && $m->recipeLines->isNotEmpty()) ? CostBreakdown::hpp($m, $perShared) : null, 'option_cost' => $known ? self::requiredOptionCost($m) : null]) : [],
+            'catalog' => $canBundles ? $items->map(fn (MenuItem $m) => $m->only('id', 'name', 'price', 'menu_category_id') + ['archived' => $m->archived_at !== null, 'cost' => ($known = $seesCost && $m->recipeLines->isNotEmpty()) ? CostBreakdown::hpp($m, $perShared) : null, 'option_cost' => $known ? self::requiredOptionCost($m) : null]) : [],
             'overhead_per_portion' => $canOverhead && $sold > 0 ? intdiv($monthly, $sold) : null,
             'items' => ! $canItems ? null : $items->map(function (MenuItem $m) use ($baseUnit, $referenced, $ratings, $comments) {
                 $cost = $m->portionCost();

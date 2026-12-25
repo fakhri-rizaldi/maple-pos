@@ -9,7 +9,6 @@ import { ImageUpload } from '@/components/maple/image-upload';
 import { SearchBar } from '@/components/maple/search-bar';
 import { BundleList } from '@/components/menu/bundle-list';
 import type { CatalogItem } from '@/components/menu/bundle-list';
-import { DiscountList } from '@/components/menu/discount-list';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,7 +22,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import type { Bundle } from '@/lib/bundles';
-import type { MenuDiscount } from '@/lib/menu-discounts';
 import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { blankZero, orDefault } from '@/lib/numeric';
@@ -85,16 +83,14 @@ const cell = 'px-0! first:pl-4! last:pr-4!';
 
 type Props = { now: string; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[]; catalog: CatalogItem[]; breakdowns: Record<number, Breakdown> | null; overhead_per_portion: number | null };
 
-/** Items, Bundles and Discounts; a user with only one of them gets that list and no switch. */
-export default function MenuPage({ items, bundles, discounts, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null; discounts: MenuDiscount[] | null }) {
+/** Items and Bundles; a user with only one of them gets that list and no switch. */
+export default function MenuPage({ items, bundles, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null }) {
     const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('view') ?? 'items'); // ?view=bundles: the link of an Insights card
     const tabs = [
         items && { value: 'items', label: `Items ${items.filter((i) => !i.archived).length}` },
         bundles && { value: 'bundles', label: `Bundles ${bundles.length}` },
-        discounts && { value: 'discounts', label: `Discounts ${discounts.length}` },
     ].filter((t) => !!t);
     const views = tabs.length > 1 && <Tabs label="Menu List" value={view} onValueChange={setView} items={tabs} />;
-    if (discounts && (view === 'discounts' || (!items && !bundles))) return <DiscountList now={props.now} discounts={discounts} catalog={catalog} categories={props.categories} views={views} />;
     if (bundles && (view === 'bundles' || !items)) return <BundleList now={props.now} bundles={bundles} catalog={catalog} categories={props.categories} views={views} overhead={props.overhead_per_portion} />;
 
     return items && <Items {...props} items={items} views={views} />;
