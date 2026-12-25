@@ -23,7 +23,7 @@ import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/b
 import { printKitchenTickets } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import { formatRupiah, quote } from '@/lib/money';
-import { timeOf } from '@/types/pos';
+import { isPaid, timeOf } from '@/types/pos';
 import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
@@ -53,7 +53,6 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const seated = table?.guest ?? null;
     const knownPhone = table?.phone ?? null; // already on the bill: shown, not sent again
     const guest = bill?.guest_name ?? seated ?? name.trim();
-    const isPaid = (l: { paid?: boolean; payment_id: number | null }) => l.paid || l.payment_id !== null;
     // Only unpaid lines still count: the same set the Payment dialog pays (the bill's orders are all payable ones).
     const ordered = bill?.orders.flatMap((o) => o.lines).filter((l) => !isPaid(l)) ?? [];
     const q = quote([...ordered.map((l) => ({ amount: l.qty * l.unit_price, discount: l.discount_amount, takeaway: l.takeaway ?? false })), ...cart.map((l) => ({ amount: unit(l) * l.qty, discount: promoOff(l), takeaway: type === 'dine_in' && (l.takeaway ?? false) }))], null, type === 'takeaway' && !rates.service_takeaway_orders ? { ...rates, service: 0 } : rates);

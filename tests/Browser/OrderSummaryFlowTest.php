@@ -59,3 +59,34 @@ it('wastes a mistake from one button beside Takeaway all', function () {
     expect($cooking->lines()->value('void_reason'))->toBe('Restaurant mistake · Wrong item cooked')
         ->and($pending->lines()->whereNull('voided_at')->count())->toBe(1);
 });
+
+it('lists every variant in a pick dialog that scrolls and keeps Cancel reachable', function () {
+    $fries = MenuItem::firstWhere('name', 'French Fries');
+    $burger = MenuItem::firstWhere('name', 'Cheese Burger');
+    $cheese = $burger->optionGroups()->first()->choices()->first()->id;
+    $place = function (array $lines) {
+        $order = OrderService::place(['lines' => $lines] + liaAtT2('French Fries'), $this->tazrin, (string) Str::uuid());
+        OrderService::advance($order, 'cooking', $this->tazrin);
+
+        return $order;
+    };
+    $first = $place(array_map(fn (int $i) => ['menu_item_id' => $fries->id, 'qty' => 1, 'choice_ids' => [], 'note' => "Plate $i"], range(1, 10)));
+    $second = $place([['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => []], ['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => [$cheese], 'note' => 'No pickles']]);
+    $dialog = "[...document.querySelectorAll('[role=dialog]')].at(-1)"; // on a phone the summary sheet is a dialog too
+    $pick = '[role=dialog]:has-text("Pick the item made by mistake.")';
+    $cancel = "[...$dialog.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')";
+
+    $page = visit('/pos')->resize(375, 812)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T2 Lia, Open bill, Rp "i]')
+        ->click('button:has-text("Waste: restaurant mistake"):visible')
+        ->assertSeeIn($pick, 'Extra cheese')->assertSeeIn($pick, 'Note: No pickles')->assertSeeIn($pick, 'Note: Plate 10')
+        ->assertScript("(() => { const d = $dialog, r = d.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && d.scrollHeight > d.clientHeight && getComputedStyle(d).overflowY === 'auto' })()", true);
+    $page->script("$dialog.scrollTop = 9999");
+    $page->assertScript("$cancel.getBoundingClientRect().bottom <= innerHeight", true)
+        ->resize(800, 1100)->assertScript("$cancel.getBoundingClientRect().height >= 40", true)
+        ->click('[role=dialog] button:has-text("Extra cheese")')
+        ->click('#mistake-reason')->click('internal:role=option[name="Wrong item cooked"s]')->click('button[form="void-form"]')
+        ->assertSee('Logged as waste: restaurant mistake')->assertNoJavaScriptErrors();
+
+    expect($second->lines()->whereNotNull('voided_at')->pluck('note')->all())->toBe(['No pickles'])
+        ->and($first->lines()->whereNotNull('voided_at')->count())->toBe(0);
+});
