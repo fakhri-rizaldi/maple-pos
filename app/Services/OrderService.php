@@ -600,10 +600,10 @@ class OrderService
     /** The open, unpaid takeaway a cashier adds to; locked like openBillFor so a payment closing it cannot interleave. */
     private static function heldTakeaway(int $id, ?User $by): Bill
     {
-        $by || throw ValidationException::withMessages(['bill_id' => 'Only the cashier can add to a held takeaway']);
+        $by || throw ValidationException::withMessages(['bill_id' => 'Only the cashier can add to an unpaid takeaway']);
         $bill = Bill::whereKey($id)->lockForUpdate()->first();
         if (! $bill || $bill->type !== 'takeaway') {
-            throw ValidationException::withMessages(['bill_id' => 'This is not a held takeaway']);
+            throw ValidationException::withMessages(['bill_id' => 'This is not an unpaid takeaway']);
         }
         if ($bill->status !== 'open' || $bill->payments()->exists()) {
             throw ValidationException::withMessages(['bill_id' => 'This takeaway is already paid. Start a new takeaway.']);
