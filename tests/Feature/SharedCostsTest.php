@@ -186,4 +186,3 @@ it('lets a shared ingredient be used per portion and deducts both ways', functio
     $this->oil->forceFill(['stock_qty' => 10])->save();
     expect(Availability::soldOutItemIds())->toContain($nasi->id)->not->toContain($this->fries->id);
 });
-

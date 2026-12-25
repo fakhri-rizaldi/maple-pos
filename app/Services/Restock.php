@@ -23,8 +23,8 @@ class Restock
         [$h, $m] = array_map('intval', explode(':', Setting::get('business_day_start')));
         $from = $today->subDays(self::DAYS - 1)->setTime($h, $m); // the window includes the running business day
 
-        // One grouped query for all usage. Sales are negative and return_void (a voided sale) positive, so they net out; a negative total counts as no usage.
-        $usage = DB::table('stock_movements')->whereIn('type', ['sale', 'return_void', 'waste_void', 'waste_spoiled'])->where('created_at', '>=', $from)
+        // One grouped query for all usage. Sales are negative and return_void (a voided sale) positive, so they net out, as does an undone shared_replace (positive, same type); a negative total counts as no usage.
+        $usage = DB::table('stock_movements')->whereIn('type', ['sale', 'return_void', 'waste_void', 'waste_spoiled', 'shared_replace'])->where('created_at', '>=', $from)
             ->groupBy('ingredient_id')->selectRaw('ingredient_id, -sum(qty_change) as used')->havingRaw('-sum(qty_change) > 0')->pluck('used', 'ingredient_id');
         if ($usage->isEmpty()) {
             return [];

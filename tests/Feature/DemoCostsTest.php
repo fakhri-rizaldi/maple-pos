@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Ingredient;
+use App\Models\MenuItem;
 use App\Models\OperatingCost;
 use App\Models\SharedReplacement;
 use App\Services\SharedCosts;
@@ -15,6 +16,8 @@ it('makes frying oil shared for the fried menus with past changes, adds monthly 
     $oil = Ingredient::firstWhere('name', 'Minyak goreng');
     $stock = $oil->stock_qty;
 
+    // Oil already used per portion in a recipe does not stop it.
+    MenuItem::firstWhere('name', 'French Fries')->recipeLines()->create(['ingredient_id' => $oil->id, 'qty' => 15, 'unit_id' => $oil->base_unit_id, 'base_qty' => 15]);
     $this->artisan('maple:demo-costs')->expectsQuestion("Type {$host} to add them", 'no')->assertFailed();
     expect(OperatingCost::count())->toBe(0);
 
