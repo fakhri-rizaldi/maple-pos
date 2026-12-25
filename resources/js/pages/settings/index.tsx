@@ -422,7 +422,7 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
                                     />
                                 </Field>
                                 <Input label="TV display link" readOnly value={queueUrl} helper="Open on the TV. Anyone with the link can see pickup numbers and, in All orders mode, table names." />
-                                <p className="text-body text-muted-foreground">The TV shows orders during opening hours only (Settings → Opening hours). Outside them it shows that you're closed and when you open. The link stays the same; Regenerate it if it was shared by mistake.</p>
+                                <p className="text-body text-muted-foreground">The TV shows new orders during opening hours only (Settings → Opening hours); orders still Ready stay up until collected. Outside opening hours it shows that you're closed and when you open. The link stays the same; Regenerate it if it was shared by mistake.</p>
                                 <Button
                                     type="button"
                                     variant="secondary"
