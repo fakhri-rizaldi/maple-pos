@@ -68,13 +68,16 @@ class PosController extends Controller
             'disabled_choice_ids' => fn () => Availability::disabledChoiceIds(),
             'incoming' => fn () => Order::where('status', 'waiting')->where('source', 'qr')->oldest()
                 ->with(['bill' => fn ($q) => $q->withCount(['orders as orders_on_bill' => fn ($o) => $o->whereIn('status', self::ON_BILL)])], 'bill.diningTable', 'lines.menuDiscount')
-                ->get()->map(fn (Order $o) => $this->card($o) + [
-                    'new_table' => $o->bill->orders_on_bill === 0,
-                    'bill_orders' => $o->bill->orders_on_bill,
-                    // The bill has accepted orders and none came from this phone; a waiting order is not on the bill yet.
-                    'new_phone' => $o->bill->orders_on_bill > 0 && $o->device_id !== null && ! Order::where('bill_id', $o->bill_id)
-                        ->whereIn('status', self::ON_BILL)->where('device_id', $o->device_id)->exists(),
-                ]),
+                ->get()->map(function (Order $o) {
+                    // Phones with an accepted order on the bill; cashier orders have no phone, a waiting order is not on the bill yet.
+                    $phones = Order::where('bill_id', $o->bill_id)->whereIn('status', self::ON_BILL)->whereNotNull('device_id')->pluck('device_id');
+
+                    return $this->card($o) + [
+                        'new_table' => $o->bill->orders_on_bill === 0,
+                        'bill_orders' => $o->bill->orders_on_bill,
+                        'new_phone' => $o->device_id !== null && $phones->isNotEmpty() && ! $phones->contains($o->device_id),
+                    ];
+                }),
             // Dine-in bills with accepted orders, and cashier takeaways waiting for payment.
             'open_bills' => fn () => Bill::where('status', 'open')->oldest('id')
                 ->whereHas('orders', $payable = fn ($q) => $q->where(fn ($q) => $q->whereIn('status', self::ON_BILL)->orWhere(fn ($q) => $q->where('status', 'waiting')->where('source', 'cashier'))))

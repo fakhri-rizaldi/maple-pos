@@ -315,3 +315,28 @@ it('flags a QR order from a phone new to the bill', function () {
     $order('rina-phone', 'Rina');
     $incoming([false, false, false]);
 });
+
+it('only counts another phone\'s accepted orders when flagging a new phone', function () {
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    $order = function (string $phone) {
+        $this->travel(1)->seconds();
+        $this->withCredentials()->withCookie('maple_guest_device', $phone);
+        guestPost($this->table)->assertRedirect();
+
+        return Order::where('device_id', $phone)->latest('id')->first();
+    };
+    $incoming = fn (array $flags) => $this->actingAs($kasir)->get('/pos')->assertInertia(fn ($p) => expect(array_column($p->toArray()['props']['incoming'], 'new_phone'))->toBe($flags));
+    OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], $kasir, (string) Str::uuid());
+
+    $first = $order('budi-phone');
+    $incoming([false]); // the cashier opened the bill: no other phone on it
+    OrderService::accept($first, $kasir);
+
+    // A rejected or voided order never makes a phone known on the bill.
+    $order('rina-phone')->forceFill(['status' => 'rejected'])->save();
+    $voided = $order('rina-phone');
+    $incoming([true]);
+    $voided->forceFill(['status' => 'voided'])->save();
+    $order('rina-phone');
+    $incoming([true]);
+});
