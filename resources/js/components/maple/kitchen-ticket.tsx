@@ -27,7 +27,7 @@ export const ticketWhere = (t: Ticket) => (t.type === 'takeaway' ? `Takeaway · 
 
 const TakeawayBadge = () => <span className="ml-2 rounded-md bg-warning-soft px-1.5 py-0.5 align-middle text-caption font-semibold text-warning">TAKEAWAY</span>;
 
-/** One kitchen ticket: status bar, order and destination, minutes:seconds waiting (red when late), lines with options, notes, and one action (or the ready note). */
+/** One kitchen ticket: status bar, order and destination, minutes:seconds waiting (red when late), lines with options and their notes, and one action (or the ready note). */
 export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdvance }: {
     ticket: Ticket;
     now: number;
@@ -39,7 +39,6 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
     const seconds = Math.max(0, Math.floor((now - new Date(ticket.since).getTime()) / 1000));
     const late = ticket.status !== 'ready' && seconds >= lateMinutes * 60;
     const action = ticket.status === 'ready' ? null : ACTION[ticket.status];
-    const notes = ticket.lines.filter((l) => l.note);
 
     return (
         <article className={cn('flex shrink-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-e1', late && 'border-2 border-destructive', highlight && 'border-0 ring-3 ring-primary')}
@@ -63,14 +62,12 @@ export function KitchenTicket({ ticket, now, lateMinutes, highlight, busy, onAdv
                             <span className="whitespace-pre">{r.qty}x  {r.name}</span>
                             {l.takeaway && !r.child && <TakeawayBadge />}
                             {l.options.length > 0 && <p className="text-body-sm leading-5 text-muted-foreground">{l.options.join(' · ')}</p>}
+                            {l.note && <p className="mt-1 mb-1.5 ml-5.5 flex items-start gap-2 rounded-lg bg-warning-soft px-2.5 py-2 text-body-strong text-warning"><EditIcon size={14} className="mt-[3px] shrink-0" /> {l.note}</p>}
                         </li>
                     ) : (
                         <li key={r.key} className="mt-1 text-caption text-muted-foreground">{r.name}{r.lines.some((x) => x.takeaway) && <TakeawayBadge />}</li>
                     ))}
                 </ul>
-                {notes.map((l) => (
-                    <p key={l.id} className="flex items-start gap-2 rounded-lg bg-warning-soft px-2.5 py-2 text-body-strong text-warning"><EditIcon size={14} className="mt-[3px] shrink-0" /> {l.note}</p>
-                ))}
                 {action && <Button size="lg" disabled={busy} onClick={() => onAdvance(action.to)}><action.icon /> {action.label}</Button>}
                 {ticket.status === 'ready' && (
                     <p className="flex items-center justify-center gap-2 rounded-xl bg-success-soft p-3 text-body-strong text-success">
