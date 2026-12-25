@@ -35,7 +35,7 @@ export default function Review({ opname, lines, stats, reasons }: { opname: Opna
                 <SelectValue placeholder="Pick a reason" />
             </SelectTrigger>
             <SelectContent>
-                {reasons.map((r) => (
+                {(l.reason && !reasons.includes(l.reason) ? [...reasons, l.reason] : reasons).map((r) => (
                     <SelectItem key={r} value={r}>
                         {r}
                     </SelectItem>

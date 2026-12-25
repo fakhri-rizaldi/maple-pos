@@ -52,7 +52,7 @@ it('sends each line\'s system quantity to the counter', function () {
     DB::transaction(fn () => StockLedger::move($this->beef, -5, 'sale')); // moves after the snapshot: System is live
 
     $this->get("/stock-opname/{$o->id}")->assertOk()->assertInertia(fn (Assert $p) => $p->component('stock-opname/count')->where('editable', true)
-        ->has('lines', 2, fn (Assert $l) => $l->hasAll('id', 'ingredient', 'unit', 'hint', 'system', 'counted', 'note'))
+        ->has('lines', 2, fn (Assert $l) => $l->hasAll('id', 'ingredient', 'unit', 'hint', 'system', 'counted', 'note', 'reason'))
         ->where('lines.0.system', 235)->where('lines.1.system', 3200));
 
     fillCount($o, ['Beef patty' => 238, 'Lettuce' => 2900]);
@@ -352,4 +352,29 @@ it('does not let a counter cancel a submitted count', function () {
     fillCount($o, ['Beef patty' => 236]);
     $this->actingAs($this->dapur)->post("/stock-opname/{$o->id}/cancel")->assertForbidden();
     expect($o->fresh()->status)->not->toBe('cancelled');
+});
+
+it('saves a reason with the count and carries it to approval', function () {
+    $beans = stocked('Beans', 5);
+    $o = startCount(['scope' => 'items', 'ingredient_ids' => [$beans->id]]);
+    $line = $o->lines()->first();
+    $body = fn (float $qty, ?string $reason) => ['lines' => [['id' => $line->id, 'counted_qty' => $qty, 'note' => null]], 'reasons' => [$line->id => $reason]];
+    ParameterValue::ensure('opname_reason', 'Spilled');
+
+    $this->putJson("/stock-opname/{$o->id}", $body(4, 'Made up'))->assertStatus(422)->assertJsonValidationErrors("reasons.{$line->id}");
+    expect($line->fresh()->counted_qty)->toBeNull();
+
+    $this->put("/stock-opname/{$o->id}", $body(5, 'Spilled'))->assertSessionHasNoErrors(); // equal to system: no reason
+    expect($line->fresh()->reason)->toBeNull();
+
+    $this->put("/stock-opname/{$o->id}", $body(4, 'Spilled'))->assertSessionHasNoErrors();
+    expect($line->fresh()->reason)->toBe('Spilled');
+    $this->get("/stock-opname/{$o->id}")->assertInertia(fn (Assert $p) => $p->where('lines.0.reason', 'Spilled')->where('reasons', ParameterValue::options('opname_reason')));
+
+    // A reason switched off after it was picked stays valid for the line that has it.
+    ParameterValue::where(['group' => 'opname_reason', 'name' => 'Spilled'])->update(['is_active' => false]);
+    $this->post("/stock-opname/{$o->id}/submit", $body(4, 'Spilled'))->assertSessionHasNoErrors();
+
+    $this->actingAs($this->owner)->post("/stock-opname/{$o->id}/approve", ['reasons' => []])->assertSessionHasNoErrors();
+    expect(StockMovement::where('type', 'adjustment')->sole()->note)->toBe("{$o->number} · Spilled")->and($line->fresh()->reason)->toBe('Spilled');
 });
