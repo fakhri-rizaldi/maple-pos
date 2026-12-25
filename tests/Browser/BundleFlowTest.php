@@ -132,7 +132,7 @@ it('tells the cashier to remove a bundle that changed while it sat in the cart',
         ->click('internal:role=radio[name="Takeaway"s]')->fill('internal:label="Name for pickup"i', 'Dimas');
     $b->groups()->delete(); // saved in the Menu List meanwhile
 
-    $page->click('button:has-text("Hold")')->assertSee('Game Night has changed. Remove Game Night from the order')->screenshot(false, 'bundle-stale-1440');
+    $page->click('button:has-text("Pay now")')->assertSee('Game Night has changed. Remove Game Night from the order')->screenshot(false, 'bundle-stale-1440');
     $page->click('[aria-label="Remove one Game Night"]')->assertSee('Add menu items to start an order.')->assertNoJavaScriptErrors();
     expect(Order::count())->toBe(0);
 });
@@ -147,8 +147,8 @@ it('names the bundle to remove when an item inside sold out before sending', fun
         ->click('[aria-label="Add Garden Salad"]')->click('internal:role=radio[name="Takeaway"s]')->fill('internal:label="Name for pickup"i', 'Dimas');
     MenuItem::firstWhere('name', 'Margherita Pizza')->update(['is_available' => false]);
 
-    $page->click('button:has-text("Hold")')->assertSee('Pizza Set: Margherita Pizza is sold out. Remove Pizza Set from the order')->screenshot(false, 'bundle-soldout-1440');
-    $page->click('[aria-label="Remove one Pizza Set"]')->click('button:has-text("Hold")')->assertSee('Add menu items to start an order.')->assertNoJavaScriptErrors();
+    $page->click('button:has-text("Pay now")')->assertSee('Pizza Set: Margherita Pizza is sold out. Remove Pizza Set from the order')->screenshot(false, 'bundle-soldout-1440');
+    $page->click('[aria-label="Remove one Pizza Set"]')->click('button:has-text("Pay now")')->assertSee('Add menu items to start an order.')->assertNoJavaScriptErrors();
     expect(Order::sole()->lines()->pluck('name')->all())->toBe(['Garden Salad']);
 });
 

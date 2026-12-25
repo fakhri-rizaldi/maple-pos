@@ -26,7 +26,7 @@ const show = (f: Field, mode: Mode, base: number, rupiah: number | null) =>
 const HINT = 'Pick Rp or % in the Discount header. Max 100% or the price; nothing goes below Rp 0 (checked on screen and on the server).';
 
 /** Payment of an open bill. Cashiers who can give discounts get the item-by-item table; the others get the recap. Cash is the only method switched on; QRIS and Debit show as coming soon. */
-export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void; onSplit: () => void }) {
+export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit, onPayLater }: { bill: OpenBill; rates: Rates; onClose: () => void; onPaidTakeaway: (p: PaidTakeaway) => void; onSplit: () => void; onPayLater?: () => void }) {
     const qrisUrl = usePage<{ qris_url?: string | null }>().props.qris_url;
     const canDiscount = usePage().props.auth.user.permissions.includes('pos.discount');
     const lines = bill.orders.flatMap((o) => o.lines).filter((l) => !l.paid);
@@ -213,6 +213,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit }:
                     <CheckIcon /> {qris ? 'Payment received' : canDiscount ? `Pay ${formatRupiah(q.total)}` : 'Confirm cash payment'}
                 </Button>
             </div>
+            {onPayLater && <Button variant="link" className="justify-self-start max-xl:min-h-10 sm:justify-self-end" disabled={paying} onClick={onPayLater}>Customer pays later · save to Open bills</Button>}
         </PosDialog>
     );
 }

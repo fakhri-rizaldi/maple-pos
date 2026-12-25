@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { ArrowRightIcon, EditIcon, MinusIcon, PauseIcon, TrashIcon, XIcon } from '@/components/icons';
+import { ArrowRightIcon, EditIcon, MinusIcon, TrashIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { flipUnits, promoOff, unit } from '@/components/item-sheet';
@@ -82,7 +82,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 bill_id: bill && type === 'takeaway' ? bill.id : null, // more items for a held takeaway
                 guest_name: guest,
                 guest_phone: seated === null && phone ? phone : null,
-                hold: !thenPay && type === 'takeaway', // a held takeaway is an open bill; Pay now closes it at once
+                hold: false, // a takeaway always goes to payment; "Customer pays later" there leaves it in Open bills
                 ...orderPayload(cart),
             },
             { preserveScroll: true, onSuccess: (page) => { clear(); onSent?.(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
@@ -292,11 +292,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                         {ordered.length === 0 && <p role="status" className="text-center text-caption text-muted-foreground">Nothing to pay yet{bill.waiting_qr > 0 && ' · Accept the new QR order first (Incoming)'}</p>}
                     </div>
                 ) : takeaway ? (
-                    <>
-                        {/* Icon only beside the narrow tablet summary, so Pay now and its total fit. */}
-                        <Button variant="secondary" size="lg" className="max-lg:px-3" disabled={!canSend} onClick={() => send()}><PauseIcon /> <span className="max-lg:sr-only">Hold</span></Button>
-                        <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send(true)}>Pay now · {formatRupiah(q.total)} <ArrowRightIcon /></Button>
-                    </>
+                    <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send(true)}>Pay now · {formatRupiah(q.total)} <ArrowRightIcon /></Button>
                 ) : (
                     <Button size="lg" className="flex-1" disabled={!canSend} loading={sending} onClick={() => send()}>Send to kitchen</Button>
                 )}

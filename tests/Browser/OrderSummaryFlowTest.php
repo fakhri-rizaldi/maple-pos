@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Bill;
 use App\Models\MenuItem;
+use App\Models\Order;
 use App\Models\Table;
 use App\Services\OrderService;
 use App\Services\ShiftService;
@@ -31,6 +33,8 @@ it('switches order type with a Dine in | Takeaway pill', function (int $width, i
         ->assertDontSeeIn($summary, 'Dine in · at the cashier')->assertDontSeeIn($summary, 'Takeaway guests pay up front')
         ->click('internal:role=radio[name="Takeaway"s]')
         ->assertSeeIn($summary, 'Pay now · Rp')->assertDontSeeIn($summary, 'Send to kitchen')->assertDontSeeIn($summary, 'Dine-in guests order from the table QR')
+        // The action row is the summary's last block: a takeaway has one button there, Pay now.
+        ->assertScript("[...document.querySelectorAll('aside[aria-label=\"Order summary\"]')].find((a) => a.offsetParent).lastElementChild.querySelectorAll('button').length", 1)
         ->assertNoJavaScriptErrors();
     if ($width < 1280) {
         $page->assertScript("[...document.querySelectorAll('[aria-label=\"Order type\"] [role=radio]')].filter((b) => b.offsetParent).every((b) => b.getBoundingClientRect().height >= 40)", true);
@@ -89,4 +93,32 @@ it('lists every variant in a pick dialog that scrolls and keeps Cancel reachable
 
     expect($second->lines()->whereNotNull('voided_at')->pluck('note')->all())->toBe(['No pickles'])
         ->and($first->lines()->whereNotNull('voided_at')->count())->toBe(0);
+});
+
+it('saves an unpaid takeaway to Open bills without cooking it', function () {
+    $link = 'Customer pays later · save to Open bills';
+    $page = visit('/pos')->resize(1440, 960)->click('internal:role=radio[name="Takeaway"s]')->click('[aria-label="Add Garden Salad"]')
+        ->fill('internal:label="Name for pickup"i', 'Budi')->click('button:has-text("Pay now")')
+        ->click("button:has-text(\"$link\")")
+        ->assertSee('Saved in Open bills under Budi')->assertMissing('[role=dialog]')
+        ->click('button:has-text("Open bills")')->assertVisible('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]');
+    expect(Order::sole()->status)->toBe('waiting'); // not paid, not cooked
+
+    actingAsDemo('budi');
+    $kitchen = visit('/kitchen')->resize(1440, 960)->assertSee('Nothing here')->assertCount('article[aria-label]', 0);
+
+    actingAsDemo('tazrin');
+    $page->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
+        ->click('[aria-label="Add French Fries"]')->click('button:has-text("Pay now")')
+        ->assertSeeIn('[role=dialog]', 'French Fries')->assertSeeIn('[role=dialog]', $link) // still unpaid: it can be saved again
+        ->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
+    $pickup = Bill::sole()->pickup_number;
+    expect(Order::pluck('status')->all())->toBe(['pending', 'pending']);
+    $page->click('Print receipt')->assertSee($pickup)->assertSee('Garden Salad')->assertSee('French Fries')
+        ->assertScript("document.body.innerText.split('$pickup').length - 1", 1)->assertNoJavaScriptErrors();
+
+    // One ticket per order (the kitchen never merges them): each item reaches it once, both under the one pickup number.
+    actingAsDemo('budi');
+    $kitchen->navigate('/kitchen')->assertSee($pickup)->assertCount('article[aria-label]', 2)->assertCount("article[aria-label]:has-text(\"$pickup\")", 2)
+        ->assertCount('article[aria-label]:has-text("Garden Salad")', 1)->assertCount('article[aria-label]:has-text("French Fries")', 1)->assertNoJavaScriptErrors();
 });

@@ -22,6 +22,9 @@ class Fidelity
         '<div class="flex items-center gap-3 rounded-md bg-primary-soft px-3 py-2.5"><span class="grid size-9 shrink-0 place-items-center rounded-full bg-card text-primary"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 L3 6 L3 20 C3 21.1 3.9 22 5 22 L19 22 C20.1 22 21 21.1 21 20 L21 6 L18 2 Z M3 6 L21 6 M16 10 A4 4 0 0 1 8 10"></path></svg></span><div class="min-w-0 flex-1"><p class="text-body-strong">Takeaway · at the cashier</p><p class="text-caption text-subtle-foreground">Dine-in guests order from the table QR</p></div><button data-slot="button" class="inline-flex shrink-0 items-center justify-center rounded-full font-sans whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-100! aria-busy:shadow-none [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 px-0! text-link hover:underline h-[26px] max-md:min-h-10 gap-1.5 px-3 text-body-sm font-semibold [&amp;_svg]:size-3">Dine in</button></div>',
     ];
 
+    /** Hold as the design draws it beside Pay now (copied from the app before R3). */
+    private const DESIGN_HOLD = '<button data-slot="button" class="inline-flex shrink-0 items-center justify-center rounded-full font-sans text-button whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-100! aria-busy:shadow-none [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900 h-11 gap-2 px-6 [&amp;_svg]:size-4 max-lg:px-3"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4 L10 4 L10 20 L6 20 Z M14 4 L18 4 L18 20 L14 20 Z"></path></svg> <span class="max-lg:sr-only">Hold</span></button>';
+
     /** component-<name> keys resolve to components/<name>.png; a manifest entry may point at another key's PNG with "reference". */
     private static function reference(string $root, string $key, ?string $alias = null): string
     {
@@ -50,13 +53,19 @@ class Fidelity
                 live.forEach(([k, n]) => { chip(k).textContent = n; chip(k).setAttribute('aria-label', n + ' ' + k); }); })()
             JS);
         // R3 (25 Dec): pill replaces the type card; FigCraft keeps the card.
+        // R3 (25 Dec): Hold removed; FigCraft keeps it.
         $cards = json_encode(self::DESIGN_TYPE_CARDS);
+        $hold = json_encode(self::DESIGN_HOLD);
         $page->script(<<<JS
             document.querySelectorAll('[aria-label="Order type"][data-slot=segmented-toggle]').forEach((pill) => {
-                pill.insertAdjacentHTML('afterend', {$cards}[pill.querySelector('[role=radio]').ariaChecked === 'true' ? 0 : 1]);
+                const dineIn = pill.querySelector('[role=radio]').ariaChecked === 'true';
+                pill.insertAdjacentHTML('afterend', {$cards}[dineIn ? 0 : 1]);
+                if (!dineIn) pill.closest('aside').lastElementChild.insertAdjacentHTML('afterbegin', $hold);
                 pill.style.display = 'none';
             })
             JS);
+        // R3 (25 Dec): Hold removed; the payment dialog's pays-later link replaces it and FigCraft does not draw it.
+        $page->script("[...document.querySelectorAll('[role=dialog] button')].filter((b) => b.textContent.startsWith('Customer pays later')).forEach((b) => b.style.display = 'none')");
         // Generic hook for decorative chrome the references never had (reasons: Sidebar toggle tab; POS drawer: quantity badge); not a mask, the rest of the page still compares.
         $page->script("document.querySelectorAll('[data-fidelity-hide]').forEach((e) => e.style.visibility = 'hidden')");
         $page->screenshot(false, "fidelity-$key");

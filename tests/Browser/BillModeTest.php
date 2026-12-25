@@ -33,9 +33,9 @@ it('loads an open bill into the Order Summary, sends new items to it, then pays 
     $summary = 'aside[aria-label="Order summary"]:visible';
 
     $page = visit('/pos')->resize(1440, 960)
-        // A new dine-in order only goes to the kitchen; takeaway keeps Hold and Pay now.
+        // A new dine-in order only goes to the kitchen; takeaway has Pay now only.
         ->assertScript(hasButton('aside', 'Pay'), false)->assertSee('Send to kitchen')
-        ->click('internal:role=radio[name="Takeaway"s]')->assertSee('Hold')->assertSee('Pay now')
+        ->click('internal:role=radio[name="Takeaway"s]')->assertDontSee('Hold')->assertSee('Pay now')
         ->click('button:has-text("Open bills")')->assertScript(hasButton('[role=dialog]', 'Pay'), false)
         ->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
         ->assertSee('T3 · Joko · Open bill')->assertSee('Already ordered')->assertSee('2 × French Fries')->assertSeeIn($summary, 'Cooking')
@@ -62,18 +62,18 @@ it('sets the unsent cart aside while a bill is loaded and brings it back on clos
         ->click('internal:role=button[name="Close bill"s]')
         ->assertSeeIn('aside[aria-label="Order summary"]:visible', 'French Fries')->assertSeeIn('[aria-label="Quantity of French Fries"]:visible', '2')
         ->assertDontSeeIn('aside[aria-label="Order summary"]:visible', 'Garden Salad')
-        ->assertValue('internal:label="Name for pickup"i', 'Dimas')->assertSee('Hold')
+        ->assertValue('internal:label="Name for pickup"i', 'Dimas')->assertSee('Pay now')
         ->assertNoJavaScriptErrors();
 });
 
-it('adds an item to a held takeaway, then one payment pays both orders', function () {
+it('adds an item to an unpaid takeaway, then one payment pays both orders', function () {
     OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]]], $this->tazrin, (string) Str::uuid());
     $summary = 'aside[aria-label="Order summary"]:visible';
 
     $page = visit('/pos')->resize(1440, 960)->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
         ->assertSee('Takeaway · Budi · Open bill')->assertSee('Waiting')->assertDontSee('paid as it is')
         ->click('[aria-label="Add Garden Salad"]')->assertSeeIn($summary, 'Garden Salad')
-        ->click('button:has-text("Hold")')->assertSee('saved, waiting for payment');
+        ->click('button:has-text("Pay now")')->click('button:has-text("Customer pays later")')->assertSee('Saved in Open bills under Budi');
     expect(Bill::firstWhere('guest_name', 'Budi')->orders()->count())->toBe(2);
 
     $page->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')

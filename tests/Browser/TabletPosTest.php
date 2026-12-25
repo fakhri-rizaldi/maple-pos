@@ -56,7 +56,7 @@ it('shows menu and Order Summary side by side on a tablet', function (int $width
         ->assertScript(buttonsInView('Send to kitchen'))
         ->screenshot(false, "tablet-pos-$size")
         ->click('internal:role=radio[name="Takeaway"s]')->assertSee('Pay now')
-        ->assertScript(buttonsInView('Hold|Pay now'))
+        ->assertScript(buttonsInView('Pay now'))
         ->assertNoJavaScriptErrors();
 })->with([[1024, 768]]);
 
@@ -283,7 +283,7 @@ it('starts the order bar at the sidebar card, expanded or collapsed', function (
         ->click('[aria-label="Collapse sidebar"]')->assertScript(SETTLED)->assertScript(BAR_AT_SIDEBAR)->assertNoJavaScriptErrors();
 });
 
-it('adds to a held takeaway from the drawer', function () {
+it('adds to an unpaid takeaway from the drawer', function () {
     ($this->shift)();
     OrderService::place(['type' => 'takeaway', 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 2]]], $this->tazrin, (string) Str::uuid());
 
@@ -291,7 +291,7 @@ it('adds to a held takeaway from the drawer', function () {
         ->assertScript(SUMMARY_SHOWN)->click('[aria-label="Close order"]')->assertScript(SETTLED)->assertScript(SUMMARY_SHOWN, false)
         ->assertSeeIn('[aria-label="Order"]', 'Takeaway Budi · 2 items')
         ->click('[aria-label="Add Garden Salad"]')->assertSeeIn('[aria-label="Order"]', '3 items')
-        ->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)->click('button:has-text("Hold")')->assertSee('saved, waiting for payment')->assertNoJavaScriptErrors();
+        ->click('[aria-label="Order"] button:has-text("View order")')->assertScript(SETTLED)->click('button:has-text("Pay now")')->click('button:has-text("Customer pays later")')->assertSee('Saved in Open bills under Budi')->assertNoJavaScriptErrors();
 
     expect(Bill::firstWhere('guest_name', 'Budi')->orders()->count())->toBe(2);
 });
