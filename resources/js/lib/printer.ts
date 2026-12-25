@@ -129,7 +129,7 @@ export async function printAfterPayment(paymentId: number, override: Partial<Pri
         const props: ReceiptProps = await res.json();
         await sendToPrinter(kickOf(props, drawer) + (autoPrint ? commandsOf(props) : ''));
     } catch (e) {
-        toast.error(`Direct printing failed: ${reason(e)}. Use Print receipt instead.`);
+        toast.error(`Direct printing failed: ${reason(e)}. Try again, or print from the receipt page.`);
     }
 }
 

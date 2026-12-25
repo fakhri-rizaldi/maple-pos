@@ -83,7 +83,7 @@ it('falls back to the browser dialog when QZ Tray is not running', function () {
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')
-        ->assertSee('Use Print receipt instead')
+        ->assertSee('Try again, or print from the receipt page.')
         ->click('Print receipt')->assertSee('T-001 · Dimas')->assertSee('Direct printing failed');
     $page->script('new Promise((r) => setTimeout(r, 1000))');
 
