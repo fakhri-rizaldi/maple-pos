@@ -368,7 +368,7 @@ it('shows the Customers item under Master Data to holders only', function () {
     $leaf = fn (User $u) => collect($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav'])->firstWhere('title', 'Master Data')['children'] ?? [];
     $titles = fn (User $u) => collect($leaf($u))->pluck('title')->all();
 
-    expect($titles($this->owner))->toContain('Customers')->and(array_search('Customers', $titles($this->owner)))->toBe(array_search('Users', $titles($this->owner)) + 1)
+    expect($titles($this->owner))->toContain('Customers')->and($titles($this->owner)[0])->toBe('Customers') // A-Z
         ->and($titles($this->kasir))->not->toContain('Customers');
 });
 

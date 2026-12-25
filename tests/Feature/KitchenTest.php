@@ -118,7 +118,8 @@ it('keeps the takeaway queue broadcast back until the order has a pickup number'
 
 it('lets staff with settings.outlet reach the TV link with the token in the sidebar', function () {
     $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
-    $this->actingAs($owner)->get('/dashboard')->assertInertia(fn ($p) => $p->where('nav.1.children.2.href', '/queue?token='.Setting::get('queue_display_token')));
+    $nav = $this->actingAs($owner)->get('/dashboard')->viewData('page')['props']['nav'];
+    expect(collect($nav)->pluck('children')->flatten(1)->firstWhere('title', 'Order TV Display')['href'])->toBe('/queue?token='.Setting::get('queue_display_token'));
 });
 
 it('shows dine-in orders by table name on the TV only when the scope is "all"', function () {
