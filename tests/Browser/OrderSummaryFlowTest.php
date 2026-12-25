@@ -97,10 +97,14 @@ it('lists every variant in a pick dialog that scrolls and keeps Cancel reachable
 
 it('saves an unpaid takeaway to Open bills without cooking it', function () {
     $link = 'Customer pays later · save to Open bills';
-    $page = visit('/pos')->resize(1440, 960)->click('internal:role=radio[name="Takeaway"s]')->click('[aria-label="Add Garden Salad"]')
+    $page = visit('/pos')->resize(1440, 960);
+    // Toasts time out, so record whether the server's one ever showed: "Customer pays later" already confirms the save.
+    $page->script("void new MutationObserver(() => { window.sawSaved ||= document.body.textContent.includes('saved, waiting for payment') }).observe(document.body, { childList: true, subtree: true })");
+    $page->click('internal:role=radio[name="Takeaway"s]')->click('[aria-label="Add Garden Salad"]')
         ->fill('internal:label="Name for pickup"i', 'Budi')->click('button:has-text("Pay now")')
         ->click("button:has-text(\"$link\")")
         ->assertSee('Saved in Open bills under Budi')->assertMissing('[role=dialog]')
+        ->assertScript('!!window.sawSaved', false)
         ->click('button:has-text("Open bills")')->assertVisible('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]');
     expect(Order::sole()->status)->toBe('waiting'); // not paid, not cooked
 
@@ -109,6 +113,13 @@ it('saves an unpaid takeaway to Open bills without cooking it', function () {
 
     actingAsDemo('tazrin');
     $page->navigate('/pos')->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
+        // Saved again with nothing new: bill mode ends, so the next customer's items cannot land on Budi's bill.
+        ->click('button:has-text("Pay now")')->click("button:has-text(\"$link\")")
+        ->assertVisible('internal:role=radiogroup[name="Order type"i]')
+        ->click('[aria-label="Add French Fries"]')
+        ->assertSeeIn('aside[aria-label="Order summary"]:visible', 'Order Summary')->assertDontSeeIn('aside[aria-label="Order summary"]:visible', 'Open bill')
+        ->click('aside[aria-label="Order summary"]:visible button:has-text("Clear")')
+        ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
         ->click('[aria-label="Add French Fries"]')->click('button:has-text("Pay now")')
         ->assertSeeIn('[role=dialog]', 'French Fries')->assertSeeIn('[role=dialog]', $link) // still unpaid: it can be saved again
         ->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');

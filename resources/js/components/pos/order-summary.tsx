@@ -79,10 +79,11 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 idempotency_key: key.current,
                 type,
                 table_id: type === 'dine_in' ? Number(tableId) : null,
-                bill_id: bill && type === 'takeaway' ? bill.id : null, // more items for a held takeaway
+                bill_id: bill && type === 'takeaway' ? bill.id : null, // more items for an unpaid takeaway
                 guest_name: guest,
                 guest_phone: seated === null && phone ? phone : null,
                 hold: false, // a takeaway always goes to payment; "Customer pays later" there leaves it in Open bills
+                then_pay: thenPay, // the payment dialog confirms it, so the server skips its "saved" toast
                 ...orderPayload(cart),
             },
             { preserveScroll: true, onSuccess: (page) => { clear(); onSent?.(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },
@@ -90,7 +91,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     };
 
     const takeaway = type === 'takeaway';
-    // Ordered rows the kitchen has not served and nobody paid for can still change (a held takeaway: remove only), unless an equal split fixed the shares; the server checks it again.
+    // Ordered rows the kitchen has not served and nobody paid for can still change (an unpaid takeaway: remove only), unless an equal split fixed the shares; the server checks it again.
     const rows = !bill ? [] : bill.orders.flatMap((o) => lineRows(o.lines, (l) => l.qty * l.unit_price - l.discount_amount).filter((r) => !r.child).map((r) => ({ o, r, locked: bill.split?.mode === 'equal' ? 'Split equally' : r.lines.every(isPaid) ? 'Paid' : ['served', 'picked_up'].includes(o.status) ? 'Served' : r.lines.some(isPaid) ? 'Paid' : null })));
     const open = rows.filter((x) => !x.locked);
     const on = (x: (typeof rows)[number]) => x.r.lines.every((l) => l.takeaway);
