@@ -26,7 +26,7 @@ import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
 
-export default function Menu({ categories: items, bundles, closed, my_orders, banner, seated, joining }: { joining: { name: string } | null; seated: { name: string; phone_masked: string | null } | null; banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
+export default function Menu({ categories: items, bundles, closed, my_orders, prices_include_tax, banner, seated, joining }: { prices_include_tax?: boolean; joining: { name: string } | null; seated: { name: string; phone_masked: string | null } | null; banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
     const token = usePage().url.split('/')[2];
     const categories = [...bundleCategory(bundles), ...items];
     const [tab, setCat] = useState<number | null>(null);
@@ -127,7 +127,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, ba
                     </section>
                 ))}
 
-                <MyOrders orders={my_orders} />
+                <MyOrders orders={my_orders} pricesIncludeTax={prices_include_tax} />
             </div>
 
             <div data-test="cart-bar" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md gap-2 border-t bg-background p-3">

@@ -54,6 +54,7 @@ class GuestOrderController extends Controller
             ...$this->outlet($table),
             'closed' => OpeningHours::isOpen() ? null : OpeningHours::closedMessage(),
             'my_orders' => $this->myOrders($table, $device),
+            'prices_include_tax' => (bool) Setting::get('tax_included'), // the My orders note: menu prices hold the tax or not
             // Locked to the bill's guest only on the phone that already ordered on it (phone masked); another phone just sees whose bill it joins.
             'seated' => $bill && $mine ? ['name' => $bill->guest_name, 'phone_masked' => Customers::mask($bill->guest_phone)] : null,
             'joining' => $bill && ! $mine ? ['name' => $bill->guest_name] : null,
@@ -149,6 +150,7 @@ class GuestOrderController extends Controller
                 'lines' => $order->lines->whereNull('voided_at')->map(fn (OrderLine $l) => $l->only('name', 'qty', 'unit_price', 'discount_amount', 'options', 'note', 'bundle_group', 'bundle_name', 'bundle_units'))->values(),
             ],
             'my_orders' => $this->myOrders($table, $this->device($request)),
+            'prices_include_tax' => (bool) Setting::get('tax_included'),
         ]);
     }
 

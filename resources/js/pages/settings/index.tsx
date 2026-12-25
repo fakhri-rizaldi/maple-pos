@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { blankZero, orDefault } from '@/lib/numeric';
-import { formatRupiah, quote, taxLabel } from '@/lib/money';
+import { formatRupiah, quote, quoteTaxRows } from '@/lib/money';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs } from '@/components/ui/tabs';
@@ -84,6 +84,12 @@ const SAMPLE: ReceiptData = {
     subtotal: 150000, bill_discount: 0, service: 0, tax: 15000, rounding: 0, total: 165000, received: 165000, change: 0, refunded: false,
 };
 
+/** SAMPLE priced with the tax inside its prices (Settings > Tax & service charge: Include tax). */
+function sampleIncluded(rate: number): ReceiptData {
+    const q = quote([{ amount: SAMPLE.subtotal, discount: 0 }], null, { tax: rate, service: 0, rounding: 1, tax_included: true });
+    return { ...SAMPLE, tax: q.tax, total: q.total, received: q.total, tax_included: true, tax_rate: rate, service_tax: 0 };
+}
+
 /** One logo slot of Settings > General: preview, words and a Replace button that picks a file (sent with Save changes). */
 function LogoCard({ field, title, hint, src, fallback, tile, error, onPick, onRemove }: { onRemove?: () => void; field: string; title: string; hint: string; src?: string | null; fallback: React.ReactNode; tile?: boolean; error?: string; onPick: (f: File, url: string) => void }) {
     const input = useRef<HTMLInputElement>(null);
@@ -145,7 +151,7 @@ function TaxModes({ form }: { form: { data: Record<string, unknown>; errors: Rec
                 <div aria-live="polite" className="flex flex-col gap-1 rounded-lg bg-secondary p-4 text-body">
                     <span className="text-caption text-muted-foreground">Example: a Rp 100.000 bill, before rounding</span>
                     {q.service > 0 && <span>{`Service ${rates.service}%: ${formatRupiah(q.service)}`}</span>}
-                    <span>{`${taxLabel(rates)}: ${formatRupiah(q.tax)}`}</span>
+                    {quoteTaxRows(q, rates).map((t) => <span key={t.label}>{`${t.label}: ${formatRupiah(t.amount)}`}</span>)}
                     <span className="text-body-strong">{`Total ${formatRupiah(q.total)}`}</span>
                 </div>
                 <p className="text-caption text-muted-foreground">Applies to payments made after saving. Paid bills and their receipts keep the figures they were paid with.</p>
@@ -209,7 +215,8 @@ export default function Settings({ settings, can, outlet, wifi, notifications, b
         outlet,
         paperWidth,
         footer: String(form.data.receipt_footer ?? ''),
-        receipt: SAMPLE,
+        // With Include tax on, the sample's prices hold the tax as they would at the till.
+        receipt: form.data.tax_included ? sampleIncluded(Number(form.data.tax_rate) || 0) : SAMPLE,
         options,
         taxLabel: settings.tax_rate === undefined ? 'Tax' : `Tax ${settings.tax_rate}%`,
         method: 'QRIS',

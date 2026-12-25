@@ -38,5 +38,10 @@
         "name": "before tax, service not taxed, 10% bill discount, a takeaway line",
         "lines": [{ "amount": 60000, "discount": 0 }, { "amount": 40000, "discount": 0, "takeaway": true }], "bill": { "type": "percent", "value": 10 }, "tax": 11, "service": 5, "rounding": 100, "tax_included": false, "service_taxed": false,
         "expected": { "subtotal": 100000, "bill_discount": 10000, "service": 2700, "tax": 9900, "rounding": 0, "total": 102600 }
+    },
+    {
+        "name": "include tax, a line discount, service taxed, rounding 100",
+        "lines": [{ "amount": 50000, "discount": 5000 }, { "amount": 50000, "discount": 0 }], "bill": null, "tax": 11, "service": 5, "rounding": 100, "tax_included": true, "service_taxed": true,
+        "expected": { "subtotal": 95000, "bill_discount": 0, "service": 4279, "tax": 9884, "rounding": -49, "total": 99700 }
     }
 ]

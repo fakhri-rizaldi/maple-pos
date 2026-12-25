@@ -43,10 +43,22 @@ export function lineDiscount(amount: number, d: Discount): number | null {
     return d.value <= amount ? d.value : null
 }
 
-/** Mirror of BillMath::quote, $taxIncluded / $serviceTaxed included (defaults: prices before tax, service taxed). */
-/** The bill's tax row: "Tax 10%" added to the total, or "PPN 11% included" when menu prices hold it. */
-export const taxLabel = (rates: { tax: number; tax_included?: boolean }) => (rates.tax_included ? `PPN ${rates.tax}% included` : `Tax ${rates.tax}%`)
+/** Tax added on top of the prices: all of it before tax; with tax included, only the PPN on the service. Same rule as PaymentService and ReceiptProps. */
+export const addedTax = (b: { total: number; rounding: number; subtotal: number; billDiscount: number | null; service: number }) => b.total - b.rounding - b.subtotal + (b.billDiscount ?? 0) - b.service
 
+/**
+ * The bill's tax rows: "Tax 10%" added to the total; when menu prices hold the tax, "PPN 11% included" (inside the prices, not added)
+ * and, while the service is taxed, "PPN on service" (added), so the rows above the total add up to it.
+ */
+export function taxRows(tax: number, serviceTax: number, rate: number | null | undefined, included: boolean | undefined, label = `Tax ${rate}%`): { label: string; amount: number }[] {
+    if (!included) return [{ label, amount: tax }]
+    return [{ label: `PPN ${rate}% included`, amount: tax - serviceTax }, ...(serviceTax > 0 ? [{ label: 'PPN on service', amount: serviceTax }] : [])]
+}
+
+/** The client's rows of a quote: see taxRows. */
+export const quoteTaxRows = (q: Parameters<typeof addedTax>[0] & { tax: number }, rates: { tax: number; tax_included?: boolean }) => taxRows(q.tax, addedTax(q), rates.tax, rates.tax_included)
+
+/** Mirror of BillMath::quote, $taxIncluded / $serviceTaxed included (defaults: prices before tax, service taxed). */
 export function quote(lines: { amount: number; discount: number; takeaway?: boolean }[], bill: Discount, rates: { tax: number; service: number; rounding: number; service_takeaway?: boolean; tax_included?: boolean; service_taxed?: boolean }) {
     const included = rates.tax_included ?? false
     const serviceTaxed = rates.service_taxed ?? true

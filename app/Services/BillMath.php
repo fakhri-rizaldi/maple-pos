@@ -22,6 +22,12 @@ class BillMath
         };
     }
 
+    /** Tax added on top of the prices: all of the tax before tax; with tax included, only the PPN on the service. Works on a quote or a stored payment's figures. */
+    public static function addedTax(array $q): int
+    {
+        return $q['total'] - $q['rounding'] - $q['subtotal'] + $q['bill_discount'] - $q['service'];
+    }
+
     /**
      * Σ(amount − discount) → − bill discount → + service (not on takeaway lines unless $serviceOnTakeaway) → + tax on (that + service) → round half up to $rounding.
      * $taxIncluded: menu prices already hold the tax, so `tax` is the tax inside the goods (after × rate ÷ (100 + rate)) and is not added to the total;

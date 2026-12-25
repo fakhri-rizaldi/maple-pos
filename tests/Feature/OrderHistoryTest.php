@@ -297,3 +297,22 @@ it('shows a voided promo line at its net value, not the gross price', function (
     OrderService::voidLines($o, $o->lines->modelKeys(), 'Guest left', $this->kasir);
     ordersPage(['status' => 'voided'])->assertInertia(fn (Assert $p) => $p->where('orders.data.0.total', 19200)->where('summary.void_amount', 19200));
 });
+
+it('keeps the figures and tax label of a paid order of a two-order bill after the tax mode and rate change', function () {
+    \App\Models\Setting::put('service_rate', 5);
+    $table = Table::create(['name' => 'Table 9', 'area' => 'Main', 'seats' => 4]);
+    $place = fn () => OrderService::place(['type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => 'Tazrin', 'lines' => [['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    $first = $place();
+    $second = $place();
+    PaymentService::pay($first->bill, [...$first->lines->modelKeys(), ...$second->lines->modelKeys()], [], null, 200000, (string) Str::uuid(), $this->kasir);
+    $money = fn () => collect(ordersPage()->viewData('page')['props']['orders']['data'])->firstWhere('id', $first->id)['detail']['money'];
+    $before = $money();
+    // 35.000 + service 1.750 + 10% of 36.750 = 3.675 → 40.425 → 40.400.
+    expect($before)->toMatchArray(['subtotal' => 35000, 'service' => 1750, 'tax' => 3675, 'total' => 40400, 'tax_rate' => 10, 'tax_included' => false]);
+
+    foreach (['tax_included' => true, 'service_taxed' => false, 'tax_rate' => 12] as $k => $v) {
+        \App\Models\Setting::put($k, $v);
+    }
+
+    expect($money())->toBe($before);
+});

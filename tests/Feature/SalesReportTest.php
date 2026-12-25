@@ -250,3 +250,17 @@ it('shows no promo rows when no promo ran', function () {
     salesReport(['range' => 'today'])->assertInertia(fn (Assert $p) => $p->where('breakdown.promo_discounts', 0)->where('promos', []));
     expect($this->get('/reports/sales/export?range=today')->streamedContent())->not->toContain('Promo');
 });
+
+it('adds the breakdown up to the total and keeps PPN out of gross and net sales with one payment before tax and one with tax included', function () {
+    \App\Models\Setting::put('service_rate', 5);
+    salesPay(salesOrder());                       // 95.000 + service 4.750 + 10% of 99.750 = 9.975 → 109.725 → 109.700
+    \App\Models\Setting::put('tax_included', true);
+    $inc = salesPay(salesOrder());                // 95.000 holds 8.636 PPN; service 5% of 86.364 = 4.318, its PPN 431 → 99.749 → 99.700
+    expect($inc)->tax->toBe(9067)->total->toBe(99700)->tax_included->toBeTrue();
+
+    salesReport(['range' => 'today'])->assertOk()->assertInertia(fn (Assert $p) => $p
+        ->where('breakdown', ['gross' => 95000 + 95000 - 8636, 'discounts' => 0, 'promo_discounts' => 0, 'service' => 4750 + 4318, 'tax' => 9975 + 9067, 'rounding' => -25 - 49, 'total' => 109700 + 99700, 'refunds' => 0, 'net' => 209400]));
+    // gross - discounts + service + tax + rounding = total, across both modes
+    expect(181364 - 0 + 9068 + 19042 - 74)->toBe(209400)
+        ->and(array_sum(\App\Services\Insights\Forecast::salesByDay(now()->toImmutable()->subDay(), now()->toImmutable()->addDay())))->toBe(95000 + 95000 - 8636); // net sales before tax
+});

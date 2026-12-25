@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Switch } from '@/components/ui/switch';
-import { formatRupiah, lineDiscount, quote, taxLabel } from '@/lib/money';
+import { formatRupiah, lineDiscount, quote, quoteTaxRows } from '@/lib/money';
 import { printAfterPayment, printKitchenTickets } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, Rates } from '@/types/pos';
@@ -151,7 +151,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit, o
                         <hr className="border-border" />
                         <Row label="After discount" amount={q.subtotal - (q.billDiscount ?? 0)} />
                         {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} />}
-                        <Row label={taxLabel(rates)} amount={q.tax} />
+                        {quoteTaxRows(q, rates).map((t) => <Row key={t.label} label={t.label} amount={t.amount} />)}
                         {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed />}
                         <Row label="Total" amount={q.total} strong />
                         <p className="text-caption text-muted-foreground">{HINT}</p>
@@ -170,7 +170,7 @@ export function PaymentDialog({ bill, rates, onClose, onPaidTakeaway, onSplit, o
                         <Row label="Subtotal" amount={q.subtotal + promoSum} muted />
                         {promoSum > 0 && <Row label="Promo discounts" amount={-promoSum} signed muted />}
                         {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} muted />}
-                        <Row label={taxLabel(rates)} amount={q.tax} muted />
+                        {quoteTaxRows(q, rates).map((t) => <Row key={t.label} label={t.label} amount={t.amount} muted />)}
                         {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed muted />}
                     </div>
                 )}

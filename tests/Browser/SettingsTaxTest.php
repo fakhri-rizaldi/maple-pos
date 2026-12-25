@@ -18,10 +18,12 @@ it('sets menu prices before or including tax and service taxed or not, with a li
     $page = visit('/settings?section=tax')->resize(1440, 960)
         ->assertSee('Tax & service charge')->assertSee('Menu prices')->assertSee('Before tax')->assertSee('Include tax')->assertSee('Taxed')->assertSee('Not taxed')
         ->assertSee('Total Rp 116.550') // today's behaviour: before tax, service taxed
-        ->click('role=radio[name="Include tax"]')->assertSee('PPN 11% included')->assertSee('Total Rp 104.999')
+        ->click('role=radio[name="Include tax"]')->assertSee('PPN 11% included: Rp 9.909')->assertSee('PPN on service: Rp 495')->assertSee('Total Rp 104.999')
         ->click('role=radio[name="Not taxed"]')->assertSee('Total Rp 104.504')
         ->click('role=radio[name="Before tax"]')->assertSee('Total Rp 116.000')
         ->click('role=radio[name="Include tax"]')
+        ->click('button:has-text("Printer & receipt")')->assertSeeIn('[data-print-area]', 'PPN 11% included')->assertDontSeeIn('[data-print-area]', 'Tax 11%')
+        ->click('button:has-text("Tax & service")')
         ->click('button:has-text("Save changes")')->wait(1)
         ->assertNoJavaScriptErrors();
 

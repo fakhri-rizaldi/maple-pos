@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { formatRupiah, quote, taxLabel } from '@/lib/money';
+import { formatRupiah, quote, quoteTaxRows } from '@/lib/money';
 import { printAfterPayment, printReceiptInFrame } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
@@ -163,7 +163,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                 {mine.map((u) => <Row key={`${u.line.id}-${u.i}`} label={<>{u.line.name} ({nth(u)}){u.line.bundle_name && <span className="block text-caption text-muted-foreground">{u.line.bundle_name}</span>}</>} amount={u.line.unit_price} />)}
                                 {q.promo > 0 && <Row label="Promo discounts" amount={-q.promo} signed />}
                                 {q.service > 0 && <Row label={`Service ${rates.service}%`} amount={q.service} />}
-                                <Row label={taxLabel(rates)} amount={q.tax} />
+                                {quoteTaxRows(q, rates).map((t) => <Row key={t.label} label={t.label} amount={t.amount} />)}
                                 {q.rounding !== 0 && <Row label="Rounding" amount={q.rounding} signed />}
                             </>
                         ) : (
@@ -316,7 +316,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                     <GuestDot n={g} />
                                     <div className="min-w-0 flex-1">
                                         {guestName(g)}
-                                        <p className="text-caption text-muted-foreground">{n} {n === 1 ? 'item' : 'items'} · incl. tax {rates.tax}%</p>
+                                        <p className="text-caption text-muted-foreground">{n} {n === 1 ? 'item' : 'items'} · incl. {rates.tax_included ? 'PPN' : 'tax'} {rates.tax}%</p>
                                     </div>
                                 </div>
                                 <div className="flex items-center justify-between">
