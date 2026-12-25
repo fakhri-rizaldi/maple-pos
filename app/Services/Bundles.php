@@ -132,7 +132,7 @@ class Bundles
                 'choices' => $g->choices->map(fn ($c) => $c->only('id', 'name', 'price_delta') + ['disabled' => in_array($c->id, $disabled, true)])->values(),
             ])->values()];
 
-        return $bundles->map(fn (Bundle $b) => $b->only('id', 'name', 'description', 'price', 'days', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'show_pos', 'show_qr', 'show_banner', 'is_active') + [
+        return $bundles->map(fn (Bundle $b) => $b->only('id', 'name', 'description', 'price', 'days', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'show_pos', 'show_qr', 'is_active') + [
             'photo_url' => $b->photo_path ? Storage::disk('public')->url($b->photo_path) : null,
             'sold_out' => self::soldOut($b, $out, $stock),
             'items' => $b->items->map(fn ($bi) => ['id' => $bi->id, 'qty' => $bi->qty] + $item($bi->menuItem))->values()->all(),

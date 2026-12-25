@@ -16,7 +16,6 @@ export type Bundle = {
     ends_on: string | null;
     show_pos: boolean;
     show_qr: boolean;
-    show_banner: boolean;
     is_active: boolean;
     sold_out: boolean;
     /** Only in the Menu List. */

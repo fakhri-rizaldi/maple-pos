@@ -114,7 +114,7 @@ export function BannerSection({ data }: { data: BannerData }) {
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-border">
-                <ul aria-label="Slides" className="min-w-[760px] text-body">
+                <ul aria-label="Slides" className={cn('text-body', slides.length > 0 && 'min-w-[760px]')}>
                     <li aria-hidden="true" className="grid h-[39px] grid-cols-[36px_1fr_190px_150px_100px_40px] items-center bg-muted px-4 text-overline font-medium text-muted-foreground">
                         <span />
                         <span>Slide</span>
@@ -155,7 +155,7 @@ export function BannerSection({ data }: { data: BannerData }) {
                                             e.preventDefault();
                                             move(k, k + (e.key === 'ArrowUp' ? -1 : 1));
                                         }}
-                                        className="relative cursor-grab rounded-xs before:absolute before:-inset-3.5 xl:before:hidden text-subtle-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30 active:cursor-grabbing"
+                                        className="relative cursor-grab rounded-xs text-subtle-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30 active:cursor-grabbing"
                                     >
                                         <MenuIcon size={14} />
                                     </button>

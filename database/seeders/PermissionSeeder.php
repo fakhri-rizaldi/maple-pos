@@ -46,7 +46,7 @@ class PermissionSeeder extends Seeder
             'stock.replace_shared' => ['Replace shared ingredients', 'Frying oil and similar, replaced by cycle'],
         ],
         'Master Data' => [
-            'master.menu' => ['Manage menu and recipes', 'Menu List, Recipe'],
+            'master.menu' => ['Manage menu and recipes', 'Menu List, Recipe, Discounts'],
             'master.bundles' => ['Manage bundles', 'Bundle contents, price, schedule'],
             'master.ingredients' => ['Manage ingredients', 'Master Ingredients'],
             'master.suppliers' => ['Manage suppliers', 'Suppliers, terms, contacts'],
@@ -59,7 +59,7 @@ class PermissionSeeder extends Seeder
         'Settings' => [
             'settings.access' => ['Manage roles and access', 'This page'],
             'settings.outlet' => ['Outlet settings', 'Name, logo, address, hours, tax and service'],
-            'settings.banner' => ['Dashboard banner', 'Carousel slides'],
+            'settings.banner' => ['Banner', 'Carousel slides'],
             'settings.printer' => ['Printer and receipt', 'Printer connection, receipt layout, test print'],
             'settings.notifications' => ['Notification settings', 'Who gets which alert, limits'],
         ],

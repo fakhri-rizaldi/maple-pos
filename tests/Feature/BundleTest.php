@@ -308,7 +308,7 @@ it('lists sellable bundles with items, groups and options in a fixed number of q
 
 function bundleForm(array $over = []): array
 {
-    return $over + ['name' => 'Breakfast', 'price' => 40000, 'days' => [1, 2, 3], 'show_pos' => true, 'show_qr' => true, 'show_banner' => false, 'is_active' => true,
+    return $over + ['name' => 'Breakfast', 'price' => 40000, 'days' => [1, 2, 3], 'show_pos' => true, 'show_qr' => true, 'is_active' => true,
         'items' => [['menu_item_id' => test()->burger->id, 'qty' => 1]],
         'groups' => [['name' => 'Drink', 'pick' => 1, 'options' => [['menu_item_id' => test()->colaItem->id, 'upcharge' => 0], ['menu_item_id' => test()->icedTea->id, 'upcharge' => 2000]]]]];
 }
@@ -332,6 +332,11 @@ it('creates, updates, toggles and deletes bundles for master.bundles only', func
 
     $this->actingAs($this->owner)->delete("/bundles/{$b->id}");
     expect(Bundle::find($b->id))->toBeNull();
+});
+
+it('ignores a sent menu banner flag', function () {
+    $this->actingAs($this->owner)->post('/bundles', bundleForm(['show_banner' => true]))->assertSessionHasNoErrors();
+    expect(Bundle::firstWhere('name', 'Breakfast')->show_banner)->toBeFalse();
 });
 
 it('validates the bundle form', function () {

@@ -24,7 +24,7 @@ class Banner
     }
 
     /**
-     * What the guest QR menu carousel shows: active slides whose target is on the menu, then one text slide per promo running now.
+     * What the guest QR menu carousel shows: active slides, each with its button only while its target is on the menu.
      * A slide's `target` is the menu tab to open: a category id, 0 for Bundles, null for no button.
      *
      * @param  array<int, list<int>>  $categories  QR-visible item ids by category id
@@ -47,17 +47,8 @@ class Banner
                 default => null,
             },
         ]);
-        $promos = MenuDiscounts::active()->map(function ($d) use ($categories) {
-            $cat = collect($categories)->search(fn ($ids) => $d->items->pluck('id')->intersect($ids)->isNotEmpty());
-            $off = $d->type === 'percent' ? "{$d->value}%" : 'Rp '.number_format($d->value, 0, ',', '.');
 
-            return $cat === false ? null : [
-                'id' => -$d->id, 'image_url' => '', 'builtin' => true, 'title' => $d->name, 'href' => null, 'button_label' => 'See menu', 'target' => $cat,
-                'text' => "−$off".($d->ends_at ? ' · until '.substr($d->ends_at, 0, 5) : ''),
-            ];
-        })->filter();
-
-        return ['slides' => $slides->concat($promos)->values()->all(), ...self::options()];
+        return ['slides' => $slides->values()->all(), ...self::options()];
     }
 
     /** @return array{rotate: bool, pause: bool, interval: int} */
@@ -81,7 +72,7 @@ class Banner
             ])->all(),
             'options' => self::options(),
             'categories' => MenuCategory::where('is_active', true)->orderBy('sort')->get(['id', 'name'])->all(),
-            'bundles' => Bundle::where('show_banner', true)->orderBy('name')->get(['id', 'name'])->all(),
+            'bundles' => Bundle::orderBy('name')->get(['id', 'name'])->all(),
             'builtins' => collect(BannerSlide::BUILTIN)->map(fn ($label, $name) => ['name' => $name, 'label' => $label, 'url' => "/images/banners/$name.png"])->values()->all(),
             'limit' => BannerSlide::LIMIT,
             'intervals' => BannerSlide::INTERVALS,

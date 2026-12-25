@@ -2,6 +2,7 @@
 
 use App\Models\BannerSlide;
 use App\Models\MenuDiscount;
+use App\Models\MenuItem;
 use Database\Seeders\DemoSeeder;
 
 beforeEach(function () {
@@ -49,12 +50,18 @@ it('holds discounts and the banner under POS, and both left their old screens', 
 it('gives the slide drag handle a 40px tap area on touch sizes', function () {
     BannerSlide::create(['builtin' => 'good-food', 'title' => 'Slide one', 'sort' => 0, 'target_type' => 'none', 'is_active' => true]);
     $page = visit('/promotions?tab=banner')->resize(800, 1280)->assertSee('Slide one');
-    // The handle's glyph stays 14px; a pseudo element around it takes the tap.
-    $page->assertScript("(() => { const h = document.querySelector('[data-handle]'); const r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -19], [0, 19], [-19, 0], [19, 0]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === h); })()");
+    // The handle itself is at least 40px (pos-touch), takes the tap across that area, and does not spill past its row.
+    $page->assertScript("(() => { const h = document.querySelector('[data-handle]'); const r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return r.width >= 40 && r.height >= 40 && [[0, -19], [0, 19], [-19, 0], [19, 0]].every(([dx, dy]) => h.contains(document.elementFromPoint(x + dx, y + dy))) && [[0, -25], [0, 25], [-25, 0]].every(([dx, dy]) => !h.contains(document.elementFromPoint(x + dx, y + dy))); })()");
 });
 
+it('wraps the empty slide list text inside its box', function (int $w) {
+    BannerSlide::query()->delete();
+    visit('/promotions?tab=banner')->resize($w, 900)->assertSee('No slides yet')
+        ->assertScript("(() => { const li = document.querySelector('ul[aria-label=Slides] li:last-child'); return li.getBoundingClientRect().right <= li.closest('ul').parentElement.getBoundingClientRect().right && li.scrollWidth <= li.clientWidth; })()");
+})->with([375, 800]);
+
 it('switches the picker with the scope pill and counts the items covered', function (int $w, int $h) {
-    $live = fn (?string $cat = null) => App\Models\MenuItem::whereNull('archived_at')->when($cat, fn ($q) => $q->whereHas('category', fn ($c) => $c->where('name', $cat)))->count();
+    $live = fn (?string $cat = null) => MenuItem::whereNull('archived_at')->when($cat, fn ($q) => $q->whereHas('category', fn ($c) => $c->where('name', $cat)))->count();
     $label = fn (int $n) => $n.' '.($n === 1 ? 'item' : 'items').' covered';
     $page = visit('/promotions')->resize($w, $h)->click('button:has-text("Add discount")')
         ->fill('internal:label="Name"s', 'Drinks 10%')->fill('internal:label="Value"s', '10')

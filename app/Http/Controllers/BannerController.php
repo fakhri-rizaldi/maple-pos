@@ -138,7 +138,7 @@ class BannerController extends Controller
         $id = $data['target_id'] ?? null;
         $valid = match ($type) {
             'category' => $id && MenuCategory::where('is_active', true)->whereKey($id)->exists(),
-            'bundles' => $id === null || Bundle::where('show_banner', true)->whereKey($id)->exists(),
+            'bundles' => $id === null || Bundle::whereKey($id)->exists(),
             default => $id === null,
         };
         $valid || throw ValidationException::withMessages(['target_id' => 'Choose where the button opens.']);

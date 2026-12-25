@@ -81,7 +81,6 @@ class BundleController extends Controller
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'show_pos' => ['required', 'boolean'],
             'show_qr' => ['required', 'boolean'],
-            'show_banner' => ['required', 'boolean'],
             'is_active' => ['required', 'boolean'],
             'items' => ['nullable', 'array', 'max:20'], // multipart drops an empty list and sends ''
             'items.*.menu_item_id' => $item,

@@ -3,6 +3,7 @@
 use App\Models\BannerSlide;
 use App\Models\MenuCategory;
 use App\Models\MenuDiscount;
+use App\Models\MenuItem;
 use App\Models\Setting;
 use App\Models\Table;
 use Database\Seeders\DemoSeeder;
@@ -12,7 +13,6 @@ beforeEach(function () {
     foreach (['good-food' => 'Slide one', 'weekend-marathon' => 'Slide two', 'christmas' => 'Slide three'] as $builtin => $title) {
         BannerSlide::create(['builtin' => $builtin, 'title' => $title, 'sort' => BannerSlide::count(), 'target_type' => 'pos', 'button_label' => 'Order now', 'is_active' => true]);
     }
-    MenuDiscount::query()->delete(); // only the slides above, no generated promo slides
     $this->guest = '/t/'.Table::firstWhere('name', 'T4')->qr_token;
     Setting::put('banner_interval', 1); // a second, so the test does not wait; the server only offers 4 to 10
 });
@@ -76,3 +76,22 @@ it('opens the category the button points to inside the guest menu, compact and w
         ->assertScript('document.querySelector("[role=tab][aria-selected=true]")?.textContent.trim() === "Drinks"')
         ->assertScript('location.pathname === new URL(location.href).pathname && location.pathname.startsWith("/t/")');
 })->with([[375, 812], [1440, 900]]);
+
+it('shows only the slides made in Promotions, even while a promo runs', function () {
+    BannerSlide::query()->delete();
+    alwaysOpen();
+    MenuDiscount::create(['name' => 'Happy Hour', 'type' => 'percent', 'value' => 20, 'days' => [1, 2, 3, 4, 5, 6, 7], 'is_active' => true])->items()->attach(MenuItem::firstWhere('name', 'Iced Orange'));
+    visit($this->guest)->assertSee('Iced Orange')->assertMissing('[data-slot=banner]');
+
+    actingAsDemo('hendra');
+    visit('/promotions?tab=banner')->click('button:has-text("Add slide")')
+        ->fill('internal:label="Title"s', 'Made by hand')->fill('internal:label="Button label"s', 'Order now')
+        ->click('[role=dialog] [aria-label="Good food"]')
+        ->click('[role=dialog] button[type=submit]')->assertSee('Made by hand');
+    visit($this->guest)->assertSee('Made by hand')->assertDontSee('Happy Hour · until')->assertNoJavaScriptErrors();
+});
+
+it('has no Menu banner checkbox on the bundle form', function () {
+    actingAsDemo('hendra');
+    visit('/menu')->click('role=tab[name=/Bundles/]')->click('button:has-text("Add bundle")')->assertSee('QR menu')->assertDontSee('Menu banner');
+});
