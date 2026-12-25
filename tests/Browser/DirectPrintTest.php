@@ -299,3 +299,24 @@ it('prints a line\'s note under its options through QZ Tray', function () {
     $text = $page->script('window.qzJobs')[0]['text'];
     expect($text)->toContain("Extra cheese\nNote: no onion\n")->and(substr_count($text, 'Note:'))->toBe(1);
 });
+
+it('reprints a split guest\'s receipt through QZ Tray on a tap, even with auto print off', function () {
+    $this->seed(DemoSeeder::class);
+    openShift($user = actingAsDemo('tazrin'));
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $user, (string) Str::uuid());
+    $page = visit('/pos')->resize(1280, 800);
+    $page->script("localStorage.setItem('maple.printer', JSON.stringify({ connection: 'qz', printer: 'iWare XS-80', autoPrint: false, drawer: false }))");
+    $page->script(FAKE_QZ);
+
+    $page->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment')
+        ->click('internal:role=switch[name="Split bill"i]')
+        ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
+        ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->click("button:has-text(\"Print Guest 1's receipt\")");
+    $page->script('new Promise((r) => setTimeout(r, 1500))');
+
+    $jobs = $page->script('window.qzJobs');
+    expect($jobs)->toHaveCount(1)->and($jobs[0]['text'])->toContain('French Fries')->not->toContain("\x1Bp");
+    $page->assertScript("document.querySelectorAll('iframe[data-receipt-frame]').length", 0)->assertNoJavaScriptErrors();
+});

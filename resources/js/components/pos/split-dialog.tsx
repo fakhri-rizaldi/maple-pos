@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { formatRupiah, quote } from '@/lib/money';
-import { printAfterPayment } from '@/lib/printer';
+import { printAfterPayment, printReceiptInFrame } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
 
@@ -126,12 +126,12 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                 <GuestDot n={p.guest} />
                                 <span className="flex-1 text-body-strong">Guest {p.guest}</span>
                                 <Money amount={p.total} className="text-body" />
-                                <Link href={`/payments/${p.payment_id}/receipt`} aria-label={`Receipt of Guest ${p.guest}`}><Badge tone="success" size="sm">Paid · {p.method ?? 'Cash'}</Badge></Link>
+                                <Reprint guest={p.guest} paymentId={p.payment_id}><Badge tone="success" size="sm">Paid · {p.method ?? 'Cash'}</Badge></Reprint>
                             </div>
                         ))}
                     </div>
                     <div className="flex gap-2.5">
-                        <Button variant="outline" className="flex-1" asChild><Link href={`/payments/${list[list.length - 1]?.payment_id}/receipt?print=1`}><PrinterIcon /> Print receipt</Link></Button>
+                        <Button variant="outline" className="flex-1" asChild><Link href={`/bills/${bill.id}/receipts?print=1`}><PrinterIcon /> Print all receipts ({list.length})</Link></Button>
                         <Button className="flex-1" onClick={onClose}>Done</Button>
                     </div>
                 </DialogContent>
@@ -205,8 +205,12 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     const openPay = (g: number) => { setMethod('cash'); touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
     const action = (g: number) => paid[g]
-        ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · {paid[g].method ?? 'Cash'}</Badge>
+        ? <Reprint guest={g} paymentId={paid[g].payment_id}>{mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · {paid[g].method ?? 'Cash'}</Badge>}</Reprint>
         : <Button size="sm" variant={g === next ? 'primary' : 'outline'} disabled={g !== next && mode === 'equal'} aria-label={`Pay Guest ${g}`} onClick={() => openPay(g)}>Pay</Button>;
+
+    const printButton = (g: number) => paid[g] && (
+        <Button variant="outline" size="sm" data-split-print className="w-full max-xl:h-10" onClick={() => void printReceiptInFrame(paid[g].payment_id)}><PrinterIcon /> Print Guest {g}&apos;s receipt</Button>
+    );
 
     const stepper = (
         <div className="flex items-center gap-3">
@@ -229,7 +233,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             <PosDialog onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
                 <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
                 {guests.map((g) => (
-                    <div key={g} className="flex items-center gap-3.5 rounded-[20px] border bg-card p-4">
+                    <div key={g} className="flex flex-wrap items-center gap-3.5 rounded-[20px] border bg-card p-4">
                         <GuestDot n={g} size={42} soft />
                         <div className="flex-1">
                             <p className="text-body-strong">Guest {g}</p>
@@ -237,6 +241,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                         </div>
                         <Money amount={amountOf(g)} className="text-price" />
                         {action(g)}
+                        {printButton(g)}
                     </div>
                 ))}
                 <div className="flex w-[240px] flex-col gap-2">
@@ -289,6 +294,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                     <Money amount={amountOf(g)} className="text-h4" />
                                     {paid[g] || n > 0 ? action(g) : <span className="text-caption text-muted-foreground">No items</span>}
                                 </div>
+                                {printButton(g)}
                             </div>
                         );
                     })}
@@ -301,6 +307,11 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             {footer}
         </PosDialog>
     );
+}
+
+/** The "Paid" badge: tap to print that guest's receipt again. */
+function Reprint({ guest, paymentId, children }: { guest: number; paymentId: number; children: ReactNode }) {
+    return <button type="button" aria-label={`Reprint Guest ${guest}'s receipt`} onClick={() => void printReceiptInFrame(paymentId)} className="inline-flex items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30 max-xl:min-h-10">{children}</button>;
 }
 
 function GuestDot({ n, size = 32, soft }: { n: number; size?: number; soft?: boolean }) {

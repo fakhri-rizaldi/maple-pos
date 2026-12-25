@@ -5,7 +5,7 @@ import type { TicketData } from '@/lib/escpos';
 
 /** Printing choices of this device: each cashier computer has its own printer, so they are not outlet settings. */
 export type PrinterPrefs = { connection: 'browser' | 'qz'; printer: string; autoPrint: boolean; drawer: boolean; kitchenTicket: boolean; testedAt: string | null };
-export type ReceiptProps = { outlet: ReceiptOutlet; paper_width: number; footer: string; receipt: ReceiptData; options: ReceiptOptions };
+export type ReceiptProps = { outlet: ReceiptOutlet; paper_width: number; footer: string; receipt: ReceiptData & { id: number }; options: ReceiptOptions };
 
 const KEY = 'maple.printer';
 const DEFAULTS: PrinterPrefs = { connection: 'browser', printer: '', autoPrint: true, drawer: true, kitchenTicket: false, testedAt: null };
@@ -76,8 +76,8 @@ async function printPage(): Promise<void> {
     const end = Date.now() + 2000;
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     while (document.querySelector('article [data-qr-pending]') && Date.now() < end) await sleep(30);
-    const img = document.querySelector<HTMLImageElement>('article img[alt="QR code"]');
-    if (img) await Promise.race([img.decode().catch(() => {}), sleep(end - Date.now())]);
+    const imgs = [...document.querySelectorAll<HTMLImageElement>('article img[alt="QR code"]')];
+    if (imgs.length) await Promise.race([Promise.all(imgs.map((i) => i.decode().catch(() => {}))), sleep(end - Date.now())]);
     window.print();
 }
 
@@ -94,11 +94,34 @@ export async function printReceipt(props: ReceiptProps, { paper = true, drawer =
     }
 }
 
+/** Every receipt of a bill: one job each through QZ Tray; otherwise (or if it fails) one browser dialog for the whole page. */
+export async function printReceipts(all: ReceiptProps[]): Promise<void> {
+    if (printerPrefs().connection === 'browser') return printPage();
+    try {
+        for (const p of all) await sendToPrinter(commandsOf(p));
+    } catch (e) {
+        toast.error(`Direct printing failed: ${reason(e)}`);
+        await printPage();
+    }
+}
+
+/** A guest's receipt without leaving the POS: the browser prints it from a hidden frame (the split dialog stays open), QZ Tray directly. A tap asks for paper, so the drawer stays shut. */
+export async function printReceiptInFrame(paymentId: number): Promise<void> {
+    if (printerPrefs().connection !== 'browser') return printAfterPayment(paymentId, { autoPrint: true, drawer: false });
+    document.querySelector('iframe[data-receipt-frame]')?.remove(); // the last one only: a frame cannot be removed while it prints
+    const frame = document.createElement('iframe');
+    frame.dataset.receiptFrame = '';
+    frame.title = 'Receipt';
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    frame.src = `/payments/${paymentId}/receipt?print=1`;
+    document.body.append(frame);
+}
+
 /**
  * Right after a payment that stays on the POS (takeaway, split): drawer and receipt through QZ Tray. Browser print needs the receipt page, so it does nothing here.
  */
-export async function printAfterPayment(paymentId: number): Promise<void> {
-    const { connection, autoPrint, drawer } = printerPrefs();
+export async function printAfterPayment(paymentId: number, override: Partial<PrinterPrefs> = {}): Promise<void> {
+    const { connection, autoPrint, drawer } = { ...printerPrefs(), ...override };
     if (connection === 'browser' || (!autoPrint && !drawer)) return;
     try {
         const res = await fetch(`/payments/${paymentId}/receipt`, { headers: headers(), cache: 'no-store' });

@@ -72,6 +72,9 @@ class Fidelity
             JS);
         // R3 (25 Dec): Hold removed; the payment dialog's pays-later link replaces it and FigCraft does not draw it.
         $page->script("[...document.querySelectorAll('[role=dialog] button')].filter((b) => b.textContent.startsWith('Customer pays later')).forEach((b) => b.style.display = 'none')");
+        // R8 (25 Dec): each paid guest's print button and "Print all receipts (n)"; FigCraft draws neither the former nor the new label.
+        $page->script("document.querySelectorAll('[data-split-print]').forEach((b) => b.style.display = 'none')");
+        $page->script("document.querySelectorAll('[role=dialog] a[href*=\"/receipts?print=1\"]').forEach((a) => a.replaceChildren(a.querySelector('svg'), ' Print receipt'))");
         // Generic hook for decorative chrome the references never had (reasons: Sidebar toggle tab; POS drawer: quantity badge); not a mask, the rest of the page still compares.
         $page->script("document.querySelectorAll('[data-fidelity-hide]').forEach((e) => e.style.visibility = 'hidden')");
         $page->screenshot(false, "fidelity-$key");
