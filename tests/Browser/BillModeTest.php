@@ -76,7 +76,9 @@ it('adds an item to an unpaid takeaway, then one payment pays both orders', func
         ->click('button:has-text("Pay now")')->click('button:has-text("Customer pays later")')->assertSee('Saved in Open bills under Budi');
     expect(Bill::firstWhere('guest_name', 'Budi')->orders()->count())->toBe(2);
 
-    $page->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')
+    // Pays later leaves bill mode; the cashier reopens Budi from Open bills to take the payment.
+    $page->assertVisible('internal:role=radiogroup[name="Order type"s]')->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]')
+        ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number')->assertDontSee('This bill was closed on another device.')
         ->assertNoJavaScriptErrors();
     expect(Bill::firstWhere('guest_name', 'Budi')->orders()->pluck('status')->unique()->all())->toBe(['pending']);
 });

@@ -83,7 +83,6 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                 guest_name: guest,
                 guest_phone: seated === null && phone ? phone : null,
                 hold: false, // a takeaway always goes to payment; "Customer pays later" there leaves it in Open bills
-                then_pay: thenPay, // the payment dialog confirms it, so the server skips its "saved" toast
                 ...orderPayload(cart),
             },
             { preserveScroll: true, onSuccess: (page) => { clear(); onSent?.(); void printKitchenTickets((page.flash.kitchen_orders as number[] | undefined) ?? []); if (thenPay) onPay(Number(page.flash.bill_id)); }, onError: (e) => setErrors(orderErrors(e, cart)), onFinish: () => setSending(false) },

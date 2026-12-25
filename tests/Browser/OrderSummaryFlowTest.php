@@ -98,13 +98,13 @@ it('lists every variant in a pick dialog that scrolls and keeps Cancel reachable
 it('saves an unpaid takeaway to Open bills without cooking it', function () {
     $link = 'Customer pays later · save to Open bills';
     $page = visit('/pos')->resize(1440, 960);
-    // Toasts time out, so record whether the server's one ever showed: "Customer pays later" already confirms the save.
+    // Toasts time out, so record whether the server's one ever showed: closing the payment dialog must still tell the cashier the order was saved.
     $page->script("void new MutationObserver(() => { window.sawSaved ||= document.body.textContent.includes('saved, waiting for payment') }).observe(document.body, { childList: true, subtree: true })");
     $page->click('internal:role=radio[name="Takeaway"s]')->click('[aria-label="Add Garden Salad"]')
         ->fill('internal:label="Name for pickup"i', 'Budi')->click('button:has-text("Pay now")')
         ->click("button:has-text(\"$link\")")
         ->assertSee('Saved in Open bills under Budi')->assertMissing('[role=dialog]')
-        ->assertScript('!!window.sawSaved', false)
+        ->assertScript('!!window.sawSaved', true)
         ->click('button:has-text("Open bills")')->assertVisible('internal:role=button[name="Open bill Takeaway Budi, Unpaid, Rp "i]');
     expect(Order::sole()->status)->toBe('waiting'); // not paid, not cooked
 

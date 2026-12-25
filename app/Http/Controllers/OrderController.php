@@ -27,7 +27,7 @@ class OrderController extends Controller
         Inertia::flash('bill_id', $order->bill_id); // the cashier's Pay opens the payment for this bill
         $order->status === 'pending' && Inertia::flash('kitchen_orders', [$order->id]); // this device may print its kitchen ticket
 
-        return $request->boolean('then_pay') ? back() : $this->done($order->status === 'pending' ? "Order {$order->number} sent to the kitchen" : "Order {$order->number} saved, waiting for payment");
+        return $this->done($order->status === 'pending' ? "Order {$order->number} sent to the kitchen" : "Order {$order->number} saved, waiting for payment");
     }
 
     public function accept(Request $request, Order $order): RedirectResponse
