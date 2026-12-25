@@ -12,7 +12,7 @@ it('pays a takeaway and follows its pickup number on the TV until it is picked u
         ->click('button:has-text("Start shift")')->click('Rp 500.000')->click('[role=dialog] button:has-text("Start shift")')->assertSee('Shift active');
 
     $page->navigate('/pos')
-        ->click('internal:role=button[name="Takeaway"s]')
+        ->click('internal:role=radio[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->click('button:has-text("Pay now")')
@@ -45,7 +45,7 @@ it('shows no Service row on a takeaway order when service on takeaway orders is 
     $page = visit('/dashboard')->resize(1024, 768)
         ->click('button:has-text("Start shift")')->click('Rp 500.000')->click('[role=dialog] button:has-text("Start shift")')->assertSee('Shift active');
     $page->navigate('/pos')
-        ->click('internal:role=button[name="Takeaway"s]')
+        ->click('internal:role=radio[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")');
     $on ? $page->assertSee('Service 5%') : $page->assertDontSee('Service 5%');
     $page->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")');

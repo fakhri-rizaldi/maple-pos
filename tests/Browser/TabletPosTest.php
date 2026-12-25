@@ -55,7 +55,7 @@ it('shows menu and Order Summary side by side on a tablet', function (int $width
         ->assertScript(inView('[aria-label="Quantity of French Fries"]'))
         ->assertScript(buttonsInView('Send to kitchen'))
         ->screenshot(false, "tablet-pos-$size")
-        ->click('internal:role=button[name="Takeaway"s]')->assertSee('Pay now')
+        ->click('internal:role=radio[name="Takeaway"s]')->assertSee('Pay now')
         ->assertScript(buttonsInView('Hold|Pay now'))
         ->assertNoJavaScriptErrors();
 })->with([[1024, 768]]);
@@ -230,7 +230,7 @@ it('gives every POS control a 40px touch target on a tablet', function (int $wid
     $none($page)->click('[aria-label="Add Iced Orange"]')->assertSee('Quantity');
     $none($page)->click('[role=dialog] button:has-text("Iced")')->click('[role=dialog] button:has-text("Add ·")');
     $drawer(true);
-    $none($page)->click('internal:role=button[name="Takeaway"s]')->assertSee('Pay now');
+    $none($page)->click('internal:role=radio[name="Takeaway"s]')->assertSee('Pay now');
     $drawer(false);
     $none($page)->click('button:has-text("Incoming")')->assertSee('Rina · first order');
     $none($page)->click('[role=dialog][data-state=open] [aria-label="Close"]')->assertScript(SETTLED)->click('button:has-text("Ready")')->assertSee('Mark as served');
@@ -247,7 +247,7 @@ it('gives the pickup dialog and the receipt a 40px touch target on a tablet', fu
     ($this->shift)();
     $page = visit('/pos')->resize($width, $height)->assertScript(SETTLED)->click('[aria-label="Add French Fries"]');
     $width < 1024 && $page->click('[aria-label="Order"] button:has-text("View order")');
-    $page->click('internal:role=button[name="Takeaway"s]')
+    $page->click('internal:role=radio[name="Takeaway"s]')
         ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
     $page->assertScript(SMALL_TARGETS, '');
     $page->navigate('/payments/'.Payment::firstOrFail()->id.'/receipt')->assertSee('Back to POS')->assertScript(SMALL_TARGETS, '')->assertNoJavaScriptErrors();

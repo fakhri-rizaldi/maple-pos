@@ -67,8 +67,8 @@ it('wastes a cooking row of an open bill as a restaurant mistake: the row goes a
     $total = fn () => (int) preg_replace('/\D/', '', preg_match('/Total\s*Rp\s*([\d.]+)/u', $page->script($text), $m) ? $m[1] : '0'); // the Order Summary's Total row
     $before = $total();
     expect($before)->toBeGreaterThan(0);
-    $page->assertMissing("$summary [aria-label=\"Waste: restaurant mistake, Cheese Burger\"]") // still pending: − and remove instead
-        ->click("$summary [aria-label=\"Waste: restaurant mistake, French Fries\"]")
+    $page->click("$summary button:has-text(\"Waste: restaurant mistake\")")->assertDontSeeIn('[role=dialog]', 'Cheese Burger') // still pending: − and remove instead
+        ->click('[role=dialog] button:has-text("French Fries")')
         ->click('#mistake-reason')->click('internal:role=option[name="Wrong item cooked"s]')->click('button[form="void-form"]')
         ->assertSee('Logged as waste: restaurant mistake')->assertScript("$text.includes('French Fries')", false)->assertNoJavaScriptErrors();
     expect($total())->toBeLessThan($before)->toBeGreaterThan(0)

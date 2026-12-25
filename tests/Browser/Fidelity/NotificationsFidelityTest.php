@@ -34,7 +34,7 @@ it('matches the design: cashier popups', function () {
 
     // The design's POS screen: the takeaway order for Dimas, built through the UI as the POS fidelity tests do.
     $page = visit('/pos')->resize(1440, 960)
-        ->click('internal:role=button[name="Takeaway"s]')
+        ->click('internal:role=radio[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[aria-label="Add Cheese Burger"]')
         ->click('button:has-text("Add note")')->fill('[aria-label="Note for Cheese Burger"]', 'No onion, extra cheese')->keys('[aria-label="Note for Cheese Burger"]', 'Enter')
         ->click('[aria-label="Add Iced Orange"]')->click('[aria-label="Add Iced Orange"]')

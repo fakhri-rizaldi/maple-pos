@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { ArrowRightIcon, BagIcon, EditIcon, MinusIcon, PauseIcon, TrashIcon, UtensilsIcon, XIcon } from '@/components/icons';
+import { ArrowRightIcon, EditIcon, MinusIcon, PauseIcon, TrashIcon, XIcon } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { flipUnits, promoOff, unit } from '@/components/item-sheet';
@@ -9,13 +9,14 @@ import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { NoShift } from '@/components/pos/no-shift';
 import { STATUS } from '@/components/pos/open-bills';
-import { IN_KITCHEN, VoidDialog } from '@/components/pos/void-dialog';
+import { wastable, WastePickDialog } from '@/components/pos/waste-pick-dialog';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { TakeawayCount } from '@/components/takeaway-count';
 import type { TakeawayAsk } from '@/components/takeaway-count';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
@@ -112,7 +113,9 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
     const flipCart = (i: number, value: boolean) =>
         cart[i].qty > 1 ? setAsk({ name: cart[i].item.name, qty: cart[i].qty, takeaway: value, apply: (n) => onChange(flipUnits(cart, i, n, value)) }) : onChange(flipUnits(cart, i, 1, value));
     const [removing, setRemoving] = useState<string | null>(null);
-    const [wasting, setWasting] = useState<{ o: OrderCard; ids: number[] } | null>(null);
+    const [wasting, setWasting] = useState(false);
+    const canWaste = !!bill && wastable(bill).length > 0;
+    const canMarkAll = !takeaway && (cart.length > 0 || open.length > 0);
     const canRemove = usePage().props.auth.user.permissions.includes('pos.void_before_kitchen');
     /** Pending lines only: the server re-checks under the order lock and the row goes only when it agrees (no optimistic removal). A bundle goes whole. */
     const removeOrdered = (x: (typeof rows)[number], one: boolean) => {
@@ -158,14 +161,8 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                         </Button>
                     </div>
 
-                    <div className="flex items-center gap-3 rounded-md bg-primary-soft px-3 py-2.5">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-primary">{takeaway ? <BagIcon size={20} /> : <UtensilsIcon size={20} />}</span>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-body-strong">{takeaway ? 'Takeaway' : 'Dine in'} · at the cashier</p>
-                            <p className="text-caption text-subtle-foreground">{takeaway ? 'Dine-in guests order from the table QR' : 'Takeaway guests pay up front'}</p>
-                        </div>
-                        <Button variant="link" size="sm" onClick={() => setType(takeaway ? 'dine_in' : 'takeaway')}>{takeaway ? 'Dine in' : 'Takeaway'}</Button>
-                    </div>
+                    <SegmentedToggle aria-label="Order type" className="w-full shrink-0 max-xl:h-11" value={type} onValueChange={setType}
+                        options={[{ value: 'dine_in', label: 'Dine in' }, { value: 'takeaway', label: 'Takeaway' }]} />
 
                     <div className="grid grid-cols-2 gap-2.5">
                         {takeaway ? (
@@ -194,7 +191,12 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             )}
 
             <hr className="border-border" />
-            {!takeaway && (cart.length > 0 || open.length > 0) && <Button variant="outline" size="sm" className="self-start" onClick={markAll}>{allOn ? 'Dine in all' : 'Takeaway all'}</Button>}
+            {(canMarkAll || canWaste) && (
+                <div className="flex flex-wrap items-center gap-2">
+                    {canMarkAll && <Button variant="outline" size="sm" onClick={markAll}>{allOn ? 'Dine in all' : 'Takeaway all'}</Button>}
+                    {canWaste && <Button variant="outline" size="sm" className="max-xl:min-h-10" onClick={() => setWasting(true)}>Waste: restaurant mistake</Button>}
+                </div>
+            )}
             <div className="-mx-1 flex min-h-24 flex-1 flex-col gap-3.5 overflow-y-auto px-1">
                 {bill && (
                     <section aria-label="Already ordered" className="flex flex-col gap-2">
@@ -216,10 +218,6 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                             {x && !(takeaway && x.locked) && (
                                                 <div className="flex items-center gap-1.5">
                                                     {takeaway ? <span className="mr-auto" /> : <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => flipOrdered(x, v)} /></span>}
-                                                    {/* Served rows are locked for the takeaway switch only: a mistake found at the table is still written off. */}
-                                                    {IN_KITCHEN.includes(o.status) && (!x.locked || x.locked === 'Served') && !x.r.lines.some(isPaid) && (
-                                                        <Button variant="outline" size="sm" className="max-xl:min-h-10" aria-label={`Waste: restaurant mistake, ${r.name}`} onClick={() => setWasting({ o, ids: x.r.lines.map((l) => l.id) })}>Waste: restaurant mistake</Button>
-                                                    )}
                                                     {canRemove && (o.status === 'pending' || (takeaway && o.status === 'waiting')) && !x.locked && (
                                                         <>
                                                             {!r.bundle && <Button variant="outline" size="sm" className="w-[26px] px-0 max-xl:w-10" aria-label={`Remove one ${r.name}`} disabled={removing !== null} onClick={() => removeOrdered(x, true)}><MinusIcon /></Button>}
@@ -285,7 +283,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             {row('Total', formatRupiah(q.total), true)}
             {!shiftOpen && !inSheet && <NoShift />}
             {!shiftOpen && inSheet && <p role="status" className="text-center text-caption text-muted-foreground">Start a shift to send or pay</p>}
-            {wasting && <VoidDialog key={wasting.ids[0]} order={wasting.o} lineIds={wasting.ids} onClose={() => setWasting(null)} />}
+            {wasting && bill && <WastePickDialog bill={bill} onClose={() => setWasting(false)} />}
             <TakeawayCount ask={ask} onClose={() => setAsk(null)} />
             {/* Short tablet screens: the whole summary scrolls and Send/Pay stay pinned at its bottom. */}
             <div className="flex gap-2.5 max-xl:sticky max-xl:-bottom-5 max-xl:-mx-5 max-xl:-my-2 max-xl:-mb-5 max-xl:bg-card max-xl:px-5 max-xl:py-2 max-xl:pb-5">

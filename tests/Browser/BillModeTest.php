@@ -35,7 +35,7 @@ it('loads an open bill into the Order Summary, sends new items to it, then pays 
     $page = visit('/pos')->resize(1440, 960)
         // A new dine-in order only goes to the kitchen; takeaway keeps Hold and Pay now.
         ->assertScript(hasButton('aside', 'Pay'), false)->assertSee('Send to kitchen')
-        ->click('internal:role=button[name="Takeaway"s]')->assertSee('Hold')->assertSee('Pay now')
+        ->click('internal:role=radio[name="Takeaway"s]')->assertSee('Hold')->assertSee('Pay now')
         ->click('button:has-text("Open bills")')->assertScript(hasButton('[role=dialog]', 'Pay'), false)
         ->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
         ->assertSee('T3 · Joko · Open bill')->assertSee('Already ordered')->assertSee('2 × French Fries')->assertSeeIn($summary, 'Cooking')
@@ -55,7 +55,7 @@ it('sets the unsent cart aside while a bill is loaded and brings it back on clos
     ($this->joko)();
 
     visit('/pos')->resize(1440, 960)
-        ->click('internal:role=button[name="Takeaway"s]')->click('[aria-label="Add French Fries"]')->click('[aria-label="Add French Fries"]')
+        ->click('internal:role=radio[name="Takeaway"s]')->click('[aria-label="Add French Fries"]')->click('[aria-label="Add French Fries"]')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->click('button:has-text("Open bills")')->click('internal:role=button[name="Open bill T3 Joko, Open bill, Rp "i]')
         ->click('[aria-label="Add Garden Salad"]')->assertSee('New items')
