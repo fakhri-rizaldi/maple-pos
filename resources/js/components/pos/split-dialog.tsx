@@ -232,10 +232,10 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     // Input and button share one height, so the Pay buttons stay put when the edit ends.
     // The name is saved with the payment, so a paid guest keeps theirs.
     const guestName = (g: number) => paid[g] ? <p className="text-body-strong [overflow-wrap:anywhere]">{label(g)}</p> : renaming?.g === g ? (
-        <Input autoFocus aria-label={`Guest ${g} name`} placeholder={`Guest ${g}`} maxLength={40} value={names[g] ?? ''} className="-my-2.5 block h-10 w-full"
+        <Input autoFocus aria-label={`Guest ${g} name`} placeholder={`Guest ${g}`} maxLength={40} value={names[g] ?? ''} className="relative -my-2.5 block h-10 w-full"
             onChange={(e) => setNames({ ...names, [g]: e.target.value })} onBlur={() => setRenaming(null)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); endRename(true); } }} />
     ) : (
-        <button type="button" aria-label={`Rename ${label(g)}`} onClick={() => setRenaming({ g, before: names[g] ?? '' })} className="-my-2.5 flex h-10 max-w-full items-center gap-1.5 rounded-md text-left text-body-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+        <button type="button" aria-label={`Rename ${label(g)}`} onClick={() => setRenaming({ g, before: names[g] ?? '' })} className="relative -my-2.5 flex h-10 max-w-full items-center gap-1.5 rounded-md text-left text-body-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
             ref={(el) => { if (el && refocus.current === g) { refocus.current = null; el.focus(); } }}>
             <span className="truncate">{label(g)}</span><span data-split-rename className="shrink-0 text-muted-foreground"><EditIcon className="size-3.5" /></span>
         </button>

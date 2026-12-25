@@ -80,11 +80,16 @@ it('names a split guest, and the name prints on their 58 mm receipt', function (
     $long = 'Ñoño 🍜 Hamdi'.str_repeat('W', 27); // 40 UTF-16 units, the input's limit; one unbreakable run
     $openBill = fn ($page) => $page->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment');
 
+    // The 40px control overhangs the caption below it: a tap 5px above its bottom edge must still hit it.
+    $bottomHits = fn (string $label) => "(() => { const e = document.querySelector('[aria-label=\"$label\"]'), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 5)); })()";
+
     $page = $openBill(visit('/pos')->resize($width, $height))->click('internal:role=switch[name="Split bill"i]')
         ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Cheese Burger (1 of 1) to Guest 2"s]')
         ->assertScript("(() => innerWidth >= 1280 || [...document.querySelectorAll('[aria-label^=\"Rename \"]')].every((b) => b.getBoundingClientRect().height >= 40))()")
         ->assertScript("void (window.payTop = document.querySelector('[aria-label=\"Pay Guest 1\"]').getBoundingClientRect().top) ?? true")
+        ->assertScript($bottomHits('Rename Guest 1'))
         ->click('internal:role=button[name="Rename Guest 1"s]')->assertAttribute('internal:label="Guest 1 name"i', 'maxlength', '40')
+        ->assertScript($bottomHits('Guest 1 name'))
         // Renaming does not move the Pay button, and Escape cancels the edit only: the dialog and assignments stay.
         ->assertScript("Math.round((document.querySelector('[aria-label=\"Pay Guest 1\"]').getBoundingClientRect().top - window.payTop) * 10) / 10", 0)
         ->fill('internal:label="Guest 1 name"i', 'Qwx')->keys('internal:label="Guest 1 name"i', 'Escape')
