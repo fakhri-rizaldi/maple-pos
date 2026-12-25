@@ -8,6 +8,7 @@ use App\Models\Table;
 use App\Models\User;
 use App\Services\BusinessDay;
 use App\Services\OrderService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
@@ -23,6 +24,7 @@ beforeEach(function () {
     $this->burger = dish('Cheese Burger', [stocked('Bun', 20)->id => 1]);
     $this->table = Table::create(['name' => 'T4', 'area' => 'Main hall', 'seats' => 4]);
     openShift($this->kasir);
+    alwaysOpen(); // the queue TV only lists orders in opening hours; its own tests set the hours
 });
 
 function kitchenOrder(string $type = 'dine_in', string $status = 'pending'): Order
@@ -148,4 +150,51 @@ it('sends the public queue broadcast for dine-in only when the TV shows all orde
     Setting::put('queue_display_scope', 'all');
     OrderUpdated::send($dine);
     Event::assertDispatched(OrderUpdated::class, fn ($e) => $e->forQueue && collect($e->broadcastOn())->contains(fn ($c) => $c->name === 'queue') && array_keys($e->broadcastWith()) === ['pickup_number', 'status']);
+});
+
+/** Freezes the shop clock. */
+function shopClock(string $at): void
+{
+    test()->travelTo(CarbonImmutable::parse($at, 'Asia/Jakarta'));
+}
+
+function tvHours(string $opens, string $closes, array $days = [1, 2, 3, 4, 5, 6, 7]): string
+{
+    Setting::put('opens', $opens);
+    Setting::put('closes', $closes);
+    Setting::put('open_days', $days);
+    $token = Setting::get('queue_display_token');
+    test()->get('/queue?token=wrong')->assertNotFound();
+
+    return "/queue?token=$token";
+}
+
+it('shows orders during opening hours only, but keeps ready ones until picked up', function () {
+    $tv = tvHours('10:00', '22:00');
+    shopClock('2026-12-10 12:00');
+    Bill::whereKey(kitchenOrder('takeaway', 'pending')->bill_id)->update(['pickup_number' => 'T-001']);
+    Bill::whereKey(kitchenOrder('takeaway', 'ready')->bill_id)->update(['pickup_number' => 'T-002']);
+
+    $this->get($tv)->assertInertia(fn ($p) => $p->has('preparing', 1)->has('ready', 1)
+        ->where('open', ['now' => true, 'today' => '10:00 – 22:00', 'next' => 'tomorrow 10:00']));
+
+    shopClock('2026-12-10 23:00');
+    $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', false)->where('open.next', 'tomorrow 10:00')
+        ->where('preparing', [])->where('just_ready', null)->has('ready', 1));
+});
+
+it('is open after midnight for an outlet that closes late', function () {
+    $tv = tvHours('16:00', '02:00');
+    shopClock('2026-12-11 01:00');
+
+    $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', true)->where('open.today', '16:00 – 02:00'));
+});
+
+it('says when a closed day opens again', function () {
+    $tv = tvHours('10:00', '22:00', [1, 2, 3, 4, 5, 6]); // Sunday off
+    shopClock('2026-12-12 23:00'); // Saturday, after closing
+    $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', false)->where('open.next', 'Mon 10:00'));
+
+    shopClock('2026-12-13 12:00');
+    $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', false)->where('open.today', null)->where('open.next', 'tomorrow 10:00'));
 });

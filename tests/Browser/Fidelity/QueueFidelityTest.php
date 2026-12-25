@@ -13,5 +13,8 @@ it('matches the design: TV queue', function () {
     FidelitySeeder::state('queue-ready');
     $page->refresh()->assertSee('Just ready');
 
+    // R17: the opening-hours footer line is not in the FigCraft design.
+    $page->script("document.querySelector('[data-open-today]').style.display = 'none'");
+
     Fidelity::assertMatches($page, 'queue-tv');
 });

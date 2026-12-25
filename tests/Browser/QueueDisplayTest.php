@@ -1,0 +1,11 @@
+<?php
+
+use App\Models\Setting;
+use Carbon\CarbonImmutable;
+
+it('shows the closed screen outside opening hours', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 23:00', 'Asia/Jakarta'));
+
+    visit('/queue?token='.Setting::get('queue_display_token'))->resize(1920, 1080)
+        ->assertSee("We're closed")->assertSee('Opens at 10:00 tomorrow')->assertDontSee('Preparing');
+});
