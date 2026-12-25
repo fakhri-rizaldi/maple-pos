@@ -217,10 +217,10 @@ function DashboardCards({ cards }: { cards: Cards }) {
             <DashboardCard title="Active promos & bundles" testId="card-promos">
                 {promos.length + bundles.length === 0 && <p className="text-body text-muted-foreground">No promo running</p>}
                 {promos.map((p) => (
-                    <p key={p.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>}{p.until && ` · until ${p.until}`}</span></p>
+                    <p key={p.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="ml-auto text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>}{p.until && ` · until ${p.until}`}</span></p>
                 ))}
                 {bundles.map((b) => (
-                    <p key={b.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="text-muted-foreground" /></p>
+                    <p key={b.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="ml-auto text-muted-foreground" /></p>
                 ))}
             </DashboardCard>
             {rows.length > 0 && (
