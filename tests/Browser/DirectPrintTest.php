@@ -277,3 +277,23 @@ it('waits for the feedback QR before the browser prints by itself, never for eve
     Setting::put('receipt_qr', false);
     expect($receipt('void (HTMLImageElement.prototype.decode = () => new Promise(() => {}))'))->toHaveCount(1)->{0}->ms->toBeLessThan(1900);
 });
+
+it('prints a line\'s note under its options through QZ Tray', function () {
+    $this->seed(DemoSeeder::class);
+    openShift($user = actingAsDemo('tazrin'));
+    $burger = MenuItem::firstWhere('name', 'Cheese Burger');
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T4')->id, 'guest_name' => 'Rina', 'lines' => [
+        ['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => $burger->optionGroups->flatMap->choices->pluck('id')->all(), 'note' => 'no onion'],
+        ['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1],
+    ]], $user, (string) Str::uuid());
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, (string) Str::uuid(), $user);
+
+    $page = visit("/payments/{$payment->id}/receipt")->resize(1440, 960);
+    $page->script(QZ_ON);
+    $page->script(FAKE_QZ);
+    $page->click('button:has-text("Print")');
+    $page->script('new Promise((r) => setTimeout(r, 1500))');
+
+    $text = $page->script('window.qzJobs')[0]['text'];
+    expect($text)->toContain("Extra cheese\nNote: no onion\n")->and(substr_count($text, 'Note:'))->toBe(1);
+});

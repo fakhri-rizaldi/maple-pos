@@ -72,8 +72,8 @@ export function receiptCommands({ outlet, paperWidth, footer, receipt: r, option
         options.cashier && r.cashier ? cols('Cashier', r.cashier) : '',
         r.table ? (options.table ? cols('Table', `${r.table} · ${r.guest_name}`) : '') : cols('Takeaway', options.table ? `${r.pickup_number ?? ''} · ${r.guest_name}` : (r.pickup_number ?? '')),
         rule,
-        ...receiptRows(r.lines).map((l) => l.amount === null ? wrap(`${l.qty} x ${l.name}${l.options.length > 0 ? ` - ${l.options.join(', ')}` : ''}`, width - 2).map((t) => `  ${t}\n`).join('') : [
-            BOLD, text(l.takeaway ? `${l.name} (Takeaway)` : l.name), PLAIN, text(l.options.join(', ')),
+        ...receiptRows(r.lines).map((l) => l.amount === null ? [`${l.qty} x ${l.name}${l.options.length > 0 ? ` - ${l.options.join(', ')}` : ''}`, l.note ? `Note: ${l.note}` : ''].flatMap((s) => wrap(s, width - 2)).map((t) => `  ${t}\n`).join('') : [
+            BOLD, text(l.takeaway ? `${l.name} (Takeaway)` : l.name), PLAIN, text(l.options.join(', ')), l.note ? text(`Note: ${l.note}`) : '',
             cols(l.count, n(l.amount)),
             l.discount > 0 ? cols('Discount', `-${n(l.discount)}`) : '',
         ].join('')),

@@ -212,6 +212,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
                                                 {!r.child && (r.lines.every(isPaid) ? <Badge tone="success">Paid</Badge> : <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>)}
                                                 {r.amount !== null && <Money amount={r.amount} className="w-[76px] shrink-0 text-right" />}
                                             </div>
+                                            {l?.note && <p className="text-caption text-muted-foreground">Note: {l.note}</p>}
                                             {x && !(takeaway && x.locked) && (
                                                 <div className="flex items-center gap-1.5">
                                                     {takeaway ? <span className="mr-auto" /> : <span title={x.locked ?? undefined} className="mr-auto"><Switch size="sm" label="Takeaway" aria-label={`Takeaway ${r.name}`} checked={on(x)} disabled={!!x.locked} onCheckedChange={(v) => flipOrdered(x, v)} /></span>}
