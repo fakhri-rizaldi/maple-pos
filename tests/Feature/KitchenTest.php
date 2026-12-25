@@ -173,19 +173,21 @@ it('shows orders during opening hours only, but keeps ready ones until picked up
     $tv = tvHours('10:00', '22:00');
     shopClock('2026-12-10 12:00');
     Bill::whereKey(kitchenOrder('takeaway', 'pending')->bill_id)->update(['pickup_number' => 'T-001']);
-    Bill::whereKey(kitchenOrder('takeaway', 'ready')->bill_id)->update(['pickup_number' => 'T-002']);
+    $done = kitchenOrder('takeaway', 'ready');
+    Bill::whereKey($done->bill_id)->update(['pickup_number' => 'T-002']);
 
     $this->get($tv)->assertInertia(fn ($p) => $p->has('preparing', 1)->has('ready', 1)
         ->where('open', ['now' => true, 'today' => '10:00 – 22:00', 'next' => 'tomorrow 10:00']));
 
     shopClock('2026-12-10 23:00');
+    $done->forceFill(['ready_at' => now()->subSeconds(30)])->save(); // would be "just ready" if the TV were open
     $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', false)->where('open.next', 'tomorrow 10:00')
         ->where('preparing', [])->where('just_ready', null)->has('ready', 1));
 });
 
 it('is open after midnight for an outlet that closes late', function () {
-    $tv = tvHours('16:00', '02:00');
-    shopClock('2026-12-11 01:00');
+    $tv = tvHours('16:00', '02:00', [4]); // Thursdays only
+    shopClock('2026-12-11 01:00'); // Friday on the calendar, still Thursday's evening
 
     $this->get($tv)->assertInertia(fn ($p) => $p->where('open.now', true)->where('open.today', '16:00 – 02:00'));
 });

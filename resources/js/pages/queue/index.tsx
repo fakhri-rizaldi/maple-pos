@@ -64,7 +64,7 @@ export default function Queue({ outlet, open, preparing, ready, just_ready, now:
                 </div>
                 <div className="flex flex-1 flex-col items-center gap-1">
                     <h1 className="text-[40px] leading-[1.5] font-bold">{open.now ? 'Order Status' : "We're closed"}</h1>
-                    <p className="text-body-lg text-muted-foreground">Watch for your order number</p>
+                    <p className="text-body-lg text-muted-foreground">{open.now ? 'Watch for your order number' : open.next && opensAt(open.next)}</p>
                 </div>
                 <div className="flex flex-1 flex-col items-end">
                     <p className="text-display">{date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}</p>
@@ -78,9 +78,11 @@ export default function Queue({ outlet, open, preparing, ready, just_ready, now:
                 {open.now && <Board title="Preparing" subtitle="Your order is being prepared" tone="warning" numbers={preparing} />}
                 <Board title="Ready for pickup" subtitle="Please collect your order at the counter" tone="success" numbers={ready} justReady={just_ready} />
             </main>
-            <footer className="flex items-center justify-center gap-3 rounded-full bg-primary-soft px-8 py-4 text-[20px] font-medium text-accent-foreground">
-                <BellIcon size={24} className="text-link" /> Your number moves to Ready for pickup when it is done. Please collect your order at the counter.
-            </footer>
+            {open.now && (
+                <footer className="flex items-center justify-center gap-3 rounded-full bg-primary-soft px-8 py-4 text-[20px] font-medium text-accent-foreground">
+                    <BellIcon size={24} className="text-link" /> Your number moves to Ready for pickup when it is done. Please collect your order at the counter.
+                </footer>
+            )}
             {open.now && open.today && <p data-open-today className="-mt-4 text-center text-[20px] font-medium text-subtle-foreground">Open today {open.today}</p>}
         </div>
     );
