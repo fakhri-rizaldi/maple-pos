@@ -12,6 +12,7 @@ class ShareRequest extends FormRequest
     {
         return [
             'idempotency_key' => ['required', 'uuid'],
+            'name' => ['nullable', 'string', 'max:40'],
             'parts' => ['required', 'integer', 'min:2', 'max:10'],
             'received' => ['required', 'integer', 'min:0', 'max:'.ShiftService::MAX_CASH],
         ];

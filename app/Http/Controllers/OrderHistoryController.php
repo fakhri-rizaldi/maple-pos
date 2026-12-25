@@ -224,7 +224,7 @@ class OrderHistoryController extends Controller
                 ])->values(),
                 'money' => $money + ['tax_rate' => $ctx['rates']['tax']],
                 'payments' => $paymentList->map(fn (Payment $p) => [
-                    'id' => $p->id, 'method' => $ctx['methods'][$p->payment_method_id], 'total' => $p->total, 'received' => $p->received, 'change' => $p->change,
+                    'id' => $p->id, 'guest' => $p->guest_name, 'method' => $ctx['methods'][$p->payment_method_id], 'total' => $p->total, 'received' => $p->received, 'change' => $p->change,
                     'at' => $hm($p->created_at), 'by' => $name($p->user_id), 'refunded' => $p->refunded_at !== null,
                 ]),
                 'actions' => $this->actions($order, $bill, $paymentList, $status, $user),

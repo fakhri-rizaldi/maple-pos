@@ -109,3 +109,27 @@ it('puts each line\'s note on the receipt', function () {
         ->assertJsonPath('receipt.lines.0.name', 'Cheese Burger')->assertJsonPath('receipt.lines.0.note', 'no onion')
         ->assertJsonPath('receipt.lines.1.name', 'French Fries')->assertJsonPath('receipt.lines.1.note', null);
 });
+
+it('shows every payment receipt of a bill on one page', function () {
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Tazrin', 'lines' => [
+        ['menu_item_id' => $this->burger->id, 'qty' => 1, 'choice_ids' => []],
+        ['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []],
+    ]], $this->kasir, (string) Str::uuid());
+    [$burger, $orange] = $order->lines->all();
+    $first = PaymentService::pay($order->bill, [$burger->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 1, 'parts' => 2, 'units' => [$burger->id => 1]]);
+    $second = PaymentService::pay($order->bill->refresh(), [$orange->id], [], null, 100000, (string) Str::uuid(), $this->kasir, ['guest' => 2, 'parts' => 2, 'units' => [$orange->id => 1]]);
+    $url = "/bills/{$order->bill_id}/receipts";
+
+    $this->actingAs($this->kasir)->get($url)->assertOk()->assertInertia(fn ($page) => $page
+        ->component('receipts/bill')
+        ->has('receipts', 2)
+        ->where('receipts.0.receipt.id', $first->id)
+        ->where('receipts.0.receipt.guest_name', 'Tazrin · Guest 1/2')
+        ->where('receipts.1.receipt.id', $second->id)
+        ->where('receipts.1.receipt.lines.0.name', 'Iced Orange'));
+
+    $second->forceFill(['refunded_at' => now()])->save();
+    $this->get($url)->assertInertia(fn ($page) => $page->has('receipts', 1)->where('receipts.0.receipt.id', $first->id));
+
+    $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')))->get($url)->assertForbidden();
+});

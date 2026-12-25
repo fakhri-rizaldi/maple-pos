@@ -22,10 +22,10 @@ function Head({ title, subtitle, Title, Description, Close, back }: { title: str
 }
 
 /** Centred dialog 60px below the top edge, as in the design (28px padding, 28px radius, 20px between blocks). */
-export function PosDialog({ open = true, onOpenChange, title, subtitle, width, back, className, children }: { open?: boolean; onOpenChange: (open: boolean) => void; title: string; subtitle?: ReactNode; width: number; back?: ReactNode; className?: string; children: ReactNode }) {
+export function PosDialog({ open = true, onOpenChange, title, subtitle, width, back, className, onEscapeKeyDown, children }: { onEscapeKeyDown?: (e: KeyboardEvent) => void; open?: boolean; onOpenChange: (open: boolean) => void; title: string; subtitle?: ReactNode; width: number; back?: ReactNode; className?: string; children: ReactNode }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent close={false} style={{ maxWidth: `min(${width}px, calc(100% - 2rem))` }} className={cn('pos-touch top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7', className)}>
+            <DialogContent close={false} onEscapeKeyDown={onEscapeKeyDown} style={{ maxWidth: `min(${width}px, calc(100% - 2rem))` }} className={cn('pos-touch top-[60px] max-h-[calc(100dvh-76px)] translate-y-0 gap-5 overflow-y-auto rounded-[28px] p-7', className)}>
                 <Head title={title} subtitle={subtitle} Title={DialogTitle} Description={DialogDescription} Close={DialogClose} back={back} />
                 {children}
             </DialogContent>

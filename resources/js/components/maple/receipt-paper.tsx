@@ -49,7 +49,7 @@ function Cols({ a, b, strong }: { a: string; b: string; strong?: boolean }) {
     return (
         <div className={`flex w-full justify-between gap-2 ${strong ? 'text-body-strong' : 'text-caption'}`}>
             <span>{a}</span>
-            <span className="text-right tabular-nums">{b}</span>
+            <span className="text-right tabular-nums [overflow-wrap:anywhere]">{b}</span>
         </div>
     );
 }

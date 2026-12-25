@@ -6,6 +6,7 @@ use App\Http\Controllers\AttendanceReportController;
 use App\Http\Controllers\Auth\ChoosePinController;
 use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\BannerController;
+use App\Http\Controllers\BillReceiptsController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\MenuDiscountController;
 use App\Http\Controllers\CustomerController;
@@ -120,6 +121,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::middleware('can:pos.order')->group(function () {
         Route::get('payments/{payment}/receipt', ReceiptController::class)->name('payments.receipt');
         Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->name('payments.refund');
+        Route::get('bills/{bill}/receipts', BillReceiptsController::class)->name('bills.receipts');
     });
     Route::get('orders/export', [OrderHistoryController::class, 'export'])->middleware('can:reports.orders', 'can:reports.export')->name('orders.export');
     Route::get('reports/sales/export', [SalesReportController::class, 'export'])->middleware('can:reports.sales', 'can:reports.export')->name('reports.sales.export');

@@ -59,7 +59,7 @@ it('prints a takeaway receipt through QZ Tray right after payment, once', functi
     $page->script(QZ_ON);
     $page->script(FAKE_QZ);
 
-    $page->click('internal:role=button[name="Takeaway"s]')
+    $page->click('internal:role=radio[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimás')
         ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')
@@ -79,11 +79,11 @@ it('falls back to the browser dialog when QZ Tray is not running', function () {
     $page->script(FAKE_QZ);
     $page->script('void (window.print = () => { window.printed = (window.printed ?? 0) + 1 })');
 
-    $page->click('internal:role=button[name="Takeaway"s]')
+    $page->click('internal:role=radio[name="Takeaway"s]')
         ->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')
-        ->assertSee('Use Print receipt instead')
+        ->assertSee('Try again, or print from the receipt page.')
         ->click('Print receipt')->assertSee('T-001 · Dimas')->assertSee('Direct printing failed');
     $page->script('new Promise((r) => setTimeout(r, 1000))');
 
@@ -115,6 +115,25 @@ it('prints a bundle once with its items as names, and the part a guest paid on a
     $page->navigate('/orders')->click("[aria-label=\"Open order {$order->number}\"]")->assertSeeIn('[role=dialog] ul', 'Rp 140.002');
     expect($page->script("document.querySelector('[role=dialog] ul li').textContent"))->toBe('2xPizza SetRp 140.002');
 });
+
+it('keeps a split guest\'s name readable on the 58 mm printer: accents lose their mark, an all-emoji name falls back to Guest', function (string $name, string $label) {
+    $this->seed(DemoSeeder::class);
+    Setting::put('paper_width', 58);
+    openShift($user = actingAsDemo('tazrin'));
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Agus',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]]], $user, (string) Str::uuid());
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 500_000, (string) Str::uuid(), $user, ['guest' => 1, 'parts' => 2, 'name' => $name]);
+    $page = visit("/payments/{$payment->id}/receipt")->resize(1440, 960);
+    $page->script(QZ_ON);
+    $page->script(FAKE_QZ);
+    $page->assertSee('PAID')->click('button:has-text("Print")');
+    $page->script('new Promise((r) => setTimeout(r, 1500))');
+
+    $text = $page->script('window.qzJobs')[0]['text'];
+    preg_match('/\nTable(.*?)\n-{32}\n/s', $text, $m);
+    expect(preg_replace('/\s+/', ' ', trim($m[1])))->toBe($label)
+        ->and(max(array_map('strlen', explode("\n", trim($m[0], "\n")))))->toBeLessThanOrEqual(32);
+})->with([['Ñoño 🍜 Hamdi', 'T3 - Nono Hamdi (1/2) - bill Agus'], ['🍜🍜', 'T3 - Guest (1/2) - bill Agus']]);
 
 it('opens the cash drawer with a cash dine-in receipt, never with a QRIS one', function (string $method) {
     $this->seed(DemoSeeder::class);
@@ -209,7 +228,7 @@ it('prints a kitchen ticket when this device sends a dine-in order, accepts a QR
     // A takeaway ticket comes with the payment: one receipt and one ticket.
     $page->navigate('/pos');
     $page->script(FAKE_QZ);
-    $page->click('internal:role=button[name="Takeaway"s]')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
+    $page->click('internal:role=radio[name="Takeaway"s]')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
         ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
     $page->script('new Promise((r) => setTimeout(r, 1500))');
     $texts = collect($jobs())->pluck('text');
@@ -261,7 +280,7 @@ it('waits for the feedback QR before the browser prints by itself, never for eve
         $page = visit('/pos')->resize(1024, 768);
         $page->script($spy);
         $page->script($setup);
-        $page->click('internal:role=button[name="Takeaway"s]')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
+        $page->click('internal:role=radio[name="Takeaway"s]')->click('[aria-label="Add Cheese Burger"]')->click('[role=dialog] button:has-text("Add ·")')
             ->fill('internal:label="Name for pickup"i', 'Dimas')->click('button:has-text("Pay now")')->click('Exact')->click('button:has-text("Pay Rp")')->assertSee('Pickup number');
         $page->script("document.addEventListener('click', () => { window.clicked = performance.now() }, true)");
         $page->click('Print receipt')->assertSee('Back to POS');
@@ -298,4 +317,25 @@ it('prints a line\'s note under its options through QZ Tray', function () {
 
     $text = $page->script('window.qzJobs')[0]['text'];
     expect($text)->toContain("Extra cheese\nNote: no onion\n")->and(substr_count($text, 'Note:'))->toBe(1);
+});
+
+it('reprints a split guest\'s receipt through QZ Tray on a tap, even with auto print off', function () {
+    $this->seed(DemoSeeder::class);
+    openShift($user = actingAsDemo('tazrin'));
+    OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Joko',
+        'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1], ['menu_item_id' => MenuItem::firstWhere('name', 'Garden Salad')->id, 'qty' => 1]]], $user, (string) Str::uuid());
+    $page = visit('/pos')->resize(1280, 800);
+    $page->script("localStorage.setItem('maple.printer', JSON.stringify({ connection: 'qz', printer: 'iWare XS-80', autoPrint: false, drawer: false }))");
+    $page->script(FAKE_QZ);
+
+    $page->click('button:has-text("Open bills")')->click('[aria-label^="Open bill "]')->click('internal:role=button[name="Pay bill"s]')->click('Take payment')
+        ->click('internal:role=switch[name="Split bill"i]')
+        ->click('internal:role=button[name="Assign French Fries (1 of 1) to Guest 1"s]')->click('internal:role=button[name="Assign Garden Salad (1 of 1) to Guest 2"s]')
+        ->click('internal:role=button[name="Pay Guest 1"s]')->click('Exact')->click('button:has-text("Confirm")')
+        ->click("button:has-text(\"Print Guest 1's receipt\")");
+    $page->script('new Promise((r) => setTimeout(r, 1500))');
+
+    $jobs = $page->script('window.qzJobs');
+    expect($jobs)->toHaveCount(1)->and($jobs[0]['text'])->toContain('French Fries')->not->toContain("\x1Bp");
+    $page->assertScript("document.querySelectorAll('iframe[data-receipt-frame]').length", 0)->assertNoJavaScriptErrors();
 });

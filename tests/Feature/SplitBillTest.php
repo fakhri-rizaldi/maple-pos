@@ -230,7 +230,7 @@ it('shows an open split bill as open, with who has paid, until the last guest', 
     guestPay($o, 1, [$o->lines[0]->id])->assertRedirect();
 
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn (Assert $p) => $p
-        ->where('open_bills.0.split', ['mode' => 'guest', 'parts' => 3, 'total' => null, 'paid' => [['payment_id' => Payment::sole()->id, 'guest' => 1, 'total' => 38500, 'method' => 'Cash']]]));
+        ->where('open_bills.0.split', ['mode' => 'guest', 'parts' => 3, 'total' => null, 'paid' => [['payment_id' => Payment::sole()->id, 'guest' => 1, 'total' => 38500, 'method' => 'Cash', 'name' => null]]]));
     $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p->where('tabs.open', 1)->where('tabs.completed', 0));
     expect(Bill::sole()->status)->toBe('open');
 });
@@ -370,4 +370,28 @@ it('refuses more units than the line has left, units of a line not being paid, a
     $try([$burgers->id], [$burgers->id => 1], ['received' => 1000])->assertStatus(422)->assertJsonValidationErrors('received'); // rolls the split line back
 
     expect(OrderLine::count())->toBe(2)->and($burgers->fresh()->qty)->toBe(2)->and(Payment::count())->toBe(0)->and($o->bill->fresh()->split_mode)->toBeNull();
+});
+
+it('prints the split guest name on that guest\'s receipt', function () {
+    $o = splitOrder();
+    $o->bill->forceFill(['guest_name' => 'Agus'])->save();
+    [$b1, $b2] = $o->lines;
+    $receipt = fn (Payment $p, string $label) => $this->actingAs($this->kasir)->get("/payments/{$p->id}/receipt")->assertInertia(fn (Assert $r) => $r->where('receipt.guest_name', $label));
+
+    guestPay($o, 1, [$b1->id], 2, ['split' => ['guest' => 1, 'parts' => 2, 'name' => str_repeat('a', 41)]])->assertStatus(422)->assertJsonValidationErrors('split.name');
+    guestPay($o, 1, [$b1->id], 2, ['split' => ['guest' => 1, 'parts' => 2, 'name' => 'Hamdi']])->assertRedirect()->assertInertiaFlash('split_paid.name', 'Hamdi');
+    $receipt($first = Payment::sole(), 'Hamdi (1/2) · bill Agus');
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn (Assert $p) => $p->where('open_bills.0.split.paid.0.name', 'Hamdi'));
+    $this->actingAs($this->kasir)->get('/orders')->assertInertia(fn (Assert $p) => $p->where('orders.data.0.detail.payments.0.guest', 'Hamdi'));
+
+    guestPay($o, 2, [$b2->id], 2)->assertRedirect();
+    $receipt(Payment::latest('id')->first(), 'Agus · Guest 2/2');
+});
+
+it('stores the name of an equal share\'s guest', function () {
+    $o = legacyEqual(splitOrder(), 2);
+    sharePay($o, 2, ['name' => str_repeat('a', 41)])->assertStatus(422)->assertJsonValidationErrors('name');
+    sharePay($o, 2, ['name' => 'Ñoño 🍜'])->assertRedirect()->assertInertiaFlash('split_paid.name', 'Ñoño 🍜');
+
+    $this->actingAs($this->kasir)->get('/payments/'.Payment::sole()->id.'/receipt')->assertInertia(fn (Assert $r) => $r->where('receipt.guest_name', 'Ñoño 🍜 (1/2) · bill Tazrin'));
 });

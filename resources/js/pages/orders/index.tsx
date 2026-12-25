@@ -28,7 +28,7 @@ type Detail = {
     timeline: Step[];
     lines: Line[];
     money: { subtotal: number; discount: number; service: number; tax: number; rounding: number; total: number; tax_rate: number };
-    payments: { id: number; method: string; total: number; received: number; change: number; at: string; by: string | null; refunded: boolean }[];
+    payments: { id: number; guest: string | null; method: string; total: number; received: number; change: number; at: string; by: string | null; refunded: boolean }[];
     actions: {
         reprint: string | null;
         refund: { payment_id: number; total: number; pickup_number: string | null; is_cash: boolean } | null;
@@ -303,7 +303,7 @@ function DetailPanel({ order: o, onClose, onVoid, onRefund }: { order: Row; onCl
                     <Kv k="This order" v={money.total} strong />
                     {payments.map((p) => (
                         <div key={p.id} className="flex flex-col gap-1 border-t border-border pt-3">
-                            <Kv k={`Paid with ${p.method} · ${p.at}${p.by ? ` · ${p.by}` : ''}`} v={p.total} />
+                            <Kv k={`${p.guest ? `${p.guest} · ` : ''}Paid with ${p.method} · ${p.at}${p.by ? ` · ${p.by}` : ''}`} v={p.total} />
                             <Kv k="Received" v={p.received} />
                             <Kv k="Change" v={p.change} />
                             {p.refunded && <span className="text-caption text-info">Refunded</span>}
@@ -344,9 +344,9 @@ function DetailPanel({ order: o, onClose, onVoid, onRefund }: { order: Row; onCl
 
 function Kv({ k, v, strong }: { k: string; v: number; strong?: boolean }) {
     return (
-        <div className="flex items-center justify-between">
-            <dt className={cn(strong ? 'text-body-strong text-foreground' : 'text-body text-subtle-foreground')}>{k}</dt>
-            <dd className={cn(strong ? 'text-price text-foreground' : 'text-body text-foreground')}>
+        <div className="flex items-center justify-between gap-2">
+            <dt className={cn('min-w-0 [overflow-wrap:anywhere]', strong ? 'text-body-strong text-foreground' : 'text-body text-subtle-foreground')}>{k}</dt>
+            <dd className={cn('shrink-0', strong ? 'text-price text-foreground' : 'text-body text-foreground')}>
                 <Money amount={v} />
             </dd>
         </div>

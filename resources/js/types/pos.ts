@@ -2,6 +2,9 @@ import type { BundleTag } from '@/lib/bundles';
 
 export type OrderCardLine = BundleTag & { id: number; menu_item_id: number; payment_id: number | null; name: string; qty: number; unit_price: number; discount_type: 'percent' | 'amount' | null; discount_value: number; discount_amount: number; promo: string | null; note: string | null; options: string[]; paid?: boolean; takeaway?: boolean };
 
+/** Paid already: by a payment, or as a share of a split. */
+export const isPaid = (l: { paid?: boolean; payment_id: number | null }) => l.paid || l.payment_id !== null;
+
 export type OrderCard = {
     id: number;
     number: string;
@@ -24,7 +27,7 @@ export type OrderCard = {
 };
 
 /** A bill being paid in parts; mode, number of guests and who has paid are fixed by the server once the first part is in. */
-export type BillSplit = { mode: 'guest' | 'equal'; parts: number; total: number | null; paid: { payment_id: number; guest: number; total: number; method?: string }[] };
+export type BillSplit = { mode: 'guest' | 'equal'; parts: number; total: number | null; paid: { payment_id: number; guest: number; total: number; method?: string; name?: string | null }[] };
 
 export type OpenBill = { id: number; type: 'dine_in' | 'takeaway'; table: string | null; table_id: number | null; guest_name: string; opened_at: string; orders: OrderCard[]; waiting_qr: number; total: number; split: BillSplit | null };
 

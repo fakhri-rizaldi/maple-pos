@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRightIcon, BanknoteIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, PrinterIcon } from '@/components/icons';
+import { ArrowRightIcon, BanknoteIcon, CheckCircleIcon, CheckIcon, ChevronLeftIcon, EditIcon, PrinterIcon } from '@/components/icons';
 import { IconButton } from '@/components/maple/icon-button';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
@@ -13,11 +13,11 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { formatRupiah, quote } from '@/lib/money';
-import { printAfterPayment } from '@/lib/printer';
+import { printAfterPayment, printReceiptInFrame } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
 import type { OpenBill, OrderCardLine, Rates } from '@/types/pos';
 
-type Part = { payment_id: number; total: number; method?: string };
+type Part = { payment_id: number; total: number; method?: string; name?: string | null };
 /** One unit of a line; `i` counts the units of that line. */
 type Unit = { line: OrderCardLine; i: number };
 type View = 'split' | 'done' | { pay: number };
@@ -31,6 +31,9 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     const [parts, setParts] = useState(bill.split?.parts ?? 2);
     const [assign, setAssign] = useState<Record<number, (number | undefined)[]>>({}); // line id → the guest of each unpaid unit
     const [paid, setPaid] = useState<Record<number, Part>>(Object.fromEntries((bill.split?.paid ?? []).map((p) => [p.guest, p])));
+    const [names, setNames] = useState<Record<number, string>>(Object.fromEntries((bill.split?.paid ?? []).map((p) => [p.guest, p.name ?? ''])));
+    const [renaming, setRenaming] = useState<{ g: number; before: string } | null>(null);
+    const refocus = useRef<number | null>(null); // the guest whose name button gets the focus back after Enter or Escape
     const [view, setView] = useState<View>('split');
     const [closedAt, setClosedAt] = useState<string | null>(null);
     const [paying, setPaying] = useState(false);
@@ -63,6 +66,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         return { ...quote(parts, null, rates), promo: parts.reduce((n, p) => n + p.discount, 0) };
     };
     const guests = Array.from({ length: parts }, (_, i) => i + 1);
+    const label = (g: number) => names[g]?.trim() || `Guest ${g}`;
 
     const equalTotal = bill.split?.total ?? quoteOf(unpaid).total;
     const share = (g: number) => (g === parts ? equalTotal - Math.floor(equalTotal / parts) * (parts - 1) : Math.floor(equalTotal / parts));
@@ -86,15 +90,16 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         const counts: Record<number, number> = {};
         mine.forEach((u) => (counts[u.line.id] = (counts[u.line.id] ?? 0) + 1));
         const body = mode === 'equal'
-            ? { idempotency_key: key.current, parts, received }
-            : { idempotency_key: key.current, line_ids: Object.keys(counts).map(Number), line_discounts: [], bill_discount: null, received, split: { guest: g, parts, units: counts }, method, ...(method === 'qris' && { received: due }) };
+            ? { idempotency_key: key.current, parts, received, name: names[g]?.trim() || null }
+            : { idempotency_key: key.current, line_ids: Object.keys(counts).map(Number), line_discounts: [], bill_discount: null, received, split: { guest: g, parts, units: counts, name: names[g]?.trim() || null }, method, ...(method === 'qris' && { received: due }) };
         router.post(mode === 'equal' ? `/bills/${bill.id}/shares` : `/bills/${bill.id}/payments`, body, {
             preserveScroll: true, preserveState: true,
             onSuccess: (page) => {
-                const p = page.flash.split_paid as { payment_id: number; guest: number; total: number; method: string; closed: boolean; closed_at: string | null } | undefined;
+                const p = page.flash.split_paid as { payment_id: number; guest: number; name: string | null; total: number; method: string; closed: boolean; closed_at: string | null } | undefined;
                 if (!p) return;
                 void printAfterPayment(p.payment_id);
                 setPaid((x) => ({ ...x, [p.guest]: { payment_id: p.payment_id, total: p.total, method: p.method } }));
+                setNames((x) => ({ ...x, [p.guest]: p.name ?? '' }));
                 setAssign((x) => Object.fromEntries(Object.entries(x).map(([id, gs]) => [id, Array.from(gs).filter((y) => y !== p.guest)]))); // those units left the line
                 setReceivedText('');
                 key.current = null;
@@ -124,14 +129,14 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                         {list.map((p, i) => (
                             <div key={p.guest} className={cn('flex items-center gap-3 py-2.5', i > 0 && 'border-t')}>
                                 <GuestDot n={p.guest} />
-                                <span className="flex-1 text-body-strong">Guest {p.guest}</span>
+                                <span className="min-w-0 flex-1 text-body-strong [overflow-wrap:anywhere]">{label(p.guest)}</span>
                                 <Money amount={p.total} className="text-body" />
-                                <Link href={`/payments/${p.payment_id}/receipt`} aria-label={`Receipt of Guest ${p.guest}`}><Badge tone="success" size="sm">Paid · {p.method ?? 'Cash'}</Badge></Link>
+                                <Reprint guest={label(p.guest)} paymentId={p.payment_id}><Badge tone="success" size="sm">Paid · {p.method ?? 'Cash'}</Badge></Reprint>
                             </div>
                         ))}
                     </div>
                     <div className="flex gap-2.5">
-                        <Button variant="outline" className="flex-1" asChild><Link href={`/payments/${list[list.length - 1]?.payment_id}/receipt?print=1`}><PrinterIcon /> Print receipt</Link></Button>
+                        <Button variant="outline" className="flex-1" asChild><Link href={`/bills/${bill.id}/receipts?print=1`}><PrinterIcon /> Print all receipts ({list.length})</Link></Button>
                         <Button className="flex-1" onClick={onClose}>Done</Button>
                     </div>
                 </DialogContent>
@@ -146,11 +151,11 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
         const due = owed(g);
         const quick = [...new Set([Math.ceil(due / 10000) * 10000, Math.ceil(due / 50000) * 50000, Math.ceil(due / 50000) * 50000 + 50000])].filter((n) => n !== due);
         return (
-            <PosDialog onOpenChange={(o) => !o && onClose()} width={860} title={`Pay Guest ${g}`} subtitle={`${mode === 'equal' ? 'Split equally' : 'Split by item'} · ${place} · ${Object.keys(paid).length} of ${parts} paid`}
+            <PosDialog onOpenChange={(o) => !o && onClose()} width={860} title={`Pay ${label(g)}`} subtitle={`${mode === 'equal' ? 'Split equally' : 'Split by item'} · ${place} · ${Object.keys(paid).length} of ${parts} paid`}
                 back={<IconButton variant="outline" icon={<ChevronLeftIcon />} aria-label="Back to split" onClick={() => { setView('split'); setErrors([]); }} />}>
                 <div className="flex gap-6">
                     <div className="flex w-[260px] shrink-0 flex-col gap-2.5 self-start rounded-[20px] bg-secondary p-5">
-                        <span className="text-body text-subtle-foreground">Guest {g} pays</span>
+                        <span className="text-body text-subtle-foreground [overflow-wrap:anywhere]">{label(g)} pays</span>
                         <Money amount={due} className="text-[32px] leading-[48px] font-bold" />
                         <hr className="border-border" />
                         {q ? (
@@ -197,7 +202,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                 <div className="flex justify-end gap-2.5">
                     <Button variant="secondary" onClick={() => { setView('split'); setErrors([]); }}><ChevronLeftIcon /> Back to split</Button>
                     {method === 'qris' && <Button variant="secondary" onClick={() => { touch(); setMethod('cash'); }}>Cancel</Button>}
-                    <Button disabled={paying || (method === 'cash' && received < due)} loading={paying} onClick={() => confirm(g, mine, due)}><CheckIcon /> {method === 'qris' ? 'Payment received' : `Confirm · Guest ${g} paid`}</Button>
+                    <Button disabled={paying || (method === 'cash' && received < due)} loading={paying} onClick={() => confirm(g, mine, due)}><CheckIcon /> {method === 'qris' ? 'Payment received' : `Confirm · ${label(g)} paid`}</Button>
                 </div>
             </PosDialog>
         );
@@ -205,8 +210,36 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
 
     const openPay = (g: number) => { setMethod('cash'); touch(); setReceivedText(''); setErrors([]); setView({ pay: g }); };
     const action = (g: number) => paid[g]
-        ? mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · {paid[g].method ?? 'Cash'}</Badge>
-        : <Button size="sm" variant={g === next ? 'primary' : 'outline'} disabled={g !== next && mode === 'equal'} aria-label={`Pay Guest ${g}`} onClick={() => openPay(g)}>Pay</Button>;
+        ? <Reprint guest={label(g)} paymentId={paid[g].payment_id}>{mode === 'equal' ? <Badge tone="success" size="md">Paid</Badge> : <Badge tone="success" size="sm">Paid · {paid[g].method ?? 'Cash'}</Badge>}</Reprint>
+        : <Button size="sm" variant={g === next ? 'primary' : 'outline'} disabled={g !== next && mode === 'equal'} aria-label={`Pay ${label(g)}`} onClick={() => openPay(g)}>Pay</Button>;
+
+    const printButton = (g: number) => paid[g] && (
+        <Button variant="outline" size="sm" data-split-print className="h-auto min-h-[26px] w-full whitespace-normal [overflow-wrap:anywhere] max-xl:min-h-10" onClick={() => void printReceiptInFrame(paid[g].payment_id)}><PrinterIcon /> Print {label(g)}&apos;s receipt</Button>
+    );
+
+    const endRename = (keep: boolean) => {
+        if (!renaming) return;
+        if (!keep) setNames({ ...names, [renaming.g]: renaming.before });
+        refocus.current = renaming.g;
+        setRenaming(null);
+    };
+    // Escape while renaming cancels the edit only; closing the dialog would lose the assignments and unpaid names.
+    const onEscape = (e: KeyboardEvent) => {
+        if (!renaming) return;
+        e.preventDefault();
+        endRename(false);
+    };
+    // Input and button share one height, so the Pay buttons stay put when the edit ends.
+    // The name is saved with the payment, so a paid guest keeps theirs.
+    const guestName = (g: number) => paid[g] ? <p className="text-body-strong [overflow-wrap:anywhere]">{label(g)}</p> : renaming?.g === g ? (
+        <Input autoFocus aria-label={`Guest ${g} name`} placeholder={`Guest ${g}`} maxLength={40} value={names[g] ?? ''} className="relative -my-2.5 block h-10 w-full"
+            onChange={(e) => setNames({ ...names, [g]: e.target.value })} onBlur={() => setRenaming(null)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); endRename(true); } }} />
+    ) : (
+        <button type="button" aria-label={`Rename ${label(g)}`} onClick={() => setRenaming({ g, before: names[g] ?? '' })} className="relative -my-2.5 flex h-10 max-w-full items-center gap-1.5 rounded-md text-left text-body-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+            ref={(el) => { if (el && refocus.current === g) { refocus.current = null; el.focus(); } }}>
+            <span className="truncate">{label(g)}</span><span data-split-rename className="shrink-0 text-muted-foreground"><EditIcon className="size-3.5" /></span>
+        </button>
+    );
 
     const stepper = (
         <div className="flex items-center gap-3">
@@ -219,24 +252,25 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             {mode === 'item' && rates.rounding > 1 && <p className="mr-auto text-caption text-muted-foreground">Each guest&apos;s total is rounded separately.</p>}
             <Button variant="secondary" onClick={onClose}>Close</Button>
             {next !== undefined && (
-                <Button disabled={mode === 'item' && unassigned > 0} onClick={() => openPay(next)}>{mode === 'equal' && next === parts ? 'Pay remaining' : `Pay Guest ${next} ·`} {formatRupiah(owed(next))} <ArrowRightIcon /></Button>
+                <Button className="h-auto min-h-[38px] min-w-0 shrink whitespace-normal [overflow-wrap:anywhere] max-md:min-h-10" disabled={mode === 'item' && unassigned > 0} onClick={() => openPay(next)}>{mode === 'equal' && next === parts ? 'Pay remaining' : `Pay ${label(next)} ·`} {formatRupiah(owed(next))} <ArrowRightIcon /></Button>
             )}
         </div>
     );
 
     if (mode === 'equal') {
         return (
-            <PosDialog onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
+            <PosDialog onEscapeKeyDown={onEscape} onOpenChange={(o) => !o && onClose()} width={640} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
                 <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
                 {guests.map((g) => (
-                    <div key={g} className="flex items-center gap-3.5 rounded-[20px] border bg-card p-4">
+                    <div key={g} className="flex flex-wrap items-center gap-3.5 rounded-[20px] border bg-card p-4">
                         <GuestDot n={g} size={42} soft />
-                        <div className="flex-1">
-                            <p className="text-body-strong">Guest {g}</p>
+                        <div className="min-w-0 flex-1">
+                            {guestName(g)}
                             <p className="text-caption text-muted-foreground">{paid[g] ? `Paid with ${paid[g].method ?? 'Cash'}` : 'Not paid yet'}</p>
                         </div>
                         <Money amount={amountOf(g)} className="text-price" />
                         {action(g)}
+                        {printButton(g)}
                     </div>
                 ))}
                 <div className="flex w-[240px] flex-col gap-2">
@@ -249,7 +283,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
     }
 
     return (
-        <PosDialog onOpenChange={(o) => !o && onClose()} width={900} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
+        <PosDialog onEscapeKeyDown={onEscape} onOpenChange={(o) => !o && onClose()} width={900} title="Split bill" subtitle={`${subtitle} · Total ${formatRupiah(billTotal)}`}>
             <div className="flex items-center gap-4"><span className="flex-1" />{stepper}</div>
             <div className="flex items-start gap-5">
                 <div className="flex min-w-0 flex-1 flex-col rounded-[20px] border bg-card px-4 py-1">
@@ -280,8 +314,8 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                             <div key={g} className={cn('flex flex-col gap-2.5 rounded-[20px] p-4', cur ? 'border-2 border-primary bg-accent' : 'border bg-card')}>
                                 <div className="flex items-center gap-2.5">
                                     <GuestDot n={g} />
-                                    <div className="flex-1">
-                                        <p className="text-body-strong">Guest {g}</p>
+                                    <div className="min-w-0 flex-1">
+                                        {guestName(g)}
                                         <p className="text-caption text-muted-foreground">{n} {n === 1 ? 'item' : 'items'} · incl. tax {rates.tax}%</p>
                                     </div>
                                 </div>
@@ -289,6 +323,7 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
                                     <Money amount={amountOf(g)} className="text-h4" />
                                     {paid[g] || n > 0 ? action(g) : <span className="text-caption text-muted-foreground">No items</span>}
                                 </div>
+                                {printButton(g)}
                             </div>
                         );
                     })}
@@ -301,6 +336,11 @@ export function SplitDialog({ bill, rates, photos, onClose }: { bill: OpenBill; 
             {footer}
         </PosDialog>
     );
+}
+
+/** The "Paid" badge: tap to print that guest's receipt again. */
+function Reprint({ guest, paymentId, children }: { guest: string; paymentId: number; children: ReactNode }) {
+    return <button type="button" aria-label={`Reprint ${guest}'s receipt`} onClick={() => void printReceiptInFrame(paymentId)} className="inline-flex items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/30 max-xl:min-h-10">{children}</button>;
 }
 
 function GuestDot({ n, size = 32, soft }: { n: number; size?: number; soft?: boolean }) {

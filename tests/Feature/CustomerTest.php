@@ -288,6 +288,7 @@ it('removes personal data for good: customer and orders scrubbed, sales untouche
     $customer->forceFill(['note' => 'Likes the window table'])->save();
     $sales = fn () => $this->actingAs($this->owner)->get('/reports/sales')->viewData('page')['props']['kpis'];
     $before = $sales();
+    Illuminate\Support\Facades\DB::table('payments')->where('id', $paid->id)->update(['guest_name' => 'Arif']); // a split guest's name
 
     $this->actingAs($this->owner)->post("/customers/{$customer->id}/remove-data", ['confirm' => 'REMOVE'])->assertRedirect();
 
@@ -296,7 +297,7 @@ it('removes personal data for good: customer and orders scrubbed, sales untouche
     expect($customer)->name->toBe('Removed guest')->phone->toBeNull()->note->toBeNull()->and($customer->anonymised_at)->not->toBeNull()
         ->and($bill)->guest_name->toBe('Removed guest')->guest_phone->toBeNull()->customer_id->toBe($customer->id)
         ->and($sales())->toBe($before)
-        ->and($paid->fresh()->total)->toBe($paid->total);
+        ->and($paid->fresh())->total->toBe($paid->total)->guest_name->toBeNull();
     $log = AuditLog::firstWhere('action', 'customer.personal_data_removed');
     expect($log)->user_id->toBe($this->owner->id)->subject_id->toBe($customer->id)
         ->and(json_encode($log->data))->not->toContain('Arif')->not->toContain('812');
@@ -367,7 +368,7 @@ it('shows the Customers item under Master Data to holders only', function () {
     $leaf = fn (User $u) => collect($this->actingAs($u)->get('/dashboard')->viewData('page')['props']['nav'])->firstWhere('title', 'Master Data')['children'] ?? [];
     $titles = fn (User $u) => collect($leaf($u))->pluck('title')->all();
 
-    expect($titles($this->owner))->toContain('Customers')->and(array_search('Customers', $titles($this->owner)))->toBe(array_search('Users', $titles($this->owner)) + 1)
+    expect($titles($this->owner))->toContain('Customers')->and($titles($this->owner)[0])->toBe('Customers') // A-Z
         ->and($titles($this->kasir))->not->toContain('Customers');
 });
 
