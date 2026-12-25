@@ -50,8 +50,6 @@ it('matches the design: cashier popups', function () {
     Auth::setUser($cashier);
     $page->script("window.dispatchEvent(new Event('notifications:poll'))");
     $page->assertSee('Margherita Pizza is sold out')->hover('h2:has-text("Order Summary")');
-    // R4 #3a: badge not in the design
-    $page->script("document.querySelectorAll('[aria-label\$=\"open bills\"]').forEach((e) => e.style.display = 'none')");
     Fidelity::assertMatches($page, 'notifications-cashier-popups');
 });
 

@@ -22,8 +22,6 @@ function posWithCart(string $key)
         ->click('[aria-label="Add Strawberry Cupcake"]')
         ->fill('internal:label="Name for pickup"i', 'Dimas')
         ->hover('h2:has-text("Order Summary")'); // the pointer rests on a neutral spot, not on the last button clicked
-    // R4 #3a: the open-bill count badge is not in the design; hidden so the toolbar is compared as designed
-    $page->script("document.querySelectorAll('[aria-label\$=\"open bills\"]').forEach((e) => e.style.display = 'none')");
 
     return $page;
 }
