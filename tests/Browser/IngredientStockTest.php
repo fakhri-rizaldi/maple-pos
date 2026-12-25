@@ -32,3 +32,20 @@ it('shows stock below zero in red with its own marker', function (int $width) {
     }
     $page->assertNoJavaScriptErrors();
 })->with([375, 800, 1024, 1440]);
+
+it('keeps the status tabs inside the page with every tab showing', function (int $width) {
+    $this->seed(DemoSeeder::class);
+    actingAsDemo('hendra');
+    foreach ([['Frying oil', -1500, true, null], ['Old syrup', 5, false, null], ['Old sauce', 5, false, now()]] as [$name, $stock, $active, $archived]) {
+        (new Ingredient)->forceFill(['name' => $name, 'base_unit_id' => Unit::where('symbol', 'ml')->firstOrFail()->id, 'stock_qty' => $stock, 'min_stock' => 10, 'is_active' => $active, 'archived_at' => $archived])->save();
+    }
+
+    visit('/ingredients')->resize($width, 900)
+        ->assertSee('Below zero 1')->assertSee('Inactive 1')->assertSee('Archived 1')
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->assertScript("(() => { const l = document.querySelector('[role=tablist][aria-label=\"Stock status\"]'); return l.getBoundingClientRect().right <= l.closest('.shadow-e1').getBoundingClientRect().right; })()")
+        ->assertScript("[...document.querySelectorAll('[role=tab]')].every((t) => t.getBoundingClientRect().height >= 40)")
+        ->click('role=tab[name="Archived 1"]')->assertSee('Old sauce')
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->assertNoJavaScriptErrors();
+})->with([768, 800]);
