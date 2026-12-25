@@ -175,11 +175,31 @@ describe('waste a dish', function () {
         expect(StockMovement::count())->toBe(2);
     });
 
-    it('refuses duplicate, shared and unknown rows', function () {
-        $this->bun->forceFill(['shared_batch_qty' => 5])->save();
-        wasteDish()->assertSessionHasErrors('lines.1.ingredient_id');
+    it('refuses duplicate, unlinked shared and unknown rows', function () {
+        $salt = stocked('Salt', 10);
+        $salt->forceFill(['shared_batch_qty' => 5])->save();
+        wasteDish(['lines' => [['ingredient_id' => $salt->id, 'qty' => 1]]])->assertSessionHasErrors('lines.0.ingredient_id');
         wasteDish(['lines' => [['ingredient_id' => $this->beef->id, 'qty' => 1], ['ingredient_id' => $this->beef->id, 'qty' => 1]]])->assertSessionHasErrors('lines.0.ingredient_id');
         expect(StockMovement::count())->toBe(0);
+    });
+
+    it('deducts the per-portion amount of a shared recipe line, never a cycle-cost link alone', function () {
+        $oil = stocked('Frying oil', 1000);
+        $oil->forceFill(['shared_batch_qty' => 500])->save();
+        $nasi = dish('Nasi Goreng', [$oil->id => 15]);
+        $fries = dish('French Fries', [$this->bun->id => 1]);
+        $oil->sharedMenuItems()->attach($fries->id);
+
+        $rows = collect($this->get('/kitchen')->inertiaProps('waste.dishes'))->keyBy('id');
+        expect($rows[$nasi->id]['lines'])->toEqual([['ingredient_id' => $oil->id, 'base_qty' => 15.0]])
+            ->and(array_column($rows[$fries->id]['lines'], 'ingredient_id'))->toBe([$this->bun->id]);
+
+        wasteDish(['menu_item_id' => $nasi->id, 'portions' => 1, 'lines' => [['ingredient_id' => $oil->id, 'qty' => 15]]])->assertSessionHasNoErrors();
+        expect($oil->fresh()->stock_qty)->toBe(985.0);
+
+        wasteDish(['menu_item_id' => $fries->id, 'portions' => 1, 'lines' => [['ingredient_id' => $this->bun->id, 'qty' => 1]]])->assertSessionHasNoErrors();
+        wasteDish(['menu_item_id' => $fries->id, 'portions' => 1, 'lines' => [['ingredient_id' => $oil->id, 'qty' => 15]]])->assertSessionHasErrors('lines.0.ingredient_id');
+        expect($oil->fresh()->stock_qty)->toBe(985.0);
     });
 
     it('is allowed for Dapur and forbidden for Kasir', function () {
@@ -188,9 +208,9 @@ describe('waste a dish', function () {
         wasteDish()->assertForbidden();
     });
 
-    it('offers dishes with per-portion rows, without shared ingredients', function () {
+    it('offers dishes with per-portion rows, shared ingredients included', function () {
         $this->bun->forceFill(['shared_batch_qty' => 5])->save();
-        $this->get('/kitchen')->assertInertia(fn (Assert $p) => $p->where('waste.dishes.0.name', 'Cheese Burger')->has('waste.dishes.0.lines', 1)->where('waste.dishes.0.lines.0.base_qty', 150));
+        $this->get('/kitchen')->assertInertia(fn (Assert $p) => $p->where('waste.dishes.0.name', 'Cheese Burger')->has('waste.dishes.0.lines', 2)->where('waste.dishes.0.lines.0.base_qty', 150));
     });
 
     it('drops inactive ingredients from dish rows', function () {

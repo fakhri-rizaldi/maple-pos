@@ -27,11 +27,11 @@ class WasteController extends Controller
             'ingredients' => Ingredient::where('is_active', true)->orderBy('name')->get(['id', 'name', 'base_unit_id', 'shared_batch_qty'])->map(fn (Ingredient $i) => ['id' => $i->id, 'name' => $i->name, 'base_unit_id' => $i->base_unit_id, 'shared' => $i->shared_batch_qty !== null])->all(),
             'units' => Unit::where('is_active', true)->orderBy('factor')->get(['id', 'symbol', 'type', 'factor']),
             'reasons' => ParameterValue::options('waste_reason'),
-            // Per-portion base quantities; shared-by-cycle ingredients are never part of a dish's waste.
+            // Per-portion base quantities, from recipe lines only: a cycle-cost link alone is not stock the dish uses.
             'dishes' => MenuItem::whereNull('archived_at')->orderBy('name')->with('recipeLines.ingredient')->get()->map(fn (MenuItem $m) => [
                 'id' => $m->id,
                 'name' => $m->name,
-                'lines' => $m->recipeLines->filter(fn ($l) => $l->ingredient->shared_batch_qty === null && $l->ingredient->is_active)->values()
+                'lines' => $m->recipeLines->filter(fn ($l) => $l->ingredient->is_active)->values()
                     ->map(fn ($l) => ['ingredient_id' => $l->ingredient_id, 'base_qty' => (float) $l->base_qty])->all(),
             ])->all(),
         ];
@@ -114,9 +114,10 @@ class WasteController extends Controller
 
                 return;
             }
+            $recipe = $menu->recipeLines()->pluck('ingredient_id');
             foreach ($lines as $l) {
                 $ing = $locked[$l['id']];
-                $ing->shared_batch_qty === null || throw ValidationException::withMessages(["lines.{$l['i']}.ingredient_id" => 'Shared ingredients cannot be wasted as part of a dish.']);
+                $ing->shared_batch_qty === null || $recipe->contains($ing->id) || throw ValidationException::withMessages(["lines.{$l['i']}.ingredient_id" => 'Shared ingredients cannot be wasted as part of a dish.']);
                 if ($l['qty'] > $ing->stock_qty) {
                     // Without stock.history, no row and no amount: repeated tries must not narrow down the stock (the route is throttled too).
                     throw ValidationException::withMessages($canSee ? ["lines.{$l['i']}.qty" => "Only {$ing->stock_qty} {$ing->baseUnit->symbol} in stock."] : ['lines' => 'More than the stock on hand for this dish.']);

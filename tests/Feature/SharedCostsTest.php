@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Ingredient;
+use App\Models\Order;
 use App\Models\SharedReplacement;
 use App\Models\StockMovement;
 use App\Models\Table;
@@ -176,6 +177,11 @@ it('lets a shared ingredient be used per portion and deducts both ways', functio
 
     SharedCosts::replace($this->oil, $this->dapur);
     expect($this->oil->fresh()->stock_qty)->toBe(19400.0);
+
+    // Voiding before the kitchen starts gives the per-portion amount back.
+    $order = Order::sole();
+    OrderService::voidLines($order, [$order->lines()->value('id')], 'Guest left', $this->owner);
+    expect($this->oil->fresh()->stock_qty)->toBe(20000.0);
 
     $this->oil->forceFill(['stock_qty' => 10])->save();
     expect(Availability::soldOutItemIds())->toContain($nasi->id)->not->toContain($this->fries->id);
