@@ -200,10 +200,11 @@ it('prints a kitchen ticket when this device sends a dine-in order, accepts a QR
     $page->navigate('/pos')->assertSee('All menu');
     $page->script(FAKE_QZ);
     $popup = OrderService::place(['type' => 'dine_in', 'table_id' => Table::firstWhere('name', 'T3')->id, 'guest_name' => 'Sari', 'lines' => [['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => []]]], null, (string) Str::uuid());
+    $popup->lines()->update(['note' => '辣一点']); // nothing the printer can draw: no bare NOTE: label
     $page->script("window.dispatchEvent(new Event('notifications:poll'))");
     $page->click('[data-test=popup]:has-text("New QR order") button:has-text("Accept")')->assertSee("Order {$popup->number} sent to the kitchen");
     $page->script('new Promise((r) => setTimeout(r, 1000))');
-    expect($jobs())->toHaveCount(1)->and($jobs()[0]['text'])->toContain($popup->number)->toContain('Sari');
+    expect($jobs())->toHaveCount(1)->and($jobs()[0]['text'])->toContain($popup->number)->toContain('Sari')->not->toContain('NOTE:');
 
     // A takeaway ticket comes with the payment: one receipt and one ticket.
     $page->navigate('/pos');
@@ -286,6 +287,7 @@ it('prints a line\'s note under its options through QZ Tray', function () {
         ['menu_item_id' => $burger->id, 'qty' => 1, 'choice_ids' => $burger->optionGroups->flatMap->choices->pluck('id')->all(), 'note' => 'no onion'],
         ['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1],
     ]], $user, (string) Str::uuid());
+    $order->lines()->whereNull('note')->update(['note' => '🍟🙏']); // the printer has no such characters: no bare label
     $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, (string) Str::uuid(), $user);
 
     $page = visit("/payments/{$payment->id}/receipt")->resize(1440, 960);
