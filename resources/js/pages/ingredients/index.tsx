@@ -20,6 +20,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { formatRupiah } from '@/lib/money';
+import { signed } from '@/lib/opname';
 import { stockText } from '@/lib/restock';
 
 type PurchaseUnit = { id: number; name: string; contains_qty: number; last_price: number | null };
@@ -83,6 +84,7 @@ export default function Ingredients({
     const active = ingredients.filter((i) => i.is_active);
     const low = active.filter((i) => i.low_stock && i.stock_qty > 0);
     const out = active.filter((i) => i.stock_qty <= 0);
+    const below = active.filter((i) => i.stock_qty < 0);
     const categories = [...new Set(active.map((i) => i.category).filter((c): c is string => !!c))].sort();
     const stockValue = active.reduce((sum, i) => sum + Math.max(i.stock_qty, 0) * i.avg_cost, 0);
     const shown = ingredients.filter(
@@ -90,6 +92,7 @@ export default function Ingredients({
             (tab === 'archived' ? i.archived : tab === 'inactive' ? !i.is_active && !i.archived : i.is_active) &&
             (tab !== 'low' || (i.low_stock && i.stock_qty > 0)) &&
             (tab !== 'out' || i.stock_qty <= 0) &&
+            (tab !== 'below' || i.stock_qty < 0) &&
             (category === 'all' || i.category === category) &&
             i.name.toLowerCase().includes(query.toLowerCase()),
     );
@@ -138,6 +141,7 @@ export default function Ingredients({
                                 { value: 'all', label: `All ${active.length}` },
                                 { value: 'low', label: `Low stock ${low.length}` },
                                 { value: 'out', label: `Out of stock ${out.length}` },
+                                ...(below.length || tab === 'below' ? [{ value: 'below', label: `Below zero ${below.length}` }] : []),
                                 ...(inactive || tab === 'inactive' ? [{ value: 'inactive', label: `Inactive ${inactive}` }] : []),
                                 ...(archived || tab === 'archived' ? [{ value: 'archived', label: `Archived ${archived}` }] : []),
                             ]}
@@ -202,7 +206,16 @@ export default function Ingredients({
                                                         <span className="text-caption text-muted-foreground">{i.category}</span>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className={`${cell} tabular-nums`}>{stockText(i.stock_qty, i.unit)}</TableCell>
+                                                <TableCell className={`${cell} tabular-nums`}>
+                                                    {i.stock_qty < 0 ? (
+                                                        <div className="flex flex-col whitespace-normal pr-3 text-destructive">
+                                                            <span>{signed(i.stock_qty, (n) => stockText(n, i.unit))}</span>
+                                                            <span className="text-caption">Below zero, record the purchase</span>
+                                                        </div>
+                                                    ) : (
+                                                        stockText(i.stock_qty, i.unit)
+                                                    )}
+                                                </TableCell>
                                                 <TableCell className={cell}>
                                                     {i.stock_qty <= 0 ? (
                                                         <Badge tone="danger">Out of stock</Badge>
