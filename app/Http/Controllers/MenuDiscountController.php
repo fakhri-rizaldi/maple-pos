@@ -7,6 +7,7 @@ use App\Services\Audit;
 use App\Services\ShiftService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -16,11 +17,13 @@ class MenuDiscountController extends Controller
 {
     public static function listing(): array
     {
-        return MenuDiscount::with('items:id,name')->orderBy('name')->orderBy('id')->get()->map(fn (MenuDiscount $d) => $d->only('id', 'name', 'type', 'value', 'days', 'starts_on', 'ends_on', 'is_active') + [
+        return MenuDiscount::with(['items:id,name', 'categories:id,name'])->orderBy('name')->orderBy('id')->get()->map(fn (MenuDiscount $d) => $d->only('id', 'name', 'type', 'value', 'days', 'starts_on', 'ends_on', 'is_active', 'scope') + [
             'starts_at' => $d->starts_at ? substr($d->starts_at, 0, 5) : null,
             'ends_at' => $d->ends_at ? substr($d->ends_at, 0, 5) : null,
             'menu_item_ids' => $d->items->pluck('id')->all(),
             'item_names' => $d->items->pluck('name')->all(),
+            'category_ids' => $d->categories->pluck('id')->all(),
+            'category_names' => $d->categories->pluck('name')->all(),
         ])->all();
     }
 
@@ -67,7 +70,11 @@ class MenuDiscountController extends Controller
             'type' => ['required', 'in:percent,amount'],
             // A stored % above 100 would make BillMath throw at payment, so it is stopped here.
             'value' => ['required', 'integer', 'min:1', 'max:'.($percent ? 100 : ShiftService::MAX_CASH)],
-            'menu_item_ids' => ['required', 'array', 'min:1'],
+            // Old clients send no scope: they pick items.
+            'scope' => ['sometimes', 'in:all,categories,items'],
+            'category_ids' => ['exclude_unless:scope,categories', 'required', 'array', 'min:1'],
+            'category_ids.*' => ['integer', 'distinct', Rule::exists('menu_categories', 'id')],
+            'menu_item_ids' => ['exclude_if:scope,all,categories', 'required', 'array', 'min:1'],
             'menu_item_ids.*' => ['integer', 'distinct', Rule::exists('menu_items', 'id')->whereNull('archived_at')],
             'days' => ['required', 'array', 'min:1', 'max:7'],
             'days.*' => ['integer', 'between:1,7', 'distinct'],
@@ -80,14 +87,18 @@ class MenuDiscountController extends Controller
             'value.max' => $percent ? 'A discount cannot be more than 100%' : 'That amount is too large.',
             'menu_item_ids.required' => 'Pick at least one item',
             'menu_item_ids.min' => 'Pick at least one item',
-        ])->validate();
+            'category_ids.required' => 'Pick at least one category',
+            'category_ids.min' => 'Pick at least one category',
+        ])->validate() + ['scope' => 'items'];
     }
 
     private function persist(MenuDiscount $discount, array $data): MenuDiscount
     {
         DB::transaction(function () use ($discount, $data) {
-            $discount->fill(array_merge($data, ['days' => array_map('intval', $data['days'])]))->save();
-            $discount->items()->sync($data['menu_item_ids']);
+            $discount->fill(array_merge(Arr::except($data, ['menu_item_ids', 'category_ids']), ['days' => array_map('intval', $data['days'])]))->save();
+            // Only the chosen scope keeps links, so a later switch back starts clean.
+            $discount->items()->sync($data['scope'] === 'items' ? $data['menu_item_ids'] : []);
+            $discount->categories()->sync($data['scope'] === 'categories' ? $data['category_ids'] : []);
         });
 
         return $discount;

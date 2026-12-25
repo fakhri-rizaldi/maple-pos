@@ -83,8 +83,8 @@ export function DiscountList({ now, discounts, catalog, categories, views }: { n
                                                 </TableCell>
                                                 <TableCell className={`${cell} text-body-strong tabular-nums`}>{off(d)}</TableCell>
                                                 <TableCell className={`${cell} pr-3! text-subtle-foreground max-xl:hidden`}>
-                                                    <div className="truncate" title={d.item_names.join(', ')}>
-                                                        {d.item_names.length} {d.item_names.length === 1 ? 'item' : 'items'} · {d.item_names.slice(0, 2).join(', ')}
+                                                    <div className="truncate" title={(d.scope === 'categories' ? d.category_names : d.item_names).join(', ')}>
+                                                        {d.scope === 'all' ? 'All items' : d.scope === 'categories' ? `Categories · ${d.category_names.join(', ')}` : `${d.item_names.length} ${d.item_names.length === 1 ? 'item' : 'items'} · ${d.item_names.slice(0, 2).join(', ')}`}
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className={`${cell} pr-3! whitespace-normal text-subtle-foreground max-lg:hidden`}>{when(d)}</TableCell>

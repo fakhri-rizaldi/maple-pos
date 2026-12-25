@@ -13,7 +13,7 @@ it('adds a discount in Promotions and shows it as a row', function () {
     $page = visit('/promotions')->resize(1440, 960)->assertSee('No discounts yet')
         ->click('button:has-text("Add discount")')
         ->fill('internal:label="Name"s', 'Happy hour')->fill('internal:label="Value"s', '20')
-        ->click('internal:label="Iced Orange"i')->assertSee('1 item selected')
+        ->click('internal:label="Iced Orange"i')->assertSee('1 item covered')
         ->click('[aria-label="Saturday"]')->click('[aria-label="Sunday"]')
         ->click('[aria-label="Hours"]')->click('internal:role=option[name="From – to"s]')
         ->fill('internal:label="From"s', '14:00')->fill('internal:label="To"s', '17:00')
@@ -41,7 +41,7 @@ it('edits and saves a promo whose item was archived later, and confirms before d
     $orange->update(['archived_at' => now()]);
 
     visit('/promotions')->resize(1440, 960)->click('[aria-label="Edit Juice day"]')
-        ->assertSee('Iced Orange')->assertSee('· archived')->assertSee('1 item selected')
+        ->assertSee('Iced Orange')->assertSee('· archived')->assertSee('1 item covered')
         ->click('[role=dialog] button[type=submit]')->assertSee('Discount saved')
         ->click('[aria-label="Edit Juice day"]')->click('button:has-text("Delete discount")')
         ->assertSee('If it is on past orders it is switched off instead.')->click('button:has-text("Cancel")')

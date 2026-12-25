@@ -79,3 +79,67 @@ it('switches off a promo that is on an order line instead of deleting it', funct
     $this->actingAs($this->owner)->delete("/menu-discounts/{$d->id}")->assertSessionHasNoErrors();
     expect($d->fresh()->is_active)->toBeFalse();
 });
+
+/** Places one POS dine-in order of $item and returns its line. */
+function promoLine(App\Models\MenuItem $item): OrderLine
+{
+    $kasir = tap(User::factory()->create(), fn ($u) => $u->assignRole('Kasir'));
+    App\Services\ShiftService::current() ?? openShift($kasir);
+    $table = Table::create(['name' => 'T'.Str::random(4), 'area' => 'Main hall', 'seats' => 4]);
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $table->id, 'guest_name' => 'Budi', 'lines' => [['menu_item_id' => $item->id, 'qty' => 1, 'choice_ids' => []]]], $kasir, (string) Str::uuid());
+
+    return $order->lines()->sole();
+}
+
+/** The promos the QR menu shows on $item. */
+function qrPromos(App\Models\MenuItem $item): array
+{
+    alwaysOpen();
+    $table = Table::create(['name' => 'Q'.Str::random(4), 'area' => 'Main hall', 'seats' => 4]);
+    $props = test()->get("/t/{$table->qr_token}")->assertOk()->viewData('page')['props'];
+
+    return collect($props['categories'])->flatMap(fn ($c) => $c['items'])->firstWhere('id', $item->id)['promos'];
+}
+
+it('applies a category discount to items added later', function () {
+    $drinks = App\Models\MenuCategory::where('name', 'Drinks')->value('id');
+    $this->actingAs($this->owner)->post('/menu-discounts', discountPayload(['name' => 'Drinks 10%', 'value' => 10, 'scope' => 'categories', 'category_ids' => [$drinks], 'menu_item_ids' => [], 'days' => [1, 2, 3, 4, 5, 6, 7], 'starts_at' => null, 'ends_at' => null]))->assertSessionHasNoErrors();
+    $d = MenuDiscount::sole();
+    expect($d->scope)->toBe('categories')->and($d->categories()->pluck('menu_categories.id')->all())->toBe([$drinks]);
+
+    $lemonade = tap(dish('Lemonade', [$this->tea->id => 1]))->update(['menu_category_id' => $drinks, 'price' => 10000]);
+    $line = promoLine($lemonade->fresh());
+    expect($line->menu_discount_id)->toBe($d->id)->and($line->discount_amount)->toBe(1000);
+    // A Food item is outside the scope.
+    expect(promoLine($this->icedTea)->menu_discount_id)->toBeNull();
+
+    expect(qrPromos($lemonade))->toBe([['id' => $d->id, 'name' => 'Drinks 10%', 'type' => 'percent', 'value' => 10]])
+        ->and(qrPromos($this->icedTea))->toBe([]);
+    $this->actingAs($this->owner)->get('/promotions')->assertInertia(fn ($p) => $p->where('discounts.0.scope', 'categories')->where('discounts.0.category_ids', [$drinks]));
+});
+
+it('applies an all-items discount', function () {
+    $this->actingAs($this->owner)->post('/menu-discounts', discountPayload(['scope' => 'all', 'menu_item_ids' => [], 'type' => 'amount', 'value' => 2000, 'days' => [1, 2, 3, 4, 5, 6, 7], 'starts_at' => null, 'ends_at' => null]))->assertSessionHasNoErrors();
+    $d = MenuDiscount::sole();
+    $later = tap(dish('Fries', [$this->tea->id => 1]))->update(['price' => 15000]);
+
+    expect(promoLine($this->icedTea)->only('menu_discount_id', 'discount_amount'))->toBe(['menu_discount_id' => $d->id, 'discount_amount' => 2000])
+        ->and(promoLine($later->fresh())->menu_discount_id)->toBe($d->id)
+        ->and(qrPromos($later))->toHaveCount(1);
+});
+
+it('needs categories for a category discount and items for an item discount', function () {
+    $this->actingAs($this->owner);
+    $this->postJson('/menu-discounts', discountPayload(['scope' => 'categories', 'menu_item_ids' => []]))->assertStatus(422)->assertJsonValidationErrors(['category_ids' => 'Pick at least one category']);
+    $this->postJson('/menu-discounts', discountPayload(['scope' => 'items', 'menu_item_ids' => []]))->assertStatus(422)->assertJsonValidationErrors('menu_item_ids');
+    $this->postJson('/menu-discounts', discountPayload(['scope' => 'everything']))->assertStatus(422)->assertJsonValidationErrors('scope');
+    expect(MenuDiscount::count())->toBe(0);
+});
+
+it('keeps a scope change from leaving old links behind', function () {
+    $this->actingAs($this->owner)->post('/menu-discounts', discountPayload())->assertSessionHasNoErrors();
+    $d = MenuDiscount::sole();
+    expect($d->scope)->toBe('items');
+    $this->put("/menu-discounts/{$d->id}", discountPayload(['scope' => 'all']))->assertSessionHasNoErrors();
+    expect($d->fresh()->scope)->toBe('all')->and($d->items()->count())->toBe(0);
+});

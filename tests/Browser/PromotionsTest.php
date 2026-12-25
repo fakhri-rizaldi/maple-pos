@@ -52,3 +52,24 @@ it('gives the slide drag handle a 40px tap area on touch sizes', function () {
     // The handle's glyph stays 14px; a pseudo element around it takes the tap.
     $page->assertScript("(() => { const h = document.querySelector('[data-handle]'); const r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -19], [0, 19], [-19, 0], [19, 0]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === h); })()");
 });
+
+it('switches the picker with the scope pill and counts the items covered', function (int $w, int $h) {
+    $live = fn (?string $cat = null) => App\Models\MenuItem::whereNull('archived_at')->when($cat, fn ($q) => $q->whereHas('category', fn ($c) => $c->where('name', $cat)))->count();
+    $label = fn (int $n) => $n.' '.($n === 1 ? 'item' : 'items').' covered';
+    $page = visit('/promotions')->resize($w, $h)->click('button:has-text("Add discount")')
+        ->fill('internal:label="Name"s', 'Drinks 10%')->fill('internal:label="Value"s', '10')
+        ->assertSee('0 items covered')->assertVisible('internal:label="Iced Orange"i');
+
+    $page->click('[role=dialog] [role=radio]:has-text("All items")')->assertSee($label($live()))->assertDontSee('Iced Orange');
+    $page->click('[role=dialog] [role=radio]:has-text("Categories")')->assertSee('0 items covered')
+        ->click('[role=dialog] label:has-text("Drinks")')->assertSee($label($live('Drinks')));
+    if ($w < 1280) {
+        $page->assertScript("[...document.querySelectorAll('[role=dialog] [role=radiogroup][aria-label=\"Applies to\"] [role=radio]')].every((e) => e.getBoundingClientRect().height >= 40)")
+            ->assertScript("[...document.querySelectorAll('[role=dialog] [role=checkbox]')].every((e) => e.closest('label').getBoundingClientRect().height >= 40)");
+    }
+    $page->assertScript("(() => { const d = document.querySelector('[role=dialog]'); return d.scrollWidth <= d.clientWidth; })()");
+    $page->click('[role=dialog] button[type=submit]')->assertSee('Discount added')->assertSee('Drinks')->assertNoJavaScriptErrors();
+
+    $d = MenuDiscount::with('categories')->sole();
+    expect($d->scope)->toBe('categories')->and($d->categories->pluck('name')->all())->toBe(['Drinks']);
+})->with([[375, 812], [800, 1280], [1440, 900]]);
