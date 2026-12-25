@@ -46,7 +46,7 @@ type Cards = {
     promos: { name: string; type: "percent" | "amount"; value: number; until: string | null }[];
     bundles: { name: string; price: number }[];
     attention: { incoming: number | null; long_open: number | null; low_stock: number | null } | null;
-    profit: { gross: number | null; net: number | null; operating_today: number; need_portions: number | null; per_portion: number | null; sold: number; break_even: number | null } | null;
+    profit: { gross: number; net: number; operating_today: number; need_portions: number | null; per_portion: number | null; sold: number; break_even: number | null } | null;
 };
 type Props = {
     now: string;
@@ -213,14 +213,14 @@ function DashboardCards({ cards }: { cards: Cards }) {
     ].filter((r) => r.n !== null) : [];
 
     return (
-        <div className={cn("grid gap-4 md:grid-cols-2", profit ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
+        <div className={cn("grid gap-4 md:grid-cols-2", profit ? "xl:grid-cols-2 2xl:grid-cols-4" : "xl:grid-cols-3")}>
             <DashboardCard title="Active promos & bundles" testId="card-promos">
                 {promos.length + bundles.length === 0 && <p className="text-body text-muted-foreground">No promo running</p>}
                 {promos.map((p) => (
-                    <p key={p.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="shrink-0 text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>}{p.until && ` · until ${p.until}`}</span></p>
+                    <p key={p.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{p.name}</span><span className="text-muted-foreground">{p.type === "percent" ? `−${p.value}%` : <>−<Money amount={p.value} /></>}{p.until && ` · until ${p.until}`}</span></p>
                 ))}
                 {bundles.map((b) => (
-                    <p key={b.name} className="flex justify-between gap-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="shrink-0 text-muted-foreground" /></p>
+                    <p key={b.name} className="flex flex-wrap justify-between gap-x-3 text-body"><span className="min-w-0 truncate">{b.name}</span><Money amount={b.price} className="text-muted-foreground" /></p>
                 ))}
             </DashboardCard>
             {rows.length > 0 && (
@@ -233,11 +233,11 @@ function DashboardCards({ cards }: { cards: Cards }) {
             {profit && (
                 <>
                     <DashboardCard title="Gross profit today" testId="card-gross">
-                        <p className={cn("text-h2", profit.gross !== null && profit.gross < 0 && "text-destructive")}>{profit.gross === null ? "—" : <Money amount={profit.gross} />}</p>
+                        <p className={cn("text-h2", profit.gross < 0 && "text-destructive")}><Money amount={profit.gross} /></p>
                         <p className="text-body text-muted-foreground">Sales minus ingredients (HPP)</p>
                     </DashboardCard>
                     <DashboardCard title="Net profit today" testId="card-net">
-                        <p className={cn("text-h2", profit.net !== null && profit.net < 0 && "text-destructive")}>{profit.net === null ? "—" : <Money amount={profit.net} />}</p>
+                        <p className={cn("text-h2", profit.net < 0 && "text-destructive")}><Money amount={profit.net} /></p>
                         <p className="text-body text-muted-foreground">After today's share of operating costs (<Money amount={profit.operating_today} />)</p>
                         <p className={cn("text-body", profit.need_portions === 0 && "text-success")}>
                             {profit.need_portions === null ? "Not enough sales yet to estimate portions"

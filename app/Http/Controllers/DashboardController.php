@@ -109,7 +109,7 @@ class DashboardController extends Controller
             $perPortion = $recent['portions'] > 0 ? intdiv($recent['net_sales'] - $recent['hpp'], $recent['portions']) : null;
             $short = $day['operating'] - $gross;
 
-            return ['gross' => $day['portions'] > 0 ? $gross : null, 'net' => $day['portions'] > 0 ? $day['net_profit'] : null,
+            return ['gross' => $gross, 'net' => $day['net_profit'],
                 'operating_today' => $day['operating'],
                 // No estimate without sales, or when portions sell at no margin: more of them would cover nothing.
                 'need_portions' => $perPortion === null ? null : ($short <= 0 ? 0 : ($perPortion > 0 ? intdiv($short + $perPortion - 1, $perPortion) : null)),
