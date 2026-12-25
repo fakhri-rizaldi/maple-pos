@@ -8,7 +8,7 @@ type Props = { outlet?: { name: string; logo_url: string | null }; table?: { nam
 export default function GuestLayout({ children }: { children: ReactNode }) {
     const { outlet, table, brand } = usePage<Props>().props;
     return (
-        <div className="min-h-dvh bg-background font-sans text-foreground">
+        <div className="guest min-h-dvh bg-background font-sans text-foreground">
             <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
                 <header className="flex items-center gap-3 px-4 py-3">
                     {outlet?.logo_url ? <img src={outlet.logo_url} alt="" className="size-10 rounded-md object-contain" /> : <Logo className="size-10 rounded-md [&_img]:object-contain" />}

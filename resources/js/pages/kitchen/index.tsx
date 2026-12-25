@@ -92,6 +92,12 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste, s
         router.post(`/orders/${id}/status`, { to }, { preserveScroll: true, only: ['orders'], onFinish: () => setBusy(null) });
     };
     const date = new Date(now);
+    const clock = (
+        <>
+            <p className="text-h3">{date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}</p>
+            <p className="text-caption text-muted-foreground">{`${date.toLocaleDateString('en-US', { weekday: 'long', timeZone: zone })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone })}`}</p>
+        </>
+    );
 
     return (
         <>
@@ -105,37 +111,39 @@ export default function Kitchen({ orders, late_minutes, now: serverNow, waste, s
                         <h1 className="text-h3">Kitchen Display</h1>
                         <p className="text-caption text-muted-foreground">{brand.short_name} · Kitchen</p>
                     </div>
-                    <Tabs label="Order type" value={filter} onValueChange={setFilter}
-                        items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />
-                    <div className="ml-auto flex items-center gap-4 max-lg:max-w-full max-lg:min-w-0 max-lg:flex-wrap">
-                        <div className="text-right">
-                            <p className="text-h3">{date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}</p>
-                            <p className="text-caption text-muted-foreground">{`${date.toLocaleDateString('en-US', { weekday: 'long', timeZone: zone })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone })}`}</p>
+                    {/* Below 1024 the clock sits up beside the title: it does not fit on the tabs' row. */}
+                    <div className="ml-auto text-right lg:hidden">{clock}</div>
+                    {/* Tabs, clock and buttons wrap to the next row together, so the filter never stays behind on the logo row. */}
+                    <div className="flex min-w-0 flex-auto flex-wrap items-center gap-4 max-lg:basis-full">
+                        <Tabs label="Order type" value={filter} onValueChange={setFilter}
+                            items={[{ value: 'all', label: `All ${orders.length}` }, { value: 'dine_in', label: `Dine in ${n('dine_in')}` }, { value: 'takeaway', label: `Takeaway ${n('takeaway')}` }]} />
+                        <div className="ml-auto flex items-center gap-4 max-lg:max-w-full max-lg:min-w-0 max-lg:flex-wrap max-lg:gap-2">
+                            <div className="text-right max-lg:hidden">{clock}</div>
+                            {waste && <Button variant="outline" onClick={() => setLogging(true)}>Log waste</Button>}
+                            {shared.length === 1 && <Button variant="outline" onClick={() => setReplacing(shared[0])}>Replace {shared[0].name.toLowerCase()}</Button>}
+                            {shared.length > 1 && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild><Button variant="outline">Replace shared</Button></DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="min-w-48 rounded-lg">
+                                        {shared.map((i) => <DropdownMenuItem key={i.id} className="cursor-pointer max-xl:min-h-10" onSelect={() => setReplacing(i)}>Replace {i.name.toLowerCase()}</DropdownMenuItem>)}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                            <IconButton variant="outline" aria-label="Play the new-order sound" icon={<BellIcon />} onClick={() => { chime(); setMuted(false); }} />
+                            {user && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger className="flex items-center justify-center gap-2 rounded-full outline-hidden max-lg:min-w-10 focus-visible:ring-3 focus-visible:ring-ring/30" aria-label={`Account menu for ${user.name}`}>
+                                        <Avatar size="sm"><AvatarFallback>{getInitials(user.name)}</AvatarFallback></Avatar>
+                                        <span className="max-w-28 truncate text-body-strong max-lg:hidden xl:max-w-none">{user.name}</span>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="min-w-56 rounded-lg">
+                                        <DropdownMenuItem asChild><Link href={dashboard()} className="cursor-pointer">Dashboard</Link></DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <UserMenuContent user={user} />
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
                         </div>
-                        {waste && <Button variant="outline" onClick={() => setLogging(true)}>Log waste</Button>}
-                        {shared.length === 1 && <Button variant="outline" onClick={() => setReplacing(shared[0])}>Replace {shared[0].name.toLowerCase()}</Button>}
-                        {shared.length > 1 && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild><Button variant="outline">Replace shared</Button></DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="min-w-48 rounded-lg">
-                                    {shared.map((i) => <DropdownMenuItem key={i.id} className="cursor-pointer max-xl:min-h-10" onSelect={() => setReplacing(i)}>Replace {i.name.toLowerCase()}</DropdownMenuItem>)}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
-                        <IconButton variant="outline" aria-label="Play the new-order sound" icon={<BellIcon />} onClick={() => { chime(); setMuted(false); }} />
-                        {user && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger className="flex items-center gap-2 rounded-full outline-hidden focus-visible:ring-3 focus-visible:ring-ring/30" aria-label={`Account menu for ${user.name}`}>
-                                    <Avatar size="sm"><AvatarFallback>{getInitials(user.name)}</AvatarFallback></Avatar>
-                                    <span className="text-body-strong">{user.name}</span>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="min-w-56 rounded-lg">
-                                    <DropdownMenuItem asChild><Link href={dashboard()} className="cursor-pointer">Dashboard</Link></DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <UserMenuContent user={user} />
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
                     </div>
                 </header>
                 {muted && (

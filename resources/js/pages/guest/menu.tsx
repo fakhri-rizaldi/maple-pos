@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { BagIcon } from '@/components/icons';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BannerCarousel } from '@/components/banner/banner-view';
 import type { BannerOptions, SlideView } from '@/components/banner/banner-view';
 import { MyOrders } from '@/components/guest/my-orders';
@@ -9,28 +9,44 @@ import { BundleSheet } from '@/components/bundle-sheet';
 import { ItemSheet, addLine, flipUnits, promoOff, unit } from '@/components/item-sheet';
 import type { CartLine, Category, Item } from '@/components/item-sheet';
 import { PartList } from '@/components/maple/bundle-lines';
+import { EmptyState } from '@/components/maple/empty-state';
 import { MenuPhoto } from '@/components/maple/menu-photo';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
+import { SearchBar } from '@/components/maple/search-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { TakeawayCount } from '@/components/takeaway-count';
 import type { TakeawayAsk } from '@/components/takeaway-count';
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, focusSheet } from '@/components/ui/sheet';
 import { bundleCategory, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import type { Bundle } from '@/lib/bundles';
 import { promoFor } from '@/lib/money';
 import { cn, uuid } from '@/lib/utils';
 
 const PHONE = /^(\+62|08)\d{7,13}$/;
+/** For search: case and accents do not matter. */
+const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 export default function Menu({ categories: items, bundles, closed, my_orders, prices_include_tax, banner, seated, joining }: { prices_include_tax?: boolean; joining: { name: string } | null; seated: { name: string; phone_masked: string | null } | null; banner: BannerOptions & { slides: SlideView[] }; categories: Category[]; bundles: Bundle[]; closed: string | null; my_orders: MyOrder[] }) {
     const token = usePage().url.split('/')[2];
     const categories = [...bundleCategory(bundles), ...items];
     const [tab, setCat] = useState<number | null>(null);
-    const cat = categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
+    // Search filters the items already on the phone, across all categories; picking a category ends it.
+    const [query, setQuery] = useState('');
+    const [term, setTerm] = useState('');
+    useEffect(() => {
+        const wait = setTimeout(() => setTerm(query.trim()), 200);
+        return () => clearTimeout(wait);
+    }, [query]);
+    const cat = !term && categories.some((c) => c.id === tab) ? tab : null; // Bundles comes and goes with its hours
+    const pickCat = (id: number | null) => {
+        setQuery('');
+        setTerm('');
+        setCat(id);
+    };
     const [picked, setPicked] = useState<Item | null>(null);
     const [cart, setCart] = useState<CartLine[]>([]);
     const [cartOpen, setCartOpen] = useState(false);
@@ -73,7 +89,9 @@ export default function Menu({ categories: items, bundles, closed, my_orders, pr
     };
 
     const PickSheet = picked?.bundle ? BundleSheet : ItemSheet;
-    const shown = categories.filter((c) => cat === null || c.id === cat);
+    const shown = term
+        ? categories.map((c) => ({ ...c, items: c.items.filter((i) => plain(`${i.name} ${i.description ?? ''}`).includes(plain(term))) })).filter((c) => c.items.length > 0)
+        : categories.filter((c) => cat === null || c.id === cat);
     return (
         <>
             <Head title="Menu" />
@@ -83,16 +101,21 @@ export default function Menu({ categories: items, bundles, closed, my_orders, pr
                         {closed} You can look at the menu, but ordering is paused.
                     </p>
                 )}
-                {banner.slides.length > 0 && <BannerCarousel slides={banner.slides} options={banner} compact onGo={(id) => setCat(id)} />}
+                {banner.slides.length > 0 && <BannerCarousel slides={banner.slides} options={banner} compact onGo={pickCat} />}
+                {/* User request (25 Dec): QR menu search */}
+                <div data-fidelity-hide>
+                    <SearchBar value={query} onValueChange={setQuery} placeholder="Search the menu" className="[&_button]:-mr-2.5 [&_button]:size-10" />
+                </div>
                 <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Categories">
                     {[{ id: null, name: 'All' }, ...categories].map((c) => (
-                        <button key={c.id ?? 'all'} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}
+                        <button key={c.id ?? 'all'} role="tab" aria-selected={cat === c.id} onClick={() => pickCat(c.id)}
                             className={cn('shrink-0 rounded-xl px-4 py-2 text-body-strong transition-colors', cat === c.id ? 'bg-primary text-primary-foreground' : 'bg-card shadow-e1')}>
                             {c.name}
                         </button>
                     ))}
                 </div>
 
+                {term && shown.length === 0 && <EmptyState kind="no-results" title={`No menu matches “${term}”`} />}
                 {shown.map((c) => (
                     <section key={c.id} className="flex flex-col gap-3">
                         <h2 className="text-h4">{c.name}</h2>
@@ -139,7 +162,7 @@ export default function Menu({ categories: items, bundles, closed, my_orders, pr
             {picked && <PickSheet key={picked.id} item={picked} onClose={() => setPicked(null)} onAdd={(l) => { change(addLine(cart, l)); setPicked(null); }} />}
 
             <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-                <SheetContent side="bottom" className="mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
+                <SheetContent onOpenAutoFocus={focusSheet} side="bottom" className="mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
                     <SheetHeader>
                         <SheetTitle>Your order</SheetTitle>
                         <SheetDescription>The cashier confirms it before the kitchen starts.</SheetDescription>

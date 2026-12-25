@@ -98,7 +98,8 @@ it('takes a bundle by QR, and shows it to the guest, the cashier and the kitchen
     ShiftService::open(User::firstWhere('username', 'tazrin'), 500_000, (string) Str::uuid());
     $guest = visit('/t/'.Table::firstWhere('name', 'T4')->qr_token)->resize(390, 844)->assertSee('Bundles');
     $guest->screenshot(false, 'bundle-guest-menu-390');
-    $guest->click('[aria-label="Add Game Night"]')->click('[role=dialog] button:has-text("Iced") >> nth=0')
+    // The bundle sheet holds the focus itself, so no field opens the phone keyboard.
+    $guest->click('[aria-label="Add Game Night"]')->wait(0.6)->assertScript('document.activeElement?.getAttribute("role") === "dialog"')->click('[role=dialog] button:has-text("Iced") >> nth=0')
         ->click('[aria-label="Add one French Fries"]')->screenshot(false, 'bundle-guest-sheet-390');
     $guest->assertSee('Pick 1 more · Sides')->click('[aria-label="Add one French Fries"]')->click('[role=dialog] button:has-text("Add ·")')
         ->click('button:has-text("Cart · 1")')->fill('internal:label="Your name"i', 'Rina');

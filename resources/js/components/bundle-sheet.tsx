@@ -5,7 +5,7 @@ import { ChevronDownIcon } from '@/components/icons';
 import { Money } from '@/components/maple/money';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, focusSheet } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { bundleUnit, optional, required, takesNote } from '@/lib/bundles';
 import type { BundleGroup, Picks } from '@/lib/bundles';
@@ -52,7 +52,7 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
 
     return (
         <Sheet open onOpenChange={(o) => !o && onClose()}>
-            <SheetContent side="bottom" className="pos-touch mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
+            <SheetContent onOpenAutoFocus={focusSheet} side="bottom" className="pos-touch mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl">
                 <SheetHeader>
                     <SheetTitle>{bundle.name}</SheetTitle>
                     <SheetDescription><Money amount={bundle.price} /></SheetDescription>

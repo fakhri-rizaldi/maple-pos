@@ -42,6 +42,12 @@ function SheetOverlay({
   )
 }
 
+/** onOpenAutoFocus: focus the sheet itself, not its first field, so a phone keyboard does not pop up (the focus trap stays). */
+function focusSheet(e: Event) {
+  e.preventDefault()
+  ;(e.currentTarget as HTMLElement).focus()
+}
+
 function SheetContent({
   className,
   children,
@@ -139,4 +145,5 @@ export {
   SheetFooter,
   SheetTitle,
   SheetDescription,
+  focusSheet,
 }
