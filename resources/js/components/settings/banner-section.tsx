@@ -115,14 +115,16 @@ export function BannerSection({ data }: { data: BannerData }) {
 
             <div className="overflow-x-auto rounded-xl border border-border">
                 <ul aria-label="Slides" className={cn('text-body', slides.length > 0 && 'min-w-[760px]')}>
-                    <li aria-hidden="true" className="grid h-[39px] grid-cols-[36px_1fr_190px_150px_100px_40px] items-center bg-muted px-4 text-overline font-medium text-muted-foreground">
-                        <span />
-                        <span>Slide</span>
-                        <span>Button</span>
-                        <span>Shown</span>
-                        <span>Status</span>
-                        <span />
-                    </li>
+                    {slides.length > 0 && (
+                        <li aria-hidden="true" className="grid h-[39px] grid-cols-[56px_1fr_190px_150px_100px_40px] xl:grid-cols-[36px_1fr_190px_150px_100px_40px] items-center bg-muted px-4 text-overline font-medium text-muted-foreground">
+                            <span />
+                            <span>Slide</span>
+                            <span>Button</span>
+                            <span>Shown</span>
+                            <span>Status</span>
+                            <span />
+                        </li>
+                    )}
                     {slides.map((s, k) => {
                         const label = targetLabel(s, data);
                         return (
@@ -134,7 +136,7 @@ export function BannerSection({ data }: { data: BannerData }) {
                                     dragging !== null && move(slides.findIndex((x) => x.id === dragging), k);
                                     setDragging(null);
                                 }}
-                                className={cn('grid h-16 grid-cols-[36px_1fr_190px_150px_100px_40px] items-center border-t border-border bg-card px-4 pb-0.5 hover:bg-secondary', dragging === s.id && 'opacity-50')}
+                                className={cn('grid h-16 grid-cols-[56px_1fr_190px_150px_100px_40px] xl:grid-cols-[36px_1fr_190px_150px_100px_40px] items-center border-t border-border bg-card px-4 pb-0.5 hover:bg-secondary', dragging === s.id && 'opacity-50')}
                             >
                                 <span className="flex items-center gap-1 text-caption text-muted-foreground">
                                     <button

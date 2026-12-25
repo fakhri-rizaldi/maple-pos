@@ -57,8 +57,16 @@ it('gives the slide drag handle a 40px tap area on touch sizes', function () {
 it('wraps the empty slide list text inside its box', function (int $w) {
     BannerSlide::query()->delete();
     visit('/promotions?tab=banner')->resize($w, 900)->assertSee('No slides yet')
-        ->assertScript("(() => { const li = document.querySelector('ul[aria-label=Slides] li:last-child'); return li.getBoundingClientRect().right <= li.closest('ul').parentElement.getBoundingClientRect().right && li.scrollWidth <= li.clientWidth; })()");
+        ->assertScript("(() => { const box = document.querySelector('ul[aria-label=Slides]').parentElement; return box.scrollWidth <= box.clientWidth; })()");
 })->with([375, 800]);
+
+it('keeps the slide position number visible beside the drag handle on touch sizes', function () {
+    BannerSlide::create(['builtin' => 'good-food', 'title' => 'Slide one', 'sort' => 0, 'target_type' => 'none', 'is_active' => true]);
+    $page = visit('/promotions?tab=banner')->resize(800, 1280)->assertSee('Slide one');
+    // The number is the text after the handle: it takes its own point (nothing paints over it) and ends before the thumbnail.
+    $page->assertScript("(() => { const h = document.querySelector('[data-handle]'); h.scrollIntoView({ block: 'center' }); const range = document.createRange(); range.selectNodeContents(h.nextSibling); const r = range.getBoundingClientRect(), img = h.closest('li').querySelector('img').getBoundingClientRect(); return r.width > 0 && r.left >= h.getBoundingClientRect().right && r.right <= img.left && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === h.parentElement; })()");
+    $page->screenshot(true, 'promotions-banner-slide-800');
+});
 
 it('switches the picker with the scope pill and counts the items covered', function (int $w, int $h) {
     $live = fn (?string $cat = null) => MenuItem::whereNull('archived_at')->when($cat, fn ($q) => $q->whereHas('category', fn ($c) => $c->where('name', $cat)))->count();

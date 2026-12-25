@@ -88,7 +88,7 @@ it('shows only the slides made in Promotions, even while a promo runs', function
         ->fill('internal:label="Title"s', 'Made by hand')->fill('internal:label="Button label"s', 'Order now')
         ->click('[role=dialog] [aria-label="Good food"]')
         ->click('[role=dialog] button[type=submit]')->assertSee('Made by hand');
-    visit($this->guest)->assertSee('Made by hand')->assertDontSee('Happy Hour · until')->assertNoJavaScriptErrors();
+    visit($this->guest)->assertSee('Made by hand')->assertDontSeeIn('[data-slot=banner]', 'Happy Hour')->assertNoJavaScriptErrors();
 });
 
 it('has no Menu banner checkbox on the bundle form', function () {
