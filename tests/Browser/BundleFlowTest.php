@@ -192,3 +192,37 @@ it('voids a bundle as one choice, names it when splitting, and reports it', func
     $list->resize(1024, 768)->click('[aria-label="Edit Game Night"]')->assertSee('Edit bundle')->click('[aria-label="Edit choice group Sides"]')->screenshot(false, 'bundle-form-edit-1024');
     $list->assertNoJavaScriptErrors();
 });
+
+/** Game Night whose pizza takes an optional Extra cheese (+5.000). */
+function gameNightWithExtras(): Bundle
+{
+    MenuItem::firstWhere('name', 'Margherita Pizza')->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 1])
+        ->choices()->create(['name' => 'Extra cheese', 'price_delta' => 5000]);
+
+    return gameNight();
+}
+
+it('picks an optional extra inside a bundle on the guest phone and at the POS', function (string $where, int $w, int $h) {
+    gameNightWithExtras();
+    $page = $where === 'qr'
+        ? visit('/t/'.Table::firstWhere('name', 'T4')->qr_token)->resize($w, $h)
+        : (function () use ($w, $h) {
+            ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+
+            return visit('/pos')->resize($w, $h);
+        })();
+    $page->click('[aria-label="Add Game Night"]')->click('[role=dialog] button:has-text("Iced") >> nth=0')
+        ->click('[aria-label="Add one French Fries"]')->click('[aria-label="Add one French Fries"]')
+        ->assertSeeIn('[role=dialog]', 'Add · Rp 99.000')->assertDontSeeIn('[role=dialog]', 'Extra cheese')
+        ->click('[role=dialog] button:has-text("Add extras")')->assertSeeIn('[role=dialog]', 'Extra cheese')
+        ->click('[role=dialog] button:has-text("Extra cheese")')->assertSeeIn('[role=dialog]', 'Add · Rp 104.000');
+    $page->screenshot(false, "bundle-extras-$where-$w");
+    // Touch targets of 40px and up below 1280.
+    $w < 1280 && $page->assertScript("[...document.querySelectorAll('[role=dialog] button')].filter((b) => b.offsetParent).every((b) => b.getBoundingClientRect().height >= 40)");
+    $page->click('[role=dialog] button:has-text("Add ·")');
+    $where === 'qr' && $page->click('button:has-text("Cart · 1")');
+    $page->assertSee('1x Margherita Pizza · Extra cheese')->assertSee('Rp 104.000')->assertNoJavaScriptErrors();
+})->with([
+    'QR phone' => ['qr', 375, 812],
+    'POS desktop' => ['pos', 1440, 960],
+]);

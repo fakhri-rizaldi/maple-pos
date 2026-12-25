@@ -27,8 +27,9 @@ export type Pick = { option_id: number; choice_ids: number[] };
 /** What the order request calls `picks`: one entry per pick of a group, and the option choices of each fixed item. */
 export type Picks = { groups: Record<number, Pick[]>; choices: Record<number, number[]> };
 
-/** Only required options are asked inside a bundle; extras are ordered as normal items. */
+/** Required options are asked inside a bundle straight away; the optional ones (extras) wait under "Add extras". */
 export const required = (p: Part) => p.option_groups.filter((g) => g.min_select > 0);
+export const optional = (p: Part) => p.option_groups.filter((g) => g.min_select === 0);
 
 /** "1 Margherita Pizza · 1 French Fries · pick 2 drinks" */
 export const contents = (b: { items: { qty: number | string; name: string }[]; groups: { name: string; pick: number }[] }) =>
@@ -57,7 +58,7 @@ function parts(b: Bundle, picks: Picks) {
     ];
 }
 
-/** Price of one bundle with these picks; the server recomputes it, this is only for display. */
+/** Price of one bundle with these picks: its price, the upcharges and the deltas of every chosen option, extras included. The server recomputes it, this is only for display. */
 export const bundleUnit = (b: Bundle, picks: Picks) => Math.max(0, b.price + parts(b, picks).reduce((n, p) => n + p.extra * p.qty, 0));
 export const takesNote = (b: Bundle, picks: Picks) => parts(b, picks).some((p) => p.allow_notes);
 /** "2x Iced Orange · Less ice" under a bundle in the cart; the same item twice is one row. */

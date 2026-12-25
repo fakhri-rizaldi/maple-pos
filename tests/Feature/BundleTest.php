@@ -547,3 +547,61 @@ it('copies the takeaway flag of a bundle to all its units, and a toggle takes th
     OrderService::setTakeaway($order, [$order->lines[0]->id], false, $this->kasir);
     expect($order->lines()->where('takeaway', true)->exists())->toBeFalse();
 });
+
+/** Game Night for 2 at 99.000: a pizza and fries, pick 2 drinks; the pizza takes an optional Extra cheese (+5.000) made of one cheese. */
+function cheesyGameNight(): array
+{
+    $t = test();
+    $cheese = stocked('Cheese', 10);
+    $cheese->forceFill(['avg_cost' => 2000])->save();
+    $dough = stocked('Dough', 10);
+    $dough->forceFill(['avg_cost' => 6000])->save();
+    $pizza = dish('Margherita Pizza', [$dough->id => 1]);
+    $fries = dish('French Fries', [$t->bun->id => 1]);
+    $extra = $pizza->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 2, 'sort' => 0])
+        ->choices()->create(['name' => 'Extra cheese', 'price_delta' => 5000, 'sort' => 0, 'is_active' => true]);
+    $extra->recipeLines()->create(['ingredient_id' => $cheese->id, 'base_qty' => 1]);
+    $b = Bundle::create(['name' => 'Game Night for 2', 'price' => 99000, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+    $fixed = $b->items()->create(['menu_item_id' => $pizza->id, 'qty' => 1]);
+    $b->items()->create(['menu_item_id' => $fries->id, 'qty' => 1]);
+    $g = $b->groups()->create(['name' => 'Drinks', 'pick' => 2, 'sort' => 0]);
+    $o = $g->options()->create(['menu_item_id' => $t->colaItem->id, 'upcharge' => 0, 'sort' => 0]);
+    $req = ['bundle_id' => $b->id, 'qty' => 1, 'picks' => ['groups' => [$g->id => [['option_id' => $o->id], ['option_id' => $o->id]]], 'choices' => fixedPicks($b->fresh())]];
+    $req['picks']['choices'][$fixed->id] = [$extra->id];
+
+    return [$b->fresh(), $req, $pizza, $extra, $cheese];
+}
+
+it('adds an optional extra inside a bundle', function () {
+    [$b, $req, $pizza, $extra, $cheese] = cheesyGameNight();
+    expect(collect(Bundles::sellable('pos'))->firstWhere('id', $b->id)['items'][0]['option_groups'][0]['choices'][0])->toMatchArray(['name' => 'Extra cheese', 'price_delta' => 5000, 'disabled' => false]);
+
+    $order = bundleOrder([$req]);
+    $line = $order->lines->firstWhere('menu_item_id', $pizza->id);
+
+    expect($order->lines->sum('unit_price'))->toBe(99000 + 5000)
+        ->and($line->choice_ids)->toBe([$extra->id])
+        ->and($line->options)->toEqual([['group' => 'Extras', 'choice' => 'Extra cheese', 'delta' => 5000]])
+        ->and($line->unit_cost)->toBe(6000 + 2000)
+        ->and(stockLeft($cheese))->toBe(9.0);
+    // The kitchen ticket and the receipt read the line's options.
+    expect(collect($this->actingAs($this->owner)->get('/kitchen')->inertiaProps('orders.0.lines'))->firstWhere('name', 'Margherita Pizza')['options'])->toContain('Extra cheese');
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+    expect(json_encode($this->get("/payments/{$payment->id}/receipt")->inertiaProps('receipt.lines')))->toContain('Extra cheese')
+        ->and($payment->fresh()->total)->toBeGreaterThanOrEqual(104000);
+});
+
+it('disables and refuses a bundle extra whose ingredient is out of stock', function () {
+    [$b, $req, , $extra, $cheese] = cheesyGameNight();
+    $cheese->forceFill(['stock_qty' => 0])->save();
+
+    expect(collect(Bundles::sellable('qr'))->firstWhere('id', $b->id)['items'][0]['option_groups'][0]['choices'][0]['disabled'])->toBeTrue();
+    alwaysOpen();
+    $this->postJson("/t/{$this->table->qr_token}/orders", ['idempotency_key' => (string) Str::uuid(), 'guest_name' => 'Rina', 'bundles' => [$req]])
+        ->assertStatus(422)->assertJsonPath('errors', ['bundles.0' => ['Game Night for 2: Extra cheese is not available']]);
+    $this->actingAs($this->kasir)->postJson('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi', 'bundles' => [$req]])->assertStatus(422);
+    expect(OrderLine::count())->toBe(0);
+    $extra->update(['is_active' => false]);
+    $cheese->forceFill(['stock_qty' => 10])->save();
+    expect(fn () => bundleOrder([$req]))->toThrow(ValidationException::class, 'Extra cheese is not available');
+});
