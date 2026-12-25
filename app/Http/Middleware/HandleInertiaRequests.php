@@ -90,7 +90,7 @@ class HandleInertiaRequests extends Middleware
      */
     private function nav(Request $request): array
     {
-        // [title, icon, route name, permission]; groups carry children. Titles, order and nesting follow the design's nav tree; only top-level items get an icon.
+        // [title, icon, route name, permission]; groups carry children. Titles and nesting follow the design's nav tree; group children show A–Z, POS Menu first. Only top-level items get an icon.
         $tree = [
             ['Dashboard', 'home', 'dashboard', null],
             ['POS', 'cart', [
@@ -125,7 +125,7 @@ class HandleInertiaRequests extends Middleware
         ];
         $build = function (array $i) use (&$build, $request) {
             if (is_array($i[2])) {
-                $children = collect($i[2])->map($build)->filter()->values()->all();
+                $children = collect($i[2])->map($build)->filter()->sortBy(fn ($c) => $c['title'] === 'POS Menu' ? '' : strtolower($c['title']))->values()->all();
 
                 return $children ? ['title' => $i[0], 'icon' => $i[1], 'children' => $children] : null;
             }

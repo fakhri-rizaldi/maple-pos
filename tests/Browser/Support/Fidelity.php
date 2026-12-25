@@ -25,6 +25,9 @@ class Fidelity
     /** Hold as the design draws it beside Pay now (copied from the app before R3). */
     private const DESIGN_HOLD = '<button data-slot="button" class="inline-flex shrink-0 items-center justify-center rounded-full font-sans text-button whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-100! aria-busy:shadow-none [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground active:bg-maple-200 dark:active:bg-maple-900 h-11 gap-2 px-6 [&amp;_svg]:size-4 max-lg:px-3"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4 L10 4 L10 20 L6 20 Z M14 4 L18 4 L18 20 L14 20 Z"></path></svg> <span class="max-lg:sr-only">Hold</span></button>';
 
+    /** Sidebar sub-items in the design's order (the app sorts them A–Z). */
+    private const DESIGN_SUB_ORDER = ['POS Menu', 'Menu List', 'Order TV Display', 'Kitchen Display', 'Order History', 'Shift Logs', 'Sales Report', 'Attendance', 'Insights & Forecast', 'Operating costs', 'Master Ingredients', 'Suppliers', 'Users', 'Customers', 'Tables', 'User Access (RBAC)', 'Parameters', 'Stock', 'Goods Receipt', 'Stock Opname', 'Stock History'];
+
     /** component-<name> keys resolve to components/<name>.png; a manifest entry may point at another key's PNG with "reference". */
     private static function reference(string $root, string $key, ?string $alias = null): string
     {
@@ -44,6 +47,9 @@ class Fidelity
         $page->script("(async () => { await document.fonts.ready; $blur return true })()");
         // User-approved shell revision (2026-12-16): the app dropped the references' 76px desktop header and shows the user at the sidebar bottom. Undo both here, so the rest stays comparable; ShellFidelityTest covers the real shell.
         $page->script("(() => { const m = document.querySelector('[data-slot=sidebar-inset]'); if (!m || innerWidth < 768) return; document.documentElement.style.setProperty('--shell-header', '76px'); m.style.paddingTop = parseFloat(getComputedStyle(m).paddingTop) + 76 + 'px'; document.querySelectorAll('[data-sidebar=footer]').forEach((f) => f.style.visibility = 'hidden'); })()");
+        // User request (25 Dec): sidebar sub-items sorted A–Z; FigCraft keeps the design's order.
+        $order = json_encode(self::DESIGN_SUB_ORDER);
+        $page->script("document.querySelectorAll('[data-sidebar=menu-sub]').forEach((ul) => { const at = (li) => $order.indexOf(li.querySelector('[data-sidebar=menu-sub-button] span').textContent); ul.append(...[...ul.children].sort((a, b) => at(a) - at(b))); })");
         // R2 (25 Dec): toolbar revised for clarity; FigCraft keeps the old design. The live counts are carried over.
         $design = json_encode(self::DESIGN_POS_TOOLBAR);
         $page->script(<<<JS
