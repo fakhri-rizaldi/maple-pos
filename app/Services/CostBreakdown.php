@@ -7,6 +7,7 @@ use App\Models\OperatingCost;
 use App\Services\Insights\Forecast;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** What one portion costs: recipe + shared ingredients (HPP), then its share of the monthly operating costs. Computed on read, never stored. */
@@ -32,11 +33,12 @@ class CostBreakdown
             'overhead' => $overhead, 'full' => $full, 'net' => $full === null ? null : $m->price - $full];
     }
 
+    /** This month's total of the costs running today. */
     public static function monthly(): int
     {
-        $today = today();
+        $today = CarbonImmutable::parse(today()->toDateString());
 
-        return (int) OperatingCost::where('active_from', '<=', $today)->where(fn ($q) => $q->whereNull('active_until')->orWhere('active_until', '>=', $today))->sum('monthly_amount');
+        return self::costs()->sum(fn (OperatingCost $c) => $c->runsOn($today) ? $c->monthAmount($today) : 0);
     }
 
     public static function sold(): int
@@ -83,18 +85,30 @@ class CostBreakdown
             'break_even_portions' => $portions > 0 && $gross > 0 ? intdiv($full * $portions + $gross - 1, $gross) : null];
     }
 
-    /** Per cost, per calendar month: active days in the period ÷ days in that month × monthly amount; rounded once, on the total. */
+    /** Each day costs that month's amounts of the costs running that day ÷ days in the month; rounded once, on the total. */
     public static function operating(CarbonImmutable $from, CarbonImmutable $to): int
     {
+        $costs = self::costs();
         $operating = 0.0;
-        foreach (OperatingCost::where('active_from', '<=', $to)->where(fn ($q) => $q->whereNull('active_until')->orWhere('active_until', '>=', $from))->get() as $c) {
-            for ($m = $from->startOfMonth(); $m <= $to; $m = $m->addMonth()) {
-                $a = max($from, $m, CarbonImmutable::parse($c->active_from->toDateString()));
-                $b = min($to, $m->endOfMonth()->startOfDay(), $c->active_until ? CarbonImmutable::parse($c->active_until->toDateString()) : $to);
-                $a <= $b && $operating += $c->monthly_amount * ($a->diffInDays($b) + 1) / $m->daysInMonth;
+        for ($m = $from->startOfMonth(); $m <= $to; $m = $m->addMonth()) {
+            $a = max($from, $m);
+            $b = min($to, $m->endOfMonth()->startOfDay());
+            foreach ($costs as $c) {
+                if ($amount = $c->monthAmount($m)) {
+                    $days = 0;
+                    for ($d = $a; $d <= $b; $d = $d->addDay()) {
+                        $days += (int) $c->runsOn($d);
+                    }
+                    $operating += $amount * $days / $m->daysInMonth;
+                }
             }
         }
 
         return (int) round($operating);
+    }
+
+    private static function costs(): Collection
+    {
+        return OperatingCost::with(['category', 'months'])->get();
     }
 }

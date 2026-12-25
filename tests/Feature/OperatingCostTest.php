@@ -4,12 +4,16 @@ use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OperatingCost;
+use App\Models\OperatingCostCategory;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\CostBreakdown;
+use Carbon\CarbonImmutable;
 use Database\Seeders\MenuCategorySeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -21,7 +25,7 @@ beforeEach(function () {
 
 function costPayload(array $over = []): array
 {
-    return $over + ['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 5000000, 'active_from' => '2026-12-01', 'active_until' => null];
+    return $over + ['name' => 'Rent', 'category' => costCategory('Rent'), 'monthly_amount' => 5000000, 'active_from' => '2026-12-01', 'active_until' => null];
 }
 
 function itemNamed(string $name): MenuItem
@@ -52,13 +56,13 @@ it('lets the owner add, change and delete an operating cost', function () {
 
 it('validates an operating cost', function () {
     ($this->as)('Owner');
-    $this->post('/reports/costs', costPayload(['category' => 'pizza', 'monthly_amount' => 1.5]))->assertSessionHasErrors(['category', 'monthly_amount']);
+    $this->post('/reports/costs', costPayload(['category' => 999999, 'monthly_amount' => 1.5]))->assertSessionHasErrors(['category', 'monthly_amount']);
     $this->post('/reports/costs', costPayload(['active_until' => '2026-11-01']))->assertSessionHasErrors('active_until');
 });
 
 it('keeps operating costs from Kasir and Dapur', function (string $role) {
     ($this->as)($role);
-    $cost = OperatingCost::create(costPayload());
+    $cost = OperatingCost::create(['category_id' => costCategory('Rent')] + costPayload());
     $this->get('/reports/costs')->assertForbidden();
     $this->post('/reports/costs', costPayload())->assertForbidden();
     $this->put("/reports/costs/{$cost->id}", costPayload())->assertForbidden();
@@ -126,8 +130,8 @@ describe('menu cost breakdown', function () {
         $this->fries = dish('Fries', [$this->flour->id => 2]); // recipe 6.000
         $this->drink = dish('Tea', []);
         $this->oil->sharedMenuItems()->attach($this->fries->id);
-        OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3000000, 'active_from' => today()->subYear()]);
-        OperatingCost::create(['name' => 'Old', 'category' => 'other', 'monthly_amount' => 999, 'active_from' => today()->subYear(), 'active_until' => today()->subDay()]);
+        OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 3000000, 'active_from' => today()->subYear()]);
+        OperatingCost::create(['name' => 'Old', 'category_id' => costCategory('Other'), 'monthly_amount' => 999, 'active_from' => today()->subYear(), 'active_until' => today()->subDay()]);
     });
 
     it('adds the shared ingredient to HPP and spreads active overhead over 30-day portions', function () {
@@ -182,5 +186,83 @@ describe('menu cost breakdown', function () {
         $entry = fn () => collect($this->actingAs($this->owner)->get('/menu')->inertiaProps('catalog'))->keyBy('id');
         expect($entry()[$this->drink->id]['option_cost'])->toBe([0, 500])
             ->and($entry()[$this->fries->id]['option_cost'])->toBe([0, 0]);
+    });
+});
+
+/** A cost in a new category of the given kind. */
+function costOfKind(string $kind, array $data): OperatingCost
+{
+    $category = OperatingCostCategory::create(['name' => ucfirst($kind), 'kind' => $kind]);
+
+    return OperatingCost::create($data + ['category_id' => $category->id, 'monthly_amount' => 0, 'active_from' => '2026-01-01']);
+}
+
+describe('monthly costs', function () {
+    beforeEach(fn () => Carbon::setTestNow('2026-12-25 12:00:00'));
+    afterEach(fn () => Carbon::setTestNow());
+
+    it('totals a month from fixed, variable, salary and depreciation costs', function () {
+        costOfKind('fixed', ['name' => 'Rent', 'monthly_amount' => 8_000_000]);
+        $gas = costOfKind('variable', ['name' => 'Gas']);
+        $gas->months()->create(['month' => '2026-11-01', 'amount' => 1_200_000]);
+        costOfKind('salary', ['name' => 'Tazrin', 'monthly_amount' => 4_000_000]);
+        $stove = costOfKind('depreciation', ['name' => 'Kompor', 'asset_value' => 12_000_000, 'life_months' => 24]);
+        $month = fn (string $m) => [CarbonImmutable::parse("$m-01"), CarbonImmutable::parse("$m-01")->endOfMonth()->startOfDay()];
+
+        expect(CostBreakdown::monthly())->toBe(13_700_000)
+            ->and(CostBreakdown::operating(...$month('2026-12')))->toBe(13_700_000)
+            ->and(CostBreakdown::operating(...$month('2027-12')))->toBe(13_700_000)
+            ->and(CostBreakdown::operating(...$month('2028-01')))->toBe(13_200_000)
+            ->and($stove->monthAmount(CarbonImmutable::parse('2028-01-01')))->toBe(0)
+            ->and($gas->fresh()->monthAmount(CarbonImmutable::parse('2026-10-01')))->toBe(0);
+    });
+
+    it('prorates each day at its own month', function () {
+        $gas = costOfKind('variable', ['name' => 'Gas']);
+        $gas->months()->create(['month' => '2026-12-01', 'amount' => 3_100_000]);
+        $gas->months()->create(['month' => '2027-01-01', 'amount' => 6_200_000]);
+
+        expect(CostBreakdown::operating(CarbonImmutable::parse('2026-12-31'), CarbonImmutable::parse('2027-01-01')))->toBe(100_000 + 200_000);
+    });
+
+    it('migrates old operating costs into categories', function () {
+        $migration = require database_path('migrations/2026_12_25_000002_monthly_operating_costs.php');
+        $migration->down();
+        $row = fn (string $name, string $category, int $amount, string $from = '2026-10-01', ?string $until = null) => DB::table('operating_costs')->insert(['name' => $name, 'category' => $category, 'monthly_amount' => $amount, 'active_from' => $from, 'active_until' => $until]);
+        $row('Sewa tempat', 'rent', 8_000_000);
+        $row('Gaji karyawan', 'wages', 14_000_000);
+        $row('Listrik', 'electricity', 2_500_000);
+        $row('Gas LPG', 'gas', 1_200_000, '2026-12-16'); // started mid-month
+        $row('Air & internet', 'other', 800_000);
+        $row('Old gas', 'gas', 930_000, '2026-10-01', '2026-11-15'); // ended: past periods keep it
+        $migration->up();
+
+        expect(OperatingCost::with('category')->orderBy('id')->get()->map(fn ($c) => [$c->name, $c->category->name, $c->category->kind])->all())->toBe([
+            ['Sewa tempat', 'Rent', 'fixed'],
+            ['Wages (all staff)', 'Salary', 'salary'],
+            ['Listrik', 'Electricity', 'variable'],
+            ['Gas LPG', 'Gas', 'variable'],
+            ['Air & internet', 'Other', 'fixed'],
+            ['Old gas', 'Gas', 'variable'],
+        ]);
+        $total = fn (string $from, string $to) => CostBreakdown::operating(CarbonImmutable::parse($from), CarbonImmutable::parse($to));
+        // As before the migration: 25.300.000 all month plus 16 of 31 days of the gas; November keeps 15 of 30 days of the old one.
+        expect(CostBreakdown::monthly())->toBe(26_500_000)
+            ->and($total('2026-12-01', '2026-12-31'))->toBe((int) round(25_300_000 + 1_200_000 * 16 / 31))
+            ->and($total('2026-11-01', '2026-11-30'))->toBe(25_300_000 + 465_000)
+            ->and(DB::table('operating_cost_months')->where('month', '2026-12-01')->sum('amount'))->toEqual(3_700_000);
+    });
+
+    it('keeps earlier months of a variable cost when its amount is edited on the costs screen', function () {
+        ($this->as)('Owner');
+        $body = costPayload(['name' => 'Listrik', 'category' => costCategory('Electricity'), 'monthly_amount' => 2_000_000, 'active_from' => '2026-10-01']);
+        $this->post('/reports/costs', $body)->assertSessionHasNoErrors();
+        $cost = OperatingCost::sole();
+        $this->put("/reports/costs/{$cost->id}", ['monthly_amount' => 2_600_000] + $body)->assertSessionHasNoErrors();
+
+        $cost = $cost->fresh();
+        expect($cost->monthAmount(CarbonImmutable::parse('2026-11-01')))->toBe(2_000_000)
+            ->and($cost->monthAmount(CarbonImmutable::parse('2026-12-01')))->toBe(2_600_000);
+        expect($this->get('/reports/costs')->inertiaProps('costs')[0]['monthly_amount'])->toBe(2_600_000);
     });
 });

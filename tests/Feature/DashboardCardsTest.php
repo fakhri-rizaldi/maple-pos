@@ -56,7 +56,7 @@ it('counts what needs attention for those who can act, and the profit only for c
 // 3.100.000 a month in December: 100.000 a day. A Burger sells at 20.000 with HPP 0.
 function burgerAgainstRent(int $history, int $today, string $on = '2026-11-20', int $monthly = 3_100_000): void
 {
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => $monthly, 'active_from' => '2026-01-01']);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => $monthly, 'active_from' => '2026-01-01']);
     $burger = tap(dish('Burger', [stocked('Bun', 10)->id => 1]))->update(['price' => 20000]);
     $history && soldOrder("$on 12:00:00", [$burger->id => $history]);
     $today && soldOrder(now()->toDateTimeString(), [$burger->id => $today]);

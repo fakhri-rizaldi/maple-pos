@@ -93,7 +93,7 @@ export default function Costs({ costs, categories }: { costs: Cost[]; categories
 function CostSheet({ cost, categories, onDelete, onClose }: { cost: Cost | null; categories: Record<string, string>; onDelete: (c: Cost) => void; onClose: () => void }) {
     const form = useForm({
         name: cost?.name ?? '',
-        category: cost?.category ?? 'rent',
+        category: cost?.category ?? Object.keys(categories)[0],
         monthly_amount: cost?.monthly_amount ?? 0,
         active_from: cost?.active_from ?? new Date().toLocaleDateString('en-CA'),
         active_until: cost?.active_until ?? '',
