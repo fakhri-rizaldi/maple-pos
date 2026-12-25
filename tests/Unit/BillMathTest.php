@@ -64,8 +64,8 @@ it('charges service on dine-in lines only, unless the setting charges takeaway t
 it('gives the same numbers in the client quote (money.ts)', function (bool $serviceOnTakeaway) use ($takeaway) {
     (new ExecutableFinder)->find('node') ?? test()->markTestSkipped('node is not on PATH: the client parity check needs it to run money.ts');
     $cases = array_values(array_map(fn ($c) => ['lines' => $c[0], 'bill' => $c[1] ? ['type' => $c[1], 'value' => $c[2]] : null], $takeaway));
-    // Node strips the TS types itself; money.ts has no imports.
-    $js = 'const {quote} = await import(process.argv[1]); const [cases, st] = JSON.parse(process.argv[2]);'
+    // Node strips the TS types itself; money.ts has no imports. A file URL, because Windows paths are not valid ESM specifiers.
+    $js = 'const {pathToFileURL} = await import("node:url"); const {quote} = await import(pathToFileURL(process.argv[1]).href); const [cases, st] = JSON.parse(process.argv[2]);'
         .' console.log(JSON.stringify(cases.map((c) => quote(c.lines, c.bill, {tax: 10, service: 5, rounding: 100, service_takeaway: st}))))';
     $p = new Process(['node', '--input-type=module', '-e', $js, dirname(__DIR__, 2).'/resources/js/lib/money.ts', json_encode([$cases, $serviceOnTakeaway])]);
     $p->mustRun();
