@@ -169,7 +169,7 @@ class OrderHistoryController extends Controller
             'payments' => $payments,
             'users' => User::whereIn('id', $ids)->pluck('name', 'id'),
             'methods' => DB::table('payment_methods')->pluck('name', 'id'),
-            'rates' => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders')],
+            'rates' => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders'), 'tax_included' => (bool) Setting::get('tax_included'), 'service_taxed' => (bool) Setting::get('service_taxed')],
         ];
     }
 
@@ -181,7 +181,10 @@ class OrderHistoryController extends Controller
         $lines = $order->lines;
         $paymentList = $lines->pluck('payment_id')->filter()->unique()->map(fn ($id) => $ctx['payments'][$id])->values();
         $name = fn (?int $id) => $id ? ($ctx['users'][$id] ?? null) : null;
-        $quote = fn (Collection $l) => BillMath::quote($l->map(fn (OrderLine $x) => ['amount' => $x->qty * $x->unit_price, 'discount' => (int) $x->discount_amount, 'takeaway' => (bool) ($x->takeaway ?? false)])->all(), null, 0, $ctx['rates']['tax'], $bill->type === 'takeaway' && ! $ctx['rates']['service_takeaway_orders'] ? 0 : $ctx['rates']['service'], $ctx['rates']['rounding'], $ctx['rates']['service_takeaway']);
+        $quote = fn (Collection $l, array $r = []) => BillMath::quote($l->map(fn (OrderLine $x) => ['amount' => $x->qty * $x->unit_price, 'discount' => (int) $x->discount_amount, 'takeaway' => (bool) ($x->takeaway ?? false)])->all(), null, 0, ($r += $ctx['rates'])['tax'], $bill->type === 'takeaway' && ! $r['service_takeaway_orders'] ? 0 : $r['service'], $r['rounding'], $r['service_takeaway'], $r['tax_included'], $r['service_taxed']);
+        // A paid order is priced as its payments were (tax mode and rate stored on them), not at today's settings, while they all share one; a pre-R16 payment has no rate: today's.
+        $modes = $paymentList->map(fn (Payment $p) => ['tax_included' => (bool) $p->tax_included, 'service_taxed' => (bool) $p->service_taxed, 'tax' => $p->tax_rate ?? $ctx['rates']['tax']])->unique(fn ($m) => json_encode($m));
+        $paidRates = $status !== 'open' && $modes->count() === 1 ? $modes->first() : [];
 
         // Own figures: the stored payment when it paid this order alone, else priced from the order's lines.
         $only = $bill->split_mode !== 'equal' && $paymentList->count() === 1 && $bill->orders->flatMap->lines->where('payment_id', $paymentList[0]->id)->every(fn (OrderLine $l) => $l->order_id === $order->id) ? $paymentList[0] : null;
@@ -190,7 +193,9 @@ class OrderHistoryController extends Controller
             ? ['subtotal' => $only->subtotal, 'discount' => $only->bill_discount_amount, 'service' => $only->service, 'tax' => $only->tax, 'rounding' => $only->rounding, 'total' => $only->total]
             : ($status === 'voided'
                 ? ['subtotal' => $sum = $lines->sum(fn ($l) => $l->qty * $l->unit_price - $l->discount_amount), 'discount' => 0, 'service' => 0, 'tax' => 0, 'rounding' => 0, 'total' => $sum]
-                : ['discount' => 0] + $quote($basis));
+                : ['discount' => 0] + $quote($basis, $paidRates));
+        $priced = $paidRates + $ctx['rates'];
+        [$taxRate, $included] = $only ? [$only->tax_rate ?? $ctx['rates']['tax'], $only->tax_included] : [$priced['tax'], $status !== 'voided' && $priced['tax_included']];
         // The list shows what is still due for an open order: its whole bill's unpaid lines.
         $total = match (true) {
             // An equal split keeps its lines unpaid until the last share, so the unpaid lines would show the whole bill: show what the shares left.
@@ -222,7 +227,8 @@ class OrderHistoryController extends Controller
                     'id' => $l->id, 'qty' => $l->qty, 'name' => $l->name, 'options' => array_column($l->options, 'choice'), 'unit_price' => $l->unit_price,
                     'total' => $l->qty * $l->unit_price - $l->discount_amount, 'voided' => $l->voided_at !== null, 'paid' => $l->payment_id !== null,
                 ])->values(),
-                'money' => $money + ['tax_rate' => $ctx['rates']['tax']],
+                // With tax included, service_tax is the PPN on the service: the only tax added to the total (BillMath::addedTax).
+                'money' => $money + ['tax_rate' => $taxRate, 'tax_included' => $included, 'service_tax' => $included ? BillMath::addedTax(['bill_discount' => $money['discount']] + $money) : 0],
                 'payments' => $paymentList->map(fn (Payment $p) => [
                     'id' => $p->id, 'guest' => $p->guest_name, 'method' => $ctx['methods'][$p->payment_method_id], 'total' => $p->total, 'received' => $p->received, 'change' => $p->change,
                     'at' => $hm($p->created_at), 'by' => $name($p->user_id), 'refunded' => $p->refunded_at !== null,

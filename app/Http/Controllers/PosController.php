@@ -98,7 +98,7 @@ class PosController extends Controller
                     'split' => $b->split_mode ? ['mode' => $b->split_mode, 'parts' => $b->split_parts, 'total' => $b->split_total,
                         'paid' => $b->payments->whereNull('refunded_at')->whereNotNull('guest_no')->map(fn (Payment $p) => ['payment_id' => $p->id, 'guest' => $p->guest_no, 'total' => $p->total, 'method' => DB::table('payment_methods')->where('id', $p->payment_method_id)->value('name'), 'name' => $p->guest_name])->values()] : null,
                 ]),
-            'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders')],
+            'rates' => fn () => ['tax' => (int) Setting::get('tax_rate'), 'service' => (int) Setting::get('service_rate'), 'rounding' => (int) Setting::get('rounding'), 'service_takeaway' => (bool) Setting::get('service_on_takeaway'), 'service_takeaway_orders' => (bool) Setting::get('service_on_takeaway_orders'), 'tax_included' => (bool) Setting::get('tax_included'), 'service_taxed' => (bool) Setting::get('service_taxed')],
             // Today's paid takeaways still in the kitchen or at the counter; each links to its receipt (cancel lives there).
             'takeaways' => fn () => Payment::whereNull('refunded_at')
                 ->whereHas('bill', fn ($q) => $q->where('type', 'takeaway')->whereDate('business_date', BusinessDay::date())

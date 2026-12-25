@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Setting;
 use App\Services\Audit;
-use App\Services\Banner;
 use App\Services\Customers;
 use App\Services\Insights\Params;
 use App\Services\ReceiptOptions;
@@ -20,19 +19,21 @@ use Inertia\Response;
 class SettingController extends Controller
 {
     /** Field groups by the permission that edits them. */
-    private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'service_on_takeaway', 'service_on_takeaway_orders', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days', 'queue_display_scope'];
+    private const OUTLET = ['app_name', 'short_name', 'outlet_whatsapp', 'outlet_name', 'outlet_address', 'outlet_phone', 'outlet_instagram', 'tax_rate', 'rounding', 'service_rate', 'service_on_takeaway', 'service_on_takeaway_orders', 'tax_included', 'service_taxed', 'business_day_start', 'kitchen_late_minutes', 'opens', 'closes', 'timezone', 'open_days', 'queue_display_scope'];
 
     /** Wi-Fi of the table tents (settings.outlet too), edited on Tables; never sent to the Settings page or any shared prop. The one exception is the receipt's Wi-Fi check: with it on, the name and password go with receipts and the printer preview (see ReceiptOptions), to nobody else. */
     private const WIFI = ['wifi_name', 'wifi_password'];
 
     private const PRINTER = ['paper_width', 'receipt_footer', 'receipt_logo', 'receipt_address', 'receipt_contact', 'receipt_cashier', 'receipt_table', 'receipt_tax', 'receipt_wifi', 'receipt_qr'];
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        if ($request->query('section') === 'banner') {
+            return redirect('/promotions?tab=banner'); // old address
+        }
         $outlet = $request->user()->can('settings.outlet');
         $printer = $request->user()->can('settings.printer');
         $notifications = $request->user()->can('settings.notifications');
-        $banner = $request->user()->can('settings.banner');
         $keys = [...($outlet ? self::OUTLET : []), ...($printer ? self::PRINTER : [])];
         $logo = Setting::get('logo_path');
         $mark = Setting::get('mark_path');
@@ -40,8 +41,7 @@ class SettingController extends Controller
         return Inertia::render('settings/index', [
             'settings' => [...collect($keys)->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all(), ...($outlet ? ['outlet_whatsapp' => Customers::format(Setting::get('outlet_whatsapp')) ?? '', 'logo_url' => $logo ? Storage::disk('public')->url($logo) : null, 'mark_url' => $mark ? Storage::disk('public')->url($mark) : null, 'qris_url' => ($q = Setting::get('qris_image_path')) ? Storage::disk('public')->url($q) : null,
                 'queue_display_token' => Setting::get('queue_display_token')] : [])],
-            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications, 'banner' => $banner],
-            'banner' => $banner ? Banner::forSettings() : null,
+            'can' => ['outlet' => $outlet, 'printer' => $printer, 'notifications' => $notifications],
             'insights' => $outlet ? ['values' => Params::current()->all(), 'fields' => Params::fields(), 'gemini_key' => filled(config('services.gemini.key'))] : null, // whether there is a key, never the key
             // For the preview and the test print, only while the check is saved on: the preview shows a sample name until then.
             'wifi' => $printer ? ReceiptOptions::wifi() : null,
@@ -82,6 +82,8 @@ class SettingController extends Controller
             'service_rate' => ['sometimes', 'required', 'integer', 'between:0,100'],
             'service_on_takeaway' => ['sometimes', 'boolean'],
             'service_on_takeaway_orders' => ['sometimes', 'boolean'],
+            'tax_included' => ['sometimes', 'boolean'],
+            'service_taxed' => ['sometimes', 'boolean'],
             'business_day_start' => ['sometimes', 'required', 'date_format:H:i'],
             'kitchen_late_minutes' => ['sometimes', 'required', 'integer', 'between:1,240'],
             'opens' => ['sometimes', 'required', 'date_format:H:i'],
@@ -108,6 +110,9 @@ class SettingController extends Controller
         }
         isset($data['service_on_takeaway']) && $data['service_on_takeaway'] = $request->boolean('service_on_takeaway'); // multipart carries 1/0
         isset($data['service_on_takeaway_orders']) && $data['service_on_takeaway_orders'] = $request->boolean('service_on_takeaway_orders');
+        foreach (['tax_included', 'service_taxed'] as $k) {
+            isset($data[$k]) && $data[$k] = $request->boolean($k);
+        }
         foreach (['rounding', 'paper_width', 'kitchen_late_minutes'] as $k) {
             isset($data[$k]) && $data[$k] = (int) $data[$k];
         }

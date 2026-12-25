@@ -1,0 +1,47 @@
+[
+    {
+        "name": "before tax, service taxed (today)",
+        "lines": [{ "amount": 100000, "discount": 0 }], "bill": null, "tax": 11, "service": 5, "rounding": 1, "tax_included": false, "service_taxed": true,
+        "expected": { "subtotal": 100000, "bill_discount": 0, "service": 5000, "tax": 11550, "rounding": 0, "total": 116550 }
+    },
+    {
+        "name": "before tax, service not taxed",
+        "lines": [{ "amount": 100000, "discount": 0 }], "bill": null, "tax": 11, "service": 5, "rounding": 1, "tax_included": false, "service_taxed": false,
+        "expected": { "subtotal": 100000, "bill_discount": 0, "service": 5000, "tax": 11000, "rounding": 0, "total": 116000 }
+    },
+    {
+        "name": "include tax, service taxed",
+        "lines": [{ "amount": 100000, "discount": 0 }], "bill": null, "tax": 11, "service": 5, "rounding": 1, "tax_included": true, "service_taxed": true,
+        "expected": { "subtotal": 100000, "bill_discount": 0, "service": 4504, "tax": 10404, "rounding": 0, "total": 104999 }
+    },
+    {
+        "name": "include tax, service not taxed",
+        "lines": [{ "amount": 100000, "discount": 0 }], "bill": null, "tax": 11, "service": 5, "rounding": 1, "tax_included": true, "service_taxed": false,
+        "expected": { "subtotal": 100000, "bill_discount": 0, "service": 4504, "tax": 9909, "rounding": 0, "total": 104504 }
+    },
+    {
+        "name": "include tax, 100% bill discount, rounding 500",
+        "lines": [{ "amount": 100000, "discount": 0 }], "bill": { "type": "percent", "value": 100 }, "tax": 11, "service": 5, "rounding": 500, "tax_included": true, "service_taxed": true,
+        "expected": { "subtotal": 100000, "bill_discount": 100000, "service": 0, "tax": 0, "rounding": 0, "total": 0 }
+    },
+    {
+        "name": "include tax, rounding 500",
+        "lines": [{ "amount": 100000, "discount": 0 }], "bill": null, "tax": 11, "service": 5, "rounding": 500, "tax_included": true, "service_taxed": true,
+        "expected": { "subtotal": 100000, "bill_discount": 0, "service": 4504, "tax": 10404, "rounding": 1, "total": 105000 }
+    },
+    {
+        "name": "include tax, 10% bill discount, a takeaway line, rounding 100",
+        "lines": [{ "amount": 60000, "discount": 0 }, { "amount": 40000, "discount": 0, "takeaway": true }], "bill": { "type": "percent", "value": 10 }, "tax": 11, "service": 5, "rounding": 100, "tax_included": true, "service_taxed": true,
+        "expected": { "subtotal": 100000, "bill_discount": 10000, "service": 2432, "tax": 9185, "rounding": 1, "total": 92700 }
+    },
+    {
+        "name": "before tax, service not taxed, 10% bill discount, a takeaway line",
+        "lines": [{ "amount": 60000, "discount": 0 }, { "amount": 40000, "discount": 0, "takeaway": true }], "bill": { "type": "percent", "value": 10 }, "tax": 11, "service": 5, "rounding": 100, "tax_included": false, "service_taxed": false,
+        "expected": { "subtotal": 100000, "bill_discount": 10000, "service": 2700, "tax": 9900, "rounding": 0, "total": 102600 }
+    },
+    {
+        "name": "include tax, a line discount, service taxed, rounding 100",
+        "lines": [{ "amount": 50000, "discount": 5000 }, { "amount": 50000, "discount": 0 }], "bill": null, "tax": 11, "service": 5, "rounding": 100, "tax_included": true, "service_taxed": true,
+        "expected": { "subtotal": 95000, "bill_discount": 0, "service": 4279, "tax": 9884, "rounding": -49, "total": 99700 }
+    }
+]

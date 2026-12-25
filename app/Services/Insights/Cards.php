@@ -2,6 +2,7 @@
 
 namespace App\Services\Insights;
 
+use App\Services\BillMath;
 use App\Services\SalesFigures;
 use App\Services\StockLedger;
 use Carbon\CarbonImmutable;
@@ -184,7 +185,9 @@ class Cards
             }
             $costNow = $lines->sum(fn ($l) => $l->need * $l->avg_cost);
             $costThen = $lines->sum(fn ($l) => $l->need * $costs[$l->id]);
-            [$now, $was] = [($price - $costNow) / $price, ($before - $costThen) / $before];
+            // Margins on the prices less any PPN inside them (today's tax setting for both); the card still shows the menu prices.
+            [$net, $netBefore] = [BillMath::revenue($price), BillMath::revenue($before)];
+            [$now, $was] = [($net - $costNow) / $net, ($netBefore - $costThen) / $netBefore];
             if ($was <= 0 || ($was - $now) / $was * 100 < $f->p->get('cards.margin_drop_pct') - 1e-9) {
                 continue;
             }
@@ -195,7 +198,7 @@ class Cards
             if (! $byCost && $price >= $before) {
                 continue; // a cost that went up from 0: there is nothing sound to compare with
             }
-            $cards[] = self::card('risk', (($before - $costThen) - ($price - $costNow)) * array_sum(array_slice($portions[$id], 1, self::WEEK)), $items[$id]['new'] ? 'low' : $confidence, $byCost ? 'risk_cost' : 'risk_price', $facts,
+            $cards[] = self::card('risk', (($netBefore - $costThen) - ($net - $costNow)) * array_sum(array_slice($portions[$id], 1, self::WEEK)), $items[$id]['new'] ? 'low' : $confidence, $byCost ? 'risk_cost' : 'risk_price', $facts,
                 ['price_before' => $before, 'price_after' => $price, 'cost_before' => (int) round($costThen), 'cost_after' => (int) round($costNow)], [], ['menu' => $id]);
         }
 

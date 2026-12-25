@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { EditIcon, PlusIcon } from '@/components/icons';
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { contents } from '@/lib/bundles';
 import type { Bundle } from '@/lib/bundles';
-import { formatRupiah } from '@/lib/money';
+import { beforeTax, formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 /** Any menu item, archived ones included; `cost` is null without a recipe. `option_cost`: extra cost of its required options, [cheapest, dearest]. */
@@ -22,19 +22,25 @@ type Parts = { items: { menu_item_id: number; qty: number | string }[]; groups: 
 
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
 
+/** The menu page's tax mode: with tax included, a margin counts what is paid less the PPN inside it (BillMath::beforeTax). */
+export type TaxMode = { rate: number; included: boolean };
+export const useTaxMode = (): TaxMode => usePage<{ tax?: TaxMode }>().props.tax ?? { rate: 0, included: false };
+
 /** Normal price counted for one pick of a group: the average option, less its upcharge (the guest pays that on top of the bundle price). */
 export const pickPrice = (g: Parts['groups'][number], catalog: CatalogItem[]) =>
     g.options.length ? Math.round(sum(g.options.map((o) => (catalog.find((i) => i.id === o.menu_item_id)?.price ?? 0) - Number(o.upcharge))) / g.options.length) : 0;
 
 /** Normal price, guest saving, cost and margin of a bundle without upcharges. Cost is null when an item inside has no recipe. */
-export function figures(b: Parts, price: number, catalog: CatalogItem[]) {
+export function figures(b: Parts, price: number, catalog: CatalogItem[], tax: TaxMode = { rate: 0, included: false }) {
     const item = (id: number) => catalog.find((i) => i.id === id);
+    // What the outlet keeps of what the guest pays (bundle price + upcharges): less the PPN inside it when prices include tax.
+    const kept = (paid: number) => beforeTax(paid, tax.rate, tax.included);
     const normal = sum(b.items.map((i) => (item(i.menu_item_id)?.price ?? 0) * Number(i.qty))) + sum(b.groups.map((g) => pickPrice(g, catalog) * g.pick));
     const known = [...b.items, ...b.groups.flatMap((g) => g.options)].every((i) => item(i.menu_item_id)?.cost != null);
     const cost = known
         ? Math.round(sum(b.items.map((i) => item(i.menu_item_id)!.cost! * Number(i.qty))) + sum(b.groups.map((g) => (g.options.length ? (sum(g.options.map((o) => item(o.menu_item_id)!.cost!)) / g.options.length) * g.pick : 0))))
         : null;
-    const pct = (paid: number, c: number) => (paid > 0 ? Math.round(((paid - c) / paid) * 100) : null);
+    const pct = (paid: number, c: number, k = kept(paid)) => (k > 0 ? Math.round(((k - c) / k) * 100) : null);
     // One unit's HPP with its required options at their cheapest (dear = false) or dearest.
     const unitCost = (id: number, dear: boolean) => (item(id)?.cost ?? 0) + (item(id)?.option_cost?.[dear ? 1 : 0] ?? 0);
     const fixedCost = (dear: boolean) => sum(b.items.map((i) => unitCost(i.menu_item_id, dear) * Number(i.qty)));
@@ -69,7 +75,7 @@ export function figures(b: Parts, price: number, catalog: CatalogItem[]) {
         /** Margin range over the guest's picks (equal when no pick changes it); null without full costs. */
         marginRange: known && price > 0 ? [pct(lo.paid, lo.cost), pct(hi.paid, hi.cost)] as const : null,
         /** Profit range (price + upcharges − HPP) before overhead. */
-        profitRange: known ? [lo.paid - lo.cost, hi.paid - hi.cost] as const : null,
+        profitRange: known ? [kept(lo.paid) - lo.cost, kept(hi.paid) - hi.cost] as const : null,
     };
 }
 
@@ -104,6 +110,7 @@ export function BundleList({ now, bundles, catalog, categories, views, overhead 
     const [query, setQuery] = useState('');
     const [editing, setEditing] = useState<Bundle | 'new' | null>(null);
     const [deleting, setDeleting] = useState<Bundle | null>(null);
+    const tax = useTaxMode();
     const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     const shown = bundles.filter((b) => b.name.toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -156,7 +163,7 @@ export function BundleList({ now, bundles, catalog, categories, views, overhead 
                                 </TableHeader>
                                 <TableBody>
                                     {shown.map((b) => {
-                                        const f = figures(b, b.price, catalog);
+                                        const f = figures(b, b.price, catalog, tax);
                                         const [label, tone] = status(b, today);
                                         return (
                                             <TableRow key={b.id} onOpen={() => setEditing(b)} className={cn('h-[72px] border-t-0 hover:bg-secondary [&>td]:border-b [&>td]:border-border', editing === b && 'bg-secondary')}>

@@ -4,7 +4,7 @@ import { CheckIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
 import { QuantityStepper } from '@/components/maple/quantity-stepper';
-import { figures, pickPrice } from '@/components/menu/bundle-list';
+import { figures, pickPrice, useTaxMode } from '@/components/menu/bundle-list';
 import type { CatalogItem } from '@/components/menu/bundle-list';
 import { ScheduleFields } from '@/components/menu/schedule-fields';
 import { PosSheet } from '@/components/pos/pos-panel';
@@ -38,7 +38,6 @@ export function BundleForm({ bundle, catalog, categories, overhead = null, onClo
         ends_on: bundle?.ends_on ?? '',
         show_pos: bundle?.show_pos ?? true,
         show_qr: bundle?.show_qr ?? true,
-        show_banner: bundle?.show_banner ?? false,
         is_active: bundle?.is_active ?? true,
         items: (bundle?.items ?? []).map((i): Fixed => ({ menu_item_id: i.menu_item_id, qty: i.qty })),
         groups: (bundle?.groups ?? []).map((g): Group => ({
@@ -52,7 +51,7 @@ export function BundleForm({ bundle, catalog, categories, overhead = null, onClo
     const [toggling, setToggling] = useState(false);
     const preview = useMemo(() => (data.photo ? URL.createObjectURL(data.photo) : data.remove_photo ? undefined : bundle?.photo_url ?? undefined), [data.photo, data.remove_photo, bundle]);
     const price = Number(data.price) || 0;
-    const f = figures(data, price, catalog);
+    const f = figures(data, price, catalog, useTaxMode());
     // The guest's picks can move the margin (options cost and upcharge differently): a range then, else the one figure.
     const range = (a: number, b: number, fmt: (n: number) => string) => (a === b ? fmt(a) : `${fmt(Math.min(a, b))} – ${fmt(Math.max(a, b))}`);
     const marginText = f.marginRange && f.marginRange[0] !== null && f.marginRange[1] !== null ? range(f.marginRange[0], f.marginRange[1], (n) => `${n}%`) : f.margin === null ? '—' : `${f.margin}%`;
@@ -192,7 +191,7 @@ export function BundleForm({ bundle, catalog, categories, overhead = null, onClo
 
                 <ScheduleFields data={data} setData={setData} err={err}>
                 <div role="group" aria-label="Show in" className="flex flex-wrap gap-x-5 gap-y-2">
-                    {([['show_pos', 'POS'], ['show_qr', 'QR menu'], ['show_banner', 'Menu banner']] as const).map(([k, label]) => (
+                    {([['show_pos', 'POS'], ['show_qr', 'QR menu']] as const).map(([k, label]) => (
                         <Checkbox key={k} checked={data[k]} onCheckedChange={(v) => setData(k, v === true)} label={label} />
                     ))}
                 </div>

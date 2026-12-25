@@ -23,6 +23,8 @@ export function DiscountForm({ discount, catalog, categories, onClose }: { disco
         name: discount?.name ?? '',
         type: discount?.type ?? ('percent' as 'percent' | 'amount'),
         value: discount?.value ?? ('' as number | string),
+        scope: discount?.scope ?? ('items' as MenuDiscount['scope']),
+        category_ids: discount?.category_ids ?? ([] as number[]),
         menu_item_ids: discount?.menu_item_ids ?? ([] as number[]),
         days: discount?.days ?? [1, 2, 3, 4, 5, 6, 7],
         all_day: !discount?.starts_at,
@@ -44,10 +46,13 @@ export function DiscountForm({ discount, catalog, categories, onClose }: { disco
     const liveCount = data.menu_item_ids.filter((id) => live.has(id)).length;
     const shown = catalog.filter((i) => !i.archived && (category === 'all' || String(i.menu_category_id) === category) && i.name.toLowerCase().includes(query.trim().toLowerCase()));
     const toggle = (id: number, on: boolean) => setData('menu_item_ids', on ? [...data.menu_item_ids, id] : data.menu_item_ids.filter((x) => x !== id));
+    const toggleCategory = (id: number, on: boolean) => setData('category_ids', on ? [...data.category_ids, id] : data.category_ids.filter((x) => x !== id));
+    // What the promo reaches today; all items and categories also take items added later.
+    const covered = data.scope === 'all' ? live.size : data.scope === 'categories' ? catalog.filter((i) => !i.archived && data.category_ids.includes(i.menu_category_id)).length : liveCount;
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        form.transform(({ all_day, ...d }) => ({ ...d, menu_item_ids: d.menu_item_ids.filter((id) => live.has(id)), starts_at: all_day ? null : d.starts_at, ends_at: all_day ? null : d.ends_at }));
+        form.transform(({ all_day, ...d }) => ({ ...d, menu_item_ids: d.scope === 'items' ? d.menu_item_ids.filter((id) => live.has(id)) : [], category_ids: d.scope === 'categories' ? d.category_ids : [], starts_at: all_day ? null : d.starts_at, ends_at: all_day ? null : d.ends_at }));
         (discount ? form.put : form.post)(discount ? `/menu-discounts/${discount.id}` : '/menu-discounts', { preserveScroll: true, onSuccess: onClose });
     };
 
@@ -65,36 +70,57 @@ export function DiscountForm({ discount, catalog, categories, onClose }: { disco
                         options={[{ value: 'amount', label: 'Rp' }, { value: 'percent', label: '%' }]} />
                 </div>
 
-                <span className="text-body-strong">Items</span>
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-[170px]">
-                        <Select value={category} onValueChange={setCategory}>
-                            <SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger>
-                            <SelectContent><SelectItem value="all">All categories</SelectItem>{categories.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
-                        </Select>
-                    </div>
-                    <SearchBar value={query} onValueChange={setQuery} placeholder="Search items…" className="min-w-0 flex-1" />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-body-strong">Applies to</span>
+                    <SegmentedToggle aria-label="Applies to" className="max-xl:h-10" value={data.scope} onValueChange={(scope) => setData('scope', scope)}
+                        options={[{ value: 'all', label: 'All items' }, { value: 'categories', label: 'Categories' }, { value: 'items', label: 'Items' }]} />
                 </div>
-                <ul className="flex max-h-[240px] flex-col overflow-y-auto rounded-md border border-border px-3.5">
-                    {shown.map((i) => (
-                        <li key={i.id} className="border-t border-border first:border-t-0">
-                            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 py-1.5 text-body select-none">
-                                <Checkbox checked={data.menu_item_ids.includes(i.id)} onCheckedChange={(v) => toggle(i.id, v === true)} />
-                                {i.name}
-                            </label>
-                        </li>
-                    ))}
-                    {stale.map((i) => (
-                        <li key={i.id} className="border-t border-border first:border-t-0">
-                            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 py-1.5 text-body select-none">
-                                <Checkbox checked onCheckedChange={(v) => toggle(i.id, v === true)} />
-                                <span>{i.name}<span className="text-destructive"> · archived</span></span>
-                            </label>
-                        </li>
-                    ))}
-                    {shown.length === 0 && stale.length === 0 && <li className="py-3 text-body-sm text-muted-foreground">No items match</li>}
-                </ul>
-                <span className="text-caption text-muted-foreground">{liveCount} {liveCount === 1 ? 'item' : 'items'} selected</span>
+                {data.scope === 'categories' && (
+                    <ul className="flex max-h-[240px] flex-col overflow-y-auto rounded-md border border-border px-3.5">
+                        {categories.map((c) => (
+                            <li key={c.id} className="border-t border-border first:border-t-0">
+                                <label className="flex min-h-10 cursor-pointer items-center gap-2.5 py-1.5 text-body select-none">
+                                    <Checkbox checked={data.category_ids.includes(c.id)} onCheckedChange={(v) => toggleCategory(c.id, v === true)} />
+                                    {c.name}
+                                </label>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {data.scope === 'items' && (
+                    <>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="w-[170px]">
+                                <Select value={category} onValueChange={setCategory}>
+                                    <SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger>
+                                    <SelectContent><SelectItem value="all">All categories</SelectItem>{categories.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
+                                </Select>
+                            </div>
+                            <SearchBar value={query} onValueChange={setQuery} placeholder="Search items…" className="min-w-0 flex-1" />
+                        </div>
+                        <ul className="flex max-h-[240px] flex-col overflow-y-auto rounded-md border border-border px-3.5">
+                            {shown.map((i) => (
+                                <li key={i.id} className="border-t border-border first:border-t-0">
+                                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 py-1.5 text-body select-none">
+                                        <Checkbox checked={data.menu_item_ids.includes(i.id)} onCheckedChange={(v) => toggle(i.id, v === true)} />
+                                        {i.name}
+                                    </label>
+                                </li>
+                            ))}
+                            {stale.map((i) => (
+                                <li key={i.id} className="border-t border-border first:border-t-0">
+                                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 py-1.5 text-body select-none">
+                                        <Checkbox checked onCheckedChange={(v) => toggle(i.id, v === true)} />
+                                        <span>{i.name}<span className="text-destructive"> · archived</span></span>
+                                    </label>
+                                </li>
+                            ))}
+                            {shown.length === 0 && stale.length === 0 && <li className="py-3 text-body-sm text-muted-foreground">No items match</li>}
+                        </ul>
+                    </>
+                )}
+                <span className="text-caption text-muted-foreground">{covered} {covered === 1 ? 'item' : 'items'} covered</span>
+                {err.category_ids && <span role="alert" className="text-caption text-destructive">{err.category_ids}</span>}
                 {err.menu_item_ids && <span role="alert" className="text-caption text-destructive">{err.menu_item_ids}</span>}
 
                 <ScheduleFields data={data} setData={setData} err={err} />

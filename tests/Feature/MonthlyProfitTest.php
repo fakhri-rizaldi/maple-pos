@@ -19,7 +19,7 @@ beforeEach(function () {
 afterEach(fn () => Carbon::setTestNow());
 
 it('prorates a cost by active days in each calendar month', function () {
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3000000, 'active_from' => '2026-11-16']);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 3000000, 'active_from' => '2026-11-16']);
 
     // Active from the 16th of a 30-day month: 15 of 30 days.
     expect(($this->profit)('2026-11-01', '2026-11-30')['operating'])->toBe(1500000)
@@ -28,13 +28,13 @@ it('prorates a cost by active days in each calendar month', function () {
 });
 
 it('has no break-even without sales', function () {
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3000000, 'active_from' => '2026-12-01']);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 3000000, 'active_from' => '2026-12-01']);
 
     expect(($this->profit)('2026-12-01', '2026-12-31'))->toBe(['net_sales' => 0, 'hpp' => 0, 'operating' => 3000000, 'net_profit' => -3000000, 'portions' => 0, 'break_even_portions' => null]);
 });
 
 it('counts net sales before tax, HPP of live portions and the break-even', function () {
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3000000, 'active_from' => '2026-12-01']);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 3000000, 'active_from' => '2026-12-01']);
     $beans = stocked('Beans', 100);
     $beans->forceFill(['avg_cost' => 1000])->save();
     $latte = dish('Latte', [$beans->id => 2]);
@@ -53,9 +53,8 @@ it('gives the panel to costs.manage only', function () {
     $this->actingAs(User::factory()->create()->assignRole('Owner'))->get('/reports/insights')->assertInertia(fn ($p) => $p->where('profit.from', '2026-12-01')->where('profit.to', '2026-12-20')->has('profit.net_profit'));
 });
 
-
 it('rounds break-even up with integer math', function () {
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 65, 'active_from' => '2026-12-01']);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 65, 'active_from' => '2026-12-01']);
     $latte = dish('Latte', []);
     $latte->forceFill(['price' => 5])->save();
     soldOrder('2026-12-10 12:00:00', [$latte->id => 3], discount: 2);
@@ -65,7 +64,7 @@ it('rounds break-even up with integer math', function () {
 });
 
 it('answers break-even for the whole month from the month-to-date margin', function () {
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3100000, 'active_from' => '2026-12-01']);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 3100000, 'active_from' => '2026-12-01']);
     $latte = dish('Latte', []);
     soldOrder('2026-12-10 12:00:00', [$latte->id => 10]);
 
@@ -74,7 +73,7 @@ it('answers break-even for the whole month from the month-to-date margin', funct
 });
 
 it('stops a cost at active_until mid-period', function () {
-    OperatingCost::create(['name' => 'Promo', 'category' => 'other', 'monthly_amount' => 3100000, 'active_from' => '2026-12-01', 'active_until' => '2026-12-10']);
+    OperatingCost::create(['name' => 'Promo', 'category_id' => costCategory('Other'), 'monthly_amount' => 3100000, 'active_from' => '2026-12-01', 'active_until' => '2026-12-10']);
 
     expect(($this->profit)('2026-12-01', '2026-12-31')['operating'])->toBe(1000000);
 });

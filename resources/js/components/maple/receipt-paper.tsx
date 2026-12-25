@@ -2,7 +2,7 @@ import { Logo } from '@/components/maple/logo';
 import { QrCode } from '@/components/maple/qr-code';
 import { lineRows } from '@/lib/bundles';
 import type { BundleTag } from '@/lib/bundles';
-import { formatRupiah } from '@/lib/money';
+import { formatRupiah, taxRows } from '@/lib/money';
 
 export type ReceiptLine = BundleTag & { takeaway?: boolean; name: string; qty: number; unit_price: number; options: string[]; note?: string | null; discount: number; total: number };
 export type ReceiptData = {
@@ -24,6 +24,11 @@ export type ReceiptData = {
     received: number;
     change: number;
     refunded: boolean;
+    /** Menu prices held the tax (Settings > Tax & service charge at payment time): `tax` is inside the total, not added to it. */
+    tax_included?: boolean;
+    tax_rate?: number | null;
+    /** With tax_included: the PPN on the service, the only tax added to the total (ReceiptProps derives it from the stored figures). */
+    service_tax?: number;
 };
 /** What the receipt shows: the outlet's checks, the Wi-Fi (only when its check is on) and the bill's feedback link (only when its check is on). */
 export type ReceiptOptions = { logo: boolean; address: boolean; contact: boolean; cashier: boolean; table: boolean; tax: boolean; wifi: { name: string; password: string } | null; feedback_url: string | null };
@@ -57,6 +62,9 @@ function Cols({ a, b, strong }: { a: string; b: string; strong?: boolean }) {
 // The design's dashed rule: 4 on, 3 off, 1px. Backgrounds are not printed by default, so force them or the separators vanish on paper.
 const Rule = () => <div aria-hidden className="h-px w-full bg-[repeating-linear-gradient(90deg,currentColor_0_4px,transparent_4px_7px)] [-webkit-print-color-adjust:exact] [print-color-adjust:exact]" />;
 
+/** The receipt's tax rows (paper and ESC/POS): "Tax 10%" (or the given label), or "PPN 11% included" plus "PPN on service" when the prices held the tax. */
+export const receiptTaxRows = (r: ReceiptData, taxLabel: string) => taxRows(r.tax, r.service_tax ?? 0, r.tax_rate, r.tax_included, taxLabel);
+
 /** The thermal receipt paper (58/80 mm), shared by the receipt page and the Settings preview. Ink is fixed dark on white in both themes. */
 export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, options = ALL_ON, taxLabel = 'Tax', method = 'Cash' }: { outlet: ReceiptOutlet; paperWidth: number; footer: string; receipt: ReceiptData; options?: ReceiptOptions; taxLabel?: string; method?: string }) {
     const contact = options.contact ? [outlet.phone, outlet.whatsapp && `WA ${outlet.whatsapp}`, outlet.instagram].filter(Boolean).join(' · ') : '';
@@ -89,7 +97,7 @@ export function ReceiptPaper({ outlet, paperWidth, footer, receipt: r, options =
             <Cols a="Subtotal" b={n(r.subtotal)} />
             {r.bill_discount > 0 && <Cols a="Discount" b={`-${n(r.bill_discount)}`} />}
             {r.service > 0 && <Cols a="Service" b={n(r.service)} />}
-            {options.tax && <Cols a={taxLabel} b={n(r.tax)} />}
+            {options.tax && receiptTaxRows(r, taxLabel).map((t) => <Cols key={t.label} a={t.label} b={n(t.amount)} />)}
             {r.rounding !== 0 && <Cols a="Rounding" b={`${r.rounding > 0 ? '+' : '-'}${n(Math.abs(r.rounding))}`} />}
             <Cols a={options.tax ? 'TOTAL' : 'TOTAL (incl. tax)'} b={formatRupiah(r.total)} strong />
             <Cols a={method} b={n(r.received)} />

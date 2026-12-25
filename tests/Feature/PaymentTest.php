@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\BillMath;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\ShiftService;
@@ -229,7 +230,7 @@ it('lists an unpaid takeaway and part-paid lines in open bills, with the rates',
     $takeaway = designOrder('takeaway');
 
     $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p
-        ->where('rates', ['tax' => 10, 'service' => 0, 'rounding' => 100, 'service_takeaway' => false, 'service_takeaway_orders' => true])
+        ->where('rates', ['tax' => 10, 'service' => 0, 'rounding' => 100, 'service_takeaway' => false, 'service_takeaway_orders' => true, 'tax_included' => false, 'service_taxed' => true])
         ->where('open_bills.0.id', $order->bill_id)
         ->where('open_bills.0.orders.0.lines.0.paid', true)
         ->where('open_bills.0.orders.0.lines.1.paid', false)
@@ -346,7 +347,7 @@ it('keeps the order-time promo when the line is left out of the payment, even af
         ->and(Payment::sole()->subtotal)->toBe(24000 - 4800);
 });
 
-const PROMO_LOCKED = "Promo discounts can't be changed. Edit the promo in Menu → Discounts.";
+const PROMO_LOCKED = "Promo discounts can't be changed. Edit the promo in Promotions → Discounts.";
 
 it('lets a cashier without pos.discount pay a promo line unchanged or omitted, and forbids any other discount', function () {
     $w = waiter();
@@ -475,4 +476,53 @@ it('adds an order to a held takeaway; one payment pays both and the kitchen gets
     expect($bill->orders()->pluck('status')->unique()->all())->toBe(['pending'])->and(Payment::count())->toBe(1);
 
     $place()->assertUnprocessable()->assertJsonValidationErrors(['bill_id' => 'This takeaway is already paid. Start a new takeaway.']);
+});
+
+it('prices payments made after the switch to Include tax with tax inside the prices, and leaves older payments and receipts as they were', function () {
+    $owner = tap(User::factory()->create(), fn ($u) => $u->assignRole('Owner'));
+    Setting::put('tax_rate', 11);
+    $old = designOrder();
+    $before = PaymentService::pay($old->bill, $old->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+    $receipt = fn (Payment $p) => $this->actingAs($this->kasir)->getJson("/payments/{$p->id}/receipt")->assertOk()->json();
+    $oldReceipt = $receipt($before);
+    $oldRow = $before->fresh()->getAttributes();
+
+    $this->actingAs($owner)->put('/settings', ['tax_included' => true, 'service_taxed' => false])->assertSessionHasNoErrors();
+    expect(Setting::get('tax_included'))->toBeTrue()->and(Setting::get('service_taxed'))->toBeFalse();
+
+    $new = designOrder();
+    $after = PaymentService::pay($new->bill, $new->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+
+    // 148.000 includes 11% PPN: 148.000 × 11 ÷ 111 = 14.666; nothing is added to the total.
+    expect($after->fresh())->tax_included->toBeTrue()->tax_rate->toBe(11)->subtotal->toBe(148000)->tax->toBe(14666)->rounding->toBe(0)->total->toBe(148000)
+        ->and($before->fresh())->tax_included->toBeFalse()->tax->toBe(16280)->total->toBe(164300)
+        ->and($before->fresh()->getAttributes())->toBe($oldRow)
+        ->and($receipt($before))->toBe($oldReceipt)
+        ->and($oldReceipt['receipt'])->toMatchArray(['tax_included' => false, 'tax' => 16280, 'total' => 164300]);
+    $this->actingAs($this->kasir)->get("/payments/{$after->id}/receipt")->assertInertia(fn ($p) => $p
+        ->where('receipt.tax_included', true)->where('receipt.tax_rate', 11)->where('receipt.tax', 14666)->where('receipt.total', 148000));
+    $this->actingAs($this->kasir)->get('/pos')->assertInertia(fn ($p) => $p->where('rates.tax_included', true)->where('rates.service_taxed', false));
+});
+
+it('adds up the equal shares of a bill priced with tax included to the bill total, no rupiah lost', function () {
+    Setting::put('tax_rate', 11);
+    Setting::put('service_rate', 5);
+    Setting::put('tax_included', true);
+    $order = designOrder();
+    // 148.000 incl. 14.666 PPN; service 5% of 133.334 = 6.666, its PPN 733; 155.399 → 155.400.
+    $q = BillMath::quote($order->lines->map(fn ($l) => ['amount' => $l->qty * $l->unit_price, 'discount' => 0])->all(), null, 0, 11, 5, 100, false, true, true);
+    expect($q)->toBe(['subtotal' => 148000, 'bill_discount' => 0, 'service' => 6666, 'tax' => 15399, 'rounding' => 1, 'total' => 155400]);
+    $order->bill->forceFill(['split_mode' => 'equal', 'split_parts' => 3, 'split_total' => $q['total']])->save();
+
+    collect(range(1, 3))->each(fn () => PaymentService::payShare($order->bill->fresh(), 3, 500000, (string) Str::uuid(), $this->kasir));
+    $shares = Payment::where('bill_id', $order->bill_id)->orderBy('id')->get();
+
+    expect($shares->pluck('total')->all())->toBe([51800, 51800, 51800])
+        ->and($shares->sum('total'))->toBe(155400)
+        ->and($shares->sum('subtotal'))->toBe(148000)
+        ->and($shares->sum('service'))->toBe(6666)
+        ->and($shares->sum('tax'))->toBe(15399)
+        ->and($shares->sum('rounding'))->toBe(1)
+        ->and($shares->every(fn ($p) => $p->tax_included))->toBeTrue()
+        ->and($order->bill->fresh()->status)->toBe('paid');
 });

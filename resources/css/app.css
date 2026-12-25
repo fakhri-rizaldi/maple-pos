@@ -405,3 +405,9 @@
     @apply bg-background font-sans text-foreground;
   }
 }
+
+/* iOS Safari zooms into a focused field whose text is under 16px. Guest pages only (.guest is the guest layout); :has() also reaches
+   their sheets and dialogs, which are portaled to body. Unlayered, so it beats the text utilities. Pinch zoom stays on. */
+@media (max-width: 767px) {
+    body:has(.guest) :is(input, textarea, select) { font-size: 16px; }
+}

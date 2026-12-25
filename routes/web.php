@@ -28,6 +28,7 @@ use App\Http\Controllers\OrderHistoryController;
 use App\Http\Controllers\ParameterController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\QzController;
 use App\Http\Controllers\ReceiptController;
@@ -131,12 +132,18 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     Route::get('reports/insights', [InsightController::class, 'index'])->middleware('can:reports.insights')->name('reports.insights');
     Route::post('reports/insights/refresh', [InsightController::class, 'refresh'])->middleware('can:reports.insights', 'can:reports.insights_refresh')->name('reports.insights.refresh');
     Route::middleware('can:costs.manage')->group(function () {
-        Route::get('reports/costs', [OperatingCostController::class, 'index'])->name('costs.index');
-        Route::post('reports/costs', [OperatingCostController::class, 'store'])->name('costs.store');
-        Route::put('reports/costs/{cost}', [OperatingCostController::class, 'update'])->name('costs.update');
-        Route::delete('reports/costs/{cost}', [OperatingCostController::class, 'destroy'])->name('costs.destroy');
-        Route::get('reports/costs/shared', [SharedReplacementController::class, 'index'])->name('costs.shared');
+        Route::get('operating-costs', [OperatingCostController::class, 'index'])->name('costs.index');
+        Route::post('operating-costs', [OperatingCostController::class, 'store'])->name('costs.store');
+        Route::put('operating-costs/{cost}', [OperatingCostController::class, 'update'])->name('costs.update');
+        Route::delete('operating-costs/{cost}', [OperatingCostController::class, 'destroy'])->name('costs.destroy');
+        Route::post('operating-costs/categories', [OperatingCostController::class, 'storeCategory'])->name('costs.categories.store');
+        Route::put('operating-costs/categories/{category}', [OperatingCostController::class, 'updateCategory'])->name('costs.categories.update');
+        Route::delete('operating-costs/categories/{category}', [OperatingCostController::class, 'destroyCategory'])->name('costs.categories.destroy');
+        Route::get('operating-costs/shared', [SharedReplacementController::class, 'index'])->name('costs.shared');
     });
+    // The screen moved from Reports to Master Data.
+    Route::redirect('reports/costs', '/operating-costs');
+    Route::redirect('reports/costs/shared', '/operating-costs/shared');
     Route::get('reports/attendance/export', [AttendanceReportController::class, 'export'])->middleware('can:staff.attendance', 'can:reports.export')->name('reports.attendance.export');
     Route::get('reports/attendance', [AttendanceReportController::class, 'index'])->middleware('can:staff.attendance')->name('reports.attendance');
     Route::post('reports/attendance/day', [AttendanceReportController::class, 'changeDay'])->middleware('can:staff.shifts')->name('reports.attendance.day');
@@ -161,6 +168,7 @@ Route::middleware(['auth', EnsureUserCanSignIn::class, EnsurePinIsOwn::class])->
     });
 
     Route::get('menu', [MenuItemController::class, 'index'])->name('menu.index'); // items or bundles: the controller checks either permission
+    Route::get('promotions', [PromotionController::class, 'index'])->name('promotions.index'); // discounts or banner: the controller checks either permission
     Route::middleware('can:master.menu')->group(function () {
         Route::post('menu', [MenuItemController::class, 'store'])->name('menu.store');
         Route::post('menu-discounts', [MenuDiscountController::class, 'store'])->name('menu-discounts.store');

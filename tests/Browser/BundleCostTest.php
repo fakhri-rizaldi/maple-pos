@@ -11,7 +11,7 @@ beforeEach(function () {
     alwaysOpen();
     // 3.000.000 a month over 300 portions sold in 30 days: 10.000 overhead per portion.
     OperatingCost::query()->delete();
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3_000_000, 'active_from' => today()->subYear()]);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 3_000_000, 'active_from' => today()->subYear()]);
     soldOrder(now()->subDays(2)->toDateTimeString(), [MenuItem::firstWhere('name', 'French Fries')->id => 300]);
     $id = fn (string $name) => MenuItem::firstWhere('name', $name)->id;
     $b = Bundle::create(['name' => 'Snack Box', 'price' => 60000, 'days' => [1, 2, 3, 4, 5, 6, 7]]);

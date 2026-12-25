@@ -3,6 +3,7 @@
 use App\Models\Ingredient;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\OperatingCostCategory;
 use App\Models\Setting;
 use App\Models\Shift;
 use App\Models\Unit;
@@ -138,4 +139,10 @@ function pastRun(string $day, array $sales, string $status = 'success'): int
     }
 
     return $run;
+}
+
+/** One of the operating cost categories the migration creates. */
+function costCategory(string $name): int
+{
+    return OperatingCostCategory::where('name', $name)->value('id');
 }

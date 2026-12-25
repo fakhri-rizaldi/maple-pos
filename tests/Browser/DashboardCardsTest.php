@@ -29,7 +29,7 @@ it('shows the cards in the banner slot without sideways scroll, with touch-sized
 it('words today\'s target and the month\'s break-even on the Net profit card', function (int $history, string $on, int $today, string $target, ?string $month, ?int $unitCost = null) {
     Carbon::setTestNow('2026-12-10 12:00:00 Asia/Jakarta');
     $this->seed([UnitSeeder::class, MenuCategorySeeder::class, PermissionSeeder::class]);
-    OperatingCost::create(['name' => 'Rent', 'category' => 'rent', 'monthly_amount' => 3_100_000, 'active_from' => '2026-01-01']);
+    OperatingCost::create(['name' => 'Rent', 'category_id' => costCategory('Rent'), 'monthly_amount' => 3_100_000, 'active_from' => '2026-01-01']);
     $burger = tap(dish('Burger', [stocked('Bun', 10)->id => 1]))->update(['price' => 20000]);
     $history && soldOrder("$on 12:00:00", [$burger->id => $history]);
     $today && soldOrder(now()->toDateTimeString(), [$burger->id => $today]);

@@ -133,3 +133,29 @@ it('shows every payment receipt of a bill on one page', function () {
 
     $this->actingAs(tap(User::factory()->create(), fn ($u) => $u->assignRole('Dapur')))->get($url)->assertForbidden();
 });
+
+it('splits the PPN of a payment priced with tax included into the part inside the prices and the part added on the service, so the rows add up to the total', function () {
+    Setting::put('tax_rate', 11);
+    Setting::put('service_rate', 5);
+    Setting::put('rounding', 1);
+    Setting::put('tax_included', true);
+    $this->orange->update(['price' => 25000]);
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Tazrin', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 4, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, (string) Str::uuid(), $this->kasir);
+
+    $r = $this->actingAs($this->kasir)->getJson("/payments/{$p->id}/receipt")->json('receipt');
+    // 100.000 holds 9.909 PPN; service 5% of 90.091 = 4.504, its PPN 495: 104.999.
+    expect($r)->toMatchArray(['subtotal' => 100000, 'service' => 4504, 'tax' => 10404, 'service_tax' => 495, 'rounding' => 0, 'total' => 104999, 'tax_included' => true, 'tax_rate' => 11])
+        ->and($r['subtotal'] - $r['bill_discount'] + $r['service'] + $r['service_tax'] + $r['rounding'])->toBe($r['total'])
+        ->and($r['tax'] - $r['service_tax'])->toBe(9909);
+});
+
+it('gives a payment from before the tax modes no tax rate on its receipt, whatever the setting is now', function () {
+    $order = OrderService::place(['type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Tazrin', 'lines' => [['menu_item_id' => $this->orange->id, 'qty' => 1, 'choice_ids' => []]]], $this->kasir, (string) Str::uuid());
+    $p = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 200000, (string) Str::uuid(), $this->kasir);
+    $p->forceFill(['tax_rate' => null])->save(); // as migrated
+    Setting::put('tax_rate', 12);
+
+    $this->actingAs($this->kasir)->get("/payments/{$p->id}/receipt")->assertInertia(fn ($page) => $page
+        ->where('receipt.tax_rate', null)->where('receipt.tax_included', false)->where('receipt.service_tax', 0)->where('receipt.tax', 2500));
+});

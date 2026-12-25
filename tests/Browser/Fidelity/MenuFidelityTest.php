@@ -13,8 +13,6 @@ function menuList(string $key)
     test()->actingAs(User::firstWhere('username', 'tazrin.nahar'));
 
     $page = visit('/menu')->resize(1440, 960)->hover('h1:has-text("Menu List")'); // the pointer rests on a neutral spot
-    // Hidden: Menu discounts: third tab not in the design.
-    $page->script("document.querySelectorAll('[role=tab]').forEach((t) => /^Discounts/.test(t.textContent) && (t.style.display = 'none'))");
 
     return $page;
 }

@@ -6,6 +6,7 @@ use App\Models\GoodsReceipt;
 use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\OperatingCost;
+use App\Models\OperatingCostCategory;
 use App\Models\SharedReplacement;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -32,13 +33,13 @@ class DemoCosts extends Command
     /** Days back of each past oil change (one every 3 days), the last one is the cycle still running. */
     private const CHANGES = [12, 9, 6, 3];
 
-    /** name => [category, monthly rupiah]. Sample amounts. */
+    /** name => [category name, kind, monthly rupiah]. Sample amounts. */
     private const COSTS = [
-        'Sewa tempat' => ['rent', 8_000_000],
-        'Gaji karyawan' => ['wages', 14_000_000],
-        'Listrik' => ['electricity', 2_500_000],
-        'Gas LPG' => ['gas', 1_200_000],
-        'Air & internet' => ['other', 800_000],
+        'Sewa tempat' => ['Rent', 'fixed', 8_000_000],
+        'Gaji karyawan' => ['Salary', 'salary', 14_000_000],
+        'Listrik' => ['Electricity', 'variable', 2_500_000],
+        'Gas LPG' => ['Gas', 'variable', 1_200_000],
+        'Air & internet' => ['Other', 'fixed', 800_000],
     ];
 
     public function handle(): int
@@ -91,11 +92,13 @@ class DemoCosts extends Command
             }
 
             $from = now()->subMonthsNoOverflow(2)->startOfMonth()->toDateString();
-            foreach ($costs as $name => [$category, $amount]) {
-                OperatingCost::create(['name' => $name, 'category' => $category, 'monthly_amount' => $amount, 'active_from' => $from]);
+            foreach ($costs as $name => [$category, $kind, $amount]) {
+                $category = OperatingCostCategory::firstOrCreate(['name' => $category, 'kind' => $kind]);
+                $cost = OperatingCost::create(['name' => $name, 'category_id' => $category->id, 'monthly_amount' => $amount, 'active_from' => $from]);
+                $kind === 'variable' && $cost->months()->create(['month' => $from, 'amount' => $amount]);
             }
         });
-        $this->info('Done. See Reports → Operating costs, the menu sheet (Recipe → Cost) and Insights → Monthly profit. Cycles get portions from past sales (php artisan maple:demo-history).');
+        $this->info('Done. See Master Data → Operating costs, the menu sheet (Recipe → Cost) and Insights → Monthly profit. Cycles get portions from past sales (php artisan maple:demo-history).');
 
         return self::SUCCESS;
     }

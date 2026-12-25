@@ -308,7 +308,7 @@ class Forecast
     }
 
     /**
-     * Net sales per business day of payment: subtotal − discounts, before tax, service and rounding, and a refunded payment counts for nothing.
+     * Net sales per business day of payment: subtotal − discounts, before tax (the PPN inside included prices is taken off too), service and rounding, and a refunded payment counts for nothing.
      * SalesFigures (the Sales Report) differs: its net includes tax, service and rounding, and takes a refund off the day it is paid out.
      *
      * @return array<string, int>
@@ -320,7 +320,7 @@ class Forecast
 
         // payments.subtotal is already after line discounts.
         return DB::table('payments')->whereNull('refunded_at')->where('created_at', '>=', $start)->where('created_at', '<', $end)
-            ->groupByRaw($date)->selectRaw("$date as day, sum(subtotal - bill_discount_amount) as total")->pluck('total', 'day')->map(fn ($v) => (int) $v)->all();
+            ->groupByRaw($date)->selectRaw("$date as day, sum(payments.subtotal - payments.bill_discount_amount - ".SalesFigures::GOODS_TAX.') as total')->pluck('total', 'day')->map(fn ($v) => (int) $v)->all();
     }
 
     /** Lines that were really sold (paid, not refunded, not voided) of the orders made in these business days. */

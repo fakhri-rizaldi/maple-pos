@@ -28,7 +28,7 @@ export default function CostsShared({ ingredients }: { ingredients: Shared[] }) 
                 <div className="flex flex-col gap-1">
                     <h1 className="text-h1 text-foreground">Shared ingredients</h1>
                     <p className="text-body text-muted-foreground">
-                        Cost per replacement cycle · <Link href="/reports/costs" className="text-primary hover:underline">Operating costs</Link>
+                        Cost per replacement cycle · <Link href="/operating-costs" className="text-primary hover:underline">Operating costs</Link>
                     </p>
                 </div>
                 {ingredients.length === 0 && (

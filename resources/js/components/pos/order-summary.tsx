@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { ArrowRightIcon, EditIcon, MinusIcon, TrashIcon, XIcon } from '@/components/icons';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { flipUnits, promoOff, unit } from '@/components/item-sheet';
 import type { CartLine } from '@/components/item-sheet';
@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { lineRows, noPicks, orderErrors, orderPayload, partLines } from '@/lib/bundles';
 import { printKitchenTickets } from '@/lib/printer';
 import { cn, uuid } from '@/lib/utils';
-import { formatRupiah, quote } from '@/lib/money';
+import { formatRupiah, quote, quoteTaxRows } from '@/lib/money';
 import { isPaid, timeOf } from '@/types/pos';
 import type { OpenBill, OrderCard, PosTable, Rates } from '@/types/pos';
 
@@ -277,7 +277,7 @@ export function OrderSummary({ cart, onChange, tables, rates, shiftOpen, onPay, 
             <hr className="border-border" />
             {row('Subtotal', formatRupiah(q.subtotal))}
             {q.service > 0 && row(`Service ${rates.service}%`, formatRupiah(q.service))}
-            {row(`Tax ${rates.tax}%`, formatRupiah(q.tax))}
+            {quoteTaxRows(q, rates).map((t) => <Fragment key={t.label}>{row(t.label, formatRupiah(t.amount))}</Fragment>)}
             {q.rounding !== 0 && row('Rounding', `${q.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(q.rounding))}`)}
             {row('Total', formatRupiah(q.total), true)}
             {!shiftOpen && !inSheet && <NoShift />}

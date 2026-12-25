@@ -7,9 +7,8 @@ import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { ImageUpload } from '@/components/maple/image-upload';
 import { SearchBar } from '@/components/maple/search-bar';
-import { BundleList } from '@/components/menu/bundle-list';
+import { BundleList, useTaxMode } from '@/components/menu/bundle-list';
 import type { CatalogItem } from '@/components/menu/bundle-list';
-import { DiscountList } from '@/components/menu/discount-list';
 import { PosSheet } from '@/components/pos/pos-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,8 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import type { Bundle } from '@/lib/bundles';
-import type { MenuDiscount } from '@/lib/menu-discounts';
-import { formatRupiah } from '@/lib/money';
+import { beforeTax, formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { blankZero, orDefault } from '@/lib/numeric';
 
@@ -85,16 +83,14 @@ const cell = 'px-0! first:pl-4! last:pr-4!';
 
 type Props = { now: string; categories: Category[]; ingredients: Ingredient[]; units: UnitRow[]; catalog: CatalogItem[]; breakdowns: Record<number, Breakdown> | null; overhead_per_portion: number | null };
 
-/** Items, Bundles and Discounts; a user with only one of them gets that list and no switch. */
-export default function MenuPage({ items, bundles, discounts, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null; discounts: MenuDiscount[] | null }) {
+/** Items and Bundles; a user with only one of them gets that list and no switch. */
+export default function MenuPage({ items, bundles, catalog, ...props }: Props & { items: Item[] | null; bundles: Bundle[] | null }) {
     const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('view') ?? 'items'); // ?view=bundles: the link of an Insights card
     const tabs = [
         items && { value: 'items', label: `Items ${items.filter((i) => !i.archived).length}` },
         bundles && { value: 'bundles', label: `Bundles ${bundles.length}` },
-        discounts && { value: 'discounts', label: `Discounts ${discounts.length}` },
     ].filter((t) => !!t);
     const views = tabs.length > 1 && <Tabs label="Menu List" value={view} onValueChange={setView} items={tabs} />;
-    if (discounts && (view === 'discounts' || (!items && !bundles))) return <DiscountList now={props.now} discounts={discounts} catalog={catalog} categories={props.categories} views={views} />;
     if (bundles && (view === 'bundles' || !items)) return <BundleList now={props.now} bundles={bundles} catalog={catalog} categories={props.categories} views={views} overhead={props.overhead_per_portion} />;
 
     return items && <Items {...props} items={items} views={views} />;
@@ -305,6 +301,8 @@ function ItemSheet({ item, categories, catalog, breakdown, onClose }: { item: It
     const category = categories.find((c) => c.id === form.data.menu_category_id);
     const cost = Math.round(form.data.recipe.reduce((sum, l) => sum + lineCost(l, catalog), 0));
     const price = Number(form.data.price) || 0;
+    const tax = useTaxMode();
+    const kept = beforeTax(price, tax.rate, tax.included); // the price less any PPN inside it, as the server's margin counts it
     const hasErrors = (prefix: string) => Object.keys(err).some((k) => k === prefix || k.startsWith(`${prefix}.`));
 
     const setGroup = (g: number, patch: Partial<Group>) => form.setData('option_groups', form.data.option_groups.map((x, k) => (k === g ? { ...x, ...patch } : x)));
@@ -418,7 +416,7 @@ function ItemSheet({ item, categories, catalog, breakdown, onClose }: { item: It
                                             <Summary label="Selling price" value={formatRupiah(price)} />
                                             <Summary
                                                 label="Margin"
-                                                value={form.data.recipe.length && price > 0 ? `${Math.round(((price - cost) / price) * 100)}%` : '—'}
+                                                value={form.data.recipe.length && kept > 0 ? `${Math.round(((kept - cost) / kept) * 100)}%` : '—'}
                                                 className="text-success"
                                             />
                                         </div>
@@ -584,12 +582,14 @@ function lineCost(l: Line, { ingredients, units }: Catalog) {
 
 /** What a choice adds to the ingredient cost, against what the guest pays for it. Nothing when the choice changes no ingredient. */
 function OptionCost({ recipe, delta, catalog }: { recipe: Line[] | ''; delta: number; catalog: Catalog }) {
+    const tax = useTaxMode();
     const lines = recipe || [];
     if (!lines.some((l) => l.ingredient_id)) return null;
     const extra = Math.round(lines.reduce((n, l) => n + lineCost(l, catalog), 0));
+    const kept = beforeTax(delta, tax.rate, tax.included); // the upcharge less any PPN inside it
     const money = (n: number) => (n < 0 ? `−${formatRupiah(-n)}` : formatRupiah(n));
     const [note, tone] = extra < 0 ? ['saves on ingredients', 'text-muted-foreground']
-        : delta > 0 ? [`margin ${Math.round(((delta - extra) / delta) * 100)}%`, delta - extra < 0 ? 'text-destructive' : 'text-success']
+        : delta > 0 ? [`margin ${Math.round(((kept - extra) / kept) * 100)}%`, kept - extra < 0 ? 'text-destructive' : 'text-success']
         : extra > 0 ? ['free, you pay it', 'text-destructive'] : ['no cost', 'text-muted-foreground'];
     return <p data-option-cost className={cn('text-caption', tone)}>Extra cost {money(extra)} · {note}</p>;
 }

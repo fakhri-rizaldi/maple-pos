@@ -51,13 +51,13 @@ it('lets only settings.banner holders use the five routes', function () {
         $this->{$method}($uri, $body())->assertForbidden();
     }
     expect(BannerSlide::count())->toBe(1)->and(Setting::get('banner_rotate'))->toBeTrue();
-    $this->get('/settings')->assertInertia(fn ($p) => $p->where('can.banner', false)->where('banner', null));
+    $this->get('/promotions')->assertForbidden();
 
     ($this->as)('Owner');
     foreach ($routes as [$method, $uri, $body]) {
         $this->{$method}($uri, $body())->assertRedirect();
     }
-    $this->get('/settings')->assertInertia(fn ($p) => $p->where('can.banner', true)->has('banner.slides')->where('banner.limit', 6));
+    $this->get('/promotions')->assertInertia(fn ($p) => $p->has('banner.slides')->where('banner.limit', 6));
 });
 
 it('adds, edits and deletes a slide and audits each change', function () {
@@ -88,7 +88,6 @@ it('stops at six slides, on the server', function () {
 it('refuses a bad image name, target, length and file', function (array $bad, string $field) {
     ($this->as)('Owner');
     MenuCategory::where('name', 'Drinks')->update(['is_active' => false]);
-    Bundle::create(['name' => 'Hidden', 'price' => 1000, 'days' => [1], 'show_banner' => false]);
 
     $this->post('/settings/banner/slides', slideData(array_map(fn ($v) => $v instanceof Closure ? $v() : $v, $bad)))->assertSessionHasErrors($field);
     expect(BannerSlide::count())->toBe(0);
@@ -103,7 +102,7 @@ it('refuses a bad image name, target, length and file', function (array $bad, st
     'category that does not exist' => [['target_type' => 'category', 'target_id' => 9999], 'target_id'],
     'inactive category' => [['target_type' => 'category', 'target_id' => fn () => MenuCategory::where('name', 'Drinks')->value('id')], 'target_id'],
     'category without id' => [['target_type' => 'category'], 'target_id'],
-    'bundle not ticked for the banner' => [['target_type' => 'bundles', 'target_id' => fn () => Bundle::value('id')], 'target_id'],
+    'bundle that does not exist' => [['target_type' => 'bundles', 'target_id' => 9999], 'target_id'],
     'id on a target without one' => [['target_type' => 'pos', 'target_id' => 1], 'target_id'],
     'title too long' => [['title' => str_repeat('a', 25)], 'title'],
     'text too long' => [['text' => str_repeat('a', 71)], 'text'],
@@ -219,23 +218,18 @@ it('points the guest button at a menu tab, and hides it when the target is not o
     expect($targets())->toBe(['cat' => null, 'empty cat' => null, 'bundles' => null, 'pos' => null, 'no label' => null]);
 });
 
-it('adds a text slide for each promo running now that covers a QR item', function () {
+it('adds no slide of its own for a promo that is running now', function () {
     alwaysOpen();
     $burger = dish('Burger', []);
-    $secret = dish('Staff Meal', []);
-    $secret->update(['show_in_qr' => false]);
-    $all = [1, 2, 3, 4, 5, 6, 7];
-    $percent = MenuDiscount::create(['name' => 'Happy Hour', 'type' => 'percent', 'value' => 20, 'days' => $all, 'starts_at' => '10:00', 'ends_at' => '16:00', 'is_active' => true]);
-    $percent->items()->attach($burger);
-    $amount = MenuDiscount::create(['name' => 'Rp off', 'type' => 'amount', 'value' => 5000, 'days' => $all, 'is_active' => true]);
-    $amount->items()->attach($burger);
-    MenuDiscount::create(['name' => 'Hidden only', 'type' => 'percent', 'value' => 10, 'days' => $all, 'is_active' => true])->items()->attach($secret);
-    MenuDiscount::create(['name' => 'Off', 'type' => 'percent', 'value' => 10, 'days' => $all, 'is_active' => false])->items()->attach($burger);
-    MenuDiscount::create(['name' => 'Evening', 'type' => 'percent', 'value' => 10, 'days' => $all, 'starts_at' => '18:00', 'ends_at' => '22:00', 'is_active' => true])->items()->attach($burger);
+    MenuDiscount::create(['name' => 'Happy Hour', 'type' => 'percent', 'value' => 20, 'days' => [1, 2, 3, 4, 5, 6, 7], 'is_active' => true])->items()->attach($burger);
 
-    $slides = collect(dashboardBanner()['slides']);
-    $food = MenuCategory::where('name', 'Food')->value('id');
-    expect($slides->pluck('title')->all())->toBe(['Happy Hour', 'Rp off'])
-        ->and($slides[0])->toMatchArray(['text' => '−20% · until 16:00', 'button_label' => 'See menu', 'target' => $food])
-        ->and($slides[1]['text'])->toBe('−Rp 5.000');
+    expect(dashboardBanner()['slides'])->toBe([]);
+});
+
+it('offers every bundle as a button target', function () {
+    ($this->as)('Owner');
+    $bundle = Bundle::create(['name' => 'Combo', 'price' => 40000, 'days' => [1]]);
+
+    $this->get('/promotions')->assertInertia(fn ($p) => $p->where('banner.bundles', [['id' => $bundle->id, 'name' => 'Combo']]));
+    $this->post('/settings/banner/slides', slideData(['target_type' => 'bundles', 'target_id' => $bundle->id]))->assertSessionHasNoErrors();
 });

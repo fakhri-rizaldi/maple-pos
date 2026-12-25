@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Throwable;
 
-/** Slides of the dashboard banner (Settings > Dashboard banner, permission settings.banner). The page itself is SettingController::index. */
+/** Slides of the guest menu banner (Promotions > Banner, permission settings.banner). The page itself is PromotionController::index. */
 class BannerController extends Controller
 {
     public function store(Request $request): RedirectResponse
@@ -138,7 +138,7 @@ class BannerController extends Controller
         $id = $data['target_id'] ?? null;
         $valid = match ($type) {
             'category' => $id && MenuCategory::where('is_active', true)->whereKey($id)->exists(),
-            'bundles' => $id === null || Bundle::where('show_banner', true)->whereKey($id)->exists(),
+            'bundles' => $id === null || Bundle::whereKey($id)->exists(),
             default => $id === null,
         };
         $valid || throw ValidationException::withMessages(['target_id' => 'Choose where the button opens.']);

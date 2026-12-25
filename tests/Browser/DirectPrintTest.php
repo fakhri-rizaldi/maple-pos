@@ -339,3 +339,27 @@ it('reprints a split guest\'s receipt through QZ Tray on a tap, even with auto p
     expect($jobs)->toHaveCount(1)->and($jobs[0]['text'])->toContain('French Fries')->not->toContain("\x1Bp");
     $page->assertScript("document.querySelectorAll('iframe[data-receipt-frame]').length", 0)->assertNoJavaScriptErrors();
 });
+
+it('prints "PPN 11% included" and "PPN on service" through QZ Tray for a payment priced with tax included, rows adding up to the total', function () {
+    $this->seed(DemoSeeder::class);
+    $user = actingAsDemo('tazrin');
+    openShift($user);
+    Setting::put('tax_rate', 11);
+    Setting::put('tax_included', true);
+    Setting::put('service_rate', 5);
+    $order = OrderService::place(['type' => 'takeaway', 'guest_name' => 'Dimas', 'lines' => [['menu_item_id' => MenuItem::firstWhere('name', 'Cheese Burger')->id, 'qty' => 1, 'choice_ids' => []]]], $user, (string) Str::uuid());
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 100_000, (string) Str::uuid(), $user);
+    $onService = $payment->total - $payment->rounding - $payment->subtotal - $payment->service;
+    $row = fn (string $label, int $n) => $label.str_repeat(' ', 48 - strlen($label) - strlen($s = number_format($n, 0, ',', '.'))).$s."\n";
+
+    $page = visit("/payments/{$payment->id}/receipt")->resize(1440, 960);
+    $page->script(QZ_ON);
+    $page->script(FAKE_QZ);
+    $page->assertSee('PPN 11% included')->click('button:has-text("Print")');
+    $page->script('new Promise((r) => setTimeout(r, 1500))');
+
+    $text = $page->script('window.qzJobs')[0]['text'];
+    expect($text)->toContain($row('PPN 11% included', $payment->tax - $onService).$row('PPN on service', $onService))->not->toContain('Tax')->toContain('TOTAL')
+        ->and($onService)->toBeGreaterThan(0)
+        ->and($payment->subtotal + $payment->service + $onService + $payment->rounding)->toBe($payment->total);
+});

@@ -70,7 +70,7 @@ it('lets the Owner remove the latest replacement: completed cycles stay, stock c
     cycle([20]);
     $third = SharedReplacement::latest('id')->first();
     Carbon::setTestNow(now()->addMinutes(11));
-    $this->actingAs($this->owner)->get('/reports/costs/shared')->assertInertia(fn (Assert $p) => $p->where('ingredients.0.current.id', $third->id));
+    $this->actingAs($this->owner)->get('/operating-costs/shared')->assertInertia(fn (Assert $p) => $p->where('ingredients.0.current.id', $third->id));
     $this->actingAs($this->owner)->delete("/shared-replacements/{$third->id}")->assertRedirect();
     $this->actingAs($this->owner)->delete("/shared-replacements/{$third->id}")->assertRedirect();
 
@@ -133,8 +133,8 @@ it('gives the kitchen its shared ingredients', function () {
 
 it('shows the cycle history to the Owner only', function () {
     cycle([4]);
-    $this->actingAs($this->owner)->get('/reports/costs/shared')->assertInertia(fn (Assert $p) => $p->component('costs/shared')->where('ingredients.0.cycles.0.portions', 4)->where('ingredients.0.per_portion', ['amount' => 25000, 'cycles' => 1]));
-    $this->actingAs($this->dapur)->get('/reports/costs/shared')->assertForbidden();
+    $this->actingAs($this->owner)->get('/operating-costs/shared')->assertInertia(fn (Assert $p) => $p->component('costs/shared')->where('ingredients.0.cycles.0.portions', 4)->where('ingredients.0.per_portion', ['amount' => 25000, 'cycles' => 1]));
+    $this->actingAs($this->dapur)->get('/operating-costs/shared')->assertForbidden();
 });
 
 it('averages the last three cycles and ignores zero-portion ones', function () {

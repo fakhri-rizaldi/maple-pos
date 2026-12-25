@@ -308,7 +308,7 @@ it('lists sellable bundles with items, groups and options in a fixed number of q
 
 function bundleForm(array $over = []): array
 {
-    return $over + ['name' => 'Breakfast', 'price' => 40000, 'days' => [1, 2, 3], 'show_pos' => true, 'show_qr' => true, 'show_banner' => false, 'is_active' => true,
+    return $over + ['name' => 'Breakfast', 'price' => 40000, 'days' => [1, 2, 3], 'show_pos' => true, 'show_qr' => true, 'is_active' => true,
         'items' => [['menu_item_id' => test()->burger->id, 'qty' => 1]],
         'groups' => [['name' => 'Drink', 'pick' => 1, 'options' => [['menu_item_id' => test()->colaItem->id, 'upcharge' => 0], ['menu_item_id' => test()->icedTea->id, 'upcharge' => 2000]]]]];
 }
@@ -332,6 +332,11 @@ it('creates, updates, toggles and deletes bundles for master.bundles only', func
 
     $this->actingAs($this->owner)->delete("/bundles/{$b->id}");
     expect(Bundle::find($b->id))->toBeNull();
+});
+
+it('ignores a sent menu banner flag', function () {
+    $this->actingAs($this->owner)->post('/bundles', bundleForm(['show_banner' => true]))->assertSessionHasNoErrors();
+    expect(Bundle::firstWhere('name', 'Breakfast')->show_banner)->toBeFalse();
 });
 
 it('validates the bundle form', function () {
@@ -435,9 +440,9 @@ it('opens the Menu List for either permission, each with only its own list', fun
     $with = fn (string ...$p) => tap(User::factory()->create(), fn ($u) => $u->givePermissionTo($p));
 
     $this->actingAs($with('master.bundles'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->component('menu/index')
-        ->where('items', null)->where('discounts', null)->where('ingredients', [])->where('bundles.0.name', 'Combo')
+        ->where('items', null)->where('ingredients', [])->where('bundles.0.name', 'Combo')
         ->where('catalog.0', ['id' => $this->burger->id, 'name' => 'Burger', 'price' => 35000, 'menu_category_id' => $this->burger->menu_category_id, 'archived' => false, 'cost' => 0, 'option_cost' => [0, 0]]));
-    $this->actingAs($with('master.menu'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->where('bundles', null)->has('discounts', 0)->has('catalog', 3)); // the discounts picker needs the items
+    $this->actingAs($with('master.menu'))->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->where('bundles', null)->where('catalog', []));
     $this->actingAs($this->owner)->get('/menu')->assertOk()->assertInertia(fn ($p) => $p->has('items', 3)->has('bundles', 1)->has('catalog', 3));
     $this->actingAs($this->kasir)->get('/menu')->assertForbidden();
 
@@ -541,4 +546,84 @@ it('copies the takeaway flag of a bundle to all its units, and a toggle takes th
     expect($order->lines->count())->toBeGreaterThan(1)->and($order->lines->every->takeaway)->toBeTrue();
     OrderService::setTakeaway($order, [$order->lines[0]->id], false, $this->kasir);
     expect($order->lines()->where('takeaway', true)->exists())->toBeFalse();
+});
+
+/** Game Night for 2 at 99.000: a pizza and fries, pick 2 drinks; the pizza takes an optional Extra cheese (+5.000) made of one cheese. */
+function cheesyGameNight(): array
+{
+    $t = test();
+    $cheese = stocked('Cheese', 10);
+    $cheese->forceFill(['avg_cost' => 2000])->save();
+    $dough = stocked('Dough', 10);
+    $dough->forceFill(['avg_cost' => 6000])->save();
+    $pizza = dish('Margherita Pizza', [$dough->id => 1]);
+    $fries = dish('French Fries', [$t->bun->id => 1]);
+    $extra = $pizza->optionGroups()->create(['name' => 'Extras', 'min_select' => 0, 'max_select' => 2, 'sort' => 0])
+        ->choices()->create(['name' => 'Extra cheese', 'price_delta' => 5000, 'sort' => 0, 'is_active' => true]);
+    $extra->recipeLines()->create(['ingredient_id' => $cheese->id, 'base_qty' => 1]);
+    $b = Bundle::create(['name' => 'Game Night for 2', 'price' => 99000, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+    $fixed = $b->items()->create(['menu_item_id' => $pizza->id, 'qty' => 1]);
+    $b->items()->create(['menu_item_id' => $fries->id, 'qty' => 1]);
+    $g = $b->groups()->create(['name' => 'Drinks', 'pick' => 2, 'sort' => 0]);
+    $o = $g->options()->create(['menu_item_id' => $t->colaItem->id, 'upcharge' => 0, 'sort' => 0]);
+    $req = ['bundle_id' => $b->id, 'qty' => 1, 'picks' => ['groups' => [$g->id => [['option_id' => $o->id], ['option_id' => $o->id]]], 'choices' => fixedPicks($b->fresh())]];
+    $req['picks']['choices'][$fixed->id] = [$extra->id];
+
+    return [$b->fresh(), $req, $pizza, $extra, $cheese];
+}
+
+it('adds an optional extra inside a bundle', function () {
+    [$b, $req, $pizza, $extra, $cheese] = cheesyGameNight();
+    expect(collect(Bundles::sellable('pos'))->firstWhere('id', $b->id)['items'][0]['option_groups'][0]['choices'][0])->toMatchArray(['name' => 'Extra cheese', 'price_delta' => 5000, 'disabled' => false]);
+
+    $order = bundleOrder([$req]);
+    $line = $order->lines->firstWhere('menu_item_id', $pizza->id);
+
+    expect($order->lines->sum('unit_price'))->toBe(99000 + 5000)
+        ->and($line->choice_ids)->toBe([$extra->id])
+        ->and($line->options)->toEqual([['group' => 'Extras', 'choice' => 'Extra cheese', 'delta' => 5000]])
+        ->and($line->unit_cost)->toBe(6000 + 2000)
+        ->and(stockLeft($cheese))->toBe(9.0);
+    // The kitchen ticket and the receipt read the line's options.
+    expect(collect($this->actingAs($this->owner)->get('/kitchen')->inertiaProps('orders.0.lines'))->firstWhere('name', 'Margherita Pizza')['options'])->toContain('Extra cheese');
+    $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
+    expect(json_encode($this->get("/payments/{$payment->id}/receipt")->inertiaProps('receipt.lines')))->toContain('Extra cheese')
+        ->and($payment->fresh()->subtotal)->toBe(104000);
+    $history = collect($this->actingAs($this->owner)->get('/orders')->inertiaProps('orders.data.0.detail.lines'))->firstWhere('name', 'Margherita Pizza');
+    expect(json_encode($history))->toContain('Extra cheese');
+});
+
+it('disables and refuses a bundle extra whose ingredient is out of stock', function () {
+    [$b, $req, , $extra, $cheese] = cheesyGameNight();
+    $cheese->forceFill(['stock_qty' => 0])->save();
+
+    expect(collect(Bundles::sellable('qr'))->firstWhere('id', $b->id)['items'][0]['option_groups'][0]['choices'][0]['disabled'])->toBeTrue();
+    alwaysOpen();
+    $this->postJson("/t/{$this->table->qr_token}/orders", ['idempotency_key' => (string) Str::uuid(), 'guest_name' => 'Rina', 'bundles' => [$req]])
+        ->assertStatus(422)->assertJsonPath('errors', ['bundles.0' => ['Game Night for 2: Extra cheese is not available']]);
+    $this->actingAs($this->kasir)->postJson('/orders', ['idempotency_key' => (string) Str::uuid(), 'type' => 'dine_in', 'table_id' => $this->table->id, 'guest_name' => 'Budi', 'bundles' => [$req]])->assertStatus(422);
+    expect(OrderLine::count())->toBe(0);
+    $extra->update(['is_active' => false]);
+    $cheese->forceFill(['stock_qty' => 10])->save();
+    expect(fn () => bundleOrder([$req]))->toThrow(ValidationException::class, 'Extra cheese is not available');
+});
+
+it('adds an extra to one of two identical picks, priced and deducted once', function () {
+    [$b, $req] = cheesyGameNight();
+    $lemon = stocked('Lemon', 10);
+    $slice = $this->colaItem->optionGroups()->create(['name' => 'Add-ons', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        ->choices()->create(['name' => 'Lemon slice', 'price_delta' => 2000, 'sort' => 0, 'is_active' => true]);
+    $slice->recipeLines()->create(['ingredient_id' => $lemon->id, 'base_qty' => 1]);
+    $group = $b->groups->first();
+    $req['picks']['choices'] = fixedPicks($b); // no cheese this time
+    $req['picks']['groups'][$group->id][0]['choice_ids'] = [$slice->id];
+
+    $order = bundleOrder([$req]);
+    $colas = $order->lines->where('menu_item_id', $this->colaItem->id)->values();
+
+    expect($order->lines->sum('unit_price'))->toBe(99000 + 2000)
+        ->and($colas)->toHaveCount(2)
+        ->and($colas->pluck('choice_ids')->all())->toEqualCanonicalizing([[$slice->id], []])
+        ->and(stockLeft($lemon))->toBe(9.0)
+        ->and(stockLeft($this->cola))->toBe(8.0);
 });

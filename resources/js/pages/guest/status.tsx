@@ -21,7 +21,7 @@ const STEPS = [
 ] as const;
 const FINAL = ['served', 'picked_up', 'rejected', 'voided'];
 
-export default function Status({ order, my_orders }: { order: Order; my_orders: MyOrder[] }) {
+export default function Status({ order, my_orders, prices_include_tax }: { order: Order; my_orders: MyOrder[]; prices_include_tax?: boolean }) {
     const token = usePage().url.split('/')[2];
     const [gone, setGone] = useState(false);
     const final = FINAL.includes(order.status);
@@ -32,7 +32,7 @@ export default function Status({ order, my_orders }: { order: Order; my_orders: 
     useEffect(() => {
         if (done || gone) return;
         const onHttpException = (r: { status: number }) => (r.status === 404 ? (setGone(true), false) : undefined);
-        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order', 'my_orders'], onHttpException }), 10_000);
+        const id = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['order', 'my_orders', 'prices_include_tax'], onHttpException }), 10_000);
         return () => clearInterval(id);
     }, [done, gone]);
 
@@ -88,7 +88,7 @@ export default function Status({ order, my_orders }: { order: Order; my_orders: 
                     ))}
                 </div>
 
-                <MyOrders orders={my_orders} />
+                <MyOrders orders={my_orders} pricesIncludeTax={prices_include_tax} />
                 {order.feedback_url && <Button asChild><a href={order.feedback_url}>Rate your food</a></Button>}
                 {!order.bill_closed && <Button variant="ghost" onClick={() => router.visit(`/t/${token}`)}>Order more</Button>}
             </div>

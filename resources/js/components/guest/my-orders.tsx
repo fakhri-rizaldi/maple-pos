@@ -18,7 +18,7 @@ const LABEL: Record<string, [string, 'neutral' | 'warning' | 'success' | 'info']
 };
 
 /** Orders placed from this phone at this table today. Not the table's bill: anyone with the table's QR can order on it. */
-export function MyOrders({ orders }: { orders: MyOrder[] }) {
+export function MyOrders({ orders, pricesIncludeTax = false }: { orders: MyOrder[]; pricesIncludeTax?: boolean }) {
     if (orders.length === 0) return null;
     return (
         <section aria-label="My orders" className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-e1">
@@ -48,7 +48,7 @@ export function MyOrders({ orders }: { orders: MyOrder[] }) {
                 <span>Your total</span>
                 <Money amount={orders.reduce((n, o) => n + o.total, 0)} />
             </div>
-            <p className="text-body-sm text-muted-foreground">Before tax and service. Pay at the cashier.</p>
+            <p className="text-body-sm text-muted-foreground">{pricesIncludeTax ? 'Tax included, before service. Pay at the cashier.' : 'Before tax and service. Pay at the cashier.'}</p>
         </section>
     );
 }

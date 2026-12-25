@@ -42,7 +42,7 @@ function Preview({ slide }: { slide: SlideView }) {
     }, []);
 
     return (
-        <div ref={box} aria-hidden="true" className="w-full shrink-0 overflow-hidden rounded-xl md:w-[520px]" style={{ height: 253 * scale }}>
+        <div ref={box} aria-hidden="true" className="w-full shrink-0 overflow-hidden rounded-xl lg:w-[520px]" style={{ height: 253 * scale }}>
             <div className="origin-top-left" style={{ width: PREVIEW_W, transform: `scale(${scale})` }}>
                 <SlideFace slide={slide} preview />
             </div>
@@ -50,7 +50,7 @@ function Preview({ slide }: { slide: SlideView }) {
     );
 }
 
-/** Settings > Menu banner: live preview with its switches, the sortable slide list and the edit panel. */
+/** Promotions > Banner: live preview with its switches, the sortable slide list and the edit panel. */
 export function BannerSection({ data }: { data: BannerData }) {
     const [slides, setSlides] = useState(data.slides);
     const [editing, setEditing] = useState<AdminSlide | 'new' | null>(null);
@@ -90,7 +90,7 @@ export function BannerSection({ data }: { data: BannerData }) {
                 </Button>
             </div>
 
-            <div className="flex flex-col items-center gap-5 rounded-2xl bg-secondary p-4 md:flex-row">
+            <div className="flex flex-col items-center gap-5 rounded-2xl bg-secondary p-4 lg:flex-row">
                 <Preview slide={first ? toView(first) : fallbackSlide(null)} />
                 <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
                     <span className="mb-[3px] text-caption text-muted-foreground">{first ? `Live preview · slide 1 of ${visible.length} active` : 'Live preview · no slide is active, the QR menu shows none'}</span>
@@ -114,15 +114,17 @@ export function BannerSection({ data }: { data: BannerData }) {
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-border">
-                <ul aria-label="Slides" className="min-w-[760px] text-body">
-                    <li aria-hidden="true" className="grid h-[39px] grid-cols-[36px_1fr_190px_150px_100px_40px] items-center bg-muted px-4 text-overline font-medium text-muted-foreground">
-                        <span />
-                        <span>Slide</span>
-                        <span>Button</span>
-                        <span>Shown</span>
-                        <span>Status</span>
-                        <span />
-                    </li>
+                <ul aria-label="Slides" className={cn('text-body', slides.length > 0 && 'min-w-[760px]')}>
+                    {slides.length > 0 && (
+                        <li aria-hidden="true" className="grid h-[39px] grid-cols-[56px_1fr_190px_150px_100px_40px] xl:grid-cols-[36px_1fr_190px_150px_100px_40px] items-center bg-muted px-4 text-overline font-medium text-muted-foreground">
+                            <span />
+                            <span>Slide</span>
+                            <span>Button</span>
+                            <span>Shown</span>
+                            <span>Status</span>
+                            <span />
+                        </li>
+                    )}
                     {slides.map((s, k) => {
                         const label = targetLabel(s, data);
                         return (
@@ -134,7 +136,7 @@ export function BannerSection({ data }: { data: BannerData }) {
                                     dragging !== null && move(slides.findIndex((x) => x.id === dragging), k);
                                     setDragging(null);
                                 }}
-                                className={cn('grid h-16 grid-cols-[36px_1fr_190px_150px_100px_40px] items-center border-t border-border bg-card px-4 pb-0.5 hover:bg-secondary', dragging === s.id && 'opacity-50')}
+                                className={cn('grid h-16 grid-cols-[56px_1fr_190px_150px_100px_40px] xl:grid-cols-[36px_1fr_190px_150px_100px_40px] items-center border-t border-border bg-card px-4 pb-0.5 hover:bg-secondary', dragging === s.id && 'opacity-50')}
                             >
                                 <span className="flex items-center gap-1 text-caption text-muted-foreground">
                                     <button
@@ -155,7 +157,7 @@ export function BannerSection({ data }: { data: BannerData }) {
                                             e.preventDefault();
                                             move(k, k + (e.key === 'ArrowUp' ? -1 : 1));
                                         }}
-                                        className="cursor-grab rounded-xs text-subtle-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30 active:cursor-grabbing"
+                                        className="relative cursor-grab rounded-xs text-subtle-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30 active:cursor-grabbing"
                                     >
                                         <MenuIcon size={14} />
                                     </button>

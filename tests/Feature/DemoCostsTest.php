@@ -4,6 +4,7 @@ use App\Models\Ingredient;
 use App\Models\MenuItem;
 use App\Models\OperatingCost;
 use App\Models\SharedReplacement;
+use App\Services\CostBreakdown;
 use App\Services\SharedCosts;
 use Database\Seeders\DemoSeeder;
 
@@ -28,7 +29,8 @@ it('makes frying oil shared for the fried menus with past changes, adds monthly 
         ->and(SharedReplacement::count())->toBe(4)
         ->and($oil->stock_qty)->toEqual($stock + 20000 - 4 * 5000)
         ->and(SharedCosts::cycles($oil))->toHaveCount(3)
-        ->and(OperatingCost::sum('monthly_amount'))->toBe(26_500_000);
+        ->and(OperatingCost::sum('monthly_amount'))->toBe(26_500_000)
+        ->and(CostBreakdown::monthly())->toBe(26_500_000);
 
     // Running again adds nothing new.
     $this->artisan('maple:demo-costs')->expectsQuestion("Type {$host} to add them", $host)->assertSuccessful();

@@ -55,7 +55,7 @@ type Props = {
 type Panel = 'incoming' | 'bills' | 'ready' | null;
 
 /** Props that change while the cashier works; reloaded on every Echo event and, as a safety net, every few seconds. */
-const LIVE = ['bundles', 'promos', 'incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open', 'tables'];
+const LIVE = ['bundles', 'promos', 'incoming', 'open_bills', 'ready', 'takeaways', 'sold_out_ids', 'disabled_choice_ids', 'shift_open', 'tables', 'rates'];
 
 export default function Pos({ favourite_ids, ratings, categories, bundles, promos, tables, sold_out_ids, disabled_choice_ids, incoming, open_bills, rates, ready, takeaways, reject_reasons, shift_open }: Props) {
     const [cart, setCart] = useState<CartLine[]>([]);
