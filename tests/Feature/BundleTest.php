@@ -588,7 +588,9 @@ it('adds an optional extra inside a bundle', function () {
     expect(collect($this->actingAs($this->owner)->get('/kitchen')->inertiaProps('orders.0.lines'))->firstWhere('name', 'Margherita Pizza')['options'])->toContain('Extra cheese');
     $payment = PaymentService::pay($order->bill, $order->lines->modelKeys(), [], null, 500000, (string) Str::uuid(), $this->kasir);
     expect(json_encode($this->get("/payments/{$payment->id}/receipt")->inertiaProps('receipt.lines')))->toContain('Extra cheese')
-        ->and($payment->fresh()->total)->toBeGreaterThanOrEqual(104000);
+        ->and($payment->fresh()->subtotal)->toBe(104000);
+    $history = collect($this->actingAs($this->owner)->get('/orders')->inertiaProps('orders.data.0.detail.lines'))->firstWhere('name', 'Margherita Pizza');
+    expect(json_encode($history))->toContain('Extra cheese');
 });
 
 it('disables and refuses a bundle extra whose ingredient is out of stock', function () {
@@ -604,4 +606,24 @@ it('disables and refuses a bundle extra whose ingredient is out of stock', funct
     $extra->update(['is_active' => false]);
     $cheese->forceFill(['stock_qty' => 10])->save();
     expect(fn () => bundleOrder([$req]))->toThrow(ValidationException::class, 'Extra cheese is not available');
+});
+
+it('adds an extra to one of two identical picks, priced and deducted once', function () {
+    [$b, $req] = cheesyGameNight();
+    $lemon = stocked('Lemon', 10);
+    $slice = $this->colaItem->optionGroups()->create(['name' => 'Add-ons', 'min_select' => 0, 'max_select' => 1, 'sort' => 0])
+        ->choices()->create(['name' => 'Lemon slice', 'price_delta' => 2000, 'sort' => 0, 'is_active' => true]);
+    $slice->recipeLines()->create(['ingredient_id' => $lemon->id, 'base_qty' => 1]);
+    $group = $b->groups->first();
+    $req['picks']['choices'] = fixedPicks($b); // no cheese this time
+    $req['picks']['groups'][$group->id][0]['choice_ids'] = [$slice->id];
+
+    $order = bundleOrder([$req]);
+    $colas = $order->lines->where('menu_item_id', $this->colaItem->id)->values();
+
+    expect($order->lines->sum('unit_price'))->toBe(99000 + 2000)
+        ->and($colas)->toHaveCount(2)
+        ->and($colas->pluck('choice_ids')->all())->toEqualCanonicalizing([[$slice->id], []])
+        ->and(stockLeft($lemon))->toBe(9.0)
+        ->and(stockLeft($this->cola))->toBe(8.0);
 });

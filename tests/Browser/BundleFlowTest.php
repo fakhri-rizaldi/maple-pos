@@ -226,3 +226,33 @@ it('picks an optional extra inside a bundle on the guest phone and at the POS', 
     'QR phone' => ['qr', 375, 812],
     'POS desktop' => ['pos', 1440, 960],
 ]);
+
+it('opens the sheet for a bundle with only fixed items when one of them takes extras, charging the extra per unit', function () {
+    $b = Bundle::create(['name' => 'Burger Combo', 'price' => 80000, 'days' => [1, 2, 3, 4, 5, 6, 7]]);
+    $b->items()->create(['menu_item_id' => MenuItem::firstWhere('name', 'Cheese Burger')->id, 'qty' => 2]); // its Extras group is optional
+    $b->items()->create(['menu_item_id' => MenuItem::firstWhere('name', 'French Fries')->id, 'qty' => 1]);
+    ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+
+    $page = visit('/pos')->resize(1024, 768)->click('[aria-label="Add Burger Combo"]')
+        ->assertSeeIn('[role=dialog]', 'Add · Rp 80.000')
+        ->click('[role=dialog] button:has-text("Add extras")')
+        ->assertSeeIn('[role=dialog] button:has-text("Extra cheese")', '+Rp 10.000') // 2 burgers × 5.000
+        ->click('[role=dialog] button:has-text("Extra cheese")')->assertSeeIn('[role=dialog]', 'Add · Rp 90.000')
+        ->click('[role=dialog] button:has-text("Add extras")')->assertSeeIn('[role=dialog]', 'Add extras · 1 added')
+        ->assertDontSeeIn('[role=dialog]', 'Extra cheese');
+    $page->screenshot(false, 'bundle-extras-fixed-1024');
+    $page->click('[role=dialog] button:has-text("Add ·")')->assertSee('2x Cheese Burger · Extra cheese')->assertSee('Rp 90.000')->assertNoJavaScriptErrors();
+});
+
+it('adds an extra to one of two identical picks in the sheet', function () {
+    MenuItem::firstWhere('name', 'French Fries')->optionGroups()->create(['name' => 'Sauce', 'min_select' => 0, 'max_select' => 1])
+        ->choices()->create(['name' => 'Extra sauce', 'price_delta' => 3000]);
+    gameNight();
+    ShiftService::open(actingAsDemo('tazrin'), 500_000, (string) Str::uuid());
+
+    $page = visit('/pos')->resize(1440, 960)->click('[aria-label="Add Game Night"]')->click('[role=dialog] button:has-text("Iced") >> nth=0')
+        ->click('[aria-label="Add one French Fries"]')->click('[aria-label="Add one French Fries"]')
+        ->click('[role=dialog] button:has-text("Add extras")')->assertSeeIn('[role=dialog]', 'French Fries · pick 2')
+        ->click('[role=dialog] button:has-text("Extra sauce") >> nth=0')->assertSeeIn('[role=dialog]', 'Add · Rp 102.000')
+        ->click('[role=dialog] button:has-text("Add ·")')->assertSee('1x French Fries · Extra sauce')->assertSee('1x French Fries')->assertNoJavaScriptErrors();
+});

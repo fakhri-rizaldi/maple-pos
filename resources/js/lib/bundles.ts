@@ -41,8 +41,8 @@ export const bundleCategory = (bundles: Bundle[]): Category[] =>
         ? [{ id: 0, name: 'Bundles', items: bundles.map((b) => ({ id: -b.id, name: b.name, description: contents(b), price: b.price, photo_url: b.photo_url, category: 'Bundles', allow_notes: b.items.some((i) => i.allow_notes), sold_out: b.sold_out, option_groups: [], bundle: b })) }]
         : [];
 
-/** Nothing to choose: the bundle can go straight into the cart. */
-export const isPlain = (b: Bundle) => b.groups.length === 0 && b.items.every((i) => required(i).length === 0);
+/** Nothing to choose, not even an extra: the bundle can go straight into the cart. */
+export const isPlain = (b: Bundle) => b.groups.length === 0 && b.items.every((i) => i.option_groups.length === 0);
 
 export const noPicks: Picks = { groups: {}, choices: {} };
 

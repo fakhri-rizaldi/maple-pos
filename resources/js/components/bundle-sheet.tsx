@@ -41,13 +41,14 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
     const allowNotes = takesNote(bundle, picks);
     /** The fixed items and the picks so far that take extras, each with its own choices: a fixed item's choices hold its required and optional ones together. */
     const extras = [
-        ...bundle.items.map((i) => ({ key: `i${i.id}`, name: `${i.qty}x ${i.name}`, groups: optional(i), value: picks.choices[i.id] ?? [], set: (ids: number[]) => setPicks({ ...picks, choices: { ...picks.choices, [i.id]: ids } }) })),
+        ...bundle.items.map((i) => ({ key: `i${i.id}`, name: `${i.qty}x ${i.name}`, units: i.qty, groups: optional(i), value: picks.choices[i.id] ?? [], set: (ids: number[]) => setPicks({ ...picks, choices: { ...picks.choices, [i.id]: ids } }) })),
         ...bundle.groups.flatMap((g) => entries(g).map((e, n) => {
             const o = g.options.find((x) => x.id === e.option_id)!;
             const mine = entries(g);
-            return { key: `g${g.id}-${n}`, name: `${o.name}${g.pick > 1 ? ` · pick ${n + 1}` : ''}`, groups: optional(o), value: e.choice_ids, set: (ids: number[]) => setEntries(g, mine.map((x, j) => (j === n ? { ...x, choice_ids: ids } : x))) };
+            return { key: `g${g.id}-${n}`, name: `${o.name}${g.pick > 1 ? ` · pick ${n + 1}` : ''}`, units: 1, groups: optional(o), value: e.choice_ids, set: (ids: number[]) => setEntries(g, mine.map((x, j) => (j === n ? { ...x, choice_ids: ids } : x))) };
         })),
     ].filter((p) => p.groups.length > 0);
+    const added = extras.reduce((n, p) => n + p.value.filter((id) => p.groups.some((g) => g.choices.some((c) => c.id === id))).length, 0);
 
     return (
         <Sheet open onOpenChange={(o) => !o && onClose()}>
@@ -106,12 +107,12 @@ export function BundleSheet({ item, onClose, onAdd }: { item: Item; onClose: () 
                     {extras.length > 0 && (
                         <section aria-label="Extras" className="flex flex-col gap-2">
                             <button type="button" aria-expanded={extrasOpen} onClick={() => setExtrasOpen(!extrasOpen)} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2 text-left text-body-strong">
-                                Add extras <ChevronDownIcon className={cn('size-4 shrink-0', extrasOpen && 'rotate-180')} />
+                                <span>Add extras{added > 0 && <span className="font-normal text-muted-foreground"> · {added} added</span>}</span> <ChevronDownIcon className={cn('size-4 shrink-0', extrasOpen && 'rotate-180')} />
                             </button>
                             {extrasOpen && extras.map((p) => (
                                 <div key={p.key} className="flex flex-col gap-2 rounded-xl bg-secondary p-3">
                                     <p className="text-body">{p.name}</p>
-                                    <OptionGroups groups={p.groups} value={p.value} onChange={p.set} />
+                                    <OptionGroups groups={p.groups} value={p.value} onChange={p.set} units={p.units} />
                                 </div>
                             ))}
                         </section>

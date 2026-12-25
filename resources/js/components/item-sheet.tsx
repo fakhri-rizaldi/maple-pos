@@ -42,7 +42,7 @@ export const promoOff = (l: CartLine) => (l.item.bundle ? 0 : promoFor(l.item.pr
 export const missingGroup = (groups: Group[], ids: number[]) => groups.find((g) => g.min_select > ids.filter((id) => g.choices.some((c) => c.id === id)).length);
 
 /** Choices of an item's option groups, shared by the item and the bundle sheet. */
-export function OptionGroups({ groups, value, onChange }: { groups: Group[]; value: number[]; onChange: (ids: number[]) => void }) {
+export function OptionGroups({ groups, value, onChange, units = 1 }: { groups: Group[]; value: number[]; onChange: (ids: number[]) => void; /** Units a choice applies to (a fixed bundle item of qty 2), so the label shows what it really adds. */ units?: number }) {
     const toggle = (g: Group, c: Choice) => {
         const ids = g.choices.map((x) => x.id);
         if (value.includes(c.id)) return onChange(value.filter((x) => x !== c.id));
@@ -61,7 +61,7 @@ export function OptionGroups({ groups, value, onChange }: { groups: Group[]; val
                 <button key={c.id} type="button" disabled={c.disabled || (full && !value.includes(c.id))} aria-pressed={value.includes(c.id)} onClick={() => toggle(g, c)}
                     className={cn('flex items-center justify-between rounded-xl border px-3 py-2 text-left text-body disabled:opacity-40', value.includes(c.id) ? 'border-primary bg-primary-soft' : 'bg-card')}>
                     <span>{c.name}{c.disabled && ' · unavailable'}</span>
-                    {c.price_delta !== 0 && <span className="text-body-sm text-muted-foreground">{c.price_delta > 0 ? '+' : '-'}<Money amount={Math.abs(c.price_delta)} /></span>}
+                    {c.price_delta !== 0 && <span className="text-body-sm text-muted-foreground">{c.price_delta > 0 ? '+' : '-'}<Money amount={Math.abs(c.price_delta) * units} /></span>}
                 </button>
             ))}
         </fieldset>
