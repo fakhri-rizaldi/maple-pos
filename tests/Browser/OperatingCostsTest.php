@@ -63,7 +63,11 @@ it('shows each category kind with its own fields and the month total', function 
         ->click('[role=dialog] button:has-text("End this cost")')->assertSee('It stays in past months and stops from today.')
         ->click('[role=dialog] button:has-text("End cost")')
         ->assertSee('Operating cost ended')->assertSee(today()->subDay()->toDateString())->assertSee($total);
-    $page->click('[aria-label="Edit Udin"]')->assertSee('This cost has ended')->assertDontSee('End this cost')->click('button:has-text("Cancel")');
+    // An ended cost can still be deleted for good: past months lose it, so the total drops back.
+    $page->click('[aria-label="Edit Udin"]')->assertSee('This cost has ended')->assertDontSee('End this cost')
+        ->click('[role=dialog] button:has-text("Delete")')->assertSee('past totals and profit change')
+        ->click('[role=dialog] button:has-text("Delete")')->assertSee('Operating cost deleted')->assertDontSee('Udin')->assertSee('Rp 13.700.000');
+    $total = 'Rp 13.700.000';
 
     // One that starts today is simply deleted.
     $page->click('button:has-text("Add employee")')->click('label:has-text("Someone without a POS account")')
