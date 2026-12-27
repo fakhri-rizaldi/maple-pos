@@ -5,6 +5,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\OperatingCost;
 use App\Models\OperatingCostCategory;
+use App\Models\OperatingCostMonth;
 use App\Models\Setting;
 use App\Models\Unit;
 use App\Models\User;
@@ -52,10 +53,12 @@ it('lets the owner add, change and delete an operating cost', function () {
     $this->put("/operating-costs/{$cost->id}", costPayload(['monthly_amount' => 6000000, 'active_until' => '2026-12-31']))->assertSessionHasNoErrors();
     expect($cost->fresh()->monthly_amount)->toBe(6000000);
 
-    // Once it has run, "delete" ends it the day before.
+    // Once it has run, "End this cost" stops it the day before; Delete then removes it.
     $this->travelTo('2026-12-25 09:00:00');
-    $this->delete("/operating-costs/{$cost->id}")->assertSessionHasNoErrors();
+    $this->delete("/operating-costs/{$cost->id}?end=1")->assertSessionHasNoErrors();
     expect($cost->fresh()->active_until->toDateString())->toBe('2026-12-24');
+    $this->delete("/operating-costs/{$cost->id}")->assertSessionHasNoErrors();
+    expect(OperatingCost::count())->toBe(0);
 });
 
 it('validates an operating cost', function () {
@@ -433,15 +436,26 @@ describe('operating costs screen', function () {
         $cost = OperatingCost::sole();
         $this->travelTo('2026-12-25 09:00:00');
         $before = $total('2026-12-01', '2026-12-24');
-        $this->delete("/operating-costs/{$cost->id}");
+        $this->delete("/operating-costs/{$cost->id}?end=1");
 
         expect($cost->fresh()->active_until->toDateString())->toBe('2026-12-24')
             ->and($total('2026-12-01', '2026-12-24'))->toBe($before)
             ->and($total('2026-12-01', '2026-12-31'))->toBe($before);
         // Already ended: nothing moves, even later.
         $this->travelTo('2027-02-01 09:00:00');
-        $this->delete("/operating-costs/{$cost->id}");
+        $this->delete("/operating-costs/{$cost->id}?end=1");
         expect($cost->fresh()->active_until->toDateString())->toBe('2026-12-24');
+    });
+
+    it('deletes a cost for good, past months included, when Delete is chosen', function () use ($total) {
+        $this->post('/operating-costs', costPayload());
+        $cost = OperatingCost::sole();
+        $this->travelTo('2026-12-25 09:00:00');
+        $this->delete("/operating-costs/{$cost->id}")->assertSessionHasNoErrors();
+
+        expect(OperatingCost::count())->toBe(0)
+            ->and(OperatingCostMonth::count())->toBe(0)
+            ->and($total('2026-12-01', '2026-12-24'))->toBe(0);
     });
 
     it('deletes a cost that starts today or later', function (string $from) {

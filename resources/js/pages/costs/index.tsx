@@ -1,7 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, EditIcon, PlusIcon, TrashIcon } from '@/components/icons';
-import { DeleteOrArchiveDialog } from '@/components/maple/delete-or-archive-dialog';
 import { EmptyState } from '@/components/maple/empty-state';
 import { IconButton } from '@/components/maple/icon-button';
 import { SummaryCard } from '@/components/maple/summary-card';
@@ -45,7 +44,7 @@ const dayName = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-
 export default function Costs({ month, today, total, categories, costs, staff }: Props) {
     const [editing, setEditing] = useState<Cost | { category: number } | null>(null);
     const [category, setCategory] = useState<Category | 'new' | null>(null);
-    const [deleting, setDeleting] = useState<Cost | null>(null);
+    const [deleting, setDeleting] = useState<{ cost: Cost; end: boolean } | null>(null);
     const go = (m: string) => router.get('/operating-costs', { month: m }, { preserveScroll: true });
     const add = (c?: Category) => setEditing({ category: (c ?? categories[0]).id });
 
@@ -147,12 +146,15 @@ export default function Costs({ month, today, total, categories, costs, staff }:
                     );
                 })}
             </div>
-            {deleting &&
-                (deleting.active_from < today ? (
-                    <EndDialog cost={deleting} depreciates={!today.endsWith('-01') && categories.find((c) => c.id === deleting.category)?.kind === 'depreciation'} onClose={() => setDeleting(null)} />
-                ) : (
-                    <DeleteOrArchiveDialog name={deleting.name} kind="operating cost" referenced={false} url={`/operating-costs/${deleting.id}`} onClose={() => setDeleting(null)} />
-                ))}
+            {deleting && (
+                <RemoveDialog
+                    cost={deleting.cost}
+                    end={deleting.end}
+                    ran={deleting.cost.active_from < today}
+                    depreciates={!today.endsWith('-01') && categories.find((c) => c.id === deleting.cost.category)?.kind === 'depreciation'}
+                    onClose={() => setDeleting(null)}
+                />
+            )}
             {editing && (
                 <CostSheet
                     key={'id' in editing ? editing.id : 'new'}
@@ -162,7 +164,7 @@ export default function Costs({ month, today, total, categories, costs, staff }:
                     today={today}
                     categories={categories}
                     staff={staff}
-                    onDelete={(c) => (setEditing(null), setDeleting(c))}
+                    onDelete={(c, end) => (setEditing(null), setDeleting({ cost: c, end }))}
                     onClose={() => setEditing(null)}
                 />
             )}
@@ -171,16 +173,23 @@ export default function Costs({ month, today, total, categories, costs, staff }:
     );
 }
 
-/** "Delete" on a cost that has already run: it ends instead, so past months keep their figure. */
-function EndDialog({ cost, depreciates, onClose }: { cost: Cost; depreciates: boolean; onClose: () => void }) {
+/** End keeps past months and stops the cost from today; Delete removes it for good, past months included. */
+function RemoveDialog({ cost, end, ran, depreciates, onClose }: { cost: Cost; end: boolean; ran: boolean; depreciates: boolean; onClose: () => void }) {
     const [busy, setBusy] = useState(false);
+    const description = end
+        ? depreciates
+            ? 'It stays in past months; this month still counts in full.'
+            : 'It stays in past months and stops from today.'
+        : ran
+          ? 'It is removed from every month, so past totals and profit change. To keep past months, end it instead.'
+          : 'It has not started yet, so it will be deleted for good.';
 
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>End this cost</DialogTitle>
-                    <DialogDescription>{depreciates ? 'It stays in past months; this month still counts in full.' : 'It stays in past months and stops from today.'}</DialogDescription>
+                    <DialogTitle>{end ? 'End this cost' : `Delete ${cost.name}?`}</DialogTitle>
+                    <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>
@@ -189,9 +198,9 @@ function EndDialog({ cost, depreciates, onClose }: { cost: Cost; depreciates: bo
                     <Button
                         variant="destructive"
                         loading={busy}
-                        onClick={() => router.delete(`/operating-costs/${cost.id}`, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}
+                        onClick={() => router.delete(`/operating-costs/${cost.id}${end ? '?end=1' : ''}`, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose })}
                     >
-                        End cost
+                        {end ? 'End cost' : 'Delete'}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -220,7 +229,7 @@ function Picker({ label, value, onChange, options, error, disabled }: { label: s
     );
 }
 
-type SheetProps = { cost: Cost | null; initial: number; month: string; today: string; categories: Category[]; staff: Staff[]; onDelete: (c: Cost) => void; onClose: () => void };
+type SheetProps = { cost: Cost | null; initial: number; month: string; today: string; categories: Category[]; staff: Staff[]; onDelete: (c: Cost, end: boolean) => void; onClose: () => void };
 
 function CostSheet({ cost, initial, month, today, categories, staff, onDelete, onClose }: SheetProps) {
     const form = useForm({
@@ -332,10 +341,17 @@ function CostSheet({ cost, initial, month, today, categories, staff, onDelete, o
                     </div>
                 </div>
                 <div className="mt-auto flex items-center justify-end gap-2.5">
-                    {cost && !ended && (
-                        <Button type="button" variant="ghost" className="mr-auto" onClick={() => onDelete(cost)}>
-                            <TrashIcon /> {started ? 'End this cost' : 'Delete'}
-                        </Button>
+                    {cost && (
+                        <div className="mr-auto flex flex-wrap gap-1">
+                            {started && !ended && (
+                                <Button type="button" variant="ghost" onClick={() => onDelete(cost, true)}>
+                                    End this cost
+                                </Button>
+                            )}
+                            <Button type="button" variant="ghost" onClick={() => onDelete(cost, false)}>
+                                <TrashIcon /> Delete
+                            </Button>
+                        </div>
                     )}
                     <Button type="button" variant="secondary" onClick={onClose}>
                         Cancel

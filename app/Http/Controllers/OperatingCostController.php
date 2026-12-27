@@ -124,18 +124,18 @@ class OperatingCostController extends Controller
         return back();
     }
 
-    /** A cost that has not run yet is deleted; one that has keeps its past days and ends yesterday at the latest. */
-    public function destroy(OperatingCost $cost): RedirectResponse
+    /** Delete removes a cost for good, past months included; with ?end=1 a cost that has run keeps its past days and ends yesterday at the latest. */
+    public function destroy(Request $request, OperatingCost $cost): RedirectResponse
     {
-        $ran = $cost->active_from->toDateString() < today()->toDateString();
-        if ($ran) {
+        $end = $request->boolean('end') && $cost->active_from->toDateString() < today()->toDateString();
+        if ($end) {
             $yesterday = today()->subDay()->toDateString();
             $cost->update(['active_until' => min($cost->active_until?->toDateString() ?? $yesterday, $yesterday)]);
         } else {
             $cost->delete();
         }
-        Audit::log($ran ? 'cost.ended' : 'cost.deleted', $cost);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $ran ? 'Operating cost ended' : 'Operating cost deleted']);
+        Audit::log($end ? 'cost.ended' : 'cost.deleted', $cost);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $end ? 'Operating cost ended' : 'Operating cost deleted']);
 
         return back();
     }
