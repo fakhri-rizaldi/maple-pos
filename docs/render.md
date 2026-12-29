@@ -31,14 +31,13 @@ Disk Render **terhapus setiap deploy**, jadi foto menu, logo, QRIS, banner, dan 
 
 ## 2. Hubungkan kode ke Render
 
-Render terhubung langsung ke **GitHub, GitLab.com, dan Bitbucket**. Repo kantor ada di **GitLab self-hosted** (`git.roketin.com`). Cek dulu di dashboard Render (New → Blueprint → Connect GitLab) apakah instance kantor bisa dipilih. Kalau tidak bisa, pilih salah satu:
+Render bisa membaca GitLab kantor (`git.roketin.com`) dengan auto-deploy, sama seperti proyek klinik (`roketin-products/clinic-management`).
 
-- **A. GitLab CI → Container Registry → Render (disarankan untuk self-hosted).** GitLab CI membangun image dari `Dockerfile` dan mendorongnya ke registry GitLab kantor. Setiap service Render dibuat dengan **"Deploy an existing image"** dari registry itu (beri Render kredensial registry). CI lalu memanggil **Deploy Hook** tiap service. `render.yaml` tetap jadi acuan isi env, tapi service dibuat manual.
-- **B. Mirror.** GitLab kantor → Settings → Repository → **Mirroring repositories** ke repo privat di GitLab.com atau GitHub milik kantor. Render terhubung ke repo mirror itu, dan Blueprint `render.yaml` bisa dipakai langsung.
+- Render → **New → Blueprint** → **GitLab** → pilih repo `pos-fnb-maple`.
+- Kalau repo tidak muncul, akun GitLab yang terhubung ke Render belum punya akses ke repo ini (repo ada di namespace pribadi `fakhri.rizaldi`). Pindahkan repo ke grup kantor (Settings → General → Advanced → **Transfer project**, misalnya ke `roketin-products`), atau beri akun tersebut akses ke repo.
+- Auto-deploy aktif secara default: setiap push ke `development` men-deploy ulang keempat service.
 
-Keputusan ini sebaiknya dikonfirmasi ke CTO.
-
-## 3. Buat service dari Blueprint (kalau repo bisa terhubung)
+## 3. Buat service dari Blueprint
 
 1. Render → **New → Blueprint** → pilih repo, branch `development`.
 2. Render membaca `render.yaml`, lalu menanyakan semua variabel `sync: false`. Isi:
