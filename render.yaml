@@ -35,6 +35,10 @@ services:
         value: Asia/Jakarta
       - key: LOG_CHANNEL
         value: stderr
+      # Render's router reaches the app from 127.0.0.1; without trusting it, X-Forwarded-Proto is ignored, asset URLs come out
+      # http:// on an https page and the browser blocks them (blank login). Render is the only way in, so trust every proxy.
+      - key: TRUSTED_PROXIES
+        value: "*"
       - key: DB_CONNECTION
         value: pgsql
       - key: DB_URL
