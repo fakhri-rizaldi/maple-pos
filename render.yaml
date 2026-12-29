@@ -1,0 +1,172 @@
+# Render Blueprint for Maple POS: one Docker image, four roles (docker/entrypoint.sh), one Postgres.
+# Secrets are `sync: false`: Render asks for them when the Blueprint is applied. See docs/render.md.
+
+databases:
+  - name: maple-db
+    databaseName: maple_pos
+    user: maple
+    plan: basic-256mb
+    region: singapore
+    postgresMajorVersion: "17"
+
+envVarGroups:
+  - name: maple-shared
+    envVars:
+      - key: APP_NAME
+        value: Maple POS
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY # `php artisan key:generate --show` locally, paste the base64:… value
+        sync: false
+      - key: APP_URL # https://<web service>.onrender.com, or the custom domain
+        sync: false
+      - key: APP_TIMEZONE
+        value: Asia/Jakarta
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: BROADCAST_CONNECTION
+        value: reverb
+      - key: REVERB_APP_ID
+        value: maple
+      - key: REVERB_APP_KEY
+        sync: false
+      - key: REVERB_APP_SECRET
+        sync: false
+      # Uploaded media on Cloudflare R2 (Render's disk is wiped on every deploy)
+      - key: MEDIA_DISK
+        value: s3
+      - key: MEDIA_KEY
+        sync: false
+      - key: MEDIA_SECRET
+        sync: false
+      - key: MEDIA_BUCKET
+        sync: false
+      - key: MEDIA_ENDPOINT # https://<account id>.r2.cloudflarestorage.com
+        sync: false
+      - key: MEDIA_URL # the bucket's public URL (r2.dev or a custom domain)
+        sync: false
+      - key: MAIL_MAILER
+        value: log
+
+services:
+  - type: web
+    name: maple-web
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: development
+    dockerfilePath: ./Dockerfile
+    dockerCommand: /entrypoint.sh web
+    preDeployCommand: /entrypoint.sh migrate
+    healthCheckPath: /up
+    envVars:
+      - fromGroup: maple-shared
+      - key: SKIP_MIGRATE # migrations run in preDeployCommand
+        value: "1"
+      - key: DB_URL
+        fromDatabase:
+          name: maple-db
+          property: connectionString
+      # The app talks to Reverb over Render's private network.
+      - key: REVERB_HOST
+        fromService:
+          name: maple-reverb
+          type: web
+          property: host
+      - key: REVERB_PORT
+        fromService:
+          name: maple-reverb
+          type: web
+          property: port
+      - key: REVERB_SCHEME
+        value: http
+      # Baked into the JS at build time: the browser reaches Reverb on its public URL.
+      - key: VITE_REVERB_APP_KEY # same value as REVERB_APP_KEY
+        sync: false
+      - key: VITE_REVERB_HOST # maple-reverb.onrender.com (no https://)
+        sync: false
+      - key: VITE_REVERB_PORT
+        value: "443"
+      - key: VITE_REVERB_SCHEME
+        value: https
+
+  - type: web
+    name: maple-reverb
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: development
+    dockerfilePath: ./Dockerfile
+    dockerCommand: /entrypoint.sh reverb
+    envVars:
+      - fromGroup: maple-shared
+      - key: DB_URL
+        fromDatabase:
+          name: maple-db
+          property: connectionString
+
+  - type: worker
+    name: maple-queue
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: development
+    dockerfilePath: ./Dockerfile
+    dockerCommand: /entrypoint.sh queue
+    envVars:
+      - fromGroup: maple-shared
+      - key: DB_URL
+        fromDatabase:
+          name: maple-db
+          property: connectionString
+      # Queued broadcasts reach Reverb over the private network too.
+      - key: REVERB_HOST
+        fromService:
+          name: maple-reverb
+          type: web
+          property: host
+      - key: REVERB_PORT
+        fromService:
+          name: maple-reverb
+          type: web
+          property: port
+      - key: REVERB_SCHEME
+        value: http
+
+  - type: worker
+    name: maple-scheduler
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: development
+    dockerfilePath: ./Dockerfile
+    dockerCommand: /entrypoint.sh scheduler
+    envVars:
+      - fromGroup: maple-shared
+      - key: DB_URL
+        fromDatabase:
+          name: maple-db
+          property: connectionString
+      # Queued broadcasts reach Reverb over the private network too.
+      - key: REVERB_HOST
+        fromService:
+          name: maple-reverb
+          type: web
+          property: host
+      - key: REVERB_PORT
+        fromService:
+          name: maple-reverb
+          type: web
+          property: port
+      - key: REVERB_SCHEME
+        value: http
