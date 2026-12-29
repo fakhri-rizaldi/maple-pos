@@ -38,7 +38,21 @@ return [
             'report' => false,
         ],
 
-        'public' => [
+        // Uploaded media (menu and bundle photos, logos, QRIS, banners, receipt photos). MEDIA_DISK=s3 sends them to an
+        // S3-compatible bucket (Cloudflare R2 on Render, whose own disk is wiped on every deploy); anything else keeps the local folder.
+        'public' => env('MEDIA_DISK') === 's3' ? [
+            'driver' => 's3',
+            'key' => env('MEDIA_KEY'),
+            'secret' => env('MEDIA_SECRET'),
+            'region' => env('MEDIA_REGION', 'auto'),
+            'bucket' => env('MEDIA_BUCKET'),
+            'endpoint' => env('MEDIA_ENDPOINT'),
+            'url' => env('MEDIA_URL'), // the bucket's public URL (r2.dev or a custom domain)
+            'use_path_style_endpoint' => true,
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             // Root-relative: photos load on whatever host the page came from (LAN IP, tunnel, test server), not only APP_URL.

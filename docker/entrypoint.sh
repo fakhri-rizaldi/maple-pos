@@ -8,13 +8,16 @@ art() { su-exec www-data php artisan "$@"; }
 
 case "$role" in
   web)
-    # Only this role migrates; run it as a single replica so two never migrate at once.
-    art migrate --force
+    # Render sets $PORT; Dokploy and local use 8080.
+    sed -i "s/listen [0-9]*;/listen ${PORT:-8080};/" /etc/nginx/nginx.conf
+    # Dokploy: this single replica migrates on start. Render migrates in its pre-deploy command (role "migrate") and sets SKIP_MIGRATE=1.
+    [ "${SKIP_MIGRATE:-0}" = 1 ] || art migrate --force
     art config:cache; art route:cache; art view:cache
     php-fpm -D
     exec nginx -g 'daemon off;'
     ;;
-  reverb)    art config:cache; exec su-exec www-data php artisan reverb:start --host=0.0.0.0 --port=8081 ;;
+  reverb)    art config:cache; exec su-exec www-data php artisan reverb:start --host=0.0.0.0 --port="${PORT:-8081}" ;;
+  migrate)   exec su-exec www-data php artisan migrate --force ;;
   queue)     art config:cache; exec su-exec www-data php artisan queue:work --tries=3 ;;
   scheduler) art config:cache; exec su-exec www-data php artisan schedule:work ;;
   *)         exec "$role" "$@" ;;
