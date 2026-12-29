@@ -84,5 +84,34 @@ services:
         sync: false
       - key: MEDIA_URL # the bucket's public URL (r2.dev or a custom domain)
         sync: false
+      # First Owner account, created by `php artisan db:seed --force` (required outside local; PIN is 6 digits, not 123456)
+      - key: OWNER_USERNAME
+        sync: false
+      - key: OWNER_PIN
+        sync: false
+      # Staging only: allows maple:demo-history / maple:demo-insights. Never true on a real outlet.
+      - key: MAPLE_DEMO_DATA
+        value: "true"
+      # Purchase orders emailed to suppliers (Resend SMTP). With MAIL_MAILER=log the email is only written to the log.
       - key: MAIL_MAILER
         value: log
+      - key: MAIL_HOST
+        value: smtp.resend.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        value: resend
+      - key: MAIL_PASSWORD # Resend API key; set MAIL_MAILER=smtp once filled
+        sync: false
+      - key: MAIL_FROM_ADDRESS # a sender on a domain verified in Resend
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Maple POS
+      # Optional: Insights narration by Gemini (without it, template texts are used)
+      - key: GEMINI_API_KEY
+        sync: false
+      # Optional: signs QZ Tray print requests so the browser stops asking (docs/printer.md)
+      - key: QZ_CERTIFICATE
+        sync: false
+      - key: QZ_PRIVATE_KEY
+        sync: false
