@@ -26,3 +26,7 @@ it('sends media to an S3-compatible bucket when MEDIA_DISK is s3', function () {
 
     expect($disk)->toMatchArray(['driver' => 's3', 'bucket' => 'maple-media', 'endpoint' => 'https://acc.r2.cloudflarestorage.com', 'url' => 'https://media.example.com', 'region' => 'auto', 'use_path_style_endpoint' => true, 'visibility' => 'public']);
 });
+
+it('streams through the app when the bucket has no public URL', function () {
+    expect(publicDiskWith(['MEDIA_DISK' => 's3', 'MEDIA_URL' => ''])['url'])->toBe('/media');
+});

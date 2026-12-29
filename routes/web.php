@@ -8,7 +8,6 @@ use App\Http\Controllers\Auth\PinLoginController;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\BillReceiptsController;
 use App\Http\Controllers\BundleController;
-use App\Http\Controllers\MenuDiscountController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FavouriteController;
@@ -18,6 +17,9 @@ use App\Http\Controllers\Guest\GuestOrderController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\InsightController;
 use App\Http\Controllers\KitchenController;
+use App\Http\Controllers\ManifestController;
+use App\Http\Controllers\MediaController;
+use App\Http\Controllers\MenuDiscountController;
 use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotificationSettingController;
@@ -61,7 +63,9 @@ Route::middleware('guest')->group(function () {
 
 // Order TV: no login, the shared token in the URL is the only key (wrong or missing = 404).
 Route::get('queue', QueueController::class)->middleware('throttle:60,1')->name('queue.index');
-Route::get('manifest.webmanifest', \App\Http\Controllers\ManifestController::class)->name('manifest');
+// Uploaded media through the app, so the R2 bucket stays private (MEDIA_DISK=s3 without a public MEDIA_URL).
+Route::get('media/{path}', MediaController::class)->where('path', '.*')->middleware('throttle:600,1')->name('media');
+Route::get('manifest.webmanifest', ManifestController::class)->name('manifest');
 
 // Guest QR ordering: the table token is the only identity; unknown or inactive tokens are 404.
 Route::prefix('t/{token}')->controller(GuestOrderController::class)->group(function () {

@@ -47,7 +47,8 @@ return [
             'region' => env('MEDIA_REGION', 'auto'),
             'bucket' => env('MEDIA_BUCKET'),
             'endpoint' => env('MEDIA_ENDPOINT'),
-            'url' => env('MEDIA_URL'), // the bucket's public URL (r2.dev or a custom domain)
+            // Empty: the bucket stays private and /media streams files through the app (MediaController); else a public bucket URL.
+            'url' => env('MEDIA_URL') ?: '/media',
             'use_path_style_endpoint' => true,
             'visibility' => 'public',
             'throw' => false,

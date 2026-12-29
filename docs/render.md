@@ -30,7 +30,8 @@ Domain: untuk sekarang memakai domain bawaan Render (`https://maple-pos.onrender
 Disk Render **terhapus setiap deploy**, jadi foto menu, logo, QRIS, banner, dan foto nota disimpan di R2.
 
 1. Cloudflare → **R2** → **Create bucket**, misalnya `maple-pos-media`.
-2. Bucket → **Settings → Public access**: aktifkan **r2.dev subdomain**, atau hubungkan custom domain (misalnya `media.roketin.com`). Catat URL publiknya; itu nilai `MEDIA_URL`.
+2. **Bucket tetap privat** (disarankan, karena ada foto nota supplier): kosongkan `MEDIA_URL`. Foto disalurkan lewat aplikasi di alamat `/media/...`. Foto menu, bundle, kategori, banner, logo, dan QRIS bisa dibuka tanpa login (dipakai menu QR tamu dan layar TV); foto nota pembelian dan foto profil staf hanya untuk staf yang login.
+   Alternatif: aktifkan **Public access** (r2.dev atau custom domain) dan isi `MEDIA_URL` dengan URL publiknya. Foto lalu diambil langsung dari R2, tapi semua file, termasuk nota, terbuka bagi siapa pun yang tahu alamatnya.
 3. R2 → **Manage R2 API Tokens → Create API token**, izin **Object Read & Write** untuk bucket tadi. Catat:
    - Access Key ID → `MEDIA_KEY`
    - Secret Access Key → `MEDIA_SECRET`
@@ -56,7 +57,7 @@ Render bisa membaca GitLab kantor (`git.roketin.com`) dengan auto-deploy, sama s
 | `REVERB_APP_KEY`, `REVERB_APP_SECRET` | String acak panjang (`openssl rand -hex 16` dan `openssl rand -hex 32`) |
 | `VITE_REVERB_APP_KEY` | Sama persis dengan `REVERB_APP_KEY` |
 | `VITE_REVERB_HOST` | Host yang sama dengan aplikasi, tanpa `https://`: `maple-pos.onrender.com` |
-| `MEDIA_KEY`, `MEDIA_SECRET`, `MEDIA_BUCKET`, `MEDIA_ENDPOINT`, `MEDIA_URL` | Dari langkah 1 |
+| `MEDIA_KEY`, `MEDIA_SECRET`, `MEDIA_BUCKET`, `MEDIA_ENDPOINT` | Dari langkah 1. `MEDIA_URL` dikosongkan supaya bucket tetap privat |
 | `OWNER_USERNAME`, `OWNER_PIN` | **Wajib.** Akun Owner pertama yang dibuat `db:seed`. PIN 6 angka, bukan 123456 |
 | `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | API key Resend dan alamat pengirim di domain yang sudah diverifikasi di Resend. Setelah terisi, ubah `MAIL_MAILER` menjadi `smtp`, supaya email PO ke supplier benar-benar terkirim |
 | `GEMINI_API_KEY` | Opsional: narasi AI di Insights. Kosong = teks template |
