@@ -82,7 +82,7 @@ services:
         sync: false
       - key: MEDIA_ENDPOINT # https://<account id>.r2.cloudflarestorage.com
         sync: false
-      - key: MEDIA_URL # the bucket's public URL (r2.dev or a custom domain)
+      - key: MEDIA_URL # leave empty to keep the bucket private (photos stream through /media); else the bucket's public URL
         sync: false
       # First Owner account, created by `php artisan db:seed --force` (required outside local; PIN is 6 digits, not 123456)
       - key: OWNER_USERNAME
