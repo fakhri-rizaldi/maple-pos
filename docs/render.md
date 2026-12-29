@@ -63,6 +63,8 @@ Render bisa membaca GitLab kantor (`git.roketin.com`) dengan auto-deploy, sama s
 | `GEMINI_API_KEY` | Opsional: narasi AI di Insights. Kosong = teks template |
 | `QZ_CERTIFICATE`, `QZ_PRIVATE_KEY` | Opsional: cetak langsung QZ Tray tanpa popup izin (lihat `docs/printer.md`) |
 
+`TRUSTED_PROXIES=*` wajib di Render: router Render menghubungi aplikasi dari `127.0.0.1`. Tanpa ini, alamat CSS/JS ditulis `http://` di halaman `https://`, browser memblokirnya, dan halaman login tampil kosong.
+
 `MAPLE_DEMO_DATA=true` sudah diatur supaya perintah data demo bisa dipakai di staging. **Jangan** dipakai di outlet sungguhan.
 
 3. **Kalau R2 belum siap:** di Environment service, kosongkan `MEDIA_DISK` dan isi `MEDIA_*` lain dengan `-`. Aplikasi jalan, tapi foto yang di-upload **hilang setiap deploy**. Setelah R2 siap, isi nilainya, kembalikan `MEDIA_DISK=s3`, lalu Manual Deploy.
