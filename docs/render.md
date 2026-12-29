@@ -57,6 +57,12 @@ Render bisa membaca GitLab kantor (`git.roketin.com`) dengan auto-deploy, sama s
 | `VITE_REVERB_APP_KEY` | Sama persis dengan `REVERB_APP_KEY` |
 | `VITE_REVERB_HOST` | Host yang sama dengan aplikasi, tanpa `https://`: `maple-pos.onrender.com` |
 | `MEDIA_KEY`, `MEDIA_SECRET`, `MEDIA_BUCKET`, `MEDIA_ENDPOINT`, `MEDIA_URL` | Dari langkah 1 |
+| `OWNER_USERNAME`, `OWNER_PIN` | **Wajib.** Akun Owner pertama yang dibuat `db:seed`. PIN 6 angka, bukan 123456 |
+| `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | API key Resend dan alamat pengirim di domain yang sudah diverifikasi di Resend. Setelah terisi, ubah `MAIL_MAILER` menjadi `smtp`, supaya email PO ke supplier benar-benar terkirim |
+| `GEMINI_API_KEY` | Opsional: narasi AI di Insights. Kosong = teks template |
+| `QZ_CERTIFICATE`, `QZ_PRIVATE_KEY` | Opsional: cetak langsung QZ Tray tanpa popup izin (lihat `docs/printer.md`) |
+
+`MAPLE_DEMO_DATA=true` sudah diatur supaya perintah data demo bisa dipakai di staging. **Jangan** dipakai di outlet sungguhan.
 
 3. **Kalau R2 belum siap:** di Environment service, kosongkan `MEDIA_DISK` dan isi `MEDIA_*` lain dengan `-`. Aplikasi jalan, tapi foto yang di-upload **hilang setiap deploy**. Setelah R2 siap, isi nilainya, kembalikan `MEDIA_DISK=s3`, lalu Manual Deploy.
 4. **Soal `VITE_*`:** nilai ini ditanam ke JavaScript saat **build** image (lihat `ARG` di `Dockerfile`). Setelah mengubah `VITE_REVERB_HOST` atau `VITE_REVERB_APP_KEY`, jalankan **Manual Deploy → Clear build cache & deploy**.
@@ -65,7 +71,7 @@ Render bisa membaca GitLab kantor (`git.roketin.com`) dengan auto-deploy, sama s
 
 Pilih salah satu:
 
-- **Mulai bersih:** buka Shell service `maple-pos` di Render, lalu `php artisan db:seed --force` (membuat akun Owner dan data awal).
+- **Mulai bersih:** pastikan `OWNER_USERNAME` dan `OWNER_PIN` sudah terisi, lalu buka Shell service `maple-pos` di Render dan jalankan `php artisan db:seed --force` (membuat akun Owner dan data awal).
 - **Pindahkan data homelab:**
   1. Di homelab: `pg_dump --no-owner --no-acl -Fc -h <host> -p <port> -U maple maple_pos > maple.dump`
   2. Ke Render: `pg_restore --no-owner --no-acl -d "<External Database URL dari maple-db>" maple.dump`
