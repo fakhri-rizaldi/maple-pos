@@ -118,5 +118,5 @@ Catatan: pembayaran hanya **Cash** (QRIS/Debit ditunda ke fase berikutnya). Jang
 - **Keamanan/RBAC?** Permission per role (Owner, Kasir, Dapur, bisa tambah role), dicek di route (`can:`) dan controller. Void butuh PIN approver, login punya throttle dan lockout.
 - **Testing?** Sekitar 400 tes Pest (unit, feature, dan browser).
 - **Kenapa QRIS belum ada?** Ditunda; Phase 1 fokus alur inti dengan cash. Masuk roadmap.
-- **Roadmap?** Phase 2-4 ada di `docs/superpowers/phase1-followups.md`: CI GitHub + dependabot, elemen desain yang belum dibangun, perbaikan minor (idempotency Goods Receipt, tablet portrait POS), dan Insights bernarasi AI di Phase 4.
+- **Roadmap?** Phase 2–4 sudah selesai (termasuk Insights bernarasi AI), begitu juga revisi pasca-demo. Berikutnya: staging kantor di Render.
 - **Kalau internet outlet mati?** Belum offline-first; jujur sebut sebagai batasan dan kandidat fase berikut.
