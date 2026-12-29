@@ -1,16 +1,25 @@
-# Render Blueprint for Maple POS: one Docker image, four roles (docker/entrypoint.sh), one Postgres.
+# Render Blueprint for Maple POS: ONE web service running everything (docker/entrypoint.sh all: nginx, PHP-FPM,
+# Reverb behind /app on the same URL, queue, scheduler, kept alive by supervisord) and one Postgres.
 # Secrets are `sync: false`: Render asks for them when the Blueprint is applied. See docs/render.md.
 
 databases:
   - name: maple-db
     databaseName: maple_pos
     user: maple
-    plan: basic-256mb
+    plan: free # free Postgres expires; switch to basic-256mb (or larger) for real use
     region: singapore
     postgresMajorVersion: "17"
 
-envVarGroups:
-  - name: maple-shared
+services:
+  - type: web
+    name: maple-pos
+    runtime: docker
+    region: singapore
+    plan: free # free sleeps after ~15 minutes idle (websocket drops); use starter for a till in daily use
+    branch: development
+    dockerfilePath: ./Dockerfile
+    dockerCommand: /entrypoint.sh all
+    healthCheckPath: /up
     envVars:
       - key: APP_NAME
         value: Maple POS
@@ -20,7 +29,7 @@ envVarGroups:
         value: "false"
       - key: APP_KEY # `php artisan key:generate --show` locally, paste the base64:… value
         sync: false
-      - key: APP_URL # https://<web service>.onrender.com, or the custom domain
+      - key: APP_URL # https://maple-pos.onrender.com (or the custom domain)
         sync: false
       - key: APP_TIMEZONE
         value: Asia/Jakarta
@@ -28,6 +37,10 @@ envVarGroups:
         value: stderr
       - key: DB_CONNECTION
         value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: maple-db
+          property: connectionString
       - key: SESSION_DRIVER
         value: database
       - key: CACHE_STORE
@@ -36,13 +49,29 @@ envVarGroups:
         value: database
       - key: BROADCAST_CONNECTION
         value: reverb
+      # Reverb runs inside the container: the app reaches it on localhost...
       - key: REVERB_APP_ID
         value: maple
       - key: REVERB_APP_KEY
         sync: false
       - key: REVERB_APP_SECRET
         sync: false
-      # Uploaded media on Cloudflare R2 (Render's disk is wiped on every deploy)
+      - key: REVERB_HOST
+        value: 127.0.0.1
+      - key: REVERB_PORT
+        value: "8081"
+      - key: REVERB_SCHEME
+        value: http
+      # ...and the browser on the app's own URL (nginx forwards /app to Reverb). Baked into the JS at build time.
+      - key: VITE_REVERB_APP_KEY # same value as REVERB_APP_KEY
+        sync: false
+      - key: VITE_REVERB_HOST # maple-pos.onrender.com (no https://)
+        sync: false
+      - key: VITE_REVERB_PORT
+        value: "443"
+      - key: VITE_REVERB_SCHEME
+        value: https
+      # Uploaded media on Cloudflare R2 (Render's disk is wiped on every deploy). Leave MEDIA_DISK empty until R2 is ready.
       - key: MEDIA_DISK
         value: s3
       - key: MEDIA_KEY
@@ -57,116 +86,3 @@ envVarGroups:
         sync: false
       - key: MAIL_MAILER
         value: log
-
-services:
-  - type: web
-    name: maple-web
-    runtime: docker
-    region: singapore
-    plan: starter
-    branch: development
-    dockerfilePath: ./Dockerfile
-    dockerCommand: /entrypoint.sh web
-    preDeployCommand: /entrypoint.sh migrate
-    healthCheckPath: /up
-    envVars:
-      - fromGroup: maple-shared
-      - key: SKIP_MIGRATE # migrations run in preDeployCommand
-        value: "1"
-      - key: DB_URL
-        fromDatabase:
-          name: maple-db
-          property: connectionString
-      # The app talks to Reverb over Render's private network.
-      - key: REVERB_HOST
-        fromService:
-          name: maple-reverb
-          type: web
-          property: host
-      - key: REVERB_PORT
-        fromService:
-          name: maple-reverb
-          type: web
-          property: port
-      - key: REVERB_SCHEME
-        value: http
-      # Baked into the JS at build time: the browser reaches Reverb on its public URL.
-      - key: VITE_REVERB_APP_KEY # same value as REVERB_APP_KEY
-        sync: false
-      - key: VITE_REVERB_HOST # maple-reverb.onrender.com (no https://)
-        sync: false
-      - key: VITE_REVERB_PORT
-        value: "443"
-      - key: VITE_REVERB_SCHEME
-        value: https
-
-  - type: web
-    name: maple-reverb
-    runtime: docker
-    region: singapore
-    plan: starter
-    branch: development
-    dockerfilePath: ./Dockerfile
-    dockerCommand: /entrypoint.sh reverb
-    envVars:
-      - fromGroup: maple-shared
-      - key: DB_URL
-        fromDatabase:
-          name: maple-db
-          property: connectionString
-
-  - type: worker
-    name: maple-queue
-    runtime: docker
-    region: singapore
-    plan: starter
-    branch: development
-    dockerfilePath: ./Dockerfile
-    dockerCommand: /entrypoint.sh queue
-    envVars:
-      - fromGroup: maple-shared
-      - key: DB_URL
-        fromDatabase:
-          name: maple-db
-          property: connectionString
-      # Queued broadcasts reach Reverb over the private network too.
-      - key: REVERB_HOST
-        fromService:
-          name: maple-reverb
-          type: web
-          property: host
-      - key: REVERB_PORT
-        fromService:
-          name: maple-reverb
-          type: web
-          property: port
-      - key: REVERB_SCHEME
-        value: http
-
-  - type: worker
-    name: maple-scheduler
-    runtime: docker
-    region: singapore
-    plan: starter
-    branch: development
-    dockerfilePath: ./Dockerfile
-    dockerCommand: /entrypoint.sh scheduler
-    envVars:
-      - fromGroup: maple-shared
-      - key: DB_URL
-        fromDatabase:
-          name: maple-db
-          property: connectionString
-      # Queued broadcasts reach Reverb over the private network too.
-      - key: REVERB_HOST
-        fromService:
-          name: maple-reverb
-          type: web
-          property: host
-      - key: REVERB_PORT
-        fromService:
-          name: maple-reverb
-          type: web
-          property: port
-      - key: REVERB_SCHEME
-        value: http

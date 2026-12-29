@@ -1,4 +1,4 @@
-# One image, several roles: docker/entrypoint.sh <web|reverb|queue|scheduler>
+# One image, several roles: docker/entrypoint.sh <web|reverb|queue|scheduler|all|migrate> (all = everything in one container, for Render)
 
 # 1. PHP deps (no dev)
 FROM composer:2 AS vendor
@@ -27,13 +27,14 @@ RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=5000 && npm run build
 # 3. Runtime
 FROM php:8.4-fpm-alpine
 COPY --from=ghcr.io/mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
-RUN apk add --no-cache nginx su-exec \
+RUN apk add --no-cache nginx su-exec supervisor \
     && chown -R www-data:www-data /var/lib/nginx \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && install-php-extensions pdo_pgsql intl gd pcntl opcache zip
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY docker/fpm-pool.conf /usr/local/etc/php-fpm.d/zzz-listen.conf
+COPY docker/supervisord.conf /etc/supervisord.conf
 COPY docker/entrypoint.sh /entrypoint.sh
 WORKDIR /var/www/html
 COPY --from=vendor /app .

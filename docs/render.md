@@ -6,17 +6,24 @@ Semua nilai rahasia (password, key, token) diisi langsung di dashboard Render at
 
 ## Gambaran
 
-Satu image Docker (`Dockerfile`) dijalankan dalam empat peran (`docker/entrypoint.sh`):
+Satu **web service** Render (`maple-pos`) menjalankan semuanya dalam satu container (`/entrypoint.sh all`), dijaga **supervisord** (proses yang mati otomatis dinyalakan ulang):
 
-| Service Render | Jenis | Perintah | Fungsi |
-|---|---|---|---|
-| `maple-web` | Web | `/entrypoint.sh web` | Aplikasi (nginx + PHP-FPM) di `$PORT` |
-| `maple-reverb` | Web | `/entrypoint.sh reverb` | Websocket real-time (POS, KDS, notifikasi) |
-| `maple-queue` | Background worker | `/entrypoint.sh queue` | Antrean job (insight, email PO, broadcast) |
-| `maple-scheduler` | Background worker | `/entrypoint.sh scheduler` | Jadwal (insight mingguan, pengingat) |
-| `maple-db` | Postgres 17 | – | Database |
+| Proses | Fungsi |
+|---|---|
+| nginx + PHP-FPM | Aplikasi di `$PORT` |
+| Reverb | Websocket real-time (POS, KDS, notifikasi). Browser terhubung lewat URL aplikasi yang sama (`/app`), diteruskan nginx ke Reverb di dalam container |
+| Queue worker | Antrean job (insight, email PO, broadcast) |
+| Scheduler | Jadwal (insight mingguan, pengingat) |
 
-Semua sudah ditulis di `render.yaml` (Render Blueprint). Migrasi database berjalan di **pre-deploy command** `maple-web` (`/entrypoint.sh migrate`), sebelum versi baru menerima trafik.
+Ditambah satu **Postgres 17** (`maple-db`). Semua ada di `render.yaml` (Render Blueprint). Migrasi database berjalan otomatis saat container start, sebelum aplikasi menerima trafik.
+
+Paket di `render.yaml` adalah **free** untuk demo/uji:
+- Service **tidur setelah ±15 menit tanpa pengunjung**. Saat tidur websocket putus, dan kunjungan pertama butuh sekitar 1 menit untuk bangun.
+- Postgres gratis **kedaluwarsa** setelah beberapa waktu.
+
+Untuk dipakai kasir sungguhan, ganti `plan` service ke `starter` dan database ke `basic-256mb` (atau lebih), dengan persetujuan CTO.
+
+Domain: untuk sekarang memakai domain bawaan Render (`https://maple-pos.onrender.com`). Pindah ke subdomain kantor (pola `*.roketinapp.com`) nanti: tambahkan domain di Render (Settings → Custom Domains), minta admin DNS menambahkan CNAME ke host Render, lalu ganti `APP_URL` dan `VITE_REVERB_HOST`.
 
 ## 1. Siapkan Cloudflare R2 (file upload)
 
@@ -45,20 +52,20 @@ Render bisa membaca GitLab kantor (`git.roketin.com`) dengan auto-deploy, sama s
 | Variabel | Isi |
 |---|---|
 | `APP_KEY` | Jalankan di laptop: `php artisan key:generate --show`, lalu tempel nilai `base64:...` |
-| `APP_URL` | URL `maple-web`, misalnya `https://maple-web.onrender.com` (bisa diisi setelah service jadi) |
-| `REVERB_APP_KEY`, `REVERB_APP_SECRET` | String acak panjang (misalnya dari `openssl rand -hex 16`) |
+| `APP_URL` | `https://maple-pos.onrender.com` (sesuaikan kalau Render memberi nama lain) |
+| `REVERB_APP_KEY`, `REVERB_APP_SECRET` | String acak panjang (`openssl rand -hex 16` dan `openssl rand -hex 32`) |
 | `VITE_REVERB_APP_KEY` | Sama persis dengan `REVERB_APP_KEY` |
-| `VITE_REVERB_HOST` | Host publik `maple-reverb`, misalnya `maple-reverb.onrender.com` (tanpa `https://`) |
+| `VITE_REVERB_HOST` | Host yang sama dengan aplikasi, tanpa `https://`: `maple-pos.onrender.com` |
 | `MEDIA_KEY`, `MEDIA_SECRET`, `MEDIA_BUCKET`, `MEDIA_ENDPOINT`, `MEDIA_URL` | Dari langkah 1 |
 
-3. **Penting soal `VITE_*`:** nilai ini ditanam ke JavaScript saat **build** image (lihat `ARG` di `Dockerfile`). Pastikan Render meneruskannya sebagai build argument. Setelah mengubah `VITE_REVERB_HOST`, lakukan **Manual Deploy → Clear build cache & deploy** pada `maple-web`.
-4. Paket di `render.yaml`: service `starter`, database `basic-256mb`, region Singapore. Sesuaikan dengan persetujuan kantor. Paket gratis Render **tidak cocok** untuk POS: service tidur saat sepi dan database gratis kedaluwarsa.
+3. **Kalau R2 belum siap:** di Environment service, kosongkan `MEDIA_DISK` dan isi `MEDIA_*` lain dengan `-`. Aplikasi jalan, tapi foto yang di-upload **hilang setiap deploy**. Setelah R2 siap, isi nilainya, kembalikan `MEDIA_DISK=s3`, lalu Manual Deploy.
+4. **Soal `VITE_*`:** nilai ini ditanam ke JavaScript saat **build** image (lihat `ARG` di `Dockerfile`). Setelah mengubah `VITE_REVERB_HOST` atau `VITE_REVERB_APP_KEY`, jalankan **Manual Deploy → Clear build cache & deploy**.
 
 ## 4. Data awal
 
 Pilih salah satu:
 
-- **Mulai bersih:** buka Shell `maple-web` di Render, lalu `php artisan db:seed --force` (membuat akun Owner dan data awal).
+- **Mulai bersih:** buka Shell service `maple-pos` di Render, lalu `php artisan db:seed --force` (membuat akun Owner dan data awal).
 - **Pindahkan data homelab:**
   1. Di homelab: `pg_dump --no-owner --no-acl -Fc -h <host> -p <port> -U maple maple_pos > maple.dump`
   2. Ke Render: `pg_restore --no-owner --no-acl -d "<External Database URL dari maple-db>" maple.dump`
@@ -66,12 +73,12 @@ Pilih salah satu:
 
 ## 5. Cek setelah deploy
 
-- `https://<maple-web>/up` membalas 200.
+- `https://maple-pos.onrender.com/up` membalas 200.
 - Login, buka POS, tambah foto menu → foto tersimpan dan tetap ada setelah redeploy (berarti R2 jalan).
 - Buka Kitchen Display di tab lain, kirim pesanan dari POS → muncul tanpa refresh (berarti Reverb jalan).
 - Settings → Queue display → buka link TV → tampil sesuai jam buka.
 
 ## Catatan
 
-- Homelab Dokploy tetap jalan dengan pengaturan lama. Perubahan ini kompatibel: tanpa `PORT` dan `SKIP_MIGRATE`, container tetap memakai port 8080 dan migrasi saat start.
+- Homelab Dokploy tetap jalan dengan pengaturan lama (role `web`, `reverb`, `queue`, `scheduler` terpisah). Tanpa `PORT`, container memakai port 8080.
 - Variabel `MEDIA_DISK` kosong = file upload di folder lokal (perilaku lama). `MEDIA_DISK=s3` = R2.
