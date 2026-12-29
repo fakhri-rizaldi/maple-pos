@@ -1,6 +1,8 @@
 #!/bin/sh
 set -e
 cd /var/www/html
+# Processes run as www-data but would keep root's HOME; libpq then fails over SSL (Neon) on /root/.postgresql. One HOME for all.
+export HOME=/var/www
 role="${1:-web}"; [ $# -gt 0 ] && shift
 echo "$role" > /tmp/role # read by the image HEALTHCHECK
 chown -R www-data:www-data storage bootstrap/cache # volumes mount as root
